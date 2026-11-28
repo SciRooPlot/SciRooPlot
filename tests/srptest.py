@@ -2506,8 +2506,8 @@ class Chunks:
         """the runs that wrote no file, with their exit status and the end of their output"""
         return [f"{group}: exit status {run.rc}: {run.log[-300:]}" for group, run in self.runs.items() if not run.file]
 
-    def errors(self):
-        return [line for run in self.runs.values() for line in run.errors()]
+    def errors(self, text=""):
+        return [line for run in self.runs.values() for line in run.errors(text)]
 
     def lines(self, kind):
         return [line for run in self.runs.values() for line in run.lines(kind)]

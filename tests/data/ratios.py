@@ -24,6 +24,7 @@ import math
 from srptest import (
     DATA_KINDS,
     ROOT,
+    Chunks,
     DivisionExpected,
     Func,
     Project,
@@ -53,6 +54,7 @@ DEN_VARIANTS = ("normal", "negative", "zeros", "nan", "empty", "single", "unsort
 
 
 p = Project("ratios")
+chunks = Chunks("ratios")  # the full list has tens of thousands of plots: too many for one plot run
 p.inputs(set(NUM_VARIANTS) | set(DEN_VARIANTS))
 inputs = {variant: data_objects(variant) for variant in set(NUM_VARIANTS) | set(DEN_VARIANTS)}
 KINDS = list(DATA_KINDS)
@@ -94,12 +96,12 @@ for i, case in enumerate(todo):
         if (kind, variant) not in bases:
             bases[(kind, variant)] = name = f"base{len(bases)}"
             p.pm.AddDataSource(name, p.path(f"{source_of(variant)}.root"))
-            plot = S.Plot(name, "ratios", base_of(kind))
+            plot = S.Plot(name, chunks.add(name), base_of(kind))
             plot[1].AddData(ratio_input(kind, name, variant))
             p.pm.AddPlot(plot)
     for side, key in (("n", "num_variant"), ("d", "den_variant")):
         p.pm.AddDataSource(f"{side}{i}", p.path(f"{source_of(case[key])}.root"))
-    plot = S.Plot(f"r{i}", "ratios", base_of(case["num"]))
+    plot = S.Plot(f"r{i}", chunks.add(f"r{i}"), base_of(case["num"]))
     ratio = plot[1].AddRatio(ratio_input(case["num"], f"n{i}", case["num_variant"]), ratio_input(case["den"], f"d{i}", case["den_variant"]))
     if case["correlated"]:
         ratio.SetCorrelated()
@@ -109,12 +111,12 @@ for i, case in enumerate(todo):
 # a function numerator whose range holds none of the points of the denominator: an error saying so (not an unsupported division)
 outside = ROOT.TF1("outside", "2*x", -5.0, -4.0)
 p.source("outside", {"outside": outside})
-plot = S.Plot("outside_range", "ratios", "1d")
+plot = S.Plot("outside_range", chunks.add("outside_range"), "1d")
 p.pm.AddDataSource("outside_den", p.path(f"{source_of('normal')}.root"))
 plot[1].AddRatio(S.Data("outside", "outside"), S.Data("graph_errors", "outside_den"))
 p.pm.AddPlot(plot)
 # two formulas of the plot definition giving the frame are divided over the x range of the pad
-plot = S.Plot("formulas_pad_range", "ratios", "1d")
+plot = S.Plot("formulas_pad_range", chunks.add("formulas_pad_range"), "1d")
 plot[1]["X"].SetRange(1.0, 3.0)
 plot[1].AddRatio(S.Data("x*x", S.kUserFunctions), S.Data("x", S.kUserFunctions))
 p.pm.AddPlot(plot)
@@ -122,7 +124,7 @@ p.pm.AddPlot(plot)
 funcRanges = [(0.1 * i, 1.0 + 0.37 * i, 0.9 + 0.29 * i) for i in range(24)]  # (low, end of the numerator, end of the denominator)
 for i, (lo, hiNum, hiDen) in enumerate(funcRanges):
     p.source(f"funcs{i}", {"num": ROOT.TF1(f"num{i}", "x + 1", lo, hiNum), "den": ROOT.TF1(f"den{i}", "x + 2", lo, hiDen)})
-    plot = S.Plot(f"func_ends{i}", "ratios", "1d")
+    plot = S.Plot(f"func_ends{i}", chunks.add(f"func_ends{i}"), "1d")
     plot[1].AddRatio(S.Data("num", f"funcs{i}"), S.Data("den", f"funcs{i}"))
     p.pm.AddPlot(plot)
 # graphs at the same x values divide point by point whatever their kinds of errors, also with a repeated x (no interpolation needed)
@@ -137,10 +139,10 @@ asymm.SetName("asymm")
 symm.SetName("symm")
 p.source("same_x", {"asymm": asymm, "symm": symm})
 for name, (num, den) in {"same_x_asymm": ("asymm", "symm"), "same_x_symm": ("symm", "asymm")}.items():
-    plot = S.Plot(name, "ratios", "1d")
+    plot = S.Plot(name, chunks.add(name), "1d")
     plot[1].AddRatio(S.Data(num, "same_x"), S.Data(den, "same_x"))
     p.pm.AddPlot(plot)
-run = p.plot("ratios")
+run = chunks.plot(p)
 
 
 def stand_in(kind, variant):
@@ -184,7 +186,7 @@ def compare(i, case):
     what = describe(case)
     objs = []
     for k in ("num", "den"):
-        drawnAlone = run.drawn(bases[(case[k], case[f"{k}_variant"])], "ratios")
+        drawnAlone = run.drawn(bases[(case[k], case[f"{k}_variant"])])
         objs.append(drawnAlone[0][0] if drawnAlone else stand_in(case[k], case[f"{k}_variant"]))
     numObj, denObj = objs
     if not numObj or not denObj:
@@ -213,9 +215,9 @@ def compare(i, case):
     caseWarnings += [(exp.num, w) for w in exp.warnings]
     if ref is not None:  # a failing ratio, the first data of its pad, stops the plot before the pass that reports warnings
         expectedWarnings.extend(caseWarnings)
-    drawn = run.drawn(f"r{i}", "ratios")
+    drawn = run.drawn(f"r{i}")
     if ref is None:
-        expectedErrors.extend(exp.errors + [f"Plot r{i} from group ratios could not be created"])
+        expectedErrors.extend(exp.errors + [f"Plot r{i} from group {chunks.groupOf[f'r{i}']} could not be created"])
         check(f"reported as not possible: {what}", not drawn, "the ratio was drawn")
         return
     if isinstance(ref, dict) and not ref["x"]:  # no points left: a graph without points is not drawn
@@ -240,9 +242,9 @@ for i, case in enumerate(todo):
         compare(i, case)
 
 
-check("a function numerator without values at the denominator: not drawn", not run.drawn("outside_range", "ratios"))
-expectedErrors += ["none of the points of", "Plot outside_range from group ratios could not be created"]
-padRange = run.drawn("formulas_pad_range", "ratios")
+check("a function numerator without values at the denominator: not drawn", not run.drawn("outside_range"))
+expectedErrors += ["none of the points of", f"Plot outside_range from group {chunks.groupOf['outside_range']} could not be created"]
+padRange = run.drawn("formulas_pad_range")
 ratioPoints = [padRange[0][0].GetPointX(i) for i in range(padRange[0][0].GetN())] if padRange and padRange[0][0].InheritsFrom("TGraph") else []
 check(
     "two formulas giving the frame: divided over the x range of the pad",
@@ -251,13 +253,13 @@ check(
 )
 cutShort = []
 for i, (lo, hiNum, hiDen) in enumerate(funcRanges):
-    drawn = run.drawn(f"func_ends{i}", "ratios")
+    drawn = run.drawn(f"func_ends{i}")
     graph = drawn[0][0] if drawn and drawn[0][0].InheritsFrom("TGraph") else None
     if not graph or graph.GetPointX(graph.GetN() - 1) != hiDen or run.warnings(f"func_ends{i}"):
         cutShort.append(f"{lo:g}..{hiNum:g}/{hiDen:g}")
 check("functions divided where the denominator ends first: up to its end, without a point lost", not cutShort, str(cutShort[:4]) + " " + " | ".join(run.warnings()[:1]))
 for name, (num, den) in {"same_x_asymm": (asymm, symm), "same_x_symm": (symm, asymm)}.items():
-    drawn = run.drawn(name, "ratios")
+    drawn = run.drawn(name)
     got = [drawn[0][0].GetPointY(i) for i in range(drawn[0][0].GetN())] if drawn else []
     want = [num.GetPointY(i) / den.GetPointY(i) for i in range(3)]
     check(f"graphs at the same x values with a repeated x divided point by point: {name}", len(got) == 3 and all(math.isclose(a, b) for a, b in zip(got, want)), f"{got} expected {want}" + " | ".join(run.errors(name)))

@@ -14,6 +14,7 @@ rebinned before the division, a modifier refused where it is set naming the inpu
 from srptest import (
     AXIS_FACTOR,
     COMBINATIONS,
+    Chunks,
     DATA_KINDS,
     MODIFIERS,
     DivisionExpected,
@@ -85,7 +86,7 @@ todo = cases(
 def add_plot(name, kind, variant, mods=(), source=None):
     """the data alone (with modifiers) in a plot of its own, read through a data source of its own"""
     p.pm.AddDataSource(source or name, p.path(f"{source_of(variant)}.root"))
-    plot = S.Plot(name, "sides", base_of(kind))
+    plot = S.Plot(name, chunks.add(name), base_of(kind))
     data = plot[1].AddData(ratio_input(kind, source or name, variant))
     for mod in mods:
         MODIFIERS[mod](data)
@@ -95,7 +96,7 @@ def add_plot(name, kind, variant, mods=(), source=None):
 def add_ratio(name, pair, variant, side=None, mods=()):
     for prefix in ("n", "d"):
         p.pm.AddDataSource(f"{prefix}{name}", p.path(f"{source_of(variant)}.root"))
-    plot = S.Plot(name, "sides", base_of(pair[0]))
+    plot = S.Plot(name, chunks.add(name), base_of(pair[0]))
     ratio = plot[1].AddRatio(ratio_input(pair[0], f"n{name}", variant), ratio_input(pair[1], f"d{name}", variant))
     if side:
         SIDES[side](ratio)
@@ -104,6 +105,7 @@ def add_ratio(name, pair, variant, side=None, mods=()):
     p.pm.AddPlot(plot)
 
 
+chunks = Chunks("sides")  # the full list has tens of thousands of plots: too many for one plot run
 bases, plain = {}, {}  # the inputs drawn alone without modifiers, the plain ratio of each pair
 for i, case in enumerate(todo):
     (num, den), variant = case["pair"], case["variant"]
@@ -119,11 +121,11 @@ for i, case in enumerate(todo):
         plain[(case["pair"], variant)] = f"p{len(plain)}"
         add_ratio(plain[(case["pair"], variant)], case["pair"], variant)
     add_ratio(f"r{i}", case["pair"], variant, case["side"], case["mods"])
-run = p.plot("sides")
+run = chunks.plot(p)
 
 
 def drawn(name):
-    objs = run.drawn(name, "sides")
+    objs = run.drawn(name)
     return objs[0][0] if objs else None
 
 
@@ -207,7 +209,7 @@ for (pair, variant), name in plain.items():  # the plain ratios themselves
     if isinstance(ref, dict) and not ref["x"]:
         expectedWarnings.append((f"Graph {names[0]} ", "has no points: it is not drawn"))
     if ref is None:
-        expectedErrors.append(f"Plot {name} from group sides could not be created")
+        expectedErrors.append(f"Plot {name} from group {chunks.groupOf[name]} could not be created")
 for i, case in enumerate(todo):
     what = describe(case)
     (num, den), side, mods, variant = case["pair"], case["side"], case["mods"], case["variant"]
@@ -249,7 +251,7 @@ for i, case in enumerate(todo):
         fam = None
     obs = drawn(f"r{i}")
     if ref is None:
-        expectedErrors += caseErrors + [f"Plot r{i} from group sides could not be created"]
+        expectedErrors += caseErrors + [f"Plot r{i} from group {chunks.groupOf[f'r{i}']} could not be created"]
         check(f"reported as not possible: {what}", obs is None, "the ratio was drawn")
         continue
     expectedWarnings += caseWarnings  # a failing ratio stops the plot in the frame pass, where warnings are muted
