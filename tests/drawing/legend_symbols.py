@@ -18,7 +18,7 @@ import collections
 import hashlib
 import re
 
-from srptest import DATA_KINDS, WORK, Project, ROOT, S, add_data, cases, describe, drawn_type, finish, has_variant, in_chunks, source_of
+from srptest import DATA_KINDS, WORK, Chunks, Project, ROOT, S, add_data, cases, describe, drawn_type, finish, has_variant, in_chunks, source_of
 
 ALIASES_POINTS_LINES = ["default", "points", "points_xerr", "points_endcaps", "points_xerr_endcaps", "points_line", "points_arrows", "line", "curve", "curve_clipped"]
 ALIASES_1D = ALIASES_POINTS_LINES + ["hist", "hist_open", "hist_clipped", "hist_open_clipped", "bars", "hbars", "area", "area_smooth", "band", "band_smooth", "boxes", "boxes_nomarkers", "brackets"]
@@ -111,8 +111,9 @@ todo = cases(
         ]
     ],
 )
+chunks = Chunks("legend")  # the full list has tens of thousands of plots: too many for one plot run
 for i, case in enumerate(todo):
-    plot = S.Plot(f"c{i}", "legend", "1d" if drawn_type(case["kind"]) in ("hist1d", "graph", "function") else "2d")
+    plot = S.Plot(f"c{i}", chunks.add(f"c{i}"), "1d" if drawn_type(case["kind"]) in ("hist1d", "graph", "function") else "2d")
     data = add_data(plot[1], case["kind"], source_of(case["variant"]), case["variant"]).SetLegendLabel("entry")
     if hasattr(S, case["option"]):
         data.SetDrawOption(getattr(S, case["option"]))
@@ -121,7 +122,7 @@ for i, case in enumerate(todo):
     STYLES[case["style"]](data)
     plot[1].AddLegend(0.6, 0.9)
     p.pm.AddPlot(plot)
-run = p.plot("legend")
+run = chunks.plot(p)
 
 # ---------------------------------------------------------------------------------------------
 # the elements of the SVG of a canvas
@@ -198,7 +199,7 @@ def elements(svg):
 
 def paint(name, keep):
     """the elements drawn for the primitives of the pad that are kept, and the options of the legend entries"""
-    canvas = run.canvas(name, "legend")  # a fresh copy from the file
+    canvas = run.canvas(name)  # a fresh copy from the file
     if not canvas:
         return None, []
     ROOT.SetOwnership(canvas, True)  # deleted when done: thousands of canvases are read
@@ -252,7 +253,7 @@ def legend_check(i, case):
     what = describe(case)
     frame = paint(f"c{i}", is_frame)[0]
     if frame is None:
-        return f"plot made: {what}", False, " | ".join(run.lines("ERR")[:2])
+        return f"plot made: {what}", False, " | ".join(run.lines("ERR")[:2] or run.unwritten()[:1])
     dataElements = paint(f"c{i}", lambda o: not o.InheritsFrom("TLegend"))[0] - frame
     legendElements, entryOptions = paint(f"c{i}", lambda o: is_frame(o) or o.InheritsFrom("TLegend"))
     legendElements -= frame
