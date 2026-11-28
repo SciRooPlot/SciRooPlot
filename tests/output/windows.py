@@ -29,8 +29,20 @@ number = random.randrange(100, 30000)
 server = subprocess.Popen(["Xvfb", f":{number}", "-screen", "0", "1920x1080x24", "-nolisten", "tcp"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 os.environ["DISPLAY"] = f":{number}"
 time.sleep(1)
-manager = subprocess.Popen(["openbox", "--sm-disable"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # without --sm-disable it fails
-time.sleep(2)
+managerLog = os.path.join(S.WORK, "openbox.log")
+with open(managerLog, "w") as log:
+    manager = subprocess.Popen(["openbox", "--sm-disable"], stdout=log, stderr=subprocess.STDOUT)  # without --sm-disable it fails
+# wmctrl answers only through a running window manager; without one no window would be found and no key would reach a window
+for _ in range(20):
+    if subprocess.run(["wmctrl", "-m"], capture_output=True, check=False).returncode == 0:
+        break
+    time.sleep(0.5)
+else:
+    with open(managerLog) as log:
+        check("the window manager runs on the virtual display", False, f"openbox exit status {manager.poll()}: {log.read()[-500:]}")
+    manager.terminate()
+    server.terminate()
+    finish()
 
 p = S.Project("windows")
 p.inputs()
