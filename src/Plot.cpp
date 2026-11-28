@@ -214,7 +214,7 @@ string Plot::DataPath(const string& name, const string& dataSource)
   if (name.empty() || name[0] != '/' || dataSource == kUserFunctions || dataSource == kUserGraphs) return name;
   const size_t start = name.find_first_not_of('/');
   const string path = (start == string::npos) ? string() : name.substr(start);
-  logger::warning("The name {} of data in {} starts with '/': it is read as {}.", name, dataSource, path);
+  logger::warning("The name {} of data{} starts with '/': it is read as {}.", name, (dataSource.empty()) ? "" : " in " + dataSource, path);
   return path;
 }
 bool Plot::CheckMarkerStyle(int16_t style, const string& what)
