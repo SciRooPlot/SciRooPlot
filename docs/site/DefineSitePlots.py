@@ -149,7 +149,8 @@ def DefineGallery(pm: PlotManager):
             data = plot[1].AddData("spread" if candle else "ridge", "hist2d").SetDrawOption(globals()[alias])
         if alias in ("text", "colz_text", "box"):  # few large cells, with the mean of the fine cells: readable numbers
             data.RebinXY(4, 6).Scale(1.0 / 24.0)
-            data.SetTextFormat(".2f")
+            if alias != "box":
+                data.SetTextFormat(".2f")
         elif alias.startswith("lego") and not polar:
             data.RebinXY(2, 2).Scale(0.25)  # fewer, wider columns with the mean of the fine cells
         if alias.endswith("_clamped"):  # a minimum above the lowest contents: they are drawn in the lowest colour instead of left out

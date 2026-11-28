@@ -8,6 +8,8 @@ import sys
 ROOT = sys.argv[1]
 AREA = {"Config.cpp": "Projects and settings", "Paths.cpp": "Projects and settings", "PanelLayout.cpp": "Layouts",
         "Plot.cpp": "Plot definitions", "PythonBindings.cpp": "Plot definitions", "PlotManager.cpp": "Data, files and plotting",
+        "DataFrameRequest.h": "Data, files and plotting", "HepData.cpp": "Data, files and plotting", "Tables.cpp": "Data, files and plotting",
+        "Grid.cpp": "Data, files and plotting", "PropertyTree.h": "Projects and settings", "Strings.h": "Plot definitions",
         "PlotPainter.cpp": "Drawing"}
 KIND = {"error": "error", "warning": "warning", "hint": "hint (srp verbosity hint)", "throw_invalid_argument": "error, stops the program"}
 CALL = re.compile(r'logger::(error|warning|hint|throw_invalid_argument)\s*\(\s*((?:"(?:[^"\\]|\\.)*"\s*)+)')
@@ -46,7 +48,7 @@ def add(kind, path, text):
     messages.append({"k": kind, "a": AREA.get(path.split("/")[-1], "Other"), "t": text})
 
 
-for path in sorted(glob.glob(f"{ROOT}/src/**/*.cpp", recursive=True) + glob.glob(f"{ROOT}/python/*.cpp")):
+for path in sorted(glob.glob(f"{ROOT}/src/**/*.cpp", recursive=True) + glob.glob(f"{ROOT}/src/**/*.h", recursive=True) + glob.glob(f"{ROOT}/python/*.cpp")):
     source = open(path).read()
     for m in CALL.finditer(source):
         add(KIND[m.group(1)], path, shown("".join(LITERAL.findall(m.group(2)))))

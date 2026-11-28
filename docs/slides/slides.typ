@@ -616,7 +616,7 @@
         width: 100%,
         title-size: 20pt,
         cmd-table(
-          [#prompt `srp projects [<project>]`], [All projects (the current one marked) or one: program, output folder, variables, plots, inputs, last saved.],
+          [#prompt `srp projects [<project>]`], [All projects (the current one marked) or one: program, output folder, settings, plots, inputs, last saved.],
           [#prompt `srp select <project>`], [Select the project that `plot` works on.],
           [#prompt `srp add <project> <program> [<outdir>]`], [Register an existing program as project (rebuilt automatically if it lives in a CMake build directory).],
           [#prompt `srp rename <project> <name>`], [Rename a project (then also adjust the name given to `PlotManager`).],
