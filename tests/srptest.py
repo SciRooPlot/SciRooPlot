@@ -2270,7 +2270,7 @@ class Run:
 
     def errors(self, text=""):
         """the errors of the run containing text: SciRooPlot's and ROOT's (Error in <...>, Fatal in <...>), and crashes"""
-        marks = ("[ ERR", "[ERR", "Error in <", "Fatal in <", "*** Break ***")
+        marks = ("[ ERR", "[ERR", "Error in <", "Fatal in <", "*** Break ***", STOPPED)
         return [line for line in self.log.splitlines() if any(mark in line for mark in marks) and text in line]
 
     def canvas(self, name, group):
@@ -2445,6 +2445,9 @@ def in_chunks(todo, compare, size=500):
         os.waitpid(pid, 0)
 
 
+STOPPED = "*** stopped: the program did not end"
+
+
 def run_in_terminal(command, timeout, env=None):
     """Runs a command with its output and errors going to one terminal (a pseudo-terminal): a program writes line by line into a terminal,
     so the messages come in the order they were written (into a pipe, standard output is written in blocks, after the errors); env: its
@@ -2457,6 +2460,7 @@ def run_in_terminal(command, timeout, env=None):
         ready, _, _ = select.select([master], [], [], max(deadline - time.time(), 0))
         if not ready:
             proc.kill()
+            chunks.append(f"\n{STOPPED} after {timeout} s\n".encode())  # said in its output, so that no check takes it for a normal run
             break
         try:
             chunk = os.read(master, 65536)
@@ -2579,6 +2583,8 @@ class Project:
         shutil.rmtree(self.path("out"), ignore_errors=True)
         environ = {k: v for k, v in dict(os.environ, **(env or {})).items() if v is not None}
         proc = run_in_terminal([os.path.join(PREFIX, "bin", "plot"), group, name, mode], timeout, environ)
+        if STOPPED in proc.stdout:  # all checks of its plots would fail without saying why: a run per group of Chunks keeps runs short
+            check(f"the plot run of groups {group} ends within {timeout} s", False, "stopped; its plots are missing")
         self.nRuns += 1
         return Run(proc, self.path("out", "Plots.root"), self.path(f"run{self.nRuns}_Plots.root"))
 
