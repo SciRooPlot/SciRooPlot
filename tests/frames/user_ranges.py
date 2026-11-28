@@ -121,7 +121,22 @@ for b in range(1, 11):
     constant.SetBinContent(b, 1.0)
     constant.SetBinError(b, 0.0)
 p.pm.AddDataSource("steps", constant)
+# an x range hiding bins at one end and reaching beyond the axis at the other: the automatic y range is the one of the bins shown,
+# as for the same range ending inside the axis
+tail = own(ROOT.TH1D("tail", "", 10, 0, 10))
+for b in range(1, 11):
+    tail.SetBinContent(b, 1000.0 * 0.4**b + 1.0)
+    tail.SetBinError(b, 0.0)
+p.pm.AddDataSource("steps", tail)
+for name, xRange in (("tail_inside", (5, 9.9)), ("tail_beyond", (5, 20))):
+    plot = S.Plot(name, "ranges", "1d")
+    plot[1].AddData("tail", "steps").SetDrawOption(S.hist)
+    plot[1]["X"].SetRange(*xRange)
+    p.pm.AddPlot(plot)
 run = p.plot("ranges")
+inside, beyond = (run.frame(name, "ranges") for name in ("tail_inside", "tail_beyond"))
+same = inside and beyond and all(abs(a - b) <= 1e-9 * abs(a) for a, b in zip(inside["Y"], beyond["Y"]))
+check("a frame widened at one end of an x range takes its automatic y range from the bins shown", same and beyond["X"][1] == 20, f"inside {inside and inside['Y']}, beyond {beyond and (beyond['X'], beyond['Y'])}")
 
 for i, case in enumerate(todo):
     what = describe(case)

@@ -3584,21 +3584,32 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
       (hbarFrame) ? pad_ptr->SetLogx(true) : pad_ptr->SetLogy(true);
       pad_ptr->Update();
     }
-    TH1* extended = ExtendFrameAxis(axisHist_ptr, axisLabel, userMin, userMax, rangeMin, rangeMax);
     // the added empty bins must not change the automatic range of the dependent axis: keep the one of the original frame for each end not stored
-    // (for 1d the range ROOT determined when drawing it, for 2d the extremes of the contents, which define the colour scale, EmptyMapFrame)
+    // (for 1d the range ROOT determined when drawing it, for 2d the extremes of the contents, which define the colour scale, EmptyMapFrame);
+    // where the other end of the user range hides bins, it is the range of the bins shown (one extra paint of a 1d frame)
     const bool automaticMin = axisHist_ptr->GetMinimumStored() == -1111;
     const bool automaticMax = axisHist_ptr->GetMaximumStored() == -1111;
-    if (frameDim > 1) {
-      if (automaticMin) extended->SetMinimum(axisHist_ptr->GetMinimum());
-      if (automaticMax) extended->SetMaximum(axisHist_ptr->GetMaximum());
-    } else if (hbarFrame) {
-      if (automaticMin) extended->SetMinimum(FromPad(pad_ptr->GetUxmin(), pad_ptr->GetLogx()));
-      if (automaticMax) extended->SetMaximum(FromPad(pad_ptr->GetUxmax(), pad_ptr->GetLogx()));
-    } else {
-      if (automaticMin) extended->SetMinimum(FromPad(pad_ptr->GetUymin(), pad_ptr->GetLogy()));
-      if (automaticMax) extended->SetMaximum(FromPad(pad_ptr->GetUymax(), pad_ptr->GetLogy()));
+    TAxis* widenedAxis = (axisLabel == 'X') ? axisHist_ptr->GetXaxis() : axisHist_ptr->GetYaxis();
+    const bool hadRange = widenedAxis->TestBit(TAxis::kAxisRange);
+    const int32_t firstBin = widenedAxis->GetFirst(), lastBin = widenedAxis->GetLast();
+    const auto [firstShown, lastShown] = BinRange(widenedAxis, (userMin) ? std::nullopt : rangeMin, (userMax) ? std::nullopt : rangeMax);
+    const bool hidesBins = (automaticMin || automaticMax) && firstShown <= lastShown && (firstShown > firstBin || lastShown < lastBin);
+    if (hidesBins) {
+      widenedAxis->SetRange(firstShown, lastShown);
+      if (frameDim == 1) {
+        pad_ptr->Modified();
+        pad_ptr->Update();
+      }
     }
+    double_t keptMin = axisHist_ptr->GetMinimum(), keptMax = axisHist_ptr->GetMaximum();
+    if (frameDim == 1) {
+      keptMin = (hbarFrame) ? FromPad(pad_ptr->GetUxmin(), pad_ptr->GetLogx()) : FromPad(pad_ptr->GetUymin(), pad_ptr->GetLogy());
+      keptMax = (hbarFrame) ? FromPad(pad_ptr->GetUxmax(), pad_ptr->GetLogx()) : FromPad(pad_ptr->GetUymax(), pad_ptr->GetLogy());
+    }
+    if (hidesBins) widenedAxis->SetRange((hadRange) ? firstBin : 0, (hadRange) ? lastBin : 0);
+    TH1* extended = ExtendFrameAxis(axisHist_ptr, axisLabel, userMin, userMax, rangeMin, rangeMax);
+    if (automaticMin) extended->SetMinimum(keptMin);
+    if (automaticMax) extended->SetMaximum(keptMax);
     TList* primitives = pad_ptr->GetListOfPrimitives();
     while (primitives->Remove(axisHist_ptr)) {
     }
