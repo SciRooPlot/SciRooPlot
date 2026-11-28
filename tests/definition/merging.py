@@ -133,6 +133,11 @@ NAMED = [
         'p = Plot("{name}", "g", "1d_ratio")\np[1].AddData("h", "s")\np[2].AddData("h", "s")\np[1].AddData("h2", "s2")\np[2].AddData("h2", "s2")\np[1].AddText(0.3, 0.5, "<mean:2> <mean:2@2>")\npm.AddPlot(p)',
     ),
     (
+        "placeholders of legend titles and of rows without data naming data of their own pad and of other pads",
+        'p = Plot("{name}", "g", "1d_ratio")\np[1].AddData("h", "s")\np[2].AddData("h", "s")\nq = Plot("{name}", "g", "1d_ratio")\nq[1].AddData("h2", "s2")\nq[2].AddData("h2", "s2")\nq[1].AddLegend(0.3, 0.5, "<mean:1> <mean:1@2>").AddEntry("<name:1> <name:1@2>")\np += q\npm.AddPlot(p)',
+        'p = Plot("{name}", "g", "1d_ratio")\np[1].AddData("h", "s")\np[2].AddData("h", "s")\np[1].AddData("h2", "s2").SetLegend(1)\np[2].AddData("h2", "s2")\np[1].AddLegend(0.3, 0.5, "<mean:2> <mean:2@2>").AddEntry("<name:2> <name:2@2>")\npm.AddPlot(p)',
+    ),
+    (
         "a pad added to another pad of the plot (p[2] += p[1]): its data after those of the pad, its texts naming them",
         'p = Plot("{name}", "g", "1d_ratio")\np[1].AddData("h", "s")\np[1].AddText(0.3, 0.5, "<mean:1>")\np[2].AddData("h2", "s2")\np[2] += p[1]\npm.AddPlot(p)',
         'p = Plot("{name}", "g", "1d_ratio")\np[1].AddData("h", "s")\np[1].AddText(0.3, 0.5, "<mean:1>")\np[2].AddData("h2", "s2")\np[2].AddData("h", "s")\np[2].AddText(0.3, 0.5, "<mean:2>")\npm.AddPlot(p)',

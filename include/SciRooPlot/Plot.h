@@ -565,6 +565,10 @@ class Plot : public FillSetters<Plot>
   static std::string Shown(double value);  // for messages: a float_t as it was given
   static bool CheckFinite(double value, const std::string& what);
   static std::string DataPath(const std::string& name, const std::string& dataSource);  // the path of data in its source: no leading '/'
+  // placeholders naming data (<mean:1>, <mean:1@2>) in texts, legend titles and rows without data
+  static bool NamesOtherPads(const std::string& text);
+  static void ShiftPlaceholders(std::string& text, uint16_t offset);
+  static void ShiftPlaceholdersOfPads(std::string& text, const std::map<uint8_t, uint16_t>& offsets);
   static bool CheckNotNegative(double value, const std::string& what);
   static bool CheckPositive(double value, const std::string& what);
   static bool CheckFraction(double value, const std::string& what);                     // 0 to 1

@@ -4560,41 +4560,53 @@ vector<string> Plot::Pad::TextBox::GetLines() const
 }
 bool Plot::Pad::TextBox::RefersToOtherPads() const
 {
-  // the placeholder grammar of the painter: a format in brackets (which may contain < or >) before or after :n@p
-  static const std::regex otherPadRegex("<[a-z]+(?:\\[[^\\]]*\\])?:\\d+@\\d+(?:\\[[^\\]]*\\])?>");
-  return mText.find('@') != string::npos && std::regex_search(mText, otherPadRegex);
+  return NamesOtherPads(mText);
 }
 void Plot::Pad::TextBox::ShiftDataIDs(uint16_t offset)
 {
-  // the data of the pad this text is added to come first: <mean:1> becomes <mean:(1 + offset)>, references to other pads are kept
-  if (offset == 0 || mText.find('<') == string::npos) return;
+  ShiftPlaceholders(mText, offset);
+}
+void Plot::Pad::TextBox::ShiftDataIDsOfPads(const std::map<uint8_t, uint16_t>& offsets)
+{
+  ShiftPlaceholdersOfPads(mText, offsets);
+}
+bool Plot::NamesOtherPads(const string& text)
+{
+  // the placeholder grammar of the painter: a format in brackets (which may contain < or >) before or after :n@p
+  static const std::regex otherPadRegex("<[a-z]+(?:\\[[^\\]]*\\])?:\\d+@\\d+(?:\\[[^\\]]*\\])?>");
+  return text.find('@') != string::npos && std::regex_search(text, otherPadRegex);
+}
+void Plot::ShiftPlaceholders(string& text, uint16_t offset)
+{
+  // the data of the pad the text is added to come first: <mean:1> becomes <mean:(1 + offset)>, references to other pads are kept
+  if (offset == 0 || text.find('<') == string::npos) return;
   static const std::regex refRegex("(<[a-z]+(?:\\[[^\\]]*\\])?:)(\\d{1,5})((?:\\[[^\\]]*\\])?)>");
   string shifted;
-  auto last = mText.cbegin();
-  for (auto match = std::sregex_iterator(mText.begin(), mText.end(), refRegex); match != std::sregex_iterator(); ++match) {
+  auto last = text.cbegin();
+  for (auto match = std::sregex_iterator(text.begin(), text.end(), refRegex); match != std::sregex_iterator(); ++match) {
     shifted.append(last, (*match)[0].first);
     shifted += (*match)[1].str() + std::to_string(std::stoul((*match)[2].str()) + offset) + (*match)[3].str() + ">";
     last = (*match)[0].second;
   }
-  shifted.append(last, mText.cend());
-  mText = std::move(shifted);
+  shifted.append(last, text.cend());
+  text = std::move(shifted);
 }
-void Plot::Pad::TextBox::ShiftDataIDsOfPads(const std::map<uint8_t, uint16_t>& offsets)
+void Plot::ShiftPlaceholdersOfPads(string& text, const std::map<uint8_t, uint16_t>& offsets)
 {
   // <mean:1@2> names the first data of pad 2: when plots are added, the data of pad 2 move up by the data pad 2 had before
-  if (mText.find('@') == string::npos) return;
+  if (text.find('@') == string::npos) return;
   static const std::regex refRegex("(<[a-z]+(?:\\[[^\\]]*\\])?:)(\\d{1,5})@(\\d{1,3})((?:\\[[^\\]]*\\])?)>");
   string shifted;
-  auto last = mText.cbegin();
-  for (auto match = std::sregex_iterator(mText.begin(), mText.end(), refRegex); match != std::sregex_iterator(); ++match) {
+  auto last = text.cbegin();
+  for (auto match = std::sregex_iterator(text.begin(), text.end(), refRegex); match != std::sregex_iterator(); ++match) {
     const auto padID = std::stoul((*match)[3].str());
     const auto offset = (padID <= std::numeric_limits<uint8_t>::max() && offsets.count(static_cast<uint8_t>(padID))) ? offsets.at(static_cast<uint8_t>(padID)) : 0;
     shifted.append(last, (*match)[0].first);
     shifted += (*match)[1].str() + std::to_string(std::stoul((*match)[2].str()) + offset) + "@" + (*match)[3].str() + (*match)[4].str() + ">";
     last = (*match)[0].second;
   }
-  shifted.append(last, mText.cend());
-  mText = std::move(shifted);
+  shifted.append(last, text.cend());
+  text = std::move(shifted);
 }
 auto Plot::Pad::TextBox::SetTextAlign(int16_t align) -> decltype(*this)
 {
@@ -4745,7 +4757,9 @@ Plot::Pad::LegendEntry& Plot::Pad::LegendBox::AddDataEntry(uint8_t padID, uint16
 
 bool Plot::Pad::LegendBox::HasForeignRows() const
 {
-  return std::any_of(mLegendEntriesUser.begin(), mLegendEntriesUser.end(), [](const LegendEntry& entry) { return entry.mRefPadID.has_value(); });
+  // also a title or a row without data whose text names data of another pad (<mean:1@2>), as a text does
+  if (mTitle && NamesOtherPads(*mTitle)) return true;
+  return std::any_of(mLegendEntriesUser.begin(), mLegendEntriesUser.end(), [](const LegendEntry& entry) { return entry.mRefPadID.has_value() || (!entry.mRefDataID && entry.mLabel && NamesOtherPads(*entry.mLabel)); });
 }
 
 auto Plot::Pad::LegendBox::SetTitle(const string& title) -> decltype(*this)
@@ -4885,7 +4899,10 @@ void Plot::Pad::LegendBox::AddDataRow(const string& label, uint16_t dataID, cons
 //**************************************************************************************************
 void Plot::Pad::LegendBox::ShiftDataIDs(uint16_t offset)
 {
+  // the placeholders of the title and of rows without data name data as those of texts do
+  if (mTitle) ShiftPlaceholders(*mTitle, offset);
   for (auto& entry : mLegendEntriesUser) {
+    if (!entry.mRefDataID && entry.mLabel) ShiftPlaceholders(*entry.mLabel, offset);
     if (!entry.mRefPadID) {  // rows for the data of another pad keep their numbers
       if (entry.mRefDataID) *entry.mRefDataID += offset;
       entry.ShiftSymbolOf(offset);
@@ -4895,7 +4912,9 @@ void Plot::Pad::LegendBox::ShiftDataIDs(uint16_t offset)
 }
 void Plot::Pad::LegendBox::ShiftDataIDsOfPads(const std::map<uint8_t, uint16_t>& offsets)
 {
+  if (mTitle) ShiftPlaceholdersOfPads(*mTitle, offsets);
   for (auto& entry : mLegendEntriesUser) {
+    if (!entry.mRefDataID && entry.mLabel) ShiftPlaceholdersOfPads(*entry.mLabel, offsets);
     if (!entry.mRefPadID) continue;
     const auto offset = offsets.find(*entry.mRefPadID);
     if (offset == offsets.end()) continue;
