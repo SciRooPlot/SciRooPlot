@@ -204,9 +204,9 @@ if sys.platform.startswith("linux"):  # X11: without DISPLAY there is no display
             ok, detail = False, "still running after a minute"
         check(f"srp {args[0]} without a graphical display: exit 1, one error saying so", ok, detail)
 
-# srp plot of what it cannot show (a tree, a folder, a stack of histograms, a HEPData record) or of a missing file: exit 1, one error saying
+# srp plot of what it cannot show (a tree, a folder, a folder below the folder given with the file, a stack of histograms, a HEPData record) or of a missing file: exit 1, one error saying
 # what to do instead, before any window is opened
-for args, reason in (((path, "tree"), "srp print"), ((path, "dir"), "srp print"), ((path, "stack"), "srp print"), (("hepdata:ins1", "h"), "srp print hepdata:ins1"), ((os.path.join(folder, "nosuch.root"), "h"), "Could not find file")):
+for args, reason in (((path, "tree"), "srp print"), ((path, "dir"), "srp print"), ((path + ":dir", "sub"), f"srp print {path}:dir/sub "), ((path, "stack"), "srp print"), (("hepdata:ins1", "h"), "srp print hepdata:ins1"), ((os.path.join(folder, "nosuch.root"), "h"), "Could not find file")):
     out = run(SRP, "plot", *args, env={"DISPLAY": None, "WAYLAND_DISPLAY": None}, timeout=60)
     check(f"srp plot {os.path.basename(args[0])} {args[1]}: exit 1, one error ({reason})", out.rc == 1 and len(out.errors()) == 1 and reason in out.errors()[0], out.tail())
 

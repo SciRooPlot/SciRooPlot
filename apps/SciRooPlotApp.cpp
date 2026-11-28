@@ -367,7 +367,7 @@ int command_plot(const string& project, const string& property)
     const string folder = (fileAndFolder.size() > 1) ? fileAndFolder[1] + "/" : "";
     TObject* object = find_in_file(file.get(), folder + property);
     // what the reader takes apart (folders, stacks) or reads through projections (trees, n-dimensional histograms) cannot be shown as is
-    const string printLine = fmt::format("srp print {}:{}", project, property);
+    const string printLine = fmt::format("srp print {}{}{}", project, (fileAndFolder.size() > 1) ? "/" : ":", property);
     if (object && util::is_container(object->IsA())) {
       logger::error("{} holds other objects ({}): {} lists them, srp plot shows one of them.", property, object->ClassName(), printLine);
       return 1;
