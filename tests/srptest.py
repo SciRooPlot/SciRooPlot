@@ -3515,6 +3515,17 @@ def random_definition(seed, nPlots, sources, project):
         choices = [v for v in variants[kind] if not (divided and v in ("empty", "single"))]
         return "normal" if rng.random() < 0.5 else rng.choice(choices)
 
+    def divisible(num, den):
+        """a histogram with alphanumeric bins divides and is divided only by histograms (a graph or function has no bins to match)"""
+
+        def histogram(kind):
+            return DATA_KINDS[kind][1].startswith(("TH", "TProfile"))
+
+        def labelled(kind):
+            return "labels" in DATA_KINDS[kind][2]
+
+        return not (labelled(num) and not histogram(den)) and not (labelled(den) and not histogram(num))
+
     shapes = [
         ("line", ("AddLine((2., 3.), (5., 4.))", "AddLine({2., 3.}, {5., 4.})")),
         ("arrow", ("AddArrow((2., 3.), (5., 4.))", "AddArrow({2., 3.}, {5., 4.})")),
@@ -3530,7 +3541,10 @@ def random_definition(seed, nPlots, sources, project):
         for pad in panels + ratios:
             if pad in ratios:
                 for _ in range(rng.randint(0, 2)):
-                    num, den = (data(k, variant(k, True)) for k in (rng.choice(DATA_1D), rng.choice(DATA_1D)))
+                    numKind, denKind = rng.choice(DATA_1D), rng.choice(DATA_1D)
+                    while not divisible(numKind, denKind):
+                        numKind, denKind = rng.choice(DATA_1D), rng.choice(DATA_1D)
+                    num, den = data(numKind, variant(numKind, True)), data(denKind, variant(denKind, True))
                     side = rng.choice(["ratio", "numer", "denom", "both", "result"])
                     select, more = ("" if side == "ratio" else f".{side.capitalize()}()"), chain(side, 0, 3)
                     statements.append({lang: f"p[{pad}].AddRatio({num[lang]}, {den[lang]}){select}{more[lang]}" for lang in ("py", "cpp")})
