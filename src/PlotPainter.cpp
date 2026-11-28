@@ -10494,7 +10494,7 @@ void PlotPainter::ReportOutsideFrame(TPad* pad) const
     if (auto* hist = dynamic_cast<TH1*>(obj); hist && hist->GetDimension() == 1) {
       unit = "bins";
       const bool filled = hist->GetFillStyle() != 0;
-      for (int32_t bin = 1; bin <= hist->GetNbinsX() && (!inside || countCut); ++bin) {
+      for (int32_t bin = hist->GetXaxis()->GetFirst(); bin <= hist->GetXaxis()->GetLast() && (!inside || countCut); ++bin) {  // the bins drawn
         const double_t content = hist->GetBinContent(bin);
         if (!std::isfinite(content)) continue;
         if (countCut && content != 0.) count(hist->GetXaxis()->GetBinCenter(bin), content);
@@ -10642,7 +10642,7 @@ void PlotPainter::HintSqueezedData(TPad* pad) const
     };
     if (auto* hist = dynamic_cast<TH1*>(obj); hist && hist->GetDimension() == 1) {
       const bool filled = hist->GetFillStyle() != 0;
-      for (int32_t bin = 1; bin <= hist->GetNbinsX(); ++bin) {
+      for (int32_t bin = hist->GetXaxis()->GetFirst(); bin <= hist->GetXaxis()->GetLast(); ++bin) {  // the bins drawn
         const double_t content = hist->GetBinContent(bin);
         if (content == 0. && !filled) continue;
         const double_t low = content - hist->GetBinErrorLow(bin), high = content + hist->GetBinErrorUp(bin);
@@ -10679,11 +10679,12 @@ void PlotPainter::HintInvisibleData(TPad* pad) const
     return (color) ? std::array<float_t, 4>{color->GetRed(), color->GetGreen(), color->GetBlue(), color->GetAlpha()} : std::array<float_t, 4>{0.f, 0.f, 0.f, 1.f};
   };
   auto hollow = [](Style_t style) { return style == 0 || style == 4000; };
-  // the data lies on the frame fill, else on the pad's, else on the canvas's
+  // the data lies on the frame fill, else on the pad's, else on the canvas's (a fill with alpha 0 shows what is behind it)
+  auto filled = [&](Style_t style, Color_t color) { return !hollow(style) && rgba(color)[3] > 0.f; };
   Color_t backgroundIndex = pad->GetCanvas()->GetFillColor();
-  if (!hollow(pad->GetFrameFillStyle())) {
+  if (filled(pad->GetFrameFillStyle(), pad->GetFrameFillColor())) {
     backgroundIndex = pad->GetFrameFillColor();
-  } else if (!hollow(pad->GetFillStyle())) {
+  } else if (filled(pad->GetFillStyle(), pad->GetFillColor())) {
     backgroundIndex = pad->GetFillColor();
   }
   const auto background = rgba(backgroundIndex);
@@ -10714,8 +10715,13 @@ void PlotPainter::HintInvisibleData(TPad* pad) const
     const auto* marker = dynamic_cast<TAttMarker*>(obj);
     const auto* fill = dynamic_cast<TAttFill*>(obj);
     if (!line || !marker || !fill) continue;
-    const string elements = str_upper(GetLegendSymbol(obj, link->GetOption()).elements);
-    if (elements.empty()) continue;
+    const legend_symbol_t symbol = GetLegendSymbol(obj, link->GetOption());
+    const string elements = str_upper(symbol.elements);
+    if (elements.empty()) {
+      // lines and outlines of width 0 are no part of the symbol: data drawn with nothing else is not seen
+      if (line->GetLineWidth() <= 0) logger::hint("Plot {}: data {} of pad {} is drawn invisible (lines: line width 0).", mPlotLabel, name.substr(0, colon), pad->GetNumber());
+      continue;
+    }
     string reasons;
     bool visible = false;
     auto look = [&](const string& part, const string& why) {
@@ -10732,9 +10738,9 @@ void PlotPainter::HintInvisibleData(TPad* pad) const
     }
     if (str_contains(elements, "L") || str_contains(elements, "E")) look("lines", (line->GetLineWidth() <= 0) ? "line width 0" : unseen(line->GetLineColor()));
     if (str_contains(elements, "F")) {
-      // a hollow fill area is drawn as its outline in the line colour
+      // a hollow box is drawn as its outline in the line colour, a hollow fill area (a band) in the fill colour
       if (hollow(fill->GetFillStyle())) {
-        look("fill", (line->GetLineWidth() <= 0) ? "no fill style, line width 0" : unseen(line->GetLineColor()));
+        look("fill", unseen((symbol.outline == outline_t::thin) ? line->GetLineColor() : fill->GetFillColor()));
       } else {
         look("fill", unseen(fill->GetFillColor()));
       }

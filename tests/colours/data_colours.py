@@ -144,8 +144,9 @@ for args, said in ((("no_base", 1), "there is no base plot no_base"), (("ov_srp"
     _, text = captured(lambda args=args: p.pm.AddColorOverview("bad", "overview", *args))
     check(f"colour overview of a missing base plot or pad refused: {said}", said in text, text.strip())
 # data drawn invisible (every part it draws: alpha 0, marker size 0 without a line, the colour of the background, which is the frame's
-# fill if it has one): a hint; data with one visible part, markers in the background colour on a map, hollow boxes (drawn as their
-# outline) and data in the pad's colour on a frame filled in another colour none
+# fill if it has one that is not transparent; a line of width 0): a hint; data with one visible part, markers in the background colour on
+# a map, hollow boxes (drawn as their outline in the line colour), hollow bands (in the fill colour) and data in the pad's colour on a
+# frame filled in another colour none
 INVISIBLE = {
     "alpha0": (lambda d: d.SetDrawOption(S.points).SetColor(ROOT.kBlue).SetAlpha(0.0), True),
     "no_marker": (lambda d: d.SetDrawOption("P").SetMarkerSize(0.0), True),
@@ -155,6 +156,10 @@ INVISIBLE = {
     "hollow_boxes": (lambda d: d.SetDrawOption("2").SetFillStyle(0).SetLineColor(ROOT.kBlack), False),
     "on_frame_fill": (lambda d: d.SetDrawOption(S.points).SetColor(ROOT.kWhite), False),
     "frame_fill_colour": (lambda d: d.SetDrawOption(S.points).SetColor(ROOT.kBlack), True),
+    "frame_fill_transparent": (lambda d: d.SetDrawOption(S.points).SetColor(ROOT.kWhite), True),
+    "hollow_band": (lambda d: d.SetDrawOption("3").SetFillStyle(0).SetFillColor(ROOT.kRed).SetLineColor(ROOT.kWhite), False),
+    "hollow_band_background": (lambda d: d.SetDrawOption("3").SetFillStyle(0).SetFillColor(ROOT.kWhite).SetLineColor(ROOT.kRed), True),
+    "no_line_width": (lambda d: d.SetDrawOption("L").SetLineWidth(0), True),
 }
 for name, (look, _) in INVISIBLE.items():
     plot = S.Plot(f"invisible_{name}", "colours", "2d" if name == "on_map" else "1d")
@@ -162,7 +167,9 @@ for name, (look, _) in INVISIBLE.items():
         plot[1].AddData("hist2d", "styled").SetDrawOption(S.colz)
     if name.startswith(("on_frame", "frame_fill")):
         plot[1].SetFrameFill(1001, ROOT.kBlack)
-    look(plot[1].AddData("graph_errors" if name in ("one_part_seen", "hollow_boxes") else "graph", "styled"))  # error bars in the line colour
+    if name == "frame_fill_transparent":
+        plot[1].SetFrameFillAlpha(0.0)
+    look(plot[1].AddData("graph_errors" if name in ("one_part_seen", "hollow_boxes", "hollow_band", "hollow_band_background") else "graph", "styled"))  # error bars in the line colour
     p.pm.AddPlot(plot)
 run = p.plot("colours|overview")
 for name, (_, want) in INVISIBLE.items():
