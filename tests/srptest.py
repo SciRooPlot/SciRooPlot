@@ -2873,6 +2873,9 @@ def info_plots(path):
     return {key: info_values(children) for key, _, children in read_info(path)}
 
 
+_libc = __import__("ctypes").CDLL(None)
+
+
 def captured(func):
     """runs func and returns (its result or the exception, everything printed meanwhile, also by C++ code)"""
     sys.stdout.flush()
@@ -2888,6 +2891,7 @@ def captured(func):
         finally:
             sys.stdout.flush()
             sys.stderr.flush()
+            _libc.fflush(None)  # what C and C++ code printed (buffered when the output is no terminal)
             os.dup2(saved[0], 1)
             os.dup2(saved[1], 2)
             os.close(saved[0])
