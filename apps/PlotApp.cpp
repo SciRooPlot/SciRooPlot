@@ -96,7 +96,7 @@ int main(int argc, char* argv[])
 
     if (mode.empty()) mode = Config::Get().PlotMode();
     if (mode != "list" && !is_valid_plot_mode(mode)) {  // before the plots are looked up: also when none match
-      logger::error("Invalid plot mode '{}' (srp help lists the modes).", mode);
+      logger::error("{}", invalid_plot_mode_message(mode));
       return 1;
     }
 

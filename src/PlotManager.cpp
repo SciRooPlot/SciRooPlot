@@ -1676,8 +1676,23 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
     return false;
   }
   if (!is_valid_plot_mode(mode)) {
-    logger::error("Invalid plot mode '{}' (srp help lists the modes).", mode);
+    logger::error("{}", invalid_plot_mode_message(mode));
     return false;
+  }
+  // several modes at once (pdf,png): the data is read once, the plots are painted for each mode (bitmaps have their own scale);
+  // what the first one reports is not repeated
+  if (const auto modes = combined_plot_modes(mode); !modes.empty()) {
+    bool allCreated = true;
+    auto restore = make_scope_guard([this, wasMuted = logger::muted()]() {
+      logger::muted() = wasMuted;
+      mFurtherMode = false;
+    });
+    for (const auto& single : modes) {
+      allCreated = GeneratePlots(single, name, group) && allCreated;
+      logger::muted() = true;
+      mFurtherMode = true;
+    }
+    return allCreated;
   }
   // ROOT writes html files from 6.42 on; before, TPad::SaveAs does not know the ending and writes PostScript
   if constexpr (ROOT_VERSION_CODE < ROOT_VERSION(6, 42, 0)) {
@@ -1873,7 +1888,7 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
       mGifPendingFrame->SaveAs((mGifName + mGifLastFrameSuffix).data());
       mGifPendingFrame.reset();
       logger::log("Saved gif {}.", mGifName);
-    } else if (mWroteFile) {
+    } else if (mWroteFile && !mFurtherMode) {
       logger::log("The files are in {} (a folder per group).", OutputFolder());
     }
     const bool saved = SaveOutputFile(mode, selectedPlots);
@@ -2838,9 +2853,9 @@ bool PlotManager::GeneratePlot(Plot& plot, const string& mode)
  * Logs that the plot was made.
  */
 //**************************************************************************************************
-void PlotManager::LogCreated(const Plot& plot)
+void PlotManager::LogCreated(const Plot& plot) const
 {
-  logger::log("Created plot {}.", Plot::Label(plot));
+  if (!mFurtherMode) logger::log("Created plot {}.", Plot::Label(plot));
 }
 
 //**************************************************************************************************

@@ -17,6 +17,9 @@ Mode html needs ROOT 6.42 (before, ROOT writes PostScript under that name): with
 nothing.
 A json file holds one palette, with which JSROOT colours every map: that of the first pad drawing a map (its own or that of pad 0, a ROOT
 palette or a gradient); maps of other pads with another palette are named in one warning per plot.
+Several of these modes given at once, separated by commas (pdf,png), write the files of each mode alone (png byte for byte; the vector formats
+hold the time they were written), and report everything once; a list naming a mode twice or one that writes no file per plot is refused with an
+error before anything is written.
 Covers: multi-panel plots (maps, legend strip, grid, 3d views), texts beyond ASCII in bitmaps, mode html with an older ROOT."""
 
 import json
@@ -308,4 +311,29 @@ for mode in ("png", "jpg", "pdf", "svg"):
     warned = sorted(re.findall(r'The text "(.*?)" has characters beyond ASCII', "\n".join(run.warnings())))
     expected = sorted(["Z\u00e4hlrate", "\u03c0\u2070 data"]) if mode in ("png", "jpg") else []
     check(f"{mode}: texts beyond ASCII warned about once each in bitmaps only", warned == expected, str(warned))
+
+
+# ---------------------------------------------------------------------------------------------
+# several modes at once
+# ---------------------------------------------------------------------------------------------
+def files(folder):
+    return {name: open(os.path.join(folder, name), "rb").read() for name in sorted(os.listdir(folder))} if os.path.isdir(folder) else {}
+
+
+alone = {}
+for mode in ("png", "svg", "pdf"):
+    q.plot("texts", ".+", mode)
+    alone.update(files(q.path("out", "texts")))
+run = q.plot("texts", ".+", "png,svg,pdf")
+together = files(q.path("out", "texts"))
+check("png,svg,pdf: the files of each mode", sorted(together) == sorted(alone) and len(together) == 6, f"{sorted(together)}")
+same = [name for name in together if name.endswith(".png") and together[name] == alone.get(name)]
+check("png,svg,pdf: the png files as written by the mode alone", len(same) == 2, f"{same}")
+created = [line for line in run.lines("LOG") if "Created plot" in line]
+warned = [line for line in run.warnings() if "characters beyond ASCII" in line]
+check("png,svg,pdf: plots, folder and warnings reported once", len(created) == 2 and len(warned) == 2 and run.log.count("The files are in") == 1 and not run.errors(), f"{len(created)} {len(warned)} {run.errors()[:2]}")
+for modes in ("pdf,pdf", "pdf,show", "pdf,file", "png,", ",png", "pdf,gif"):
+    run = q.plot("texts", ".+", modes)
+    refused = [line for line in run.errors() if f"Invalid plot modes '{modes}'" in line and "one file per plot" in line]
+    check(f"modes {modes}: refused with an error, nothing written", len(refused) == 1 and not os.path.exists(q.path("out")), f"{run.errors()[:2]}")
 finish()

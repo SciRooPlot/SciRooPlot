@@ -1812,7 +1812,7 @@ const REF = [
 <div class="tablewrap"><table class="cmd"><thead><tr><th>Mode</th><th>Result</th></tr></thead><tbody>
 <tr><td><code>show</code> (default)</td><td>One window to browse all matching plots: <kbd>s</kbd> next, <kbd>a</kbd> previous, <kbd>d</kbd> keeps the current plot in a window of its own, <kbd>q</kbd> closes a window, <kbd>x</kbd> all, <kbd>h</kbd> lists the keys. The keys also work in the terminal (there <kbd>q</kbd> closes all). Double-click a legend, text, image or shape to print its name and coordinates.</td></tr>
 <tr><td><code>spread</code></td><td>All matching plots at once, one window each</td></tr>
-<tr><td><code>pdf</code> <code>png</code> <code>svg</code> <code>eps</code> <code>ps</code> <code>jpg</code></td><td>Files in the project's output folder, one subfolder per group</td></tr>
+<tr><td><code>pdf</code> <code>png</code> <code>svg</code> <code>eps</code> <code>ps</code> <code>jpg</code></td><td>Files in the project's output folder, one subfolder per group; several at once separated by commas: <code>plot paper .+ pdf,png</code></td></tr>
 <tr><td><code>gif</code>, <code>gif+8++</code></td><td>All matching plots as one animation (see above)</td></tr>
 <tr><td><code>macro</code></td><td>A ROOT macro per plot that redraws it without SciRooPlot</td></tr>
 <tr><td><code>file</code> / <code>data</code></td><td>The canvases / the input objects of the plots in a ROOT file</td></tr>

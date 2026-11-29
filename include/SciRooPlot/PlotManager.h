@@ -149,7 +149,7 @@ class PlotManager
   std::unique_ptr<TCanvas> Paint(PlotPainter& painter, Plot& toPaint);
   std::unique_ptr<TCanvas> ApplySharedAxes(PlotPainter& painter, Plot& fullPlot, const std::map<char, std::vector<Plot::shared_group_t>>& sharedAxes);
   Plot* FindBasePlot(const std::string& name);
-  static void LogCreated(const Plot& plot);
+  void LogCreated(const Plot& plot) const;
   bool BrowseInteractively(const Plot& fullPlot, const std::string& mode, std::shared_ptr<TCanvas> canvas);
   bool WriteOutput(Plot& fullPlot, const std::string& mode, const std::shared_ptr<TCanvas>& canvas, const std::map<uint8_t, std::string>& mapPalettes);
   static void KeepOnClose(TCanvas* canvas);
@@ -226,6 +226,7 @@ class PlotManager
   std::map<std::string, std::string> mWrittenFiles;  // output file (lower case) -> group:name of the plot written to it, in the current GeneratePlots call
   // a file was written in the current GeneratePlots call
   bool mWroteFile{};
+  bool mFurtherMode{};  // a mode after the first of several given at once (pdf,png): the log lines of the first are not repeated
   bool mExitInteractiveBrowsing{false};
   std::optional<std::pair<std::shared_ptr<TCanvas>, std::pair<int32_t, int32_t>>> mDetached;  // in mode "show": plot detached, shown once the browsing window shows another one (with the browsing window's top)
   // mode "show": the selected plots, made when browsing reaches them

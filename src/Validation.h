@@ -35,12 +35,38 @@ inline const std::vector<std::string>& plot_modes()
   return modes;
 }
 
+// the modes of a list separated by commas (pdf,png): each must write one file per plot and be given once; empty if the list is not valid
+inline std::vector<std::string> combined_plot_modes(const std::string& mode)
+{
+  static const std::vector<std::string> fileModes{"pdf", "eps", "ps", "svg", "png", "jpg", "html", "json", "xml", "root"};
+  std::vector<std::string> modes;
+  size_t start = 0;
+  while (start <= mode.size()) {
+    const size_t end = std::min(mode.find(',', start), mode.size());
+    const std::string part = mode.substr(start, end - start);
+    if (std::find(fileModes.begin(), fileModes.end(), part) == fileModes.end() || std::find(modes.begin(), modes.end(), part) != modes.end()) return {};
+    modes.push_back(part);
+    start = end + 1;
+  }
+  return (modes.size() > 1) ? modes : std::vector<std::string>{};
+}
+
 inline bool is_valid_plot_mode(const std::string& mode)
 {
   if (std::find(plot_modes().begin(), plot_modes().end(), mode) != plot_modes().end()) return true;
+  if (mode.find(',') != std::string::npos) return !combined_plot_modes(mode).empty();
   // an animation: gif+<centiseconds>, played once, or with ++ looping endlessly, with ++<repeats> that many times
   static const std::regex gifMode(R"(gif\+\d+(\+\+\d*)?)");
   return std::regex_match(mode, gifMode);
+}
+
+// what is wrong with a mode that is_valid_plot_mode refuses
+inline std::string invalid_plot_mode_message(const std::string& mode)
+{
+  if (mode.find(',') != std::string::npos) {
+    return "Invalid plot modes '" + mode + "': modes given together must each write one file per plot (pdf, eps, ps, svg, png, jpg, html, json, xml, root) and be named once.";
+  }
+  return "Invalid plot mode '" + mode + "' (srp help lists the modes).";
 }
 
 // returns the first illegal character (for non-ASCII characters the complete UTF-8 sequence, so it can be printed)
