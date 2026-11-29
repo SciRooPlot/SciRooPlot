@@ -24,7 +24,11 @@
 #include <ROOT/RCsvDS.hxx>
 #include <ROOT/RDFHelpers.hxx>
 #include <ROOT/RDataFrame.hxx>
+#if __has_include(<ROOT/RVersion.hxx>)  // RVersion.h is deprecated where it exists
+#include <ROOT/RVersion.hxx>
+#else
 #include <RVersion.h>
+#endif
 #include <TApplication.h>
 #include <TArrow.h>
 #include <TBox.h>

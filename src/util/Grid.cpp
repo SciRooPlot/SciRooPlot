@@ -18,7 +18,11 @@
 
 #include "util/Grid.h"
 
+#if __has_include(<ROOT/RVersion.hxx>)  // RVersion.h is deprecated where it exists
+#include <ROOT/RVersion.hxx>
+#else
 #include <RVersion.h>
+#endif
 #include <TSystem.h>
 
 #include <algorithm>
@@ -71,7 +75,7 @@ const grid_connection_t& grid_connection()
   return connection;
 }
 // the path of a grid url within the grid catalogue (alien:///alice/x -> /alice/x)
-std::string catalogue_path(const std::string& url)
+[[maybe_unused]] std::string catalogue_path(const std::string& url)
 {
   return url.substr(std::string(kGridScheme).size());
 }
@@ -94,7 +98,7 @@ std::string grid_failure_reason(const std::string& path)
   return ": it cannot be read from the grid (does it exist? is the token valid: alien-token-info?)";
 }
 
-std::optional<std::vector<std::string>> list_grid_directory(const std::string& url)
+std::optional<std::vector<std::string>> list_grid_directory([[maybe_unused]] const std::string& url)
 {
 #if SCIROOPLOT_HAS_GRID
   if (!is_grid_path(url) || !connect_grid_for(url)) return std::nullopt;
@@ -118,7 +122,7 @@ std::optional<std::vector<std::string>> list_grid_directory(const std::string& u
 #endif
 }
 
-bool grid_path_exists(const std::string& url)
+bool grid_path_exists([[maybe_unused]] const std::string& url)
 {
 #if SCIROOPLOT_HAS_GRID
   if (!is_grid_path(url) || !connect_grid_for(url)) return false;
