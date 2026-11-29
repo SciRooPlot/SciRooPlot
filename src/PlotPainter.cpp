@@ -90,6 +90,7 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <ctime>
 #include <filesystem>
 #include <iterator>
 #include <limits>
@@ -527,6 +528,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
 {
   auto sourceHistsGuard = make_scope_guard([this]() {  // needed until the boxes of the plot are made
     mSourceHists.clear();
+    mFlowContents.clear();
     // the names of the data drawn, for the report of the painted plot at verbosity debug
     mDataLabels.clear();
     if (!logger::muted() && logger::detail::verbosity() >= logger::detail::level::debug) {
@@ -2388,6 +2390,7 @@ TH1* PlotPainter::StatsHistogram(item_state_t& state, T data_ptr, bool& showStat
       // its overflow regions are never drawn anyway
       bool isPoly{false};
       if constexpr (is_hist_2d<data_type>()) isPoly = data_ptr->InheritsFrom(TH2Poly::Class());
+      if (statsHist->GetDimension() == 1) mFlowContents[statsHist] = {statsHist->GetBinContent(0), statsHist->GetBinContent(statsHist->GetNbinsX() + 1)};
       if (!isPoly) statsHist->ClearUnderflowAndOverflow();
     }
   } else if (data->GetStatsFormat()) {
@@ -10058,6 +10061,7 @@ void PlotPainter::MoveRecords(const TObject* from, const TObject* to)
 void PlotPainter::DropRecords(const TObject* obj)
 {
   mSourceHists.erase(obj);
+  mFlowContents.erase(obj);
   mProjectionAxisTitles.erase(obj);
 }
 
@@ -11396,11 +11400,11 @@ void PlotPainter::HintLooksAcrossPads(TCanvas* canvas) const
 //**************************************************************************************************
 void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::function<TNamed*(uint16_t, const optional<uint8_t>&)>& findData)
 {
-  // <word>, with a format in brackets (which may contain '>', e.g. [>8.2f]) and a reference :data@pad, in either order:
-  // groups 1 word, 2 format before the reference, 3 data, 4 pad, 5 format after the reference
-  static const string words = "name|title|source|projection|selection|entries|integral|mean|stddev|maximum|minimum";
+  // <word>, with a range in x in parentheses, a format in brackets (which may contain '>', e.g. [>8.2f]) and a reference :data@pad,
+  // the last two in either order: groups 1 word, 2 range, 3 format before the reference, 4 data, 5 pad, 6 format after the reference
+  static const string words = "name|title|source|projection|selection|entries|integral|mean|stddev|median|maximum|minimum|underflow|overflow|scale|date";
   static const std::regex wordRegex(words);
-  static const std::regex placeholderRegex("<(" + words + ")(?:\\[([^\\]]*)\\])?(?::(\\d{1,9})(?:@(\\d{1,9}))?)?(?:\\[([^\\]]*)\\])?>");
+  static const std::regex placeholderRegex("<(" + words + ")(?:\\(([^()<>\\[\\]]*)\\))?(?:\\[([^\\]]*)\\])?(?::(\\d{1,9})(?:@(\\d{1,9}))?)?(?:\\[([^\\]]*)\\])?>");
   // what may be meant as a placeholder but is none: a known word with a malformed reference or format (<mean:1@>, <mean: 1>), or an
   // unknown word with a reference, e.g. a typo as <meen:1> (an unknown word with brackets alone, e.g. <x[cm]>, may be text)
   static const std::regex candidateRegex("<([A-Za-z]+)((?:\\[[^\\]]*\\]|[^<>\\[])*)>");
@@ -11410,11 +11414,11 @@ void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::f
     const string word = (*it)[1].str();
     const string suffix = (*it)[2].str();
     if (std::regex_match(word, wordRegex)) {
-      if (!suffix.empty() && (suffix[0] == ':' || suffix[0] == '@' || suffix[0] == '[')) {
-        logger::warning("Placeholder {} is not valid: the data is named as <{}:1> or <{}:1@2> (data 1 of pad 2), a format in brackets as <{}[.2f]>.", it->str(), word, word, word);
+      if (!suffix.empty() && (suffix[0] == ':' || suffix[0] == '@' || suffix[0] == '[' || suffix[0] == '(')) {
+        logger::warning("Placeholder {} is not valid: the data is named as <{}:1> or <{}:1@2> (data 1 of pad 2), a format in brackets as <{}[.2f]>, a range in x before both as <{}(2,5)>.", it->str(), word, word, word, word);
       }
     } else if (std::regex_match(suffix, referenceRegex)) {
-      logger::warning("Placeholder {} is not valid: known are <name>, <title>, <source>, <projection>, <selection>, <entries>, <integral>, <mean>, <stddev>, <maximum>, <minimum>.", it->str());
+      logger::warning("Placeholder {} is not valid: known are <name>, <title>, <source>, <projection>, <selection>, <entries>, <integral>, <mean>, <stddev>, <median>, <maximum>, <minimum>, <underflow>, <overflow>, <scale>, <date>.", it->str());
     }
   }
 
@@ -11429,10 +11433,26 @@ void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::f
     // copy the untouched text since the previous match, then compute the replacement
     result.append(str, lastEnd, matchPos - lastEnd);
 
+    // the day the plot is made needs no data: ISO by default, or in a format of strftime (<date[%d.%m.%Y]>)
+    if (word == "date") {
+      const string given = ((*match)[3].matched) ? (*match)[3].str() : ((*match)[6].matched) ? (*match)[6].str()
+                                                                                             : "%Y-%m-%d";
+      const std::time_t now = std::time(nullptr);
+      std::array<char, 128> text{};
+      if (std::strftime(text.data(), text.size(), given.data(), std::localtime(&now)) == 0) {
+        logger::warning("Placeholder {}: [{}] gives no date, e.g. [%d.%m.%Y] or [%B %Y].", matchStr, given);
+        result += matchStr;
+      } else {
+        result += text.data();
+      }
+      lastEnd = matchPos + matchStr.size();
+      continue;
+    }
+
     // the data: that of the legend row, or in a text the one named by number (<mean:2>: data 2 of the pad, <mean:1@4>: data 1 of pad 4)
     TNamed* data_ptr = rowData;
-    if (const auto& dataRef = (*match)[3]; dataRef.matched) {
-      const auto& padRef = (*match)[4];
+    if (const auto& dataRef = (*match)[4]; dataRef.matched) {
+      const auto& padRef = (*match)[5];
       data_ptr = nullptr;
       const auto dataID = std::stoul(dataRef.str());
       const auto padNumber = (padRef.matched) ? std::stoul(padRef.str()) : 0ul;
@@ -11453,9 +11473,38 @@ void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::f
 
     string replaceStr = matchStr;
     optional<double_t> value;  // the number shown by the placeholders of numbers
+    auto drawnName = [&]() {
+      auto definition = mDataDefinitions.find(data_ptr);
+      const string name = data_ptr->GetName();
+      return (definition != mDataDefinitions.end()) ? DataName(*definition->second) : name.substr(name.find(':') + 1);
+    };
     const bool isText = (word == "name" || word == "title" || word == "source" || word == "projection" || word == "selection");
-    if (isText && ((*match)[2].matched || (*match)[5].matched)) {
+    if (isText && ((*match)[3].matched || (*match)[6].matched)) {
       logger::warning("Placeholder {}: <{}> is a text, a format in brackets applies to numbers only. It is ignored.", matchStr, word);
+    }
+    // a range in x, (min,max) with either end left out: the bins reaching into it, the points within it
+    optional<double_t> rangeMin, rangeMax;
+    bool hasRange = (*match)[2].matched;
+    if (hasRange) {
+      const string range = (*match)[2].str();
+      const size_t comma = range.find(',');
+      auto end = [](const string& text, optional<double_t>& value) {
+        if (text.find_first_not_of(' ') == string::npos) return true;
+        char* rest = nullptr;
+        value = std::strtod(text.data(), &rest);
+        return rest != text.data() && string(rest).find_first_not_of(' ') == string::npos && std::isfinite(*value);
+      };
+      const bool takesRange = (word == "integral" || word == "mean" || word == "stddev" || word == "median" || word == "maximum" || word == "minimum");
+      if (!takesRange) {
+        logger::warning("Placeholder {}: a range applies to <integral>, <mean>, <stddev>, <median>, <maximum> and <minimum> only. It is ignored.", matchStr);
+        hasRange = false;
+      } else if (comma == string::npos || !end(range.substr(0, comma), rangeMin) || !end(range.substr(comma + 1), rangeMax) || (!rangeMin && !rangeMax) ||
+                 (rangeMin && rangeMax && !(*rangeMin < *rangeMax))) {
+        logger::warning("Placeholder {}: ({}) is no range in x, e.g. (2,5), (2,) or (,5). It is ignored.", matchStr, range);
+        rangeMin.reset();
+        rangeMax.reset();
+        hasRange = false;
+      }
     }
     if (word == "name" || word == "source" || word == "projection" || word == "selection") {
       // from the definition of the data (the drawn object is named "<index>:<name>[<request>]:<data source>[<projection>]"):
@@ -11521,11 +11570,59 @@ void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::f
       }
     } else if (word == "title") {
       replaceStr = data_ptr->GetTitle();
-    } else if (auto* hist = dynamic_cast<TH1*>(data_ptr); hist && !((word == "mean" || word == "stddev") && hist->GetXaxis()->GetLabels())) {
-      // (bins with labels are categories: ROOT gives no mean and spread for them, 0; such a placeholder is not available)
+    } else if (word == "scale") {
+      // the factor given to Scale (1 without it)
+      auto definition = mDataDefinitions.find(data_ptr);
+      value = (definition != mDataDefinitions.end()) ? definition->second->Modify().scaleFactor.value_or(1.) : 1.;
+    } else if (auto* hist = dynamic_cast<TH1*>(data_ptr);
+               hist && !((word == "mean" || word == "stddev" || word == "median") && hist->GetXaxis()->GetLabels()) &&
+               !((word == "median" || word == "underflow" || word == "overflow") && hist->GetDimension() != 1) && !(hasRange && dynamic_cast<TH2Poly*>(hist))) {
+      // (bins with labels are categories: ROOT gives no mean and spread for them, 0; such a placeholder is not available; neither are
+      // the median and the flow bins of data of more than one dimension, nor a range for the polygons of a TH2Poly)
       const bool isMax = word == "maximum";
-      if (word == "entries") {
+      // a range in x is set on the axis for the computation only (the bins reaching into it, as the drawn range)
+      TAxis* axis = hist->GetXaxis();
+      const int32_t oldFirst = axis->GetFirst();
+      const int32_t oldLast = axis->GetLast();
+      const bool hadRange = axis->TestBit(TAxis::kAxisRange);
+      bool emptyRange = false;
+      if (hasRange) {
+        auto [first, last] = BinRange(axis, rangeMin, rangeMax);
+        first = std::max(first, 1);
+        last = std::min(last, axis->GetNbins());
+        emptyRange = first > last;
+        if (!emptyRange) axis->SetRange(first, last);
+      }
+      auto restoreRange = make_scope_guard([&]() {
+        if (!hasRange || emptyRange) return;
+        axis->SetRange(oldFirst, oldLast);
+        axis->SetBit(TAxis::kAxisRange, hadRange);
+      });
+      if (emptyRange) {
+        logger::warning("Placeholder {}: its range contains no bins of {}.", matchStr, drawnName());
+      } else if (word == "entries") {
         value = hist->GetEntries();
+      } else if (word == "underflow" || word == "overflow") {
+        // as read, where the flow bins were cleared for drawing
+        const auto flows = mFlowContents.find(hist);
+        const bool under = (word == "underflow");
+        value = (flows == mFlowContents.end()) ? hist->GetBinContent((under) ? 0 : hist->GetNbinsX() + 1) : (under) ? flows->second.first
+                                                                                                                    : flows->second.second;
+      } else if (word == "median") {
+        // within the bins shown (or of the range), the contents spread evenly over each bin
+        double_t total = 0.;
+        for (int32_t bin = axis->GetFirst(); bin <= axis->GetLast(); ++bin)
+          total += hist->GetBinContent(bin);
+        value = 0.;
+        double_t below = 0.;
+        for (int32_t bin = axis->GetFirst(); total > 0. && bin <= axis->GetLast(); ++bin) {
+          const double_t content = hist->GetBinContent(bin);
+          if (content > 0. && below + content >= 0.5 * total) {
+            value = axis->GetBinLowEdge(bin) + axis->GetBinWidth(bin) * (0.5 * total - below) / content;
+            break;
+          }
+          below += content;
+        }
       } else if (word == "integral") {
         value = hist->Integral();
       } else if (auto* poly = dynamic_cast<TH2Poly*>(hist); poly && (word == "mean" || word == "stddev")) {
@@ -11572,7 +11669,11 @@ void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::f
         double_t extreme = (isMax) ? -std::numeric_limits<double_t>::infinity() : std::numeric_limits<double_t>::infinity();
         for (int32_t i = 0; i < graph->GetN(); ++i) {
           const double_t x = graph->GetX()[i];
-          if (range != mGraphFrameRangeX.end() && (x < range->second.first || x > range->second.second)) continue;
+          if (hasRange) {
+            if ((rangeMin && x < *rangeMin) || (rangeMax && x > *rangeMax)) continue;
+          } else if (range != mGraphFrameRangeX.end() && (x < range->second.first || x > range->second.second)) {
+            continue;
+          }
           extreme = (isMax) ? std::max(extreme, graph->GetY()[i]) : std::min(extreme, graph->GetY()[i]);
         }
         value = std::isfinite(extreme) ? extreme : 0.;
@@ -11588,20 +11689,22 @@ void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::f
         for (int32_t i = 0; i < graph2d->GetN(); ++i) {
           const double_t x = graph2d->GetX()[i];
           const double_t y = graph2d->GetY()[i];
-          if (range != mGraph2DFrameRange.end() && (x < range->second[0] || x > range->second[1] || y < range->second[2] || y > range->second[3])) continue;
+          if (hasRange) {
+            if ((rangeMin && x < *rangeMin) || (rangeMax && x > *rangeMax)) continue;
+          } else if (range != mGraph2DFrameRange.end() && (x < range->second[0] || x > range->second[1] || y < range->second[2] || y > range->second[3])) {
+            continue;
+          }
           extreme = (isMax) ? std::max(extreme, graph2d->GetZ()[i]) : std::min(extreme, graph2d->GetZ()[i]);
         }
         value = std::isfinite(extreme) ? extreme : 0.;
       }
     } else {
-      auto definition = mDataDefinitions.find(data_ptr);
-      const string name = data_ptr->GetName();
-      logger::warning("Placeholder {} is not available for {} {}.", matchStr, data_ptr->ClassName(), (definition != mDataDefinitions.end()) ? DataName(*definition->second) : name.substr(name.find(':') + 1));
+      logger::warning("Placeholder {} is not available for {} {}.", matchStr, data_ptr->ClassName(), drawnName());
     }
 
     if (value) {
       // the format in brackets as in printf or fmt (<mean[.2f]>, <entries[d]>), without '%' and spaces; general ('g') by default
-      const string given = ((*match)[2].matched) ? (*match)[2].str() : (*match)[5].str();
+      const string given = ((*match)[3].matched) ? (*match)[3].str() : (*match)[6].str();
       string format = given;
       format.erase(remove(format.begin(), format.end(), '%'), format.end());
       format.erase(remove(format.begin(), format.end(), ' '), format.end());

@@ -642,6 +642,8 @@ class PlotPainter
   std::set<std::string> mReportedIgnored;                             // settings without meaning where they are set (reported once)
   // histograms drawn as graphs (by an alias only graphs have), with the graph they are drawn as: their statistics box and placeholders refer to the histogram
   std::unordered_map<const TObject*, std::unique_ptr<TH1>> mSourceHists;
+  // under- and overflow of the 1d histograms whose flow bins are cleared for drawing: for <underflow> and <overflow>
+  std::unordered_map<const TObject*, std::pair<double_t, double_t>> mFlowContents;
   std::vector<std::unique_ptr<TObject>> mUndrawn;  // data that is not drawn (an empty graph): deleted with the plot's temporaries
   // data with a legend row and statistics box but nothing to paint (a histogram without filled bins drawn as a graph), with its option, by pad and number
   std::map<std::pair<const TVirtualPad*, uint16_t>, std::pair<TObject*, std::string>> mNotPainted;

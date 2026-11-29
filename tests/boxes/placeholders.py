@@ -1,6 +1,7 @@
 """Placeholders in legend labels, texts and statistics box titles are replaced by what they name:
 - <entries> the stored entries of a histogram, the points of a graph; <integral>, <maximum>, <minimum>, <mean> and <stddev> of a histogram
-  over the bins drawn (those inside the frame; a TH2Poly by its polygons), <maximum> and <minimum> of a graph the largest and smallest y
+  over the bins drawn (those inside the frame; a TH2Poly by its polygons), <median> of a 1d histogram (the contents spread evenly over
+  each bin), <maximum> and <minimum> of a graph the largest and smallest y
   of the points inside the frame, of a 2d graph z; a placeholder a kind of data has no value for (also <mean> and <stddev> of bins with
   labels, which are categories) is left as it is, with a warning naming it and the data
 - <name>, <source>, <projection> and <selection> from the definition of the data (the name without request or projection, the data
@@ -10,6 +11,11 @@
   brackets ([.2f], [>8.2f], [d]); a placeholder without number in a text, a number without data, a malformed number or format and a word
   that is no placeholder are left as they are, with a warning (a known word followed by other text, <mean value>, is text); a format
   given to a text (<name[.2f]>) is ignored with a warning
+- a range in x in parentheses after the word, (min,max) with either end left out, restricts <integral>, <mean>, <stddev>, <median>,
+  <maximum> and <minimum> to the bins reaching into it (the points within it), whatever the frame shows; a range that is none, or given
+  to another word, is ignored with a warning; one without bins leaves the placeholder as it is, with a warning
+- <underflow> and <overflow> of a 1d histogram as read and modified (the drawn histogram has them cleared), <scale> the factor given to
+  Scale (1 without), <date> the day the plot is made (ISO, or in a format of strftime; needs no data)
 Cases: every data kind × every numeric placeholder × legend label or text × the frame at the data or an x range inside it × hostile data
 (no entries or points, a single one, a NaN value), and named definitions for the descriptive ones. Data that is not drawn (a graph without
 points) has no legend row; a text naming it keeps the placeholder, with a warning.
@@ -19,13 +25,14 @@ look-alike typos, <mean> and <stddev> of a TH2Poly (0 from ROOT's empty
 statistics of its grid), and the named cases.
 """
 
+import datetime
 import math
 
 from srptest import DATA_KINDS, ROOT, Project, S, add_data, base_of, cases, check, describe, drawn_type, finish, has_variant, message_name, source_of, write_tree
 
 import numpy as np
 
-NUMERIC = ("entries", "integral", "maximum", "minimum", "mean", "stddev")
+NUMERIC = ("entries", "integral", "maximum", "minimum", "mean", "stddev", "median")
 RANGE = (3.0, 7.0)  # an x range inside the data (bin edges of the inputs)
 
 VARIANTS = ("normal", "empty", "single", "nan")  # hostile data: no entries or points, one, a NaN value
@@ -72,7 +79,10 @@ for k in range(n):
 g = ROOT.TGraph(3, np.array([1.0, 2.0, 3.0]), np.array([4.0, 5.0, 6.0]))
 g.SetName("g")
 g.SetTitle("graph title")
-p.source("s", {"hPtEta": h2, "hUntitled": h2u, "hPtEtaCent": h3, "hSparse": hs, "h": h1, "g": g})
+hFlow = ROOT.TH1D("hFlow", "", 10, 0, 10)
+for b in range(12):
+    hFlow.SetBinContent(b, b + 1.0)  # underflow 1, overflow 12
+p.source("s", {"hPtEta": h2, "hUntitled": h2u, "hPtEtaCent": h3, "hSparse": hs, "h": h1, "g": g, "hFlow": hFlow})
 write_tree(p.path("t.root"), {"x": np.arange(100.0), "y": np.arange(100.0) % 7, "w": np.ones(100), "q": np.arange(100.0) % 2})
 p.pm.AddDataSource("t", p.path("t.root"))
 p.pm.AddDataSource("other", p.path("s.root"))
@@ -161,7 +171,42 @@ for word in TEXT_WORDS:  # a format given to a text: before and after the data n
     plot[1].AddText(0.3, 0.5, f"<{word}:1[d]>")
     p.pm.AddPlot(plot)
 
+# a range in x, the flow bins, the scale factor, the date
+RANGED = {"integral": (3.0, 7.0), "mean": (3.0, 7.0), "stddev": (3.0, 7.0), "median": (3.0, 7.0), "maximum": (3.0, None), "minimum": (None, 7.0)}
+
+
+def ranged(word, number=""):
+    lo, hi = RANGED[word]
+    return f"<{word}({'' if lo is None else lo},{'' if hi is None else hi}){FORMAT}{number}>"
+
+
+plot = S.Plot("ranges", "texts", "1d")
+plot[1].AddData("h", "s", " ".join(ranged(word) for word in RANGED))
+plot[1].AddData("g", "s")
+plot[1].AddLegend()
+plot[1].AddText(0.2, 0.8, [" ".join(ranged(word, ":1") for word in RANGED), "<maximum(1.5,2.5):2> <minimum(1.5,):2> <scale:2>"])
+plot[1]["X"].SetRange(0.0, 5.0)  # the frame shows less than the ranges
+p.pm.AddPlot(plot)
+plot = S.Plot("range_problems", "texts", "1d")
+plot[1].AddData("h", "s", "<integral(7,3)[.9g]> <entries(3,7)[d]> <mean(3;7)[.9g]> <integral(100,200)> <integral(3,7)x>")
+plot[1].AddLegend()
+p.pm.AddPlot(plot)
+plot = S.Plot("flows", "texts", "1d")
+plot[1].AddData("hFlow", "s", "<underflow> <overflow> <median[.4f]> <scale>").Scale(2.0)
+plot[1].AddLegend()
+p.pm.AddPlot(plot)
+plot = S.Plot("flows_2d", "texts", "2d")
+plot[1].AddData("hPtEta", "s")
+plot[1].AddText(0.2, 0.8, "<overflow:1> <median:1>")
+p.pm.AddPlot(plot)
+plot = S.Plot("date", "texts", "1d")
+plot[1].AddData("h", "s")
+plot[1].AddText(0.2, 0.8, "<date>|<date[%Y]>|<date:1>|<date[]>")
+p.pm.AddPlot(plot)
+
+today = [datetime.date.today()]
 run = p.plot()
+today.append(datetime.date.today())
 check("the plots are made", all(run.canvas(f"n{i}", "numbers") for i in range(len(todo))), " | ".join(run.errors()[:3]))
 
 
@@ -186,8 +231,20 @@ def reference(obj, word, frame):
     if obj.InheritsFrom("TH1"):
         if word == "entries":
             return obj.GetEntries()
-        if word in ("mean", "stddev") and obj.GetXaxis().GetLabels():
+        if word in ("mean", "stddev", "median") and obj.GetXaxis().GetLabels():
             return None  # bins with labels are categories: no mean and spread
+        if word == "median":
+            if obj.GetDimension() != 1:
+                return None
+            axis = obj.GetXaxis()
+            bins = [b for b in range(1, axis.GetNbins() + 1) if inside(axis.GetBinLowEdge(b), axis.GetBinUpEdge(b), frame["X"])]
+            total, below = sum(obj.GetBinContent(b) for b in bins), 0.0
+            for b in bins if total > 0 else ():
+                content = obj.GetBinContent(b)
+                if content > 0 and below + content >= 0.5 * total:
+                    return axis.GetBinLowEdge(b) + axis.GetBinWidth(b) * (0.5 * total - below) / content
+                below += content
+            return 0.0
         if obj.InheritsFrom("TH2Poly"):
             values = [(b.GetContent(), 0.5 * (b.GetXMin() + b.GetXMax()), b.GetContent()) for b in obj.GetBins() if inside(b.GetXMin(), b.GetXMax(), frame["X"]) and inside(b.GetYMin(), b.GetYMax(), frame["Y"])]
         else:
@@ -292,4 +349,32 @@ for word in TEXT_WORDS:
     said = [m for m in run.messages(f"text_format_{word}", "texts") if f"<{word}> is a text, a format in brackets applies to numbers only" in m]
     check(f"a format given to <{word}>, which is a text: warned about where given (legend and text)", len(said) == 2, said)
 check("a format that does not fit is an error, the placeholder left as it is", labels("bad_format", "texts") == ["<mean[q]>"] and any("Placeholder <mean[q]>: [q] is not a format for a number" in m for m in run.messages("bad_format", "texts")), f"{labels('bad_format', 'texts')}")
+
+
+def warnings(name):
+    return [m for m in run.messages(name, "texts") if "WARN" in m]
+
+
+# a range in x, the flow bins, the scale factor, the date
+found = labels("ranges", "texts")
+h = [o for o in run.objects("ranges", "texts") if o.InheritsFrom("TH1")]
+want = [reference(h[0], word, {"X": (-math.inf if lo is None else lo, math.inf if hi is None else hi)}) for word, (lo, hi) in RANGED.items()] if h else []
+for line, where in zip(found[2:] + found[:1], ("legend label", "text")):  # the text box comes first
+    got = [float(v) for v in line.split()]
+    ok = len(got) == len(want) and all(math.isclose(g, w, rel_tol=1e-6) for g, w in zip(got, want))
+    check(f"a range in x in a {where}: the bins reaching into it, also beyond the frame", ok, f"{got} instead of {want}")
+check("a range in x for a graph: the points within it; <scale> without Scale is 1", found[1:2] == ["5 5 1"] and not warnings("ranges"), f"{found[1:2]} {warnings('ranges')}")
+found = labels("range_problems", "texts")
+h = [o for o in run.objects("range_problems", "texts") if o.InheritsFrom("TH1")]
+want = f"{h[0].Integral():.9g} 1000 {h[0].GetMean():.9g} <integral(100,200)> <integral(3,7)x>" if h else None
+check("a range that is none or given to <entries> is ignored, one without bins or followed by text leaves the placeholder", found == [want], f"{found} instead of {want}")
+messages = run.messages("range_problems", "texts")
+for text in ("<integral(7,3)[.9g]>: (7,3) is no range in x", "<entries(3,7)[d]>: a range applies to", "<mean(3;7)[.9g]>: (3;7) is no range in x", "<integral(100,200)>: its range contains no bins of h", "Placeholder <integral(3,7)x> is not valid"):
+    check(f"a warning: {text}", sum(text in line for line in messages) == 1, " | ".join(messages))
+check("<underflow>, <overflow>, <median> and <scale> of a scaled histogram", labels("flows", "texts") == ["2 24 6.6875 2"] and not warnings("flows"), f"{labels('flows', 'texts')} {warnings('flows')}")
+messages = [m for m in run.messages("flows_2d", "texts") if "is not available for TH2D" in m]
+check("<overflow> and <median> of a 2d histogram: left as they are, a warning each", labels("flows_2d", "texts") == ["<overflow:1> <median:1>"] and len(messages) == 2, f"{labels('flows_2d', 'texts')} {messages}")
+found = labels("date", "texts")
+want = [f"{day.isoformat()}|{day.year}|{day.isoformat()}|<date[]>" for day in today]
+check("<date>: the day the plot is made, in a format of strftime, without data; an empty format warned about", found[:1] in ([want[0]], [want[1]]) and sum("<date[]>: [] gives no date" in m for m in run.messages("date", "texts")) == 1, f"{found} {run.messages('date', 'texts')}")
 finish()
