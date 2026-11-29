@@ -2988,6 +2988,7 @@ SETTER_VALUES = {
     "rgbEndpoints": {"plain": [(0.0, 1.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0)], "precise": [(0.0, 1 / 3, 0.0, 0.0), (1.0, 0.0, 2 / 3, 1.0)]},
     "nColors": {"plain": 7},
     "group": {"plain": "g/sub"},
+    "description": {"plain": "the spectrum of all tracks, with its fit"},
     "subgroup": {"plain": "sub"},
     "height": {"plain": 0.25, "precise": 1 / 3},
     "Plot.SetDimensions.height": {"plain": 600},

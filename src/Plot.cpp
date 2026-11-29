@@ -711,6 +711,7 @@ Plot::Plot(const ptree& plotTree)
   if (auto error = NameError(mName)) logger::throw_invalid_argument("{}", *error);
   if (auto error = NameError(mGroup, true)) logger::throw_invalid_argument("{}", *error);
   mGroup = NormalizeGroup(mGroup);
+  read_from_tree(plotTree, mDescription, "description");
   read_from_tree(plotTree, mBasePlot, "base_plot");
   read_from_tree(plotTree, mPlotDimensions.width, "width");
   read_from_tree(plotTree, mPlotDimensions.height, "height");
@@ -774,6 +775,7 @@ ptree Plot::GetPropertyTree() const
   ptree plotTree;
   plotTree.put("name", mName);
   plotTree.put("group", mGroup);
+  put_in_tree(plotTree, mDescription, "description");
   put_in_tree(plotTree, mBasePlot, "base_plot");
   put_in_tree(plotTree, mPlotDimensions.width, "width");
   put_in_tree(plotTree, mPlotDimensions.height, "height");
@@ -966,6 +968,11 @@ auto Plot::AppendGroup(const string& subgroup) -> decltype(*this)
   return *this;
 }
 
+auto Plot::SetDescription(const string& description) -> decltype(*this)
+{
+  mDescription = description;
+  return *this;
+}
 auto Plot::SetBasePlot(const string& basePlot) -> decltype(*this)
 {
   if (is_blank(basePlot)) {
@@ -1026,6 +1033,7 @@ void Plot::operator+=(const Plot& plot)
   mName = plot.mName;
   mGroup = plot.mGroup;
   mBasePlot = plot.mBasePlot;
+  mDescription = plot.mDescription;
 
   if (plot.mPlotDimensions.width) mPlotDimensions.width = plot.mPlotDimensions.width;
   if (plot.mPlotDimensions.height) mPlotDimensions.height = plot.mPlotDimensions.height;

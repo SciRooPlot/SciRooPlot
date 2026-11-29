@@ -1963,6 +1963,7 @@
         [`plot[padID]` / `GetPad(padID)`], [Access a pad by index.],
         [#names("base + plot", "base += plot")], [Put `plot` on top of `base`: its name, group, base plot and every setting it defines win (how base plots are applied).],
         [#names("SetName(name)", "SetGroup(group)", "AppendGroup(subgroup)")], [Rename the plot, reassign its figure group, or append a subgroup path.],
+        [`SetDescription(description)`], [What the plot shows, in a sentence (listed by mode `list`).],
         [`SetBasePlot(name)`], [Apply a base plot layout by name.],
         [#names("SetDimensions(width, height, fixAspectRatio = false)", "SetWidth(width)", "SetHeight(height)", "SetFixAspectRatio(fixAspectRatio = true)")], [Set canvas dimensions (in pixels), all at once or individually.],
         [`ShareAxis(axis, pads)`], [The pads share range, log scale and time format of the axis (touching panels do by default).],

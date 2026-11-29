@@ -6,6 +6,7 @@ reference is that rule written with Python's re, for every combination of the se
 subgroups and case variants. It exits 1 with one error when nothing matches (naming shell wildcards it suspects), for an invalid pattern
 (naming it), an invalid mode (before the plots are looked up), wrong arguments or no selected project; srp plotmode sets the mode used
 when none is given.
+Mode list names each selected plot in a line, a plot with a description (Plot::SetDescription) with it in a line below.
 Covers: trailing slash ends the group name, wildcard hint keeps \\d*, invalid mode rejected
 early, exit codes."""
 
@@ -20,11 +21,15 @@ GROUP_PATTERNS += ["group/", "group//", "group/sub/", "a\\/", "/", "x/", "a("]
 NAME_PATTERNS = [".+", "p", "P", "p\\d", "h_\\d", "p|P", "\\w+", "["]
 SETTINGS = {"exact": ("exact", "sensitive"), "contains": ("contains", "sensitive"), "exact_icase": ("exact", "insensitive"), "contains_icase": ("contains", "insensitive")}
 
+DESCRIBED, DESCRIPTION = ("a/b", "p2"), "what the plot shows, in a sentence"  # one plot with a description
+
 p = Project("selection")
 for group in GROUPS:
     for name in NAMES:
         plot = S.Plot(name, group, "1d")
         plot[1].AddFunction("x")
+        if (group, name) == DESCRIBED:
+            plot.SetDescription(DESCRIPTION)
         p.pm.AddPlot(plot)
 p.pm.SaveProject()
 p.srp("add", p.name, p.path("DefinePlots.py"))
@@ -109,4 +114,9 @@ for group, name, hint in (("QA*", "p", "did you mean group 'QA.*'"), ("a", "x*",
     message = " ".join(out.errors())
     ok = out.rc == 1 and (hint in message if hint else "did you mean" not in message and "plot .+ .+ list shows all plots" in message)
     check(f"no match for {group} {name}: {'hint ' + hint if hint else 'no wildcard hint'}" + ("" if hint is None else ""), ok, message[-300:])
+settings("exact")
+out = run(PLOT, "a/b$", ".+", "list")
+lines = out.stdout.splitlines()
+below = {lines[k - 1].strip(): line.strip() for k, line in enumerate(lines) if k and not line.startswith(" - ")}
+check("mode list: the description of a plot in a line below it, no other plot with one", below == {f"- {DESCRIBED[1]} from group {DESCRIBED[0]}": DESCRIPTION} and len(listed(out)) == len(NAMES), f"{out.stdout}")
 finish()

@@ -3989,6 +3989,7 @@ void PlotManager::ListPlots() const
 {
   for (const auto& plot : mPlots) {
     logger::print(" - {}", Plot::Label(plot));
+    if (plot.GetDescription() && !plot.GetDescription()->empty()) logger::print("     {}", *plot.GetDescription());
   }
 }
 

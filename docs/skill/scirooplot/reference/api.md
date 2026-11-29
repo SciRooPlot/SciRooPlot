@@ -48,6 +48,7 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Plot& SetName(const std::string& name)`
 - `Plot& SetGroup(const std::string& group)`
 - `Plot& AppendGroup(const std::string& subgroup)`
+- `Plot& SetDescription(const std::string& description)` — what the plot shows, in a sentence: listed with it (plot ... list)
 - `Plot& SetBasePlot(const std::string& basePlot)`
 - `Plot& SetDimensions(int32_t width, int32_t height, bool fixAspectRatio = false)`
 - `Plot& SetWidth(int32_t width)`

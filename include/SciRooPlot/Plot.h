@@ -488,6 +488,7 @@ class Plot : public FillSetters<Plot>
   Plot& SetName(const std::string& name);
   Plot& SetGroup(const std::string& group);
   Plot& AppendGroup(const std::string& subgroup);
+  Plot& SetDescription(const std::string& description);  // what the plot shows, in a sentence: listed with it (plot ... list)
   Plot& SetBasePlot(const std::string& basePlot);
   Plot& SetDimensions(int32_t width, int32_t height, bool fixAspectRatio = false);
   Plot& SetWidth(int32_t width);
@@ -510,6 +511,7 @@ class Plot : public FillSetters<Plot>
   // accessors for internal use by manager and painter
   const auto& GetName() const { return mName; }
   const auto& GetGroup() const { return mGroup; }
+  const auto& GetDescription() const { return mDescription; }
   const auto& GetBasePlotName() const { return mBasePlot; }
   const auto& GetUniqueName() const { return mUniqueName; }
   boost::property_tree::ptree GetPropertyTree() const;
@@ -594,6 +596,7 @@ class Plot : public FillSetters<Plot>
   std::string mName;
   std::string mGroup;
   std::string mUniqueName;
+  std::optional<std::string> mDescription;
   std::optional<std::string> mBasePlot;
   dimension_t mPlotDimensions;
   std::map<uint8_t, Pad> mPads;

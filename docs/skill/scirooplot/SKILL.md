@@ -93,6 +93,7 @@ Scripts can make plots without the `plot` app: `pm.SetOutputDirectory("/path/out
 ```cpp
 Plot plot("name", "group/sub", "basePlot");  Plot copy(plot, "name2", "group2");   // copy keeps everything
 plot.SetDimensions(710, 710[, fixAspect]).SetTransparent().AppendGroup("QA");
+plot.SetDescription("pT spectra of the three centrality classes with their ratio to pp");   // one sentence, shown below the plot's line by `plot <group> <name> list`
 plot[0]...        // defaults for all pads (text font/size, margins, colour lists, ref function); a pad's own value wins
 plot[1].SetPosition(x1,y1,x2,y2).SetMargins(t,b,l,r).SetFrameFill(1001, 10).SetPalette(kBird).SetView(theta, phi)   // 3D view in degrees (ROOT: 30, 30)
 plot[1].SetDefaultMarkerColors({kBlack, kRed+1}).SetDefaultLineStyles({kSolid, kDashed})   // cycled over the data

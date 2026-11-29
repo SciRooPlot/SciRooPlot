@@ -1817,7 +1817,7 @@ const REF = [
 <tr><td><code>macro</code></td><td>A ROOT macro per plot that redraws it without SciRooPlot</td></tr>
 <tr><td><code>file</code> / <code>data</code></td><td>The canvases / the input objects of the plots in a ROOT file</td></tr>
 <tr><td><code>html</code> <code>json</code> <code>xml</code> <code>root</code></td><td>The canvas in ROOT's other formats</td></tr>
-<tr><td><code>list</code> / <code>print</code></td><td>The names / the full definitions of the matching plots</td></tr>
+<tr><td><code>list</code> / <code>print</code></td><td>The names (with the description set by <code>SetDescription</code>) / the full definitions of the matching plots</td></tr>
 </tbody></table></div>
 <h3>Projects and settings with <code>srp</code></h3>
 <div class="tablewrap"><table class="cmd"><thead><tr><th>Task</th><th>Command</th></tr></thead><tbody>
@@ -2128,6 +2128,7 @@ plot[1].AddData("h2", "src").ProfileX();
 plot[1].AddData("h2", "src").RebinXY(4, 2).ProjectX(0.0, 1.0, true);` },
   plots: { py: `plot = Plot("name", "group/sub", "1d_ratio")
 plot.SetDimensions(710, 710).SetTransparent().AppendGroup("QA")
+plot.SetDescription("what the plot shows")           # listed with it: plot <group> <name> list
 plot[0].SetDefaultMarkerColors([kBlack, kRed + 1])   # defaults for all pads, cycled over the data
 plot[1].SetMargins(0.07, 0.14, 0.12, 0.07).SetFrameFill(1001, kGray, 0.2)
 plot[1].SetRefFunc("1")                               # reference line, e.g. in a ratio pad
@@ -2139,6 +2140,7 @@ plot[1]['X'].SetLabelAngle(45.0)                      # tilted bin labels (alpha
 plot[1].SetView(35.0, 225.0)                          # 3D drawings: theta above the x-y plane, phi around z, degrees
 variant = Plot(plot, "name_variant", "group/other")   # a copy under a new name (and group), to add more to it`, cpp: `Plot plot("name", "group/sub", "1d_ratio");
 plot.SetDimensions(710, 710).SetTransparent().AppendGroup("QA");
+plot.SetDescription("what the plot shows");          // listed with it: plot <group> <name> list
 plot[0].SetDefaultMarkerColors({kBlack, kRed + 1});   // defaults for all pads, cycled over the data
 plot[1].SetMargins(0.07, 0.14, 0.12, 0.07).SetFrameFill(1001, kGray, 0.2);
 plot[1].SetRefFunc("1");                              // reference line, e.g. in a ratio pad

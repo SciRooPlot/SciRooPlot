@@ -58,6 +58,7 @@ NO_EFFECT = {
     ("Plot", "SetName", None): "names the plot (cli/plot_selection.py)",
     ("Plot", "SetGroup", None): "names the plot (cli/plot_selection.py)",
     ("Plot", "AppendGroup", None): "names the plot (cli/plot_selection.py)",
+    ("Plot", "SetDescription", None): "describes the plot where it is listed (cli/plot_selection.py)",
     ("Plot", "SetBasePlot", "base"): "a base plot has no base plot",
     ("Plot", "SetFixAspectRatio", None): "keeps the aspect ratio when a window is resized: no effect on files",
     ("Axis", "SetHideClippedLabels", None): "no label of these plots is clipped (frames/axis_labels.py)",
