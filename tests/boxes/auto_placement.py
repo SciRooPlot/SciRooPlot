@@ -150,7 +150,7 @@ for i, case in enumerate(todo):
     elif case["extra"] == "view":
         pad.SetView(60.0, 10.0)
     elif case["extra"] == "image":
-        pad.AddImage(placement, image).SetWidth(0.15)
+        pad.AddImage(placement, image).SetWidth(0.13)
     legend = pad.AddLegend(placement)
     if case["boxes"] == "legend_columns":
         legend.SetNumColumns(2)

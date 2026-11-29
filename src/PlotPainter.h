@@ -587,7 +587,7 @@ class PlotPainter
   struct occupancy_marker_t;  // the grid of OccupiedCells and how it is marked (PlotPainter.cpp)
   occupancy_t OccupiedCells(TPad* pad);
   bool CoversData(TPad* pad, double_t lowerLeftX, double_t lowerLeftY, double_t width, double_t height, bool touching = false);
-  static std::array<double_t, 4> FreeAreaInFrame(TPad* pad, double_t distanceToFrame = 1.4);
+  static std::array<double_t, 4> FreeAreaInFrame(TPad* pad, double_t distanceToFrame = 1.9);
   bool FindFreeSpace(TPad* pad, const std::array<double_t, 4>& freeArea, double_t width, double_t height, box_placement_t placement, double_t& lowerLeftX, double_t& lowerLeftY, bool& coversData);
   void FindBoxPosition(TPad* pad, double_t width, double_t height, box_placement_t placement, const std::string& boxType, double_t& lowerLeftX, double_t& lowerLeftY);
   static std::pair<double_t, double_t> SizeUnit(coordinates_t coordinates, const TVirtualPad* pad);  // the NDC of a size of 1 set for a box
