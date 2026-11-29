@@ -2552,6 +2552,7 @@ void Plot::Pad::Data::ReadModify(const ptree& tree, modify_t& modify, const stri
   read_from_tree(tree, modify.normMax, prefix + "norm_max");
   read_from_tree(tree, modify.normMaximumMin, prefix + "norm_to_maximum_min");
   read_from_tree(tree, modify.normMaximumMax, prefix + "norm_to_maximum_max");
+  read_from_tree(tree, modify.normColumns, prefix + "norm_columns");
   read_from_tree(tree, modify.divideBinWidth, prefix + "divide_bin_width");
   read_from_tree(tree, modify.rebinGroupX, prefix + "rebin_x");
   read_from_tree(tree, modify.rebinGroupY, prefix + "rebin_y");
@@ -2575,6 +2576,7 @@ void Plot::Pad::Data::PutModify(ptree& tree, const modify_t& modify, const strin
   put_in_tree(tree, modify.normMax, prefix + "norm_max");
   put_in_tree(tree, modify.normMaximumMin, prefix + "norm_to_maximum_min");
   put_in_tree(tree, modify.normMaximumMax, prefix + "norm_to_maximum_max");
+  put_in_tree(tree, modify.normColumns, prefix + "norm_columns");
   put_in_tree(tree, modify.divideBinWidth, prefix + "divide_bin_width");
   put_in_tree(tree, modify.rebinGroupX, prefix + "rebin_x");
   put_in_tree(tree, modify.rebinGroupY, prefix + "rebin_y");
@@ -2959,6 +2961,16 @@ auto Plot::Pad::Data::NormalizeToMaximum(optional<double_t> min, optional<double
   mModify.normMaximum = true;
   mModify.normMaximumMin = min;
   mModify.normMaximumMax = max;
+  return *this;
+}
+auto Plot::Pad::Data::NormalizeColumns() -> decltype(*this)
+{
+  mModify.normColumns = true;
+  return *this;
+}
+auto Plot::Pad::Data::NormalizeRows() -> decltype(*this)
+{
+  mModify.normColumns = false;
   return *this;
 }
 auto Plot::Pad::Data::Scale(double_t scaleFactor) -> decltype(*this)

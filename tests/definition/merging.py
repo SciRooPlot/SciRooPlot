@@ -26,7 +26,7 @@ LAYOUT = {
 }  # fmt: skip
 NOT_LAYOUT = {
     "SetDataSource", "SetLegendLabel", "SetLegend", "SetDefinesFrame", "SetShowOverflowBins", "SetShowStats", "SetStatsBox", "SetLayout", "ApplyLayout",
-    "Normalize", "NormalizeToMaximum", "Scale", "ScaleX", "ScaleY", "ScaleZ", "DivideBinWidth", "Density", "RebinX", "RebinY", "RebinZ", "RebinXY", "RebinXYZ",
+    "Normalize", "NormalizeToMaximum", "NormalizeColumns", "NormalizeRows", "Scale", "ScaleX", "ScaleY", "ScaleZ", "DivideBinWidth", "Density", "RebinX", "RebinY", "RebinZ", "RebinXY", "RebinXYZ",
     "Smooth", "Cumulative", *S.SELECTIONS, *S.TREE_SELECTIONS,
 }  # fmt: skip
 REFERENCES = ("dataID", "dataIDs", "refDataID", "legendID", "padID", "pads")  # numbers of data, legends and pads: shifted by +=

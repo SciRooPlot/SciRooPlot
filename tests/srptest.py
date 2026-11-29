@@ -1212,6 +1212,7 @@ FACTOR = 3.7  # Scale
 AXIS_FACTOR = 2.0  # ScaleX/Y/Z
 GROUP = 3  # Rebin: 18 and 9 bins are multiples, the 10 of hist_var are not
 REBIN = {"rebin_x": "X", "rebin_y": "Y", "rebin_z": "Z", "rebin_xy": "XY", "rebin_xyz": "XYZ"}  # the axes of each
+SLICES = {"norm_columns": "NormalizeColumns", "norm_rows": "NormalizeRows"}  # each slice of a 2d histogram to a sum of 1
 MODIFIERS = {  # name: setter of the data
     "normalize": lambda d: d.Normalize(),
     "normalize_density": lambda d: d.Normalize(True),
@@ -1220,6 +1221,8 @@ MODIFIERS = {  # name: setter of the data
     "divide_width": lambda d: d.DivideBinWidth(),
     "norm_max": lambda d: d.NormalizeToMaximum(),
     "norm_max_range": lambda d: d.NormalizeToMaximum(*RANGE),
+    "norm_columns": lambda d: d.NormalizeColumns(),
+    "norm_rows": lambda d: d.NormalizeRows(),
     "scale": lambda d: d.Scale(FACTOR),
     "scale_x": lambda d: d.ScaleX(AXIS_FACTOR),
     "scale_y": lambda d: d.ScaleY(AXIS_FACTOR),
@@ -1240,6 +1243,8 @@ COMBINATIONS = (  # set in this order, applied in the fixed one
     ("normalize", "rebin_x"),
     ("normalize_density", "divide_width"),
     ("scale", "scale_x", "norm_max"),
+    ("divide_width", "norm_columns"),  # a density along each column
+    ("norm_rows", "scale"),
 )
 
 
@@ -1430,6 +1435,19 @@ def reference_hist(base, mods, exp):
             exp.warn(f"Cannot normalize {exp.name} because its integral is zero")
         else:
             h.Scale(1.0 / integral)
+    for mod, what in SLICES.items():
+        if mod not in mods:
+            continue
+        if dim != 2 or profile or poly:
+            exp.unsupported(what, cls)
+            continue
+        columns = mod == "norm_columns"
+        along = h.GetYaxis() if columns else h.GetXaxis()
+        for s in range(1, (h.GetNbinsX() if columns else h.GetNbinsY()) + 1):
+            cells = [h.GetBin(s, i) if columns else h.GetBin(i, s) for i in range(1, along.GetNbins() + 1)]
+            total = sum_in_order(h.GetBinContent(c) * (along.GetBinWidth(i + 1) if density else 1.0) for i, c in enumerate(cells))
+            for c in cells if total else ():
+                set_cell(h, c, h.GetBinContent(c) / total, h.GetBinError(c) / abs(total))
     if "cumulative" in mods or "cumulative_backward" in mods:
         if profile and dim == 1:
             exp.warn(f"Cumulative of {exp.name} is ignored: it is not supported for a profile")
@@ -1471,6 +1489,9 @@ def reference_graph(base, mods, exp):
         exp.unsupported("DivideBinWidth", cls)
     if "cumulative" in mods or "cumulative_backward" in mods:
         exp.unsupported("Cumulative", cls)
+    for mod, what in SLICES.items():
+        if mod in mods:
+            exp.unsupported(what, cls)
     if "scale_z" in mods:
         exp.unsupported("ScaleZ", cls)
 
@@ -1544,7 +1565,7 @@ def reference_graph2d(base, mods, exp):
     v = graph_values(base)
     for axis in [axis for mod, axes in REBIN.items() if mod in mods for axis in axes]:
         exp.unsupported(f"Rebin{axis}", cls)
-    for mod, what in (("divide_width", "DivideBinWidth"), ("density", "DivideBinWidth"), ("smooth", "Smooth"), ("smooth_3", "Smooth"), ("cumulative", "Cumulative"), ("cumulative_backward", "Cumulative")):
+    for mod, what in (("divide_width", "DivideBinWidth"), ("density", "DivideBinWidth"), ("smooth", "Smooth"), ("smooth_3", "Smooth"), ("cumulative", "Cumulative"), ("cumulative_backward", "Cumulative"), *SLICES.items()):
         if mod in mods:
             exp.unsupported(what, cls)
     if any(m.startswith("normalize") for m in mods) or "density" in mods:
@@ -1577,7 +1598,7 @@ def reference_func(base, mods, exp):
     cls, dim = base.ClassName(), base.GetNdim()
     for axis in [axis for mod, axes in REBIN.items() if mod in mods for axis in axes]:
         exp.unsupported(f"Rebin{axis}", cls)
-    for mod, what in (("divide_width", "DivideBinWidth"), ("density", "DivideBinWidth"), ("smooth", "Smooth"), ("smooth_3", "Smooth"), ("cumulative", "Cumulative"), ("cumulative_backward", "Cumulative")):
+    for mod, what in (("divide_width", "DivideBinWidth"), ("density", "DivideBinWidth"), ("smooth", "Smooth"), ("smooth_3", "Smooth"), ("cumulative", "Cumulative"), ("cumulative_backward", "Cumulative"), *SLICES.items()):
         if mod in mods:
             exp.unsupported(what, cls)
     if "norm_max" in mods or "norm_max_range" in mods:

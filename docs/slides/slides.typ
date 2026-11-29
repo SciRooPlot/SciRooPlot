@@ -2182,12 +2182,12 @@
     gutter: 2%,
     [
       #api-section("Transform existing data", (
-        [`Normalize(isDensity = false, min, max)` / `NormalizeToMaximum(min, max)`], [Normalize the integral or the maximum to one, optionally within an x range (`isDensity`: the data already is a density).],
+        [`Normalize(isDensity = false, min, max)` / `NormalizeToMaximum(min, max)`], [Normalize the integral or the maximum to one, optionally within an x range (`isDensity`: the data already is a density); `NormalizeColumns()`, `NormalizeRows()`: each column, row of a 2D histogram.],
         [`Scale(scaleFactor)`], [Scale the object's contents.],
         [`DivideBinWidth(divideBinWidth = true)`], [Divide contents by bin width.],
         [`Density()`], [Divide by bin width and normalize the integral to one: a probability density from counts.],
         [`Cumulative(forward = true)`], [Replace with the running sum. 1D histograms only.],
-        [`RebinX(n)` / `RebinY(n)` / `RebinZ(n)`], [Rebin one axis: n bins merged, or given a list of new edges (edges of the input) into the bins between them. Histograms only.],
+        [`RebinX(n)` / `RebinY(n)` / `RebinZ(n)`], [Rebin one axis: n bins merged, or to a list of new edges (edges of the input). Histograms only.],
         [`RebinXY(nx, ny)` / `RebinXYZ(nx, ny, nz)`], [Rebin two or three axes at once.],
         [`Smooth(nIterSmooth = 1)`], [Apply smoothing.],
         [`ScaleX(factor)` / `ScaleY(factor)` / `ScaleZ(factor)`], [Rescale an axis itself (e.g. a unit conversion) -- unlike `Scale()`, which rescales the values.],

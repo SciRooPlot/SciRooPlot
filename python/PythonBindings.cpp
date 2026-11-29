@@ -781,6 +781,8 @@ void def_data_setters(py::class_<Self, Options...>& cls)
     // isDensity only as a bool: a range without it (Normalize(2., 6.)) would be taken as isDensity and min
     .def("Normalize", [](Self& self, setting_bool_t isDensity, optional<double_t> min, optional<double_t> max) -> Self& { return self.Normalize(isDensity.value, min, max); }, arg("isDensity") = setting_bool_t{false}, arg("min") = nullopt, arg("max") = nullopt, ref_int)
     .def("NormalizeToMaximum", [](Self& self, optional<double_t> min, optional<double_t> max) -> Self& { return self.NormalizeToMaximum(min, max); }, arg("min") = nullopt, arg("max") = nullopt, ref_int)
+    .def("NormalizeColumns", [](Self& self) -> Self& { return self.NormalizeColumns(); }, ref_int)
+    .def("NormalizeRows", [](Self& self) -> Self& { return self.NormalizeRows(); }, ref_int)
     .def("Scale", [](Self& self, double_t scaleFactor) -> Self& { return self.Scale(scaleFactor); }, arg("scaleFactor"), ref_int)
     .def("DivideBinWidth", [](Self& self, bool divideBinWidth) -> Self& { return self.DivideBinWidth(divideBinWidth); }, arg("divideBinWidth") = true, ref_int)
     .def("Density", [](Self& self) -> Self& { return self.Density(); }, ref_int)

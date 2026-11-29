@@ -1,6 +1,7 @@
 """Every modifier of the data on every data kind in every variant gives the result of the same operation done with plain ROOT on the data
 as drawn without the modifier, or is reported as not supported for that kind and leaves the data as it is. The modifiers act in one
-order, whatever the order they are set in: ScaleX/Y/Z of the axes, Rebin, DivideBinWidth, Smooth, Normalize, Cumulative,
+order, whatever the order they are set in: ScaleX/Y/Z of the axes, Rebin, DivideBinWidth, Smooth, Normalize, NormalizeColumns or
+NormalizeRows (each column or row of a 2d histogram to a sum of 1, of a density to an integral of 1 along it), Cumulative,
 NormalizeToMaximum, Scale; for histograms also stored as float, integer and char (TH1F, TH1I, TH1C, ...: ROOT computes in their type).
 Histograms (also projected THn, TEfficiency 2d): ROOT's Rebin, Scale(1, "width") (a TH2Poly by bin area),
 Smooth (1d and 2d), Integral, GetCumulative (1d), GetMaximum; profiles: their means, smoothed over the filled bins; graphs (also TEfficiency

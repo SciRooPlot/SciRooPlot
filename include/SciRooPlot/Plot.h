@@ -1058,6 +1058,9 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T> && !std::is_same_v<T, bool>>>
   Data& Normalize(T min, double_t max) = delete;
   Data& NormalizeToMaximum(std::optional<double_t> min = {}, std::optional<double_t> max = {});
+  // 2d histograms: the contents of each column (the bins at one x) or of each row (at one y) sum up to 1
+  Data& NormalizeColumns();
+  Data& NormalizeRows();
   Data& Scale(double_t scaleFactor);
   Data& DivideBinWidth(bool divideBinWidth = true);
   Data& Density();
@@ -1200,6 +1203,7 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
     std::optional<double_t> normMax;
     std::optional<double_t> normMaximumMin;  // range in x for NormalizeToMaximum
     std::optional<double_t> normMaximumMax;
+    std::optional<bool> normColumns;  // true: NormalizeColumns, false: NormalizeRows
     std::optional<double_t> scaleFactor;
     std::optional<bool> divideBinWidth;
     std::optional<uint16_t> rebinGroupX;
@@ -1431,6 +1435,8 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   }
   FORWARD_MODIFIER(Normalize)
   FORWARD_MODIFIER(NormalizeToMaximum)
+  FORWARD_MODIFIER(NormalizeColumns)
+  FORWARD_MODIFIER(NormalizeRows)
   FORWARD_MODIFIER(Scale)
   FORWARD_MODIFIER(DivideBinWidth)
   FORWARD_MODIFIER(Density)

@@ -1029,7 +1029,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
       <tr><td><code>.SetCorrelated()</code></td><td>binomial errors (efficiencies)</td></tr>
       <tr><td><code>.SetErrors(numer_errors)</code></td><td>errors of one side only (data / simulation)</td></tr>
       <tr><td><code>AddFunction("2*exp(-x)", "label")</code></td><td>formula</td></tr></table></section>
-    <section><h4>Modifiers, in this order</h4><p class="chain">ScaleX/Y/Z › RebinX/Y/Z › DivideBinWidth › Smooth › Normalize › Cumulative › NormalizeToMaximum, Scale › SetRangeX/Y</p>
+    <section><h4>Modifiers, in this order</h4><p class="chain">ScaleX/Y/Z › RebinX/Y/Z › DivideBinWidth › Smooth › Normalize › NormalizeColumns/Rows › Cumulative › NormalizeToMaximum, Scale › SetRangeX/Y</p>
       <p><code>Density()</code> = DivideBinWidth + Normalize · <code data-py="Normalize(False, lo, hi)" data-cpp="Normalize(false, lo, hi)">Normalize(False, lo, hi)</code> in a range</p></section>
     <section><h4>Look</h4><table>
       <tr><td><code>.SetColor(kRed + 1)</code></td><td>marker, line and fill</td></tr>
@@ -1918,7 +1918,7 @@ srp set myProject syst off                # pm.Setting("syst", True, "draw syste
 <p>Placeholders: <code>&lt;name&gt; &lt;title&gt; &lt;entries&gt; &lt;integral&gt; &lt;maximum&gt; &lt;minimum&gt; &lt;mean&gt; &lt;stddev&gt;</code> (numbers cover the drawn range, <code>&lt;entries&gt;</code> the stored total) and from the definition <code>&lt;source&gt; &lt;projection&gt; &lt;selection&gt;</code>, with printf formats in brackets. A text names its data by number: <code>AddText("#sigma = &lt;stddev[.1f]:2&gt; mm")</code> for data 2 of the pad, <code>&lt;stddev[.1f]:1@4&gt;</code> for data 1 of pad 4. All texts take ROOT's TLatex syntax: <code>#it{p}_{T}</code>, <code>#sqrt{s}</code>, <code>#gamma</code>. Write characters beyond ASCII that way too (<code>#Delta#phi</code>, <code>#ddot{u}</code>, not <code>Δφ</code>, <code>ü</code>): png, jpg and gif files draw them wrongly.</p>` },
   { id: "modifiers", g: "data", t: "Modifiers and projections", body: `<p>Applied in this fixed order before drawing, whatever order you write them in:</p>
 <div class="dg mods" role="img" aria-label="The fixed order of the modifiers, for one data item and for a ratio">
-  <div class="row"><b class="lbl">one data item</b><span class="in">read: histogram, or filled from a tree or table, or projected</span><i>›</i><span>ScaleX/Y/Z</span><i>›</i><span>Rebin</span><i>›</i><span>DivideBinWidth</span><i>›</i><span>Smooth</span><i>›</i><span>Normalize</span><i>›</i><span>Cumulative</span><i>›</i><span>NormalizeToMaximum, Scale</span><i>›</i><span>SetRangeX/Y</span><i>›</i><span class="out">drawn</span></div>
+  <div class="row"><b class="lbl">one data item</b><span class="in">read: histogram, or filled from a tree or table, or projected</span><i>›</i><span>ScaleX/Y/Z</span><i>›</i><span>Rebin</span><i>›</i><span>DivideBinWidth</span><i>›</i><span>Smooth</span><i>›</i><span>Normalize</span><i>›</i><span>NormalizeColumns/Rows</span><i>›</i><span>Cumulative</span><i>›</i><span>NormalizeToMaximum, Scale</span><i>›</i><span>SetRangeX/Y</span><i>›</i><span class="out">drawn</span></div>
   <div class="ratio"><b class="lbl">a ratio</b>
     <div class="arm"><span class="in">numerator</span><i>›</i><span class="sel">Numer().…</span><i>›</i><span class="note">the same chain</span></div>
     <div class="arm"><span class="in">denominator</span><i>›</i><span class="sel">Denom().…</span><i>›</i><span class="note">the same chain</span></div>

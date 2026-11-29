@@ -4498,7 +4498,7 @@ void PlotPainter::ApplyModifiers(item_state_t& state, PtrT& ptr, const Plot::Pad
   // scale factor that is not positive, which is ignored below)
   auto changes = [](const auto& value, auto neutral) { return value && *value != neutral; };
   auto scales = [](const optional<double_t>& factor) { return factor && *factor != 1.; };
-  if (m.scaleBinWidthNorm || m.normMaximum || m.cumulative || m.divideBinWidth.value_or(false) || scales(m.scaleFactor) ||
+  if (m.scaleBinWidthNorm || m.normMaximum || m.normColumns || m.cumulative || m.divideBinWidth.value_or(false) || scales(m.scaleFactor) ||
       changes(m.rebinGroupX, 1) || changes(m.rebinGroupY, 1) || changes(m.rebinGroupZ, 1) || m.rebinEdgesX || m.rebinEdgesY || m.rebinEdgesZ || scales(m.scaleAxisX) ||
       scales(m.scaleAxisY) || scales(m.scaleAxisZ) || changes(m.nIterSmooth, 0))
     DropStoredFunctions(state, ptr, "modifiers of the data");
@@ -4951,6 +4951,34 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
     }
   }
 
+  // NormalizeColumns and NormalizeRows: the contents at one x (at one y) sum up to 1; for a density they integrate to 1 along the slice
+  if (m.normColumns) {
+    const char* modifier = (*m.normColumns) ? "NormalizeColumns" : "NormalizeRows";
+    if constexpr (is_one_of_v<ptr_type, TH2*>()) {
+      if (poly) {
+        WarnUnsupported(state, ptr, true, modifier);
+      } else {
+        const bool columns = *m.normColumns;
+        const TAxis* along = (columns) ? ptr->GetYaxis() : ptr->GetXaxis();
+        const int32_t nSlices = (columns) ? ptr->GetNbinsX() : ptr->GetNbinsY();
+        if (!ptr->GetSumw2N()) ptr->Sumw2();
+        for (int32_t slice = 1; slice <= nSlices; ++slice) {
+          auto bin = [&](int32_t i) { return (columns) ? ptr->GetBin(slice, i) : ptr->GetBin(i, slice); };
+          double_t sum = 0.;
+          for (int32_t i = 1; i <= along->GetNbins(); ++i)
+            sum += ptr->GetBinContent(bin(i)) * ((isDensity) ? along->GetBinWidth(i) : 1.);
+          if (sum == 0.) continue;  // an empty slice stays empty
+          for (int32_t i = 0; i <= along->GetNbins() + 1; ++i) {
+            ptr->SetBinContent(bin(i), ptr->GetBinContent(bin(i)) / sum);
+            ptr->SetBinError(bin(i), ptr->GetBinError(bin(i)) / std::abs(sum));
+          }
+        }
+      }
+    } else {
+      WarnUnsupported(state, ptr, true, modifier);
+    }
+  }
+
   if constexpr (is_hist_1d<ptr_type>()) {
     if (m.cumulative) {
       if constexpr (is_one_of_v<ptr_type, TProfile*>()) {
@@ -5013,6 +5041,7 @@ void PlotPainter::ApplyGraphModifiers(item_state_t& state, PtrT ptr, const Plot:
   WarnUnsupported(state, ptr, m.divideBinWidth && *m.divideBinWidth, "DivideBinWidth");
   WarnUnsupported(state, ptr, m.showOverflowBins.has_value(), "ShowOverflowBins");
   WarnUnsupported(state, ptr, m.cumulative.has_value(), "Cumulative");
+  WarnUnsupported(state, ptr, m.normColumns.has_value(), (m.normColumns.value_or(true)) ? "NormalizeColumns" : "NormalizeRows");
   if (m.nIterSmooth) {
     if (ptr->GetN() < 4) {
       IgnoreModifier(state, ptr, "Smooth", fmt::format("it needs at least 4 points, the graph has {}", ptr->GetN()));
@@ -5088,6 +5117,7 @@ void PlotPainter::ApplyGraph2DModifiers(item_state_t& state, PtrT ptr, const Plo
   WarnUnsupported(state, ptr, m.nIterSmooth.has_value(), "Smooth");
   WarnUnsupported(state, ptr, m.showOverflowBins.has_value(), "ShowOverflowBins");
   WarnUnsupported(state, ptr, m.cumulative.has_value(), "Cumulative");
+  WarnUnsupported(state, ptr, m.normColumns.has_value(), (m.normColumns.value_or(true)) ? "NormalizeColumns" : "NormalizeRows");
   WarnUnsupported(state, ptr, m.scaleBinWidthNorm.has_value(), "Normalize");
   optional<double_t> scaleFactor;
   if (m.normMaximum && *m.normMaximum) {
@@ -5135,6 +5165,7 @@ void PlotPainter::ApplyFuncModifiers(item_state_t& state, PtrT& ptr, const Plot:
   WarnUnsupported(state, ptr, m.scaleBinWidthNorm.has_value(), "Normalize");
   WarnUnsupported(state, ptr, m.showOverflowBins.has_value(), "ShowOverflowBins");
   WarnUnsupported(state, ptr, m.cumulative.has_value(), "Cumulative");
+  WarnUnsupported(state, ptr, m.normColumns.has_value(), (m.normColumns.value_or(true)) ? "NormalizeColumns" : "NormalizeRows");
   if constexpr (is_func_1d<ptr_type>()) {
     WarnUnsupported(state, ptr, m.scaleAxisZ.has_value(), "ScaleZ");
   }
@@ -5513,7 +5544,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
 
   // modifiers that change the contents can push them beyond the float range or to infinity: the contents are checked again after them
   const auto& m = data->Modify();
-  const bool changesContents = m.scaleBinWidthNorm || m.normMaximum || m.cumulative || m.showOverflowBins.value_or(false) ||
+  const bool changesContents = m.scaleBinWidthNorm || m.normMaximum || m.normColumns || m.cumulative || m.showOverflowBins.value_or(false) ||
                                m.divideBinWidth.value_or(false) || (m.scaleFactor && *m.scaleFactor > 0. && *m.scaleFactor != 1.) ||
                                m.rebinGroupX.value_or(1) > 1 || m.rebinGroupY.value_or(1) > 1 || m.rebinGroupZ.value_or(1) > 1 || m.rebinEdgesX || m.rebinEdgesY || m.rebinEdgesZ ||
                                (m.scaleAxisY && *m.scaleAxisY != 1.) || (m.scaleAxisZ && *m.scaleAxisZ != 1.);
