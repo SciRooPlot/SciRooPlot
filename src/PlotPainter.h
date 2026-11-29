@@ -537,7 +537,13 @@ class PlotPainter
   void ReportOutsideFrame(TPad* pad) const;
   void HintAlikeData(TPad* pad) const;
   void HintSqueezedData(TPad* pad) const;
+  static Color_t BackgroundColor(TPad* pad);
   void HintInvisibleData(TPad* pad) const;
+  void HintBoxAlignment(TPad* pad) const;
+  void HintBoxTexts(TPad* pad) const;
+  void HintMarkers(TPad* pad) const;
+  static std::vector<std::pair<double_t, double_t>> PointsInFrame(TPad* pad, const TObject* obj);
+  void HintLooksAcrossPads(TCanvas* canvas) const;
   // the outline of a fill symbol: the line of the data (as TLegend draws it), none, or thin and solid in the line colour (boxes)
   enum class outline_t { line,
                          none,
@@ -580,13 +586,14 @@ class PlotPainter
   };
   struct occupancy_marker_t;  // the grid of OccupiedCells and how it is marked (PlotPainter.cpp)
   occupancy_t OccupiedCells(TPad* pad);
-  bool CoversData(TPad* pad, double_t lowerLeftX, double_t lowerLeftY, double_t width, double_t height);
+  bool CoversData(TPad* pad, double_t lowerLeftX, double_t lowerLeftY, double_t width, double_t height, bool touching = false);
+  static std::array<double_t, 4> FreeAreaInFrame(TPad* pad, double_t distanceToFrame = 1.4);
   bool FindFreeSpace(TPad* pad, const std::array<double_t, 4>& freeArea, double_t width, double_t height, box_placement_t placement, double_t& lowerLeftX, double_t& lowerLeftY, bool& coversData);
   void FindBoxPosition(TPad* pad, double_t width, double_t height, box_placement_t placement, const std::string& boxType, double_t& lowerLeftX, double_t& lowerLeftY);
   static std::pair<double_t, double_t> SizeUnit(coordinates_t coordinates, const TVirtualPad* pad);  // the NDC of a size of 1 set for a box
   template <typename BoxType>
   std::pair<double_t, double_t> PlaceBox(const BoxType& box, coordinates_t coordinates, TPad* pad, double_t widthNDC, double_t heightNDC, double_t borderX, double_t borderY, const std::string& boxType);
-  void HintAtPlacedBox(TPad* pad, const std::string& boxType, double_t upperLeftX, double_t upperLeftY, double_t widthNDC, double_t heightNDC);
+  void HintAtPlacedBox(TPad* pad, const std::string& boxType, double_t upperLeftX, double_t upperLeftY, double_t widthNDC, double_t heightNDC, double_t insetX = 0., double_t insetY = 0.);
   static bool BeyondPad(double_t upperLeftX, double_t upperLeftY, double_t widthNDC, double_t heightNDC);
   template <typename BoxType>
   static void ApplyBoxStyle(const BoxType& box, TPave* pave);
@@ -640,6 +647,7 @@ class PlotPainter
   std::map<std::pair<const TVirtualPad*, uint16_t>, std::pair<TObject*, std::string>> mNotPainted;
   // definition of the drawn data (also for the histogram a graph is drawn from): for <name>, <source>, <projection> and <selection>
   std::unordered_map<const TObject*, std::shared_ptr<const Plot::Pad::Data>> mDataDefinitions;
+  std::vector<std::tuple<const TPad*, double_t, double_t>> mBoxesAtSetPosition;  // pad and upper left corner (NDC) of the boxes of the plot not placed automatically
   std::unordered_map<const TObject*, std::string> mDataLabels;
   // axis titles of the input a projection was made from, keyed by the projection: <projection> and <selection> name the axes by them
   std::unordered_map<const TObject*, std::vector<std::string>> mProjectionAxisTitles;

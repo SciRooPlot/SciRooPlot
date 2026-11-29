@@ -91,6 +91,7 @@
 #include <cctype>
 #include <cmath>
 #include <filesystem>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <memory>
@@ -533,6 +534,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
         mDataLabels[obj] = DataName(*data);
     }
     mDataDefinitions.clear();
+    mBoxesAtSetPosition.clear();
     mProjectionAxisTitles.clear();
     mGraphFrameRangeX.clear();
     mGraph2DFrameRange.clear();
@@ -697,6 +699,12 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   for (size_t i = 0; i < plot.GetCommonTitles().size(); ++i) {
     DrawCommonTitle(canvas_ptr.get(), plot.GetCommonTitles()[i].first, plot.GetCommonTitles()[i].second, i + 1);
   }
+  for (const auto& padSetup : padSetups) {
+    HintBoxAlignment(padSetup.first);
+    HintBoxTexts(padSetup.first);
+    HintMarkers(padSetup.first);
+  }
+  HintLooksAcrossPads(canvas_ptr.get());
 
   CheckFontSizes(canvas_ptr->GetListOfPrimitives());
   if (mScale != 1. || mOnScreen) {
@@ -1651,6 +1659,30 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
       const double_t high = (isX) ? pad_ptr->GetUxmax() : pad_ptr->GetUymax();
       if (axis->GetLabelSize() > 0.f && !axis->GetMoreLogLabels() && std::floor(high + 1e-9) < std::ceil(low - 1e-9)) {
         logger::hint("Plot {}: the log {} axis of pad {} ({:.3g} to {:.3g}) holds no power of ten, so ROOT draws no labels on it: widen its range to one, label 2 to 9 times the powers of ten (SetMoreLogLabels), or use a linear axis.", mPlotLabel, axisLabel, padID, std::pow(10., low), std::pow(10., high));
+      } else if (axis->GetLabelSize() > 0.f && !axis->GetMoreLogLabels() && std::floor(high + 1e-9) == std::ceil(low - 1e-9)) {
+        logger::hint("Plot {}: the log {} axis of pad {} ({:.3g} to {:.3g}) holds one power of ten, so it shows a single label: SetMoreLogLabels labels 2 to 9 times the powers of ten too.", mPlotLabel, axisLabel, padID, std::pow(10., low), std::pow(10., high));
+      }
+    }
+  }
+  // a title longer than the room along its axis is cut off at the edge of the pad: at the end of the axis it runs back from there to the
+  // edge of the pad, centred it has the same room on both sides of the middle of the axis
+  if (axisHist_ptr && !polarFrame && !polargram && !pad_ptr->GetView() && !logger::muted() && logger::detail::verbosity() >= logger::detail::level::hint) {
+    const auto [padWidthPixel, padHeightPixel] = PadSizePixel(pad_ptr);
+    const auto frame = FrameInPad(pad_ptr);
+    for (const char axisLabel : {'X', 'Y'}) {
+      const bool isX = axisLabel == 'X';
+      TAxis* axis = (isX != hbarFrame) ? axisHist_ptr->GetXaxis() : axisHist_ptr->GetYaxis();
+      if (string(axis->GetTitle()).empty() || axis->GetTitleSize() <= 0.f) continue;
+      TLatex title(0., 0., axis->GetTitle());
+      title.SetTextFont(axis->GetTitleFont());
+      title.SetTextSize(axis->GetTitleSize());
+      const double_t padPixel = (isX) ? padWidthPixel : padHeightPixel;
+      const double_t length = static_cast<double_t>(std::get<0>(GetTextDimensions(title, pad_ptr)));
+      const double_t low = frame[(isX) ? 0 : 1], high = frame[(isX) ? 2 : 3];
+      const double_t middle = 0.5 * (low + high);
+      const double_t room = padPixel * ((axis->GetCenterTitle()) ? 2. * std::min(middle, 1. - middle) : high);
+      if (length > room) {
+        logger::hint("Plot {}: the title of the {} axis of pad {} is longer than its room along the axis ({:.0f} of {:.0f} pixels) and cut off at the edge of the pad: a shorter title or a smaller title size shows it in full.", mPlotLabel, axisLabel, padID, length / mScale, room / mScale);
       }
     }
   }
@@ -7331,7 +7363,11 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
         upperLeftY += 0.5 * (3 - std::clamp(*align % 10, 1, 3)) * totalHeightNDC;
       }
     }
-    if (!box->IsAutoPlacement()) HintAtPlacedBox(pad, boxName, upperLeftX, upperLeftY, totalWidthNDC, totalHeightNDC);
+    if (!box->IsAutoPlacement()) {
+      mBoxesAtSetPosition.emplace_back(pad, upperLeftX, upperLeftY);
+      const bool hasBorder = box->GetBorderWidth().value_or(0.) > 0.;
+      HintAtPlacedBox(pad, boxName, upperLeftX, upperLeftY, totalWidthNDC, totalHeightNDC, (hasBorder) ? 0. : marginNDC, (hasBorder) ? 0. : 0.5 * lineSpacing * lineHeightNDC);
+    }
 
     if constexpr (isLegend) {
       TLegend* legend = new TLegend(upperLeftX, upperLeftY - totalHeightNDC, upperLeftX + totalWidthNDC, upperLeftY, "", "NDC NB");
@@ -7509,11 +7545,37 @@ std::pair<double_t, double_t> PlotPainter::PlaceBox(const BoxType& box, coordina
 
 //**************************************************************************************************
 /**
+ * The area of a pad (x1, y1, x2, y2 in NDC) the automatic placement puts boxes into: the frame without the ticks of the axes and a small
+ * gap (distanceToFrame in units of the tick length; 1: the frame without its ticks); the polar grid of polar graphs fills the pad, which has no frame and no ticks at its edges: the pad without a small gap.
+ */
+//**************************************************************************************************
+std::array<double_t, 4> PlotPainter::FreeAreaInFrame(TPad* pad, double_t distanceToFrame)
+{
+  TH1* axisHist{};
+  bool polarGrid{};
+  for (auto* obj : *pad->GetListOfPrimitives()) {
+    if (obj->InheritsFrom(TH1::Class()) && TString(obj->GetName()).BeginsWith("axis_hist")) {
+      axisHist = static_cast<TH1*>(obj);
+    } else if (obj->InheritsFrom(TGraphPolargram::Class())) {
+      polarGrid = true;
+    }
+  }
+  const double_t tickLengthX = (axisHist) ? axisHist->GetXaxis()->GetTickLength() : gStyle->GetTickLength("X");  // ticks on the x axis (vertical)
+  const double_t tickLengthY = (axisHist) ? axisHist->GetYaxis()->GetTickLength() : gStyle->GetTickLength("Y");  // ticks on the y axis (horizontal)
+  const auto [frameX1, frameY1, frameX2, frameY2] = FrameInPad(pad);
+  constexpr double_t kDistanceToPadEdge{0.015};  // without ticks: a small gap to the edge of the pad
+  const double_t distanceX = (polarGrid) ? kDistanceToPadEdge : distanceToFrame * tickLengthY * (frameX2 - frameX1);
+  const double_t distanceY = (polarGrid) ? kDistanceToPadEdge : distanceToFrame * tickLengthX * (frameY2 - frameY1);
+  return {frameX1 + distanceX, frameY1 + distanceY, frameX2 - distanceX, frameY2 - distanceY};
+}
+
+//**************************************************************************************************
+/**
  * Warns about a box at a position set for it that lies wholly outside of its pad; hints at one that reaches beyond its pad (it is drawn: the part
  * outside is cut off) or lies on drawn data. The hints only when they are printed: the look at the data costs the occupancy grid of the pad.
  */
 //**************************************************************************************************
-void PlotPainter::HintAtPlacedBox(TPad* pad, const string& boxType, double_t upperLeftX, double_t upperLeftY, double_t widthNDC, double_t heightNDC)
+void PlotPainter::HintAtPlacedBox(TPad* pad, const string& boxType, double_t upperLeftX, double_t upperLeftY, double_t widthNDC, double_t heightNDC, double_t insetX, double_t insetY)
 {
   // a box wholly outside of its pad is not visible at all (e.g. a position given in pixels)
   if (upperLeftX >= 1. || upperLeftY <= 0. || upperLeftX + widthNDC <= 0. || upperLeftY - heightNDC >= 1.) {
@@ -7522,10 +7584,65 @@ void PlotPainter::HintAtPlacedBox(TPad* pad, const string& boxType, double_t upp
   }
   if (logger::muted() || logger::detail::verbosity() < logger::detail::level::hint) return;
   if (BeyondPad(upperLeftX, upperLeftY, widthNDC, heightNDC)) {
-    logger::hint("Plot {}: the {} reaches beyond its pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad): the part outside of it is cut off.", mPlotLabel, boxType, upperLeftX, upperLeftY, widthNDC, heightNDC);
+    const auto frame = FrameInPad(pad);
+    logger::hint("Plot {}: the {} reaches beyond its pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad): the part outside of it is cut off.{}", mPlotLabel, boxType, upperLeftX, upperLeftY, widthNDC, heightNDC,
+                 (widthNDC > frame[2] - frame[0]) ? " It is wider than the frame at any position: shorter rows, or a text split into more lines, make it fit." : "");
   }
+  // where the automatic placement would put it, when there is room beside the data and the other boxes (the remedy named in the hints)
+  auto remedy = [&]() -> string {
+    const auto freeArea = FreeAreaInFrame(pad);
+    double_t freeX{}, freeY{};
+    bool onData{};
+    if (pad->GetView() || !FindFreeSpace(pad, freeArea, widthNDC, heightNDC, best_corner, freeX, freeY, onData) || onData) return "";
+    return fmt::format(" There is free room for it with its upper left corner at ({:.3g}, {:.3g}), where SetAutoPlacement() puts it.", freeX, freeY + heightNDC);
+  };
   if (CoversData(pad, upperLeftX, upperLeftY - heightNDC, widthNDC, heightNDC)) {
-    logger::hint("Plot {}: the {} at the position set for it lies on drawn data (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad).", mPlotLabel, boxType, upperLeftX, upperLeftY, widthNDC, heightNDC);
+    logger::hint("Plot {}: the {} at the position set for it lies on drawn data (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad).{}", mPlotLabel, boxType, upperLeftX, upperLeftY, widthNDC, heightNDC, remedy());
+  } else if (CoversData(pad, upperLeftX + insetX, upperLeftY - heightNDC + insetY, widthNDC - 2. * insetX, heightNDC - 2. * insetY, true)) {
+    logger::hint("Plot {}: the {} at the position set for it touches drawn data, less than 10 pixels away from it (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad).{}", mPlotLabel, boxType, upperLeftX, upperLeftY, widthNDC, heightNDC, remedy());
+  }
+  // a box inside the frame whose content (insetX, insetY: the margin around it, none for a box with a border) reaches into the ticks of
+  // the frame, or across the axis and its labels; or keeps less room to the ticks than the automatic placement although a small shift
+  // away from them is free: squeezed where it need not be
+  if (!pad->GetView()) {
+    constexpr double_t kOnTicks{0.5};       // in tick lengths: texts beside the tips of the ticks are common and look fine
+    constexpr double_t kCloseToTicks{1.2};  // in tick lengths: less than a fifth of a tick beyond their tips
+    constexpr double_t kVisibleShift{5.};   // pixels of the plot at scale 1: a smaller shift is not worth a hint
+    constexpr double_t tolerance = 1e-6;
+    const auto frame = FrameInPad(pad);
+    const auto ticks = FreeAreaInFrame(pad, kOnTicks);
+    const auto close = FreeAreaInFrame(pad, kCloseToTicks);
+    const auto airy = FreeAreaInFrame(pad);  // where it is moved to
+    const std::array<double_t, 4> content{upperLeftX + insetX, upperLeftY - heightNDC + insetY, upperLeftX + widthNDC - insetX, upperLeftY - insetY};
+    if (content[2] > frame[0] && content[0] < frame[2] && content[3] > frame[1] && content[1] < frame[3]) {
+      constexpr std::array<const char*, 4> kEdgeNames{"left", "lower", "right", "upper"};
+      string onTicks, closeToTicks;
+      std::array<double_t, 2> shift{};  // along x and y, to the room the automatic placement leaves
+      auto add = [](string& edges, const char* edge) { edges += ((edges.empty()) ? "" : " and ") + string(edge); };
+      for (const size_t edge : {0, 2, 1, 3}) {
+        const double_t inwards = (edge < 2) ? 1. : -1.;
+        if (inwards * (content[edge] - ticks[edge]) < -tolerance) {
+          add(onTicks, kEdgeNames[edge]);
+        } else if (inwards * (content[edge] - close[edge]) < -tolerance && shift[edge % 2] == 0.) {
+          add(closeToTicks, kEdgeNames[edge]);
+          shift[edge % 2] = airy[edge] - content[edge];
+        }
+      }
+      if (!onTicks.empty()) {
+        logger::hint("Plot {}: the {} at the position set for it lies on the ticks at the {} edge of the frame, or beyond it (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad; half a tick length inside the frame is ({:.3g}, {:.3g}) to ({:.3g}, {:.3g})).{}",
+                     mPlotLabel, boxType, onTicks, upperLeftX, upperLeftY, widthNDC, heightNDC, ticks[0], ticks[1], ticks[2], ticks[3], remedy());
+      }
+      const bool fits = content[0] + shift[0] >= airy[0] - tolerance && content[2] + shift[0] <= airy[2] + tolerance && content[1] + shift[1] >= airy[1] - tolerance && content[3] + shift[1] <= airy[3] + tolerance;
+      const auto [padWidthPixel, padHeightPixel] = PadSizePixel(pad);
+      const double_t pixelX = shift[0] * padWidthPixel / mScale, pixelY = shift[1] * padHeightPixel / mScale;
+      if (std::max(std::abs(pixelX), std::abs(pixelY)) >= kVisibleShift && fits && !CoversData(pad, content[0] + shift[0], content[1] + shift[1], content[2] - content[0], content[3] - content[1], true)) {
+        string moved;
+        if (std::abs(pixelX) >= 1.) moved += fmt::format("{:.0f} pixels to the {}", std::abs(pixelX), (pixelX > 0.) ? "right" : "left");
+        if (std::abs(pixelY) >= 1.) moved += fmt::format("{}{:.0f} pixels {}", (moved.empty()) ? "" : " and ", std::abs(pixelY), (pixelY > 0.) ? "up" : "down");
+        logger::hint("Plot {}: the {} at the position set for it is close to the ticks at the {} edge of the frame while there is room: moved {} (by ({:.3g}, {:.3g}) in units of the pad) it gets the air the automatic placement leaves.", mPlotLabel, boxType, closeToTicks, moved, shift[0],
+                     shift[1]);
+      }
+    }
   }
   // the legends, texts and statistics boxes drawn in the pad before it (in NDC: those not painted yet still hold them as given)
   for (TObject* obj : *pad->GetListOfPrimitives()) {
@@ -7536,10 +7653,13 @@ void PlotPainter::HintAtPlacedBox(TPad* pad, const string& boxType, double_t upp
       if (!TString(other->GetOption()).Contains("NDC")) continue;
       x1 = other->GetX1(), x2 = other->GetX2(), y1 = other->GetY1(), y2 = other->GetY2();
     }
-    // covering more than half of the smaller box (boxes have margins around their text: neighbours touching a little are fine)
-    const double_t overlapX = std::min(upperLeftX + widthNDC, x2) - std::max(upperLeftX, x1);
-    const double_t overlapY = std::min(upperLeftY, y2) - std::max(upperLeftY - heightNDC, y1);
-    if (overlapX > 0. && overlapY > 0. && overlapX * overlapY > 0.5 * std::min(widthNDC * heightNDC, (x2 - x1) * (y2 - y1))) {
+    // their contents overlapping: both boxes without the margin around their text (neighbours whose margins touch are fine; the other
+    // box is taken to have the margin of this one, none with a border), by more than a few pixels in both directions
+    constexpr double_t kOverlap{0.004};  // in units of the pad
+    const double_t otherInsetX = (other->GetBorderSize() > 0) ? 0. : insetX, otherInsetY = (other->GetBorderSize() > 0) ? 0. : insetY;
+    const double_t overlapX = std::min(upperLeftX + widthNDC - insetX, x2 - otherInsetX) - std::max(upperLeftX + insetX, x1 + otherInsetX);
+    const double_t overlapY = std::min(upperLeftY - insetY, y2 - otherInsetY) - std::max(upperLeftY - heightNDC + insetY, y1 + otherInsetY);
+    if (overlapX > kOverlap && overlapY > kOverlap) {
       logger::hint("Plot {}: the {} at the position set for it lies on another box of the pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad).", mPlotLabel, boxType, upperLeftX, upperLeftY, widthNDC, heightNDC);
       break;
     }
@@ -7604,24 +7724,7 @@ void PlotPainter::FindBoxPosition(TPad* pad, double_t width, double_t height, bo
 {
   pad->cd();
 
-  // area available for the box: the frame without the ticks of the axes and a small gap (in NDC)
-  constexpr double_t kDistanceToFrame{1.4};  // in units of the tick length
-  TH1* axisHist{};
-  bool polarGrid{};  // the polar grid of polar graphs fills the pad, which has no frame and no ticks at its edges
-  for (auto* obj : *pad->GetListOfPrimitives()) {
-    if (obj->InheritsFrom(TH1::Class()) && TString(obj->GetName()).BeginsWith("axis_hist")) {
-      axisHist = static_cast<TH1*>(obj);
-    } else if (obj->InheritsFrom(TGraphPolargram::Class())) {
-      polarGrid = true;
-    }
-  }
-  const double_t tickLengthX = (axisHist) ? axisHist->GetXaxis()->GetTickLength() : gStyle->GetTickLength("X");  // ticks on the x axis (vertical)
-  const double_t tickLengthY = (axisHist) ? axisHist->GetYaxis()->GetTickLength() : gStyle->GetTickLength("Y");  // ticks on the y axis (horizontal)
-  const auto [frameX1, frameY1, frameX2, frameY2] = FrameInPad(pad);
-  constexpr double_t kDistanceToPadEdge{0.015};  // without ticks: a small gap to the edge of the pad
-  const double_t distanceX = (polarGrid) ? kDistanceToPadEdge : kDistanceToFrame * tickLengthY * (frameX2 - frameX1);
-  const double_t distanceY = (polarGrid) ? kDistanceToPadEdge : kDistanceToFrame * tickLengthX * (frameY2 - frameY1);
-  const std::array<double_t, 4> freeArea{frameX1 + distanceX, frameY1 + distanceY, frameX2 - distanceX, frameY2 - distanceY};
+  const auto freeArea = FreeAreaInFrame(pad);
 
   // find box position that does not collide with any of the drawn objects
   const double_t freeWidthNDC = freeArea[2] - freeArea[0];
@@ -7631,8 +7734,18 @@ void PlotPainter::FindBoxPosition(TPad* pad, double_t width, double_t height, bo
   const bool found = fitsIntoFrame && FindFreeSpace(pad, freeArea, width, height, placement, lowerLeftX, lowerLeftY, coversData);
   if (found && !coversData) return;
   if (found) {
-    logger::hint("Plot {}: there is no free space for the {} inside the frame: it lies on the data, beside the other boxes (lower left corner ({:.3g}, {:.3g}), in units of the pad).", mPlotLabel,
-                 boxType, lowerLeftX, lowerLeftY);
+    // the share of the frame that holds the box above the data, with the gap of the placement on both sides: named as the remedy while
+    // it is small; a box that needs a third of the frame or more is better made smaller than given an emptied frame
+    const auto frame = FrameInPad(pad);
+    const double_t room = std::ceil(100. * (height + 2. * (frame[3] - freeArea[3])) / (frame[3] - frame[1])) / 100.;
+    constexpr double_t kSmallRoom{0.35};
+    string remedy;
+    if (!pad->GetView() && room < kSmallRoom) {
+      remedy = fmt::format(" Room above the data holds it: SetRoomAboveMax({:.2f}) on the Y axis (with a set range: a maximum that leaves that share of the frame free; other boxes there need their room on top of it; SetRoomBelowMin for room below the data).", room);
+    } else if (!pad->GetView()) {
+      remedy = fmt::format(" It needs {:.0f}% of the height of the frame: fewer or shorter rows or lines, or columns in a legend, make it smaller; room for it as it is (SetRoomAboveMax({:.2f}) on the Y axis) leaves the frame half empty.", 100. * room, room);
+    }
+    logger::hint("Plot {}: there is no free space for the {} inside the frame: it lies on the data, beside the other boxes (lower left corner ({:.3g}, {:.3g}), in units of the pad).{}", mPlotLabel, boxType, lowerLeftX, lowerLeftY, remedy);
     return;
   }
   // just place it in the top left corner of the frame
@@ -8242,10 +8355,10 @@ PlotPainter::occupancy_t PlotPainter::OccupiedCells(TPad* pad)
 //**************************************************************************************************
 /**
  * Whether a box (lower left corner and size in NDC) lies on drawn data (objects or filled bins of maps; shapes, polar grids and other boxes
- * do not count).
+ * do not count), or with touching reaches into a grid cell with data (less than a cell, 10 pixels, away from it).
  */
 //**************************************************************************************************
-bool PlotPainter::CoversData(TPad* pad, double_t lowerLeftX, double_t lowerLeftY, double_t width, double_t height)
+bool PlotPainter::CoversData(TPad* pad, double_t lowerLeftX, double_t lowerLeftY, double_t width, double_t height, bool touching)
 {
   const auto occupancy = OccupiedCells(pad);
   const int32_t nx = occupancy.nx, ny = occupancy.ny;
@@ -8255,10 +8368,12 @@ bool PlotPainter::CoversData(TPad* pad, double_t lowerLeftX, double_t lowerLeftY
   const auto frame = FrameInPad(pad);
   const double_t x1 = std::max(lowerLeftX, frame[0]), x2 = std::min(lowerLeftX + width, frame[2]);
   const double_t y1 = std::max(lowerLeftY, frame[1]), y2 = std::min(lowerLeftY + height, frame[3]);
-  const int32_t i1 = std::clamp(static_cast<int32_t>(std::ceil(x1 * nx)), 0, nx);
-  const int32_t i2 = std::clamp(static_cast<int32_t>(std::floor(x2 * nx)), 0, nx);
-  const int32_t j1 = std::clamp(static_cast<int32_t>(std::ceil(y1 * ny)), 0, ny);
-  const int32_t j2 = std::clamp(static_cast<int32_t>(std::floor(y2 * ny)), 0, ny);
+  if (x2 <= x1 || y2 <= y1) return false;
+  // touching: every cell the box reaches into, as the automatic placement takes a position for blocked
+  const int32_t i1 = std::clamp(static_cast<int32_t>((touching) ? std::floor(x1 * nx) : std::ceil(x1 * nx)), 0, nx);
+  const int32_t i2 = std::clamp(static_cast<int32_t>((touching) ? std::ceil(x2 * nx) : std::floor(x2 * nx)), 0, nx);
+  const int32_t j1 = std::clamp(static_cast<int32_t>((touching) ? std::floor(y1 * ny) : std::ceil(y1 * ny)), 0, ny);
+  const int32_t j2 = std::clamp(static_cast<int32_t>((touching) ? std::ceil(y2 * ny) : std::floor(y2 * ny)), 0, ny);
   for (int32_t i = i1; i < i2; ++i) {
     for (int32_t j = j1; j < j2; ++j) {
       if (occupancy.blocked[i + static_cast<size_t>(j) * nx] & (occupancy_t::kObject | occupancy_t::kMap)) return true;
@@ -10467,7 +10582,14 @@ void PlotPainter::ReportOutsideFrame(TPad* pad) const
   // values at a range end are on the frame, also when they come back from a log axis a rounding error beyond it
   const auto countFrame = CountedFrame(pad);
   const double_t xMin = countFrame[0], yMin = countFrame[1], xMax = countFrame[2], yMax = countFrame[3];
+  // for the hints at how the data sits in the frame: where the points lie along x, and their values (only collected for the hints)
+  size_t pointsInFrame{}, pointsAtStart{};
+  double_t xFirst{std::numeric_limits<double_t>::max()}, xLast{std::numeric_limits<double_t>::lowest()};
+  vector<double_t> values;
+  bool hasReferenceLine{};
+  constexpr double_t kStartOfAxis{0.1};  // of the x range of the frame
   for (TObject* obj : *pad->GetListOfPrimitives()) {
+    hasReferenceLine = hasReferenceLine || TString(obj->GetName()).BeginsWith("0:");
     // the data of the pad: named <number>:<name>
     const string name = obj->GetName();
     const size_t colon = name.find(':');
@@ -10489,7 +10611,19 @@ void PlotPainter::ReportOutsideFrame(TPad* pad) const
     };
     // the values within the x range of the frame, and those cut off at its top or bottom
     frame_count_t counted;
-    const auto count = [&](double_t x, double_t y) { counted.Add(x, y, countFrame, pad->GetLogy()); };
+    double_t lowestCut{std::numeric_limits<double_t>::max()}, highestCut{std::numeric_limits<double_t>::lowest()};  // of the values cut off
+    const auto count = [&](double_t x, double_t y) {
+      counted.Add(x, y, countFrame, pad->GetLogy());
+      if (x < xMin || x > xMax || !std::isfinite(y)) return;
+      if (y > yMax) highestCut = std::max(highestCut, y);
+      if (y < yMin && (!pad->GetLogy() || y > 0.)) lowestCut = std::min(lowestCut, y);
+      if (y < yMin || y > yMax) return;
+      ++pointsInFrame;
+      if (x <= xMin + kStartOfAxis * (xMax - xMin)) ++pointsAtStart;
+      xFirst = std::min(xFirst, x);
+      xLast = std::max(xLast, x);
+      values.push_back(y);
+    };
     string unit;
     if (auto* hist = dynamic_cast<TH1*>(obj); hist && hist->GetDimension() == 1) {
       unit = "bins";
@@ -10514,6 +10648,14 @@ void PlotPainter::ReportOutsideFrame(TPad* pad) const
         if (countCut) count(x, y);
         add(x - std::max(graph->GetErrorXlow(i), 0.), x + std::max(graph->GetErrorXhigh(i), 0.), y - std::max(graph->GetErrorYlow(i), 0.), y + std::max(graph->GetErrorYhigh(i), 0.));
       }
+    } else if (auto* band = dynamic_cast<TGraph*>(obj); countCut && band && (band->InheritsFrom(TGraphErrors::Class()) || band->InheritsFrom(TGraphAsymmErrors::Class()))) {
+      // a filled graph with errors (a band): its central values are counted for the hint; where it lies as a whole is not judged
+      unit = "points";
+      for (int32_t i = 0; i < band->GetN(); ++i) {
+        const double_t x = band->GetPointX(i), y = band->GetPointY(i);
+        count(x, y);
+        inside = inside || (x >= xMin && x <= xMax && y >= yMin && y <= yMax);
+      }
     } else {
       continue;
     }
@@ -10522,13 +10664,45 @@ void PlotPainter::ReportOutsideFrame(TPad* pad) const
     if (inside && (counted.above || counted.below)) {
       string where = (counted.above) ? "above it" : "below it";
       if (counted.above && counted.below) where = fmt::format("above and below it ({} above)", counted.above);
-      logger::hint("Plot {}: {} of the {} {} of data {} ({}) within the x range of the frame of pad {} lie {}: cut off.", mPlotLabel, counted.above + counted.below, counted.values, unit, name.substr(0, colon), dataName, pad->GetNumber(), where);
+      // how far they reach: the range that shows them
+      string reach;
+      if (highestCut > yMax) reach = fmt::format("up to {:.3g}", highestCut);
+      if (lowestCut < yMin) reach += fmt::format("{}down to {:.3g}", (reach.empty()) ? "" : ", ", lowestCut);
+      logger::hint("Plot {}: {} of the {} {} of data {} ({}) within the x range of the frame of pad {} lie {}: cut off{}.", mPlotLabel, counted.above + counted.below, counted.values, unit, name.substr(0, colon), dataName, pad->GetNumber(), where,
+                   (reach.empty()) ? "" : fmt::format(" (they reach {}; the first data, or the data set with SetDefinesFrame, decides the frame: a Y range holding that shows them)", reach));
     }
     if (inside || (left + right + below + above) != 1) continue;
     const char* where = (left) ? "left of" : (right) ? "right of"
                                            : (below) ? "below"
                                                      : "above";
     logger::warning("Data {} lies entirely {} the frame of its pad (the first data, or the data set with SetDefinesFrame, decides the frame): nothing of it is visible.", dataName, where);
+  }
+  if (!countCut) return;
+  // most points crowd at the start of a linear axis while the values span orders of magnitude: a log axis shows them
+  constexpr size_t kEnoughPoints{10};
+  constexpr double_t kCrowded{0.5}, kCrowdedY{0.8}, kSpanX{100.}, kSpanY{1000.};  // along y more: the tails of a peak lie low too
+  if (!pad->GetLogx() && pointsInFrame >= kEnoughPoints && xFirst > 0. && xLast >= kSpanX * xFirst && pointsAtStart >= kCrowded * pointsInFrame) {
+    logger::hint("Plot {}: {:.0f}% of the points of pad {} lie in the first tenth of its X axis while they span {:.3g} to {:.3g}: a log X axis (SetLog) spreads them.", mPlotLabel, 100. * pointsAtStart / pointsInFrame, pad->GetNumber(), xFirst, xLast);
+  }
+  if (!pad->GetLogy() && !hasReferenceLine && values.size() >= kEnoughPoints) {
+    const auto [lowest, highest] = std::minmax_element(values.begin(), values.end());
+    const auto atBottom = std::count_if(values.begin(), values.end(), [&](double_t value) { return value <= yMin + kStartOfAxis * (yMax - yMin); });
+    const auto smallestPositive = std::min_element(values.begin(), values.end(), [](double_t a, double_t b) { return (a > 0.) && (b <= 0. || a < b); });
+    if (*lowest >= 0. && *smallestPositive > 0. && *highest >= kSpanY * *smallestPositive && atBottom >= kCrowdedY * values.size()) {
+      logger::hint("Plot {}: {:.0f}% of the values of pad {} lie in the lowest tenth of its Y axis while they span {:.3g} to {:.3g}: a log Y axis (SetLog) shows them.", mPlotLabel, 100. * atBottom / values.size(), pad->GetNumber(), *smallestPositive, *highest);
+    }
+  }
+  // a pad with a reference line shows how close the values are to it: a few values far out that set the range hide that
+  constexpr double_t kBulkOfHeight{0.25}, kFarOut{2.};
+  if (hasReferenceLine && !pad->GetLogy() && values.size() >= kEnoughPoints) {
+    std::sort(values.begin(), values.end());
+    // the middle nine of ten values (with few values: all but the lowest and the highest)
+    const double_t low = values[static_cast<size_t>(std::ceil(0.05 * (values.size() - 1)))], high = values[static_cast<size_t>(std::floor(0.95 * (values.size() - 1)))];
+    const double_t bulk = high - low;
+    if (bulk > 0. && bulk < kBulkOfHeight * (yMax - yMin) && (values.back() > high + kFarOut * bulk || values.front() < low - kFarOut * bulk)) {
+      logger::hint("Plot {}: nine of ten values of pad {} lie between {:.3g} and {:.3g}, {:.0f}% of the height of its frame ({:.3g} to {:.3g}): a few values far out set the range; a Y range of about {:.3g} to {:.3g} shows the differences.", mPlotLabel, pad->GetNumber(), low, high,
+                   100. * bulk / (yMax - yMin), yMin, yMax, low - 0.5 * bulk, high + 0.5 * bulk);
+    }
   }
 }
 
@@ -10666,6 +10840,23 @@ void PlotPainter::HintSqueezedData(TPad* pad) const
 
 //**************************************************************************************************
 /**
+ * The colour the data of a pad lies on: the fill of the frame, else of the pad, else of the canvas (a fill without fill style or with
+ * alpha 0 shows what is behind it).
+ */
+//**************************************************************************************************
+Color_t PlotPainter::BackgroundColor(TPad* pad)
+{
+  auto filled = [](Style_t style, Color_t index) {
+    const TColor* color = gROOT->GetColor(index);
+    return style != 0 && style != 4000 && (!color || color->GetAlpha() > 0.f);
+  };
+  if (filled(pad->GetFrameFillStyle(), pad->GetFrameFillColor())) return pad->GetFrameFillColor();
+  if (filled(pad->GetFillStyle(), pad->GetFillColor())) return pad->GetFillColor();
+  return pad->GetCanvas()->GetFillColor();
+}
+
+//**************************************************************************************************
+/**
  * Hints at 1d data drawn invisible: every part its drawing option draws (markers, lines and error bars, fill) has alpha 0, a size or width 0
  * (markers drawn as a dot have no size; a fill area without fill style is drawn as its outline), or the colour of the background (the
  * frame's fill, else the pad's, else the canvas's; not in a pad with a map, which the data lies on). Only at verbosity hint.
@@ -10679,15 +10870,7 @@ void PlotPainter::HintInvisibleData(TPad* pad) const
     return (color) ? std::array<float_t, 4>{color->GetRed(), color->GetGreen(), color->GetBlue(), color->GetAlpha()} : std::array<float_t, 4>{0.f, 0.f, 0.f, 1.f};
   };
   auto hollow = [](Style_t style) { return style == 0 || style == 4000; };
-  // the data lies on the frame fill, else on the pad's, else on the canvas's (a fill with alpha 0 shows what is behind it)
-  auto filled = [&](Style_t style, Color_t color) { return !hollow(style) && rgba(color)[3] > 0.f; };
-  Color_t backgroundIndex = pad->GetCanvas()->GetFillColor();
-  if (filled(pad->GetFrameFillStyle(), pad->GetFrameFillColor())) {
-    backgroundIndex = pad->GetFrameFillColor();
-  } else if (filled(pad->GetFillStyle(), pad->GetFillColor())) {
-    backgroundIndex = pad->GetFillColor();
-  }
-  const auto background = rgba(backgroundIndex);
+  const auto background = rgba(BackgroundColor(pad));
   // data drawn on a map lies on its colours, not on the background
   bool onMap = false;
   for (TObject* obj : *pad->GetListOfPrimitives()) {
@@ -10746,6 +10929,431 @@ void PlotPainter::HintInvisibleData(TPad* pad) const
       }
     }
     if (!visible && !reasons.empty()) logger::hint("Plot {}: data {} of pad {} is drawn invisible ({}).", mPlotLabel, name.substr(0, colon), pad->GetNumber(), reasons);
+  }
+}
+
+//**************************************************************************************************
+/**
+ * Hints at legends and texts of a pad whose left or upper edges nearly meet: a few pixels apart, which looks like a slip where the
+ * same position was meant. Only at verbosity hint.
+ */
+//**************************************************************************************************
+void PlotPainter::HintBoxAlignment(TPad* pad) const
+{
+  if (logger::muted() || logger::detail::verbosity() < logger::detail::level::hint) return;
+  struct placed_box_t {
+    string name;
+    std::array<double_t, 2> edges;  // left and upper (in units of the pad): where the content starts; right and lower ends are ragged
+    bool atSetPosition;             // not placed automatically: there is a position to change
+  };
+  auto atSetPosition = [&](double_t x, double_t y) {
+    return std::any_of(mBoxesAtSetPosition.begin(), mBoxesAtSetPosition.end(), [&](const auto& box) { return std::get<0>(box) == pad && std::abs(std::get<1>(box) - x) < 1e-9 && std::abs(std::get<2>(box) - y) < 1e-9; });
+  };
+  vector<placed_box_t> boxes;
+  for (TObject* obj : *pad->GetListOfPrimitives()) {
+    auto* pave = dynamic_cast<TPave*>(obj);
+    const string name = obj->GetName();
+    const bool isLegend = name.rfind("LegendBox_", 0) == 0;
+    if (!pave || (!isLegend && name.rfind("TextBox_", 0) != 0)) continue;
+    // in NDC: those not painted yet still hold them as given
+    double_t x1 = pave->GetX1NDC(), x2 = pave->GetX2NDC(), y1 = pave->GetY1NDC(), y2 = pave->GetY2NDC();
+    if (x1 == 0. && x2 == 0. && y1 == 0. && y2 == 0.) x1 = pave->GetX1(), x2 = pave->GetX2(), y1 = pave->GetY1(), y2 = pave->GetY2();
+    boxes.push_back({fmt::format("{} {}", (isLegend) ? "legend" : "text", name.substr(name.find('_') + 1)), {x1, y2}, atSetPosition(x1, y2)});
+  }
+  const auto [padWidthPixel, padHeightPixel] = PadSizePixel(pad);
+  constexpr std::array<const char*, 2> kEdgeNames{"left", "upper"};
+  // apart by more than a rounding step and less than what reads as two positions (pixels of the plot at scale 1)
+  constexpr double_t kMinApart{1.5}, kMaxApart{10.};
+  for (size_t i = 0; i < boxes.size(); ++i) {
+    for (size_t j = i + 1; j < boxes.size(); ++j) {
+      if (!boxes[i].atSetPosition && !boxes[j].atSetPosition) continue;  // both placed automatically
+      for (size_t edge = 0; edge < 2; ++edge) {
+        const double_t apart = std::abs(boxes[i].edges[edge] - boxes[j].edges[edge]) * ((edge == 0) ? padWidthPixel : padHeightPixel) / mScale;
+        if (apart <= kMinApart || apart >= kMaxApart) continue;
+        logger::hint("Plot {}: {} and {} of pad {} nearly share their {} edge ({:.3g} and {:.3g} in units of the pad, {:.0f} pixels apart): the same position aligns them.", mPlotLabel, boxes[i].name, boxes[j].name, pad->GetNumber(),
+                     kEdgeNames[edge], boxes[i].edges[edge], boxes[j].edges[edge], apart);
+        break;  // one hint for a pair of boxes
+      }
+    }
+  }
+}
+
+//**************************************************************************************************
+/**
+ * Where the points of 1d data (graph points, filled bins of a histogram) lie in the frame of their pad: x and y as fractions of the
+ * frame, those inside it only (none for polar graphs and 3d views).
+ */
+//**************************************************************************************************
+vector<std::pair<double_t, double_t>> PlotPainter::PointsInFrame(TPad* pad, const TObject* obj)
+{
+  vector<std::pair<double_t, double_t>> points;
+  const double_t xLow = pad->GetUxmin(), xHigh = pad->GetUxmax(), yLow = pad->GetUymin(), yHigh = pad->GetUymax();
+  if (xHigh <= xLow || yHigh <= yLow || pad->GetView() || obj->InheritsFrom(TGraphPolar::Class())) return points;  // no frame of x and y
+  auto add = [&](double_t x, double_t y) {
+    if ((pad->GetLogx() && x <= 0.) || (pad->GetLogy() && y <= 0.) || !std::isfinite(x) || !std::isfinite(y)) return;
+    const double_t fx = (pad->XtoPad(x) - xLow) / (xHigh - xLow), fy = (pad->YtoPad(y) - yLow) / (yHigh - yLow);
+    if (fx >= 0. && fx <= 1. && fy >= 0. && fy <= 1.) points.emplace_back(fx, fy);
+  };
+  if (const auto* hist = dynamic_cast<const TH1*>(obj); hist && hist->GetDimension() == 1) {
+    for (int32_t bin = 1; bin <= hist->GetNbinsX(); ++bin) {
+      if (hist->GetBinContent(bin) != 0.) add(hist->GetXaxis()->GetBinCenter(bin), hist->GetBinContent(bin));
+    }
+  } else if (const auto* graph = dynamic_cast<const TGraph*>(obj)) {
+    for (int32_t i = 0; i < graph->GetN(); ++i) {
+      add(graph->GetPointX(i), graph->GetPointY(i));
+    }
+  }
+  return points;
+}
+
+//**************************************************************************************************
+/**
+ * Hints at how the data of a pad drawn with markers reads: marker styles ROOT draws much smaller than others at the same marker size,
+ * markers wider than the distance of their points (they merge into a band), and data of the same marker or line style in colours
+ * hard to tell apart. Only at verbosity hint.
+ */
+//**************************************************************************************************
+void PlotPainter::HintMarkers(TPad* pad) const
+{
+  if (logger::muted() || logger::detail::verbosity() < logger::detail::level::hint) return;
+  // the area ROOT's marker styles cover at one marker size, in units of the full circle (measured from markers painted at size 4)
+  auto inkOfStyle = [](Style_t style) {
+    switch (style) {
+      case 20:
+      case 24:
+        return 1.;
+      case 21:
+      case 25:
+        return 1.19;
+      case 22:
+      case 26:
+        return 0.58;
+      case 23:
+      case 32:
+        return 0.61;
+      case 29:
+      case 30:
+        return 0.31;
+      case 33:
+      case 27:
+        return 0.39;
+      case 34:
+      case 28:
+        return 0.68;
+      case 47:
+      case 46:
+        return 0.74;
+      default:
+        return 0.;  // not judged
+    }
+  };
+  auto lab = [](Color_t index) -> optional<std::array<double_t, 3>> {
+    const TColor* color = gROOT->GetColor(index);
+    if (!color) return nullopt;
+    auto linear = [](double_t v) { return (v <= 0.04045) ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
+    auto f = [](double_t t) { return (t > 0.008856) ? std::cbrt(t) : 7.787 * t + 16. / 116.; };
+    const double_t r = linear(color->GetRed()), g = linear(color->GetGreen()), b = linear(color->GetBlue());
+    const double_t x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047), y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+    return std::array<double_t, 3>{116. * y - 16., 500. * (x - y), 200. * (y - z)};
+  };
+  struct drawn_t {
+    string number;
+    bool hasMarker;
+    Style_t style;  // of the markers, else of the line
+    double_t ink;   // area of a marker in units of a full circle of size 1
+    float_t size;
+    std::array<double_t, 3> color;
+  };
+  vector<drawn_t> drawn;
+  constexpr double_t kCloseColors{24.}, kEqualColors{1.};  // distance in the Lab colour space; neighbouring shades of a ROOT colour (kRed+1 and kRed+2, kBlack and kGray+3) are 21 to 23 apart
+  const auto background = lab(BackgroundColor(pad)).value_or(std::array<double_t, 3>{100., 0., 0.});
+  bool onMap{};
+  for (TObject* obj : *pad->GetListOfPrimitives()) {
+    const auto* hist = dynamic_cast<TH1*>(obj);
+    onMap = onMap || (hist && hist->GetDimension() > 1) || obj->InheritsFrom(TGraph2D::Class());
+  }
+  const auto [padWidthPixel, padHeightPixel] = PadSizePixel(pad);
+  const auto frame = FrameInPad(pad);
+  const double_t frameWidth = (frame[2] - frame[0]) * padWidthPixel / mScale, frameHeight = (frame[3] - frame[1]) * padHeightPixel / mScale;  // pixels at scale 1
+  for (TObject* obj : *pad->GetListOfPrimitives()) {
+    const string name = obj->GetName();
+    const size_t colon = name.find(':');
+    if (mDataDefinitions.find(obj) == mDataDefinitions.end() || colon == string::npos || name.compare(0, colon, "0") == 0) continue;
+    const auto* hist = dynamic_cast<TH1*>(obj);
+    const auto* line = dynamic_cast<TAttLine*>(obj);
+    const auto* marker = dynamic_cast<TAttMarker*>(obj);
+    if ((hist && hist->GetDimension() > 1) || !line || !marker || (!hist && !obj->InheritsFrom(TGraph::Class()))) continue;
+    const string symbol = GetLegendSymbol(obj, DrawOption(pad, obj)).elements;
+    const bool hasMarker = symbol.find('P') != string::npos;
+    if (!hasMarker && symbol.find('L') == string::npos) continue;
+    const auto color = lab((hasMarker) ? marker->GetMarkerColor() : line->GetLineColor());
+    if (!color) continue;
+    // too close to the background in lightness to read (yellow or cyan on white), or drawn with the one-pixel dot; the colour of the
+    // background itself has the hint of invisible data, and data on a map does not lie on the background
+    constexpr double_t kFaint{19.};  // difference in lightness (L of the Lab colour space, 0 to 100); on white: kYellow 3, kCyan 9, kGreen 12, kOrange 16, kGray 18
+    const double_t toBackground = std::hypot((*color)[0] - background[0], (*color)[1] - background[1], (*color)[2] - background[2]);
+    if (!onMap && toBackground >= kEqualColors && std::abs((*color)[0] - background[0]) < kFaint) {
+      logger::hint("Plot {}: data {} of pad {} is drawn in a colour that hardly stands out from the background of the frame: a darker colour reads, also in grey scale.", mPlotLabel, name.substr(0, colon), pad->GetNumber());
+    }
+    if (hasMarker && marker->GetMarkerStyle() == 1) {
+      logger::hint("Plot {}: data {} of pad {} is drawn with the dot marker of one pixel: a marker with a size (a full circle) can be seen.", mPlotLabel, name.substr(0, colon), pad->GetNumber());
+    }
+    drawn.push_back({name.substr(0, colon), hasMarker, (hasMarker) ? marker->GetMarkerStyle() : line->GetLineStyle(), (hasMarker) ? inkOfStyle(marker->GetMarkerStyle()) * marker->GetMarkerSize() * marker->GetMarkerSize() : 0., marker->GetMarkerSize(), *color});
+    // markers wider than the distance of the points (ROOT draws a marker of size 1 eight pixels wide)
+    constexpr size_t kManyPoints{30};
+    constexpr double_t kMerging{0.33};  // each marker covered by two thirds: half covered markers are common in spectra with many bins
+    const auto points = PointsInFrame(pad, obj);
+    if (!hasMarker || points.size() < kManyPoints) continue;
+    vector<double_t> distances;
+    for (size_t i = 1; i < points.size(); ++i) {
+      distances.push_back(std::hypot((points[i].first - points[i - 1].first) * frameWidth, (points[i].second - points[i - 1].second) * frameHeight));
+    }
+    std::nth_element(distances.begin(), distances.begin() + distances.size() / 2, distances.end());
+    const double_t apart = distances[distances.size() / 2], width = 8. * marker->GetMarkerSize();  // the size as set: scaled after the hints
+    if (apart < kMerging * width) {
+      logger::hint("Plot {}: the {} points of data {} of pad {} lie {:.1f} pixels apart and their markers are {:.0f} pixels wide: they merge into a band. Smaller markers, a line or band as draw option, or wider bins show the shape.", mPlotLabel, points.size(), name.substr(0, colon), pad->GetNumber(), apart,
+                   width);
+    }
+  }
+  // marker styles that look much smaller than the largest of the pad
+  constexpr double_t kMuchSmaller{0.45};  // stars and diamonds beside circles, squares, triangles or crosses of the same marker size
+  const auto largest = std::max_element(drawn.begin(), drawn.end(), [](const drawn_t& a, const drawn_t& b) { return a.ink < b.ink; });
+  for (const drawn_t& data : drawn) {
+    if (!data.hasMarker || data.ink <= 0. || data.ink >= kMuchSmaller * largest->ink) continue;
+    logger::hint("Plot {}: the markers of data {} of pad {} cover {:.0f}% of the area of those of data {} (ROOT draws this marker style smaller): SetMarkerSize({:.2g}) evens them.", mPlotLabel, data.number, pad->GetNumber(), 100. * data.ink / largest->ink, largest->number,
+                 data.size * std::sqrt(largest->ink / data.ink));
+  }
+  // the same marker or line style in colours close to each other (equal looks have their own hint)
+  for (size_t i = 0; i < drawn.size(); ++i) {
+    for (size_t j = i + 1; j < drawn.size(); ++j) {
+      if (drawn[i].hasMarker != drawn[j].hasMarker || drawn[i].style != drawn[j].style) continue;
+      const double_t distance = std::hypot(drawn[i].color[0] - drawn[j].color[0], drawn[i].color[1] - drawn[j].color[1], drawn[i].color[2] - drawn[j].color[2]);
+      if (distance < kEqualColors || distance >= kCloseColors) continue;
+      logger::hint("Plot {}: data {} and data {} of pad {} have the same {} style and colours hard to tell apart: a different {} or a colour further away separates them.", mPlotLabel, drawn[i].number, drawn[j].number, pad->GetNumber(), (drawn[i].hasMarker) ? "marker" : "line",
+                   (drawn[i].hasMarker) ? "marker" : "line style");
+    }
+  }
+}
+
+//**************************************************************************************************
+/**
+ * Hints at how the legends and texts of a pad are written: a text size clearly below that of the axis labels (shrunk to make things
+ * fit, it reads badly and the figure loses its common size); legend rows in the reverse order of their curves, rows showing the name
+ * of an object, rows with the same label, and rows that all repeat the same words. Only at verbosity hint.
+ */
+//**************************************************************************************************
+void PlotPainter::HintBoxTexts(TPad* pad) const
+{
+  if (logger::muted() || logger::detail::verbosity() < logger::detail::level::hint) return;
+  const auto [padWidthPixel, padHeightPixel] = PadSizePixel(pad);
+  // text sizes in pixels of the plot at scale 1 (a relative size is a fraction of the smaller side of the pad; sizes in pixels are
+  // scaled after the hints)
+  auto pixels = [&, padWidth = padWidthPixel, padHeight = padHeightPixel](Font_t font, float_t size) { return (font % 10 <= 2) ? size * std::min(padWidth, padHeight) / mScale : size; };
+  double_t labelSize{};
+  for (TObject* obj : *pad->GetListOfPrimitives()) {
+    if (!obj->InheritsFrom(TH1::Class()) || !TString(obj->GetName()).BeginsWith("axis_hist")) continue;
+    for (const TAxis* axis : {static_cast<TH1*>(obj)->GetXaxis(), static_cast<TH1*>(obj)->GetYaxis()}) {
+      if (labelSize == 0. && axis->GetLabelSize() > 0.f) labelSize = pixels(axis->GetLabelFont(), axis->GetLabelSize());
+    }
+  }
+  constexpr double_t kSmallText{0.7};  // of the axis label size
+  // the names of the objects drawn in the pad (<number>:<name>:<data source>), with and without their folder
+  std::set<string> objectNames;
+  for (TObject* obj : *pad->GetListOfPrimitives()) {
+    const string name = obj->GetName();
+    const size_t first = name.find(':'), second = name.find(':', first + 1);
+    if (first == string::npos || second == string::npos || mDataDefinitions.find(obj) == mDataDefinitions.end()) continue;
+    const string objectName = name.substr(first + 1, second - first - 1);
+    objectNames.insert(objectName);
+    objectNames.insert(objectName.substr(objectName.rfind('/') + 1));
+  }
+  static const std::regex markup(R"(#[A-Za-z]+(\[[^\]]*\])?|[{}_^])");
+  for (TObject* obj : *pad->GetListOfPrimitives()) {
+    const string name = obj->GetName();
+    const bool isLegend = name.rfind("LegendBox_", 0) == 0;
+    const auto* text = dynamic_cast<TAttText*>(obj);
+    if (!text || !obj->InheritsFrom(TPave::Class()) || (!isLegend && name.rfind("TextBox_", 0) != 0)) continue;
+    const string boxName = fmt::format("{} {}", (isLegend) ? "legend" : "text", name.substr(name.find('_') + 1));
+    const double_t textSize = (text->GetTextSize() > 0.f) ? pixels(text->GetTextFont(), text->GetTextSize()) : 0.;
+    if (labelSize > 0. && textSize > 0. && textSize < kSmallText * labelSize) {
+      logger::hint("Plot {}: the text of {} of pad {} has {:.0f}% of the size of the axis labels ({:.0f} of {:.0f} pixels): shorter texts or fewer rows fit at the common size, small text reads badly.", mPlotLabel, boxName, pad->GetNumber(), 100. * textSize / labelSize, textSize,
+                   labelSize);
+    }
+    if (!isLegend) continue;
+    // rows in the opposite order of the curves they stand for: each row is matched to the data of the pad with its look, and the data
+    // are ranked by their mean height in the frame; only an order reversed throughout, with the curves clearly apart, is named
+    {
+      vector<double_t> heights;  // of the data of the rows, top row first
+      bool matched = static_cast<TLegend*>(obj)->GetNColumns() == 1;
+      for (TObject* entryObject : *static_cast<TLegend*>(obj)->GetListOfPrimitives()) {
+        const auto* entry = static_cast<TLegendEntry*>(entryObject);
+        if (!matched || string(entry->GetLabel()).empty()) continue;
+        const TObject* match{};
+        int32_t matches{};
+        for (TObject* data : *pad->GetListOfPrimitives()) {
+          const auto* line = dynamic_cast<TAttLine*>(data);
+          const auto* marker = dynamic_cast<TAttMarker*>(data);
+          const auto* fill = dynamic_cast<TAttFill*>(data);
+          if (!line || !marker || !fill || mDataDefinitions.find(data) == mDataDefinitions.end() || TString(data->GetName()).BeginsWith("0:")) continue;
+          // the parts of the look the symbol of the row shows
+          const TString symbol = TString(entry->GetOption()).Strip(TString::kBoth);
+          const bool sameLine = !(symbol.Contains("l", TString::kIgnoreCase) || symbol.Contains("e", TString::kIgnoreCase)) || (line->GetLineColor() == entry->GetLineColor() && line->GetLineStyle() == entry->GetLineStyle());
+          const bool sameMarker = !symbol.Contains("p", TString::kIgnoreCase) || (marker->GetMarkerColor() == entry->GetMarkerColor() && marker->GetMarkerStyle() == entry->GetMarkerStyle());
+          const bool sameFill = !symbol.Contains("f", TString::kIgnoreCase) || fill->GetFillColor() == entry->GetFillColor();
+          if (symbol.IsNull() || !sameLine || !sameMarker || !sameFill) continue;
+          match = data;
+          ++matches;
+        }
+        const auto points = (matches == 1) ? PointsInFrame(pad, match) : vector<std::pair<double_t, double_t>>{};
+        if (points.empty()) {
+          matched = false;
+          continue;
+        }
+        heights.push_back(std::accumulate(points.begin(), points.end(), 0., [](double_t sum, const auto& point) { return sum + point.second; }) / points.size());
+      }
+      constexpr double_t kClearlyApart{0.015};  // of the height of the frame, between neighbours
+      bool reversed = matched && heights.size() >= 3;
+      for (size_t i = 1; reversed && i < heights.size(); ++i) {
+        reversed = heights[i] > heights[i - 1] + kClearlyApart;
+      }
+      if (reversed) logger::hint("Plot {}: the rows of {} of pad {} run from the lowest curve to the highest: in the order of the curves, top down, the eye finds them.", mPlotLabel, boxName, pad->GetNumber());
+    }
+    // words every row repeats (compared as written, measured without the markup)
+    vector<vector<string>> rows;
+    std::set<string> labels, twice;
+    double_t meanLength{};
+    for (TObject* entry : *static_cast<TLegend*>(obj)->GetListOfPrimitives()) {
+      const string label = static_cast<TLegendEntry*>(entry)->GetLabel();
+      if (label.empty()) continue;
+      // a name as programmers write them (with an underscore or camel case), not a word that happens to name the object
+      static const std::regex identifier("^[A-Za-z0-9./]*(_|[a-z][A-Z])[A-Za-z0-9_./]*$");
+      if (objectNames.count(label) && std::regex_match(label, identifier)) logger::hint("Plot {}: the row '{}' of {} of pad {} shows the name of the object, not what it is: give the data a label.", mPlotLabel, label, boxName, pad->GetNumber());
+      if (!labels.insert(label).second && twice.insert(label).second) logger::hint("Plot {}: {} of pad {} has more than one row '{}': a reader cannot tell them apart by their label.", mPlotLabel, boxName, pad->GetNumber(), label);
+      std::istringstream words(label);
+      rows.emplace_back(std::istream_iterator<string>{words}, std::istream_iterator<string>{});
+      meanLength += std::regex_replace(label, markup, "").size();
+    }
+    if (rows.size() < 3) continue;
+    meanLength /= rows.size();
+    string repeated;
+    size_t repeatedLength{};
+    for (const string& word : rows.front()) {
+      const bool inAllRows = std::all_of(rows.begin(), rows.end(), [&word](const vector<string>& row) { return std::find(row.begin(), row.end(), word) != row.end(); });
+      if (!inAllRows) continue;
+      repeated += ((repeated.empty()) ? "" : " ") + word;
+      repeatedLength += std::regex_replace(word, markup, "").size() + 1;
+    }
+    constexpr double_t kLongRow{20.}, kRepeatedShare{0.35};  // characters; share of a row
+    if (meanLength >= kLongRow && repeatedLength >= kRepeatedShare * meanLength) {
+      logger::hint("Plot {}: all {} rows of {} of pad {} repeat '{}': said once, in a legend title or a text, the rows get short.", mPlotLabel, rows.size(), boxName, pad->GetNumber(), repeated);
+    }
+  }
+}
+
+//**************************************************************************************************
+/**
+ * Hints at an input shown in two pads with different looks (e.g. data and its ratio below it): the colour of what stands for it
+ * (its markers, else its line, else its fill) and, where both pads draw markers, the marker style. A reader takes what looks different
+ * for different data. Compared are 1d data; an input several data of a pad show (ratios to different denominators) is fine when any of
+ * them matches. Only at verbosity hint.
+ */
+//**************************************************************************************************
+void PlotPainter::HintLooksAcrossPads(TCanvas* canvas) const
+{
+  if (logger::muted() || logger::detail::verbosity() < logger::detail::level::hint) return;
+  struct look_t {
+    int32_t pad;
+    string number;
+    std::array<float_t, 4> color;  // rgb and alpha of the main colour
+    optional<Style_t> markerStyle;
+  };
+  std::map<string, vector<look_t>> looks;  // by input
+  struct reference_t {
+    optional<std::array<float_t, 4>> lineColor;  // of the reference line
+    std::set<string> denominators;               // the inputs the ratios of the pad divide by
+  };
+  std::map<int32_t, reference_t> references;  // by pad
+  auto rgba = [](Color_t index) -> optional<std::array<float_t, 4>> {
+    const TColor* color = gROOT->GetColor(index);
+    if (!color) return nullopt;
+    return std::array<float_t, 4>{color->GetRed(), color->GetGreen(), color->GetBlue(), color->GetAlpha()};
+  };
+  auto alike = [](const std::array<float_t, 4>& a, const std::array<float_t, 4>& b) {
+    constexpr float_t step = 1.f / 255.f;
+    bool equal = true;
+    for (size_t k = 0; k < 4; ++k) {
+      equal = equal && std::abs(a[k] - b[k]) <= step;
+    }
+    return equal;
+  };
+  for (TObject* padObj : *canvas->GetListOfPrimitives()) {
+    auto* pad = dynamic_cast<TPad*>(padObj);
+    if (!pad) continue;
+    for (TObject* obj : *pad->GetListOfPrimitives()) {
+      const auto definition = mDataDefinitions.find(obj);
+      const string name = obj->GetName();
+      const size_t colon = name.find(':');
+      if (colon != string::npos && name.compare(0, colon, "0") == 0) {
+        if (const auto* referenceLine = dynamic_cast<TAttLine*>(obj)) references[pad->GetNumber()].lineColor = rgba(referenceLine->GetLineColor());
+        continue;
+      }
+      if (definition == mDataDefinitions.end() || colon == string::npos) continue;
+      if (const auto* ratio = dynamic_cast<const Plot::Pad::Ratio*>(definition->second.get())) {
+        const auto& projInfo = ratio->GetDenomProjInfo();
+        references[pad->GetNumber()].denominators.insert(ratio->GetDenomName() + ratio->GetDenomDataInfo().GetNameSuffix() + ":" + ratio->GetDenomDataSource() + ((projInfo) ? projInfo->GetNameSuffix() : ""));
+      }
+      const auto* hist = dynamic_cast<TH1*>(obj);
+      if ((hist && hist->GetDimension() > 1) || obj->InheritsFrom(TGraph2D::Class()) || obj->InheritsFrom(TF2::Class())) continue;
+      const auto* line = dynamic_cast<TAttLine*>(obj);
+      const auto* marker = dynamic_cast<TAttMarker*>(obj);
+      const auto* fill = dynamic_cast<TAttFill*>(obj);
+      if (!line || !marker || !fill) continue;
+      const string symbol = GetLegendSymbol(obj, DrawOption(pad, obj)).elements;
+      const bool hasMarker = symbol.find('P') != string::npos;
+      const Color_t index = (hasMarker) ? marker->GetMarkerColor() : ((symbol.find('L') != string::npos || symbol.find('F') == string::npos) ? line->GetLineColor() : fill->GetFillColor());
+      const auto color = rgba(index);
+      if (!color) continue;
+      looks[name.substr(colon + 1)].push_back({pad->GetNumber(), name.substr(0, colon), *color, (hasMarker) ? optional<Style_t>{marker->GetMarkerStyle()} : nullopt});
+    }
+  }
+  for (const auto& [input, shown] : looks) {
+    for (auto first = shown.begin(); first != shown.end(); ++first) {
+      // the first data of each later pad showing this input, when none of that pad looks like any of this pad
+      for (auto second = std::next(first); second != shown.end(); ++second) {
+        const bool firstOfPads = std::none_of(shown.begin(), first, [&](const look_t& look) { return look.pad == first->pad; }) && std::none_of(std::next(first), second, [&](const look_t& look) { return look.pad == second->pad; });
+        if (second->pad == first->pad || !firstOfPads) continue;
+        // a pair that looks alike settles it; otherwise what differs is named by the closest pair
+        bool sameLook{}, sameColor{}, sameMarker{};
+        for (const look_t& a : shown) {
+          for (const look_t& b : shown) {
+            if (a.pad != first->pad || b.pad != second->pad) continue;
+            const bool equalColor = alike(a.color, b.color);
+            const bool equalMarker = !a.markerStyle || !b.markerStyle || *a.markerStyle == *b.markerStyle;
+            sameLook = sameLook || (equalColor && equalMarker);
+            sameColor = sameColor || equalColor;
+            sameMarker = sameMarker || equalMarker;
+          }
+        }
+        if (sameLook) continue;
+        logger::hint("Plot {}: data {} of pad {} and data {} of pad {} show the same input ({}) with different {}: what looks different is taken for different data.", mPlotLabel, first->number, first->pad, second->number, second->pad, input,
+                     (!sameColor && !sameMarker) ? "colours and markers" : ((!sameColor) ? "colours" : ((!sameMarker) ? "markers" : "colours or markers")));
+      }
+    }
+  }
+  // a reference line all ratios of a pad share stands for the data they divide by: where another pad shows that data in a colour
+  // (black and greys are left alone, a grey line beside black data is common), the line in another colour belongs to nothing
+  for (const auto& [padID, reference] : references) {
+    if (!reference.lineColor || reference.denominators.size() != 1) continue;
+    const auto shown = looks.find(*reference.denominators.begin());
+    if (shown == looks.end()) continue;
+    for (const look_t& look : shown->second) {
+      const auto [low, high] = std::minmax({look.color[0], look.color[1], look.color[2]});
+      if (look.pad == padID || high - low < 0.25f) continue;
+      if (!alike(look.color, *reference.lineColor)) {
+        logger::hint("Plot {}: the reference line of pad {} is not in the colour of the data its ratios divide by ({}, data {} of pad {}): in that colour the line reads as that data.", mPlotLabel, padID, shown->first, look.number, look.pad);
+      }
+      break;
+    }
   }
 }
 

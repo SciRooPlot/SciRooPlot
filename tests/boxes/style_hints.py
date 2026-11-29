@@ -1,0 +1,150 @@
+"""A style hint (verbosity hint) names the flaw it is written for, and stays silent for the same plot without that flaw: boxes at set
+positions on or close to the ticks of the frame, on or touching data (with the free room named), wider than the frame, nearly aligned
+or with overlapping contents; a legend without free room (with the room that holds it); text much smaller than the axis labels; legend
+rows with the same label, showing an object name, all repeating the same words or in the reverse order of the curves; an axis title
+longer than its room, a log axis with one label, values cut off (with how far they reach), points over decades on a linear axis, a few
+values far out setting the range beside a reference line; marker styles ROOT draws at unequal sizes, markers merging into a band, the
+one-pixel dot marker, a colour that hardly stands out from the frame, colours close to each other; an input drawn with another look in
+the ratio pad, and a reference line not in the colour of the data the ratios divide by.
+Cases: one pair of plots per hint, differing in the one setting the hint is about; as files of the plot and as pictures at bitmapscale 2.
+Reference: the pair itself (the hint for the first plot, none of that kind for the second).
+"""
+
+from srptest import ROOT, Project, S, add_data, check, finish
+
+LONG = "a title that goes on and on about the quantity it names, its definition, its normalisation and the unit it is given in"
+
+
+def two_texts(pad, shift):
+    """two texts below each other, the second shifted to the right"""
+    pad.AddText(0.30, 0.90, "first")
+    pad.AddText(0.30 + shift, 0.75, "second")
+
+
+def rows(pad, labels):
+    """three data with these legend labels and a legend"""
+    for kind, label in zip(("hist", "hist_var", "hist_counts"), labels):
+        add_data(pad, kind).SetLegendLabel(label)
+    pad.AddLegend()
+
+
+def markers(pad, second, color=None):
+    """two graphs with markers, the second with this style (and colour)"""
+    add_data(pad, "graph_errors").SetMarkerStyle(S.kFullCircle).SetColor(S.kBlue + 1)
+    add_data(pad, "graph_asymm").SetMarkerStyle(second).SetColor(S.kRed + 1 if color is None else color)
+
+
+def ratio(plot, same_look, line):
+    """a histogram in green above its ratio to itself, the ratio in the same look or another, the reference line in this colour"""
+    add_data(plot[1], "hist").SetColor(S.kGreen + 2).SetMarkerStyle(S.kFullSquare)
+    data = plot[2].AddRatio(["hist", "inputs"], ["hist", "inputs"])
+    if same_look:
+        data.SetColor(S.kGreen + 2).SetMarkerStyle(S.kFullSquare)
+    else:
+        data.SetColor(S.kMagenta + 1).SetMarkerStyle(S.kFullCircle)
+    plot[2].SetRefFunc("1").SetLine(S.kDashed, 2.0, line)
+
+
+def graph(points):
+    """a graph of these points"""
+    g = ROOT.TGraph(len(points))
+    for i, (x, y) in enumerate(points):
+        g.SetPoint(i, x, y)
+    return g
+
+
+# inputs whose place in a frame from 0 to 10 is known: a column of points at x = 3, three flat rows of points, a line rising from 1 to 10,
+# points all over the frame, 300 and 20 points in a row; points over four decades of x or of y; values close to 1, and with one far out
+OWN = {
+    "column": graph([(3.0, 1.0 + i) for i in range(9)]),
+    "low": graph([(1.0 + i, 2.0) for i in range(9)]),
+    "mid": graph([(1.0 + i, 5.0) for i in range(9)]),
+    "high": graph([(1.0 + i, 8.0) for i in range(9)]),
+    "rising": graph([(1.0 + 0.9 * i, 1.0 + i) for i in range(10)]),
+    "all_over": graph([(0.35 + 0.66 * i, 0.35 + 0.66 * j) for i in range(15) for j in range(15)]),
+    "dense": graph([(0.5 + 0.03 * i, 5.0) for i in range(300)]),
+    "sparse": graph([(0.5 + 0.45 * i, 5.0) for i in range(20)]),
+    "decades_x": graph([(10.0 ** (0.2 * i), 1.0 + i) for i in range(20)]),
+    "decades_y": graph([(1.0 + i, 10.0 ** (0.2 * i)) for i in range(30)]),
+    "near_one": graph([(0.5 + 0.45 * i, 1.0 + 0.01 * ((i * 7) % 5 - 2)) for i in range(20)]),
+    "far_out": graph([(0.5 + 0.45 * i, 3.0 if i == 7 else 1.0 + 0.01 * ((i * 7) % 5 - 2)) for i in range(20)]),
+}
+
+
+def framed(plot, *names):
+    """own inputs in a frame from 0 to 10; returns the pad"""
+    plot[1]["X"].SetRange(0, 10)
+    plot[1]["Y"].SetRange(0, 10)
+    for name in names:
+        plot[1].AddData(name, "own")
+    return plot[1]
+
+
+def labelled(plot, names, colors=(S.kBlue + 1, S.kRed + 1, S.kGreen + 2)):
+    """own inputs in these colours with a legend, its rows in the order given"""
+    pad = framed(plot)
+    for name, color in zip(names, colors):
+        pad.AddData(name, "own").SetColor(color).SetMarkerStyle(S.kFullCircle).SetLegendLabel(name)
+    pad.AddLegend()
+
+
+def unframed(plot, name, log=""):
+    """an own input in the frame it sets, with these axes logarithmic; returns the pad"""
+    plot[1].AddData(name, "own")
+    for axis in log:
+        plot[1][axis].SetLog()
+    return plot[1]
+
+
+# name: (text of the hint, base plot, the plot with the flaw, the plot without it)
+PAIRS = {
+    "ticks": ("lies on the ticks", "1d", lambda p: (add_data(p[1], "hist"), p[1].AddText(0.0, 1.0, "text")), lambda p: (add_data(p[1], "hist"), p[1].AddText(0.3, 0.7, "text"))),
+    "close_to_ticks": ("is close to the ticks at the left edge", "1d", lambda p: framed(p, "column").AddText(0.01, 0.6, "text"), lambda p: framed(p, "column").AddText(0.1, 0.6, "text")),
+    "on_data": ("There is free room for it", "1d", lambda p: framed(p, "column").AddText(0.27, 0.6, "text"), lambda p: framed(p, "column").AddText(0.5, 0.6, "text")),
+    "touching": ("touches drawn data", "1d", lambda p: framed(p, "column").AddText(0.299, 0.6, "text").SetBorderWidth(1.0), lambda p: framed(p, "column").AddText(0.5, 0.6, "text").SetBorderWidth(1.0)),
+    "wider": ("It is wider than the frame", "1d", lambda p: framed(p, "column").AddText(0.05, 0.9, LONG), lambda p: framed(p, "column").AddText(0.05, 0.9, "text")),
+    "no_room": ("Room above the data holds it: SetRoomAboveMax(", "1d", lambda p: labelled(p, ["all_over"]), lambda p: (unframed(p, "all_over").AddLegend(), p[1]["Y"].SetRoomAboveMax(0.2))),
+    "aligned": ("nearly share their left edge", "1d", lambda p: (add_data(p[1], "hist"), two_texts(p[1], 0.006)), lambda p: (add_data(p[1], "hist"), two_texts(p[1], 0.0))),
+    "overlap": ("lies on another box", "1d", lambda p: (add_data(p[1], "hist"), p[1].AddText(0.3, 0.8, "a longer text"), p[1].AddText(0.44, 0.79, "another text")), lambda p: (add_data(p[1], "hist"), p[1].AddText(0.3, 0.8, "a longer text"), p[1].AddText(0.3, 0.6, "another text"))),
+    "small_text": ("of the size of the axis labels", "1d", lambda p: (add_data(p[1], "hist"), p[1].AddText("small").SetTextSize(0.018)), lambda p: (add_data(p[1], "hist"), p[1].AddText("normal"))),
+    "same_rows": ("has more than one row", "1d", lambda p: rows(p[1], ("data", "data", "model")), lambda p: rows(p[1], ("data", "fit", "model"))),
+    "object_name": ("shows the name of the object", "1d", lambda p: rows(p[1], ("data", "hist_var", "model")), lambda p: rows(p[1], ("data", "variable bins", "model"))),
+    "repeated_words": ("rows of legend 1 of pad 1 repeat", "1d", lambda p: rows(p[1], ("measured cross section of process A", "measured cross section of process B", "measured cross section of process C")), lambda p: rows(p[1], ("process A", "process B", "process C"))),
+    "legend_order": ("run from the lowest curve to the highest", "1d", lambda p: labelled(p, ["low", "mid", "high"]), lambda p: labelled(p, ["high", "mid", "low"])),
+    "long_title": ("is longer than its room", "1d", lambda p: (add_data(p[1], "hist"), p[1]["Y"].SetTitle(LONG)), lambda p: (add_data(p[1], "hist"), p[1]["Y"].SetTitle("a title"))),
+    "one_log_label": ("holds one power of ten", "1d", lambda p: unframed(p, "rising", "Y")["Y"].SetRange(2, 50), lambda p: unframed(p, "rising", "Y")["Y"].SetRange(0.5, 500)),
+    "cut_off": ("they reach up to 10", "1d", lambda p: unframed(p, "rising")["Y"].SetRange(0, 6), lambda p: unframed(p, "rising")["Y"].SetRange(0, 12)),
+    "log_x": ("a log X axis", "1d", lambda p: unframed(p, "decades_x"), lambda p: unframed(p, "decades_x", "X")),
+    "log_y": ("a log Y axis", "1d", lambda p: unframed(p, "decades_y"), lambda p: unframed(p, "decades_y", "Y")),
+    "far_out": ("a few values far out set the range", "1d", lambda p: unframed(p, "far_out").SetRefFunc("1"), lambda p: unframed(p, "near_one").SetRefFunc("1")),
+    "marker_size": ("of the area of those of data", "1d", lambda p: markers(p[1], S.kFullDiamond), lambda p: markers(p[1], S.kFullSquare)),
+    "merging": ("merge into a band", "1d", lambda p: framed(p).AddData("dense", "own").SetMarkerStyle(S.kFullCircle), lambda p: framed(p).AddData("sparse", "own").SetMarkerStyle(S.kFullCircle)),
+    "dot_marker": ("the dot marker of one pixel", "1d", lambda p: markers(p[1], S.kDot), lambda p: markers(p[1], S.kFullSquare)),
+    "faint": ("hardly stands out from the background", "1d", lambda p: markers(p[1], S.kFullSquare, S.kYellow), lambda p: markers(p[1], S.kFullSquare, S.kOrange + 7)),
+    "close_colours": ("colours hard to tell apart", "1d", lambda p: labelled(p, ["low", "high"], (S.kRed + 1, S.kRed + 2)), lambda p: labelled(p, ["low", "high"], (S.kRed + 1, S.kBlue + 1))),
+    "ratio_look": ("show the same input", "1d_ratio", lambda p: ratio(p, False, S.kGreen + 2), lambda p: ratio(p, True, S.kGreen + 2)),
+    "reference_line": ("the reference line of pad 2 is not in the colour", "1d_ratio", lambda p: ratio(p, True, S.kGray + 2), lambda p: ratio(p, True, S.kGreen + 2)),
+}
+
+p = Project("style_hints", bases=("1d", "1d_ratio"))
+p.inputs()
+p.source("own", OWN)
+for name, (text, base, flawed, clean) in PAIRS.items():
+    for variant, define in (("flawed", flawed), ("clean", clean)):
+        plot = S.Plot(f"{name}_{variant}", "hints", base)
+        define(plot)
+        p.pm.AddPlot(plot)
+
+# as files of the plot, and as pictures of twice the size: sizes in pixels are scaled, what a hint is about is not
+for scale in (1, 2):
+    if scale != 1:
+        p.srp("bitmapscale", str(scale))
+    run = p.plot(mode="file" if scale == 1 else "png")
+    check(f"scale {scale}: the plots are made without errors", not run.errors(), " | ".join(run.errors()[:3]))
+    for name, (text, base, flawed, clean) in PAIRS.items():
+        hints = run.hints(text)
+        got = {variant: [line for line in hints if f"Plot {name}_{variant} from group " in line] for variant in ("flawed", "clean")}
+        check(f"scale {scale}: the hint '{text}' is given for the plot with the flaw: {name}", len(got["flawed"]) >= 1, f"hints of the plot: {run.hints(f'Plot {name}_flawed from group ')}")
+        check(f"scale {scale}: the hint '{text}' is not given for the plot without the flaw: {name}", not got["clean"], f"{got['clean']}")
+
+finish()
