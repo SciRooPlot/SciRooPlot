@@ -12,7 +12,7 @@ Covers: a stored THStack or TMultiGraph read like a list, also inside a TList an
 handed over in memory become folders.
 """
 
-from srptest import DATA_KINDS, ROOT, Project, S, add_data, base_of, captured, cases, check, collection, data_objects, describe, drawn_diff, finish, missing, own, put
+from srptest import DATA_KINDS, ROOT, Chunks, Project, S, add_data, base_of, captured, cases, check, collection, data_objects, describe, drawn_diff, finish, missing, own, put
 
 LEAVES = ("THStack", "TMultiGraph")  # hold only histograms or graphs: the last level of a chain
 COLLECTIONS = ("TList", "THashList", "TObjArray", "TOrdCollection", "TSortedList", "THashTable", "TFolder", "TMap")
@@ -135,6 +135,7 @@ def valid_chain(case):
 
 
 p = Project("containers", bases=("1d", "2d"))
+chunks = Chunks("containers")  # the full list has thousands of plots: too many for one plot run
 chains = cases(
     {"l1": [*INNER, *LEAVES], "l2": [None, *INNER, *LEAVES], "l3": [None, *INNER, *LEAVES], "origin": ["file", "memory"]},
     valid=valid_chain,
@@ -156,7 +157,7 @@ for i, case in enumerate(chains):
         for source, folder in extra.items():
             p.pm.AddDataSource(source, p.path("in.root") + ":" + folder)
         name = f"c{i}_{suffix}"
-        plot = S.Plot(name, "chains", "1d")
+        plot = S.Plot(name, chunks.add(name), "1d")
         for dataName, source, _ in items:
             plot[1].AddData(dataName, source)
         p.pm.AddPlot(plot)
@@ -213,14 +214,14 @@ for i, case in enumerate(places):
     for how, dataName, dataSource in (("path", name, source), ("search", kind, source if container == "top" or case["origin"] == "memory" else f"S:{folder}")):
         if container == "top" and how == "search":
             continue
-        plot = S.Plot(f"k{i}_{how}", "kinds", base_of(kind))
+        plot = S.Plot(f"k{i}_{how}", chunks.add(f"k{i}_{how}"), base_of(kind))
         data = plot[1].AddData(dataName, dataSource)
         if "projected" in DATA_KINDS[kind][2]:
             data.Project([0] if DATA_KINDS[kind][0] == 1 else [0, 1])
         p.pm.AddPlot(plot)
         expected[f"k{i}_{how}"] = (describe(case) + f" {how}", kind)
 for kind in objects:
-    plot = S.Plot(f"ref_{kind}", "kinds", base_of(kind))
+    plot = S.Plot(f"ref_{kind}", chunks.add(f"ref_{kind}"), base_of(kind))
     add_data(plot[1], kind, "S")
     p.pm.AddPlot(plot)
 
@@ -312,7 +313,7 @@ memoryLoop.Add(memoryLoop)
 _, added = captured(lambda: p.pm.AddDataSource("M", memoryLoop))
 special["a list holding itself, in memory"] = [("mloop/hm", "M", 9111)]
 for j, (what, items) in enumerate(special.items()):
-    plot = S.Plot(f"s{j}", "special", "1d")
+    plot = S.Plot(f"s{j}", chunks.add(f"s{j}"), "1d")
     for dataName, source, _ in items:
         plot[1].AddData(dataName, source)
     p.pm.AddPlot(plot)
@@ -320,16 +321,15 @@ for j, (what, items) in enumerate(special.items()):
 stored.Close()
 p.pm.AddDataSource("S", p.path("in.root"))
 
-run = p.plot()
-reported = missing(run)
+run = chunks.plot(p)
+reported = set().union(*(missing(r) for r in run.runs.values()))
 for name, (what, items) in expected.items():
-    group = "chains" if name.startswith("c") else "kinds" if name.startswith("k") else "special"
     if isinstance(items, str):  # a data kind against its reference
-        check(f"drawn as at the top level of a file: {what}", not drawn_diff(run.objects(f"ref_{items}", "kinds"), run.objects(name, group)), drawn_diff(run.objects(f"ref_{items}", "kinds"), run.objects(name, group)))
+        check(f"drawn as at the top level of a file: {what}", not drawn_diff(run.objects(f"ref_{items}"), run.objects(name)), drawn_diff(run.objects(f"ref_{items}"), run.objects(name)))
         continue
     wanted = [(n, s, i) for n, s, i in items if i is not None]
     gone = [reported_as(n, s) for n, s, i in items if i is None]
-    drawn = run.objects(name, group)
+    drawn = run.objects(name)
     if wanted and wanted[0][2] == "unsupported":
         n, s, _ = wanted[0]
         check(f"not drawn, reported: {what}", not drawn and run.errors(f"{n} (data source {s}) is of unsupported type"), f"drawn {len(drawn)}")

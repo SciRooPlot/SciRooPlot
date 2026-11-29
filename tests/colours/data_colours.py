@@ -17,7 +17,7 @@ Covers: each colour setter sets only its own part, marker and line of one data i
 
 import re
 
-from srptest import DATA_KINDS, DEFAULT_COLORS, ROOT, Project, S, add_data, base_of, captured, cases, check, colour_diff, data_objects, describe, drawn_type, finish, has_variant, source_of
+from srptest import DATA_KINDS, DEFAULT_COLORS, ROOT, Chunks, Project, S, add_data, base_of, captured, cases, check, colour_diff, data_objects, describe, drawn_type, finish, has_variant, source_of
 
 L3 = [ROOT.kRed + 1, "#00aa55", (0.2, 0.3, 0.9)]  # every colour form
 L3_PAD0 = [ROOT.kOrange + 7, ROOT.kCyan + 2, ROOT.kMagenta + 3]
@@ -90,6 +90,7 @@ for kind, obj in data_objects().items():
     ROOT.SetOwnership(obj, False)
     styled[kind] = obj
 p = Project("data_colours")
+chunks = Chunks("colours")  # the full list has tens of thousands of plots: too many for one plot run
 p.inputs(("normal", "empty"))
 p.source("styled", styled)
 
@@ -108,7 +109,7 @@ todo = cases(
 )
 for i, case in enumerate(todo):
     setupPlot, withBase, *_ = PADS[case["pads"]]
-    plot = S.Plot(f"c{i}", "colours", base_of(case["kind"])) if withBase else S.Plot(f"c{i}", "colours")
+    plot = S.Plot(f"c{i}", chunks.add(f"c{i}"), base_of(case["kind"])) if withBase else S.Plot(f"c{i}", chunks.add(f"c{i}"))
     setupPlot(plot)
     for _ in range(case["before"]):  # undrawn: graphs without points
         add_data(plot[1], case["kind"], *(("inputs", "normal") if case["drawn"] == "drawn" else (source_of("empty"), "empty")))
@@ -162,7 +163,7 @@ INVISIBLE = {
     "no_line_width": (lambda d: d.SetDrawOption("L").SetLineWidth(0), True),
 }
 for name, (look, _) in INVISIBLE.items():
-    plot = S.Plot(f"invisible_{name}", "colours", "2d" if name == "on_map" else "1d")
+    plot = S.Plot(f"invisible_{name}", chunks.add(f"invisible_{name}"), "2d" if name == "on_map" else "1d")
     if name == "on_map":
         plot[1].AddData("hist2d", "styled").SetDrawOption(S.colz)
     if name.startswith(("on_frame", "frame_fill")):
@@ -171,15 +172,16 @@ for name, (look, _) in INVISIBLE.items():
         plot[1].SetFrameFillAlpha(0.0)
     look(plot[1].AddData("graph_errors" if name in ("one_part_seen", "hollow_boxes", "hollow_band", "hollow_band_background") else "graph", "styled"))  # error bars in the line colour
     p.pm.AddPlot(plot)
-run = p.plot("colours|overview")
+run = chunks.plot(p)
+overviewRun = p.plot("overview")
 for name, (_, want) in INVISIBLE.items():
-    said = [m for m in run.messages(f"invisible_{name}", "colours") if "is drawn invisible" in m]
+    said = [m for m in run.messages(f"invisible_{name}") if "is drawn invisible" in m]
     check(f"data drawn invisible gets a hint, data with a part that can be seen none: {name}", len(said) == int(want), " | ".join(said) or " | ".join(run.errors()[:2]))
 
 for i, case in enumerate(todo):
     what = describe(case)
     # by data number (data that is not drawn keeps its number); 0: the reference function
-    drawn = {int(obj.GetName().split(":")[0]) - 1: obj for obj, _ in run.drawn(f"c{i}", "colours") if not obj.GetName().startswith("0:")}
+    drawn = {int(obj.GetName().split(":")[0]) - 1: obj for obj, _ in run.drawn(f"c{i}") if not obj.GetName().startswith("0:")}
     if sorted(drawn) != (list(range(case["before"] + 2)) if case["drawn"] == "drawn" else [case["before"], case["before"] + 1]):
         check(f"plot made: {what}", False, f"data {sorted(drawn)} drawn | " + " | ".join(run.errors()[:2]))
         continue
@@ -215,7 +217,7 @@ for i, case in enumerate(todo):
         check(f"data {position + 1} takes entry {entryUsed}: {what}", not found, " | ".join(found))
     # data drawn alike: hinted at, each with the first data before it that looks the same
     looks = {}
-    for obj, opt in run.links(f"c{i}", "colours"):
+    for obj, opt in run.links(f"c{i}"):
         if not re.match(r"^[1-9]\d*:", obj.GetName()) or (obj.InheritsFrom("TH1") and obj.GetDimension() > 1) or obj.InheritsFrom("TGraph2D") or obj.InheritsFrom("TF2"):
             continue
         if not (obj.InheritsFrom("TAttLine") and obj.InheritsFrom("TAttMarker") and obj.InheritsFrom("TAttFill")):
@@ -223,17 +225,17 @@ for i, case in enumerate(todo):
         look = (str(opt).upper().replace("SAME", "").replace(" ", ""), obj.GetLineColor(), obj.GetLineStyle(), obj.GetLineWidth(), obj.GetMarkerColor(), obj.GetMarkerStyle(), round(obj.GetMarkerSize(), 6), obj.GetFillColor(), obj.GetFillStyle())
         looks.setdefault(int(obj.GetName().split(":")[0]), look)
     alike = {(next(m for m in sorted(looks) if looks[m] == looks[n]), n) for n in looks} - {(n, n) for n in looks}
-    said = {tuple(int(v) for v in m.groups()) for line in run.messages(f"c{i}", "colours") if (m := re.search(r"data (\d+) and (\d+) of pad 1 look alike", line))}
+    said = {tuple(int(v) for v in m.groups()) for line in run.messages(f"c{i}") if (m := re.search(r"data (\d+) and (\d+) of pad 1 look alike", line))}
     check(f"data drawn alike named in a hint, other data not: {what}", said == alike, f"alike {sorted(alike)}, hinted {sorted(said)}")
 for name, (_, padID, n) in OVERVIEWS.items():
-    boxes = [obj for obj, _ in run.links(f"overview_{name}", "overview") if obj.InheritsFrom("TPave")]
-    data = [obj for obj, _ in run.drawn(f"data_{name}", "overview", padID) if not obj.GetName().startswith("0:")]  # 0: reference function
+    boxes = [obj for obj, _ in overviewRun.links(f"overview_{name}", "overview") if obj.InheritsFrom("TPave")]
+    data = [obj for obj, _ in overviewRun.drawn(f"data_{name}", "overview", padID) if not obj.GetName().startswith("0:")]  # 0: reference function
     if len(boxes) != n or len(data) != n:
-        check(f"colour overview of the pad of a base plot ({name}): plots made", False, f"{len(boxes)} boxes, {len(data)} data | " + " | ".join(run.errors()[:2]))
+        check(f"colour overview of the pad of a base plot ({name}): plots made", False, f"{len(boxes)} boxes, {len(data)} data | " + " | ".join(overviewRun.errors()[:2]))
         continue
     found = [f"box {k + 1}: " + colour_diff(d.GetMarkerColor(), b.GetFillColor()) for k, (b, d) in enumerate(zip(boxes, data)) if colour_diff(d.GetMarkerColor(), b.GetFillColor())]
     check(f"colour overview of the pad of a base plot ({name}): the marker colours its data gets, in order", not found, " | ".join(found))
-others = [line for line in run.warnings() if "inputs_empty has no points: it is not drawn" not in line]
+others = [line for line in run.warnings() + overviewRun.warnings() if "inputs_empty has no points: it is not drawn" not in line]
 check("no warnings but those of graphs without points", not others, " | ".join(others[:5]))
-check("no errors", not run.errors(), " | ".join(run.errors()[:5]))
+check("no errors", not run.errors() + overviewRun.errors(), " | ".join((run.errors() + overviewRun.errors())[:5]))
 finish()

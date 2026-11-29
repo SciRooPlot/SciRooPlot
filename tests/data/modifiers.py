@@ -25,6 +25,7 @@ import re
 import numpy as np
 
 from srptest import (
+    Chunks,
     COMBINATIONS,
     ROOT,
     DATA_KINDS,
@@ -77,11 +78,12 @@ todo = cases(
     ],
 )
 bases = {}  # (kind, variant): the plot of the data as drawn without modifiers
+chunks = Chunks("modifiers")  # the full list has tens of thousands of plots: too many for one plot run
 
 
 def add_plot(name, case, mods):
     p.pm.AddDataSource(name, p.path(f"{source_of(case['variant'], case['storage'])}.root"))
-    plot = S.Plot(name, "modifiers", base_of(case["kind"]))
+    plot = S.Plot(name, chunks.add(name), base_of(case["kind"]))
     data = add_data(plot[1], case["kind"], name, case["variant"])
     for mod in mods:
         MODIFIERS[mod](data)
@@ -94,7 +96,7 @@ for i, case in enumerate(todo):
         bases[key] = f"base{len(bases)}"
         add_plot(bases[key], case, ())
     add_plot(f"mod{i}", case, case["mods"])
-run = p.plot("modifiers")
+run = chunks.plot(p)
 
 expectedWarnings = [(f" {kind}:{name} has", "NaN or infinite") for (kind, variant, storage), name in bases.items() if holds_nonfinite(kind, variant, storage)]  # (data name, fragment)
 expectedWarnings += [(f"Graph {kind}:{name} ", "has no points: it is not drawn") for (kind, variant, _), name in bases.items() if variant == "empty" and (DATA_KINDS[kind][1] in GRAPHS or drawn_type(kind) == "graph")]
@@ -107,7 +109,7 @@ for i, case in enumerate(todo):
     if holds_nonfinite(kind, case["variant"], case["storage"]):
         expectedWarnings.append((f" {kind}:mod{i} has", "NaN or infinite"))
     expectedWarnings += variant_warnings(kind, case["variant"])
-    base, obs = run.drawn(bases[(kind, case["variant"], case["storage"])], "modifiers"), run.drawn(f"mod{i}", "modifiers")
+    base, obs = run.drawn(bases[(kind, case["variant"], case["storage"])]), run.drawn(f"mod{i}")
     if not base and not obs and case["variant"] == "empty" and (DATA_KINDS[kind][1] in GRAPHS or drawn_type(kind) == "graph"):
         expectedWarnings.append((f"Graph {kind}:mod{i} ", "has no points: it is not drawn"))
         silent.add(f"{kind}:mod{i}")  # what its modifiers report about no points is not compared
