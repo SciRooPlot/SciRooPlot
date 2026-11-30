@@ -1325,6 +1325,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
 
   MoveColorScale(padState);
 
+  DrawAxisLabels(padState);
   RedrawAxes(padState);
 
   // shapes need the final frame: behind the data right after the frame histogram, the others after the data (and before the boxes, which avoid them)
@@ -9831,6 +9832,154 @@ void PlotPainter::HideClippedLabels(TPad* pad, TAxis* axis, char axisLabel)
       } else {
         axis->ChangeLabel(labelNumber, -1., 0.);
       }
+    }
+  }
+}
+
+//**************************************************************************************************
+/**
+ * Ticks and labels at the values chosen for the x or y axis of a pad (Axis::SetLabels) instead of ROOT's divisions: the frame axis
+ * keeps its line and title and loses its ticks and labels (and the grid of the pad), which are drawn by pieces of axis from one
+ * value to the next. ROOT's axis painter puts a tick and a label at both ends of an axis of one division and takes any text for a
+ * label (TGaxis::ChangeLabel), so the pieces look as the frame axis would: tick length, label font, size, colour and offset, grid
+ * lines, ticks on the opposite side. Labels that would reach beyond the pad are left out as on other axes (Axis::SetHideClippedLabels).
+ * Called once the pad is updated, so that its ranges are final, and before its axes are drawn again on top of the data.
+ */
+//**************************************************************************************************
+void PlotPainter::DrawAxisLabels(pad_state_t& padState)
+{
+  const auto& pad = padState.pad;
+  const auto& padDefaults = padState.padDefaults;
+  const auto& padID = padState.padID;
+  TPad* pad_ptr = padState.pad_ptr;
+  TH1* axisHist_ptr = padState.axisHist_ptr;
+  for (const char axisLabel : {'X', 'Y'}) {
+    const vector<double_t>* values{};
+    const vector<string>* texts{};
+    bool hideClipped{};
+    for (const auto* axis : AxisSettings(pad, padDefaults, axisLabel)) {
+      if (axis->GetLabelValues() && axis->GetLabelTexts()) {
+        values = &*axis->GetLabelValues();
+        texts = &*axis->GetLabelTexts();
+      }
+      if (axis->GetHideClippedLabels()) hideClipped = *axis->GetHideClippedLabels();
+    }
+    if (!values || values->empty() || values->size() != texts->size()) continue;
+    const string what = fmt::format("SetLabels on the {} axis of pad {}", axisLabel, padID);
+    if (!axisHist_ptr || padState.polarFrame || padState.polargram || padState.hbarFrame || pad_ptr->GetView()) {
+      ReportIgnored(what, "values of choice are labelled on the axes of a flat frame (no 3d view, no polar drawing, no horizontal bars)");
+      continue;
+    }
+    const bool isX = (axisLabel == 'X');
+    TAxis* axis = (isX) ? axisHist_ptr->GetXaxis() : axisHist_ptr->GetYaxis();
+    if (axis->GetLabels()) {
+      ReportIgnored(what, "the axis has the labels of its bins");
+      continue;
+    }
+    const bool isLog = (isX) ? pad_ptr->GetLogx() : pad_ptr->GetLogy();
+    const double_t padMin = (isX) ? pad_ptr->GetUxmin() : pad_ptr->GetUymin();
+    const double_t padMax = (isX) ? pad_ptr->GetUxmax() : pad_ptr->GetUymax();
+    if (!(padMax > padMin)) continue;
+    const double_t epsilon = 1e-9 * (padMax - padMin);
+    // the labels within the frame along the axis (pad coordinates: log10 on a log axis); of labels at one value the first is drawn
+    struct label_t {
+      double_t position;
+      const string* text;
+    };
+    vector<label_t> labels;
+    for (size_t i = 0; i < values->size(); ++i) {
+      if (isLog && !((*values)[i] > 0.)) continue;
+      const double_t position = ToPad((*values)[i], isLog);
+      if (position < padMin - epsilon || position > padMax + epsilon) continue;
+      labels.push_back({std::clamp(position, padMin, padMax), &(*texts)[i]});
+    }
+    if (labels.empty() && mReportedIgnored.insert(fmt::format("no labels in frame {} {}", axisLabel, padID)).second) {
+      logger::warning("Plot {}: none of the values labelled on the {} axis of pad {} (SetLabels) lies within its frame: the axis has no ticks and labels.", mPlotLabel, axisLabel, padID);
+    }
+    std::stable_sort(labels.begin(), labels.end(), [](const label_t& a, const label_t& b) { return a.position < b.position; });
+    labels.erase(std::unique(labels.begin(), labels.end(), [&](const label_t& a, const label_t& b) { return b.position - a.position <= epsilon; }), labels.end());
+
+    pad_ptr->cd();  // texts are measured in the current pad
+    // the labels shown: not those without text, nor those reaching beyond the pad if these are hidden; the widest one for the title
+    const double_t padLow = (isX) ? pad_ptr->XtoAbsPixel(pad_ptr->GetX1()) : pad_ptr->YtoAbsPixel(pad_ptr->GetY2());  // pixel rows grow downwards
+    const double_t padHigh = (isX) ? pad_ptr->XtoAbsPixel(pad_ptr->GetX2()) : pad_ptr->YtoAbsPixel(pad_ptr->GetY1());
+    const double_t labelHeight = TextHeightPixel(axis->GetLabelFont(), axis->GetLabelSize(), pad_ptr);
+    double_t widest{};
+    vector<bool> shown;
+    for (const auto& label : labels) {
+      const double_t width = (label.text->empty()) ? 0. : LabelWidth(pad_ptr, axis, *label.text);
+      const double_t tickPixel = (isX) ? pad_ptr->XtoAbsPixel(label.position) : pad_ptr->YtoAbsPixel(label.position);
+      const double_t halfExtent = 0.5 * ((isX) ? width : labelHeight);
+      const bool clipped = hideClipped && (tickPixel - halfExtent < padLow || tickPixel + halfExtent > padHigh);
+      shown.push_back(!label.text->empty() && !clipped);
+      if (shown.back()) widest = std::max(widest, width);
+    }
+
+    // the pieces: from the lower end of the frame over the labelled values to its upper end, on the side of the axis and, with ticks on
+    // both sides of the frame, opposite of it (with labels there too if the pad is set so); options and tick sides as THistPainter::PaintAxis
+    const bool hasGrid = (isX) ? pad_ptr->GetGridx() : pad_ptr->GetGridy();
+    const int32_t opposite = (isX) ? pad_ptr->GetTickx() : pad_ptr->GetTicky();
+    const double_t otherMin = FromPad((isX) ? pad_ptr->GetUymin() : pad_ptr->GetUxmin(), (isX) ? pad_ptr->GetLogy() : pad_ptr->GetLogx());
+    const double_t otherMax = FromPad((isX) ? pad_ptr->GetUymax() : pad_ptr->GetUxmax(), (isX) ? pad_ptr->GetLogy() : pad_ptr->GetLogx());
+    const double_t gridLength = (isX) ? (pad_ptr->GetUymax() - pad_ptr->GetUymin()) / (pad_ptr->GetY2() - pad_ptr->GetY1()) : (pad_ptr->GetUxmax() - pad_ptr->GetUxmin()) / (pad_ptr->GetX2() - pad_ptr->GetX1());
+    vector<double_t> ends{padMin};
+    for (const auto& label : labels) {
+      ends.push_back(label.position);
+    }
+    ends.push_back(padMax);
+    int32_t nPieces{};
+    for (const bool mainSide : {true, false}) {
+      if (!mainSide && !opposite) break;
+      const bool withLabels = mainSide || opposite > 1;
+      string option = "S";
+      if (mainSide && hasGrid) option += "W";
+      if (!mainSide) option += (isX) ? "-" : ((withLabels) ? "+L" : "");
+      if (!withLabels) option += "U";
+      const double_t across = (mainSide) ? otherMin : otherMax;
+      vector<bool> labelDrawn(labels.size(), false);
+      for (size_t piece = 0; piece + 1 < ends.size(); ++piece) {
+        const double_t length = ends[piece + 1] - ends[piece];
+        if (length <= epsilon) continue;
+        const double_t from = FromPad(ends[piece], isLog);
+        const double_t to = FromPad(ends[piece + 1], isLog);
+        auto* gaxis = (isX) ? new TGaxis(from, across, to, across, 0., 1., 1, option.data()) : new TGaxis(across, from, across, to, 0., 1., 1, option.data());
+        gaxis->SetName(fmt::format("labels_{}_pad_{}_{}", axisLabel, padID, ++nPieces).data());
+        gaxis->SetLineColor(axis->GetAxisColor());
+        gaxis->SetLabelColor(axis->GetLabelColor());
+        gaxis->SetLabelFont(axis->GetLabelFont());
+        gaxis->SetLabelSize(axis->GetLabelSize());
+        gaxis->SetLabelOffset(axis->GetLabelOffset());
+        // ticks are as long as a fraction of their axis: that of the frame axis; unlabelled ticks of a y axis point the other way
+        gaxis->SetTickSize(static_cast<float_t>(((!isX && !mainSide && !withLabels) ? -1. : 1.) * axis->GetTickLength() * (padMax - padMin) / length));
+        if (mainSide && hasGrid) gaxis->SetGridLength(gridLength);
+        // its two labels: the values at its ends (labels 0 and 1 piece by piece: label indices piece - 1 and piece)
+        for (const int32_t end : {0, 1}) {
+          const auto index = static_cast<int64_t>(piece) + end - 1;
+          const bool isLabel = index >= 0 && index < static_cast<int64_t>(labels.size());
+          const bool draw = withLabels && isLabel && shown[index] && !labelDrawn[index];
+          if (draw) {
+            labelDrawn[index] = true;
+            gaxis->ChangeLabel(end + 1, -1., -1., -1, -1, -1, labels[index].text->data());
+          } else {
+            gaxis->ChangeLabel(end + 1, -1., 0.);
+          }
+        }
+        gaxis->SetBit(kCanDelete);
+        gaxis->SetBit(kCannotPick);
+        gaxis->Draw();
+      }
+    }
+    // ROOT places a y title with offset 0 next to the widest label it draws: next to the widest of these (see PlaceZTitle)
+    if (!isX && axis->GetTitleOffset() == 0.f && !TString(axis->GetTitle()).IsWhitespace() && axis->GetTitleSize() > 0.f) {
+      const double_t unit = 1.6 * ((axis->GetTitleFont() % 10 == 3) ? axis->GetTitleSize() * mScale : axis->GetTitleSize() * PadSizePixel(pad_ptr).first);
+      if (unit > 0.) axis->SetTitleOffset(static_cast<float_t>((widest + TextHeightPixel(axis->GetTitleFont(), axis->GetTitleSize(), pad_ptr)) / unit));
+    }
+    axis->SetLabelSize(0.f);
+    axis->SetTickLength(0.f);
+    if (isX) {
+      pad_ptr->SetGridx(false);
+    } else {
+      pad_ptr->SetGridy(false);
     }
   }
 }

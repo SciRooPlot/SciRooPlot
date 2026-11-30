@@ -2139,6 +2139,7 @@ plot[1]['X'].SetTitle("#it{x}").SetRange(1.4, 2.8).SetLog().SetMoreLogLabels().S
 plot[1]['Y'].SetMaxDigits(3).SetNoExponent().SetTitleOffset(1.1).SetTitleCenter()
 plot[1]['Z'].SetLog()
 plot[1]['X'].SetOppositeTicks().SetTickOrientation("+-").SetTimeFormat("%H:%M")
+plot[1]['X'].SetLabels([(0, "0"), (3.14159, "#pi"), (6.28319, "2#pi")])   # ticks and labels at these values only
 plot[1]['X'].SetLabelAngle(45.0)                      # tilted bin labels (alphanumeric, x axis), degrees
 plot[1].SetView(35.0, 225.0)                          # 3D drawings: theta above the x-y plane, phi around z, degrees
 variant = Plot(plot, "name_variant", "group/other")   # a copy under a new name (and group), to add more to it`, cpp: `Plot plot("name", "group/sub", "1d_ratio");
@@ -2151,6 +2152,7 @@ plot[1]['X'].SetTitle("#it{x}").SetRange(1.4, 2.8).SetLog().SetMoreLogLabels().S
 plot[1]['Y'].SetMaxDigits(3).SetNoExponent().SetTitleOffset(1.1).SetTitleCenter();
 plot[1]['Z'].SetLog();
 plot[1]['X'].SetOppositeTicks().SetTickOrientation("+-").SetTimeFormat("%H:%M");
+plot[1]['X'].SetLabels({{0., "0"}, {3.14159, "#pi"}, {6.28319, "2#pi"}});   // ticks and labels at these values only
 plot[1]['X'].SetLabelAngle(45.0);                     // tilted bin labels (alphanumeric, x axis), degrees
 plot[1].SetView(35.0, 225.0);                         // 3D drawings: theta above the x-y plane, phi around z, degrees
 Plot variant(plot, "name_variant", "group/other");    // a copy under a new name (and group), to add more to it` },

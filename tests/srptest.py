@@ -3057,6 +3057,7 @@ SETTER_VALUES = {
     "pos1": {"plain": (1.0, 2.0), "extreme": (-1e300, 1e-300)},
     "pos2": {"plain": (3.0, 4.0), "extreme": (1e300, -1e-300)},
     "profile": {"plain": "y"},
+    "SetLabels.labels": {"plain": [(2.0, "two"), (5.0, "#pi")], "precise": [(1 / 3, "a third"), (22 / 3, "")]},
     "passed": {"plain": "y > 1", "text": 'q == 1 && (std::string("$;") == "$;")'},
     "radiusX": {"plain": 2.0},
     "radiusY": {"plain": 0.3, "precise": 1 / 3},
@@ -3317,6 +3318,8 @@ def setter_meant_for(cls, method, host):
         return host != "data_row"  # the data decides what its row says and refers to (reported when the plot is added)
     if cls == "Panel" and method == "Span":
         return host == "strip"
+    if cls == "Axis" and method == "SetLabels":
+        return host in ("x", "y", "pad0_x")  # values of choice are labelled on the x and y axis
     if cls == "Data" and method in SELECTIONS + TREE_SELECTIONS:
         return host == ("tree" if method in TREE_SELECTIONS else "data")
     if cls == "Ratio" and method in SELECTIONS + TREE_SELECTIONS:

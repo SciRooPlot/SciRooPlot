@@ -190,6 +190,7 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Axis& SetColorScaleOffset(float_t offset)` — Z axis (C for a 3d histogram): distance of the colour scale from the frame, fraction of the pad width (ROOT: 0.005)
 - `Axis& SetColorScaleWidth(float_t width)` — Z axis (C for a 3d histogram): width of the colour scale, fraction of the pad width (ROOT: 0.045)
 - `Axis& SetTimeFormat(const std::string& timeFormat)`
+- `Axis& SetLabels(const std::vector<std::pair<double_t, std::string>>& labels = {})`
 - `Axis& SetTickOrientation(const std::string& tickOrientation)`
 - `color_t`: a ROOT colour (`kRed + 1`, `632`), `"#rrggbb"` or `{r, g, b}` from 0 to 1 (Python: tuple); transparency with the alpha setters
 

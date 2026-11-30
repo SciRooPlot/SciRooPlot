@@ -1587,6 +1587,8 @@ class Plot::Pad::Axis
   Axis& SetColorScaleOffset(float_t offset);            // Z axis (C for a 3d histogram): distance of the colour scale from the frame, fraction of the pad width (ROOT: 0.005)
   Axis& SetColorScaleWidth(float_t width);              // Z axis (C for a 3d histogram): width of the colour scale, fraction of the pad width (ROOT: 0.045)
   Axis& SetTimeFormat(const std::string& timeFormat);
+  // X and Y: ticks and labels at these values only, with these texts ({{0., "0"}, {3.14159, "#pi"}}; an empty text: the tick alone), instead of ROOT's divisions; no argument: ROOT's again
+  Axis& SetLabels(const std::vector<std::pair<double_t, std::string>>& labels = {});
   Axis& SetTickOrientation(const std::string& tickOrientation);
 
  protected:
@@ -1632,6 +1634,8 @@ class Plot::Pad::Axis
   const auto& GetColorScaleOffset() const { return mAxisFrame.colorScaleOffset; }
   const auto& GetColorScaleWidth() const { return mAxisFrame.colorScaleWidth; }
   const auto& GetTimeFormat() const { return mAxisFrame.timeFormat; }
+  const auto& GetLabelValues() const { return mAxisFrame.labelValues; }
+  const auto& GetLabelTexts() const { return mAxisFrame.labelTexts; }
   const auto& GetTickOrientation() const { return mAxisFrame.tickOrientation; }
 
  private:
@@ -1662,6 +1666,8 @@ class Plot::Pad::Axis
     std::optional<float_t> colorScaleWidth;
     std::optional<std::string> timeFormat;
     std::optional<std::string> tickOrientation;
+    std::optional<std::vector<double_t>> labelValues;  // the values labelled instead of ROOT's divisions (empty: ROOT's), with their texts
+    std::optional<std::vector<std::string>> labelTexts;
   };
 
   char mName{};

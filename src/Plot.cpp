@@ -3983,6 +3983,8 @@ Plot::Pad::Axis::Axis(const ptree& axisTree) : Axis()
   read_from_tree(axisTree, mAxisFrame.colorScaleOffset, "color_scale_offset");
   read_from_tree(axisTree, mAxisFrame.colorScaleWidth, "color_scale_width");
   read_from_tree(axisTree, mAxisFrame.tickOrientation, "tick_orientation");
+  read_from_tree(axisTree, mAxisFrame.labelValues, "label_values");
+  read_from_tree(axisTree, mAxisFrame.labelTexts, "label_texts");
   read_from_tree(axisTree, mAxisFrame.timeFormat, "time_format");
 }
 
@@ -4021,6 +4023,8 @@ ptree Plot::Pad::Axis::GetPropertyTree() const
   put_in_tree(axisTree, mAxisFrame.colorScaleOffset, "color_scale_offset");
   put_in_tree(axisTree, mAxisFrame.colorScaleWidth, "color_scale_width");
   put_in_tree(axisTree, mAxisFrame.tickOrientation, "tick_orientation");
+  put_in_tree(axisTree, mAxisFrame.labelValues, "label_values");
+  put_in_tree(axisTree, mAxisFrame.labelTexts, "label_texts");
   put_in_tree(axisTree, mAxisFrame.timeFormat, "time_format");
 
   return axisTree;
@@ -4061,6 +4065,10 @@ void Plot::Pad::Axis::operator+=(const Axis& axis)
   if (axis.mLabelLayout.angle) mLabelLayout.angle = axis.mLabelLayout.angle;
   if (axis.mAxisFrame.timeFormat) mAxisFrame.timeFormat = axis.mAxisFrame.timeFormat;
   if (axis.mAxisFrame.tickOrientation) mAxisFrame.tickOrientation = axis.mAxisFrame.tickOrientation;
+  if (axis.mAxisFrame.labelValues && axis.mAxisFrame.labelTexts) {
+    mAxisFrame.labelValues = axis.mAxisFrame.labelValues;
+    mAxisFrame.labelTexts = axis.mAxisFrame.labelTexts;
+  }
 }
 
 //**************************************************************************************************
@@ -4261,6 +4269,28 @@ auto Plot::Pad::Axis::SetColorScaleWidth(float_t width) -> decltype(*this)
 auto Plot::Pad::Axis::SetTimeFormat(const string& timeFormat) -> decltype(*this)
 {
   mAxisFrame.timeFormat = timeFormat;
+  return *this;
+}
+auto Plot::Pad::Axis::SetLabels(const vector<pair<double_t, string>>& labels) -> decltype(*this)
+{
+  if (mName != 'X' && mName != 'Y') {
+    logger::warning("The labels set for axis {} are ignored: values of choice are labelled on the X and Y axis.", mName);
+    return *this;
+  }
+  for (const auto& [value, text] : labels) {
+    if (!std::isfinite(value)) {
+      logger::warning("The labels set for axis {} are ignored: the value of '{}' is not a finite number.", mName, text);
+      return *this;
+    }
+  }
+  vector<double_t> values;
+  vector<string> texts;
+  for (const auto& [value, text] : labels) {
+    values.push_back(value);
+    texts.push_back(text);
+  }
+  mAxisFrame.labelValues = std::move(values);
+  mAxisFrame.labelTexts = std::move(texts);
   return *this;
 }
 auto Plot::Pad::Axis::SetTickOrientation(const string& tickOrientation) -> decltype(*this)

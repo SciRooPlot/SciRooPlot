@@ -2122,6 +2122,7 @@
         [#names("SetOppositeTicks(isOppositeTicks = true)", "SetNoExponent(isNoExponent = true)", "SetTickOrientation(mode)")], [Ticks on both sides, disable exponent notation, or set tick orientation (e.g. `"+-"`).],
         [`SetTimeFormat(fmt)`], [ROOT time-axis format string.],
         [`SetHideClippedLabels(hide = true)`], [Drop labels reaching beyond the pad (on in the base plots).],
+        [`SetLabels(labels)`], [X, Y: ticks and labels at chosen values only, #if lang == "py" [`[(0, "0"), (3.14159, "#pi")]`] else [`{{0, "0"}, {3.14159, "#pi"}}`].],
       ))
     ],
   )
