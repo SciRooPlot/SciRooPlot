@@ -66,6 +66,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <sstream>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -90,7 +91,7 @@ namespace po = boost::program_options;
 // the settings changed by srp <setting> <value>, in the order srp settings shows them
 constexpr const char* kSettings[] = {"verbosity", "color", "plotmode", "matchmode", "matchcase", "screenscale", "bitmapscale", "cache"};
 
-int run_command(const string& command, const string& project, const string& property, const string& setting);
+int run_command(const string& command, const string& project, const string& property, const string& setting, const vector<string>& words);
 string setting_value(const string& setting);
 bool print_root_file_contents(const string& inputPath);
 bool print_table_contents(const string& fileName);
@@ -99,6 +100,7 @@ bool is_data_source_of(const string& project, const string& dataSource);
 TObject* find_in_file(TObject* root, const string& path);
 void walk_contents(TObject* object, const string& path, const std::function<void(const string&, const string&, TObject*)>& onObject, bool readData = true);
 std::unique_ptr<TApplication> open_window_application(const string& command);
+vector<string> distinguishing_labels(const vector<string>& inputs);
 
 //**************************************************************************************************
 /**
@@ -130,13 +132,15 @@ int main(int argc, char* argv[])
     pos.add("property", 1);
     pos.add("setting", 1);
 
-    if (argc > 5) {
+    // srp plot takes any number of objects (read from the words after the command)
+    const bool anyNumber = argc > 1 && string(argv[1]) == "plot";
+    if (argc > 5 && !anyNumber) {
       logger::error("Too many arguments (srp help lists the commands; quote a value containing spaces).");
       return 1;
     }
     po::variables_map vm;
     // no options, so an argument starting with a dash (e.g. a negative number) is an ordinary positional one
-    po::store(po::command_line_parser(argc, argv).options(arguments).positional(pos).style(po::command_line_style::unix_style & ~(po::command_line_style::allow_short | po::command_line_style::allow_long)).run(), vm);
+    po::store(po::command_line_parser(std::min(argc, 5), argv).options(arguments).positional(pos).style(po::command_line_style::unix_style & ~(po::command_line_style::allow_short | po::command_line_style::allow_long)).run(), vm);
     po::notify(vm);
 
     if (vm.count("command")) {
@@ -146,7 +150,7 @@ int main(int argc, char* argv[])
       return 1;
     }
     // the most words a command takes (with the command itself), as srp help shows them
-    static const std::map<string, int> maxWords{{"help", 1}, {"info", 1}, {"settings", 1}, {"clean", 1}, {"reset", 1}, {"projects", 2}, {"select", 2}, {"remove", 2}, {"confdir", 2}, {"print", 2}, {"plot", 3}, {"open", 2}, {"colorwheel", 2}, {"rename", 3}, {"get", 3}, {"unset", 3}, {"cache", 3}, {"add", 4}, {"set", 4}, {"plotmode", 2}, {"color", 2}, {"verbosity", 2}, {"matchmode", 2}, {"matchcase", 2}, {"screenscale", 2}, {"bitmapscale", 2}};
+    static const std::map<string, int> maxWords{{"help", 1}, {"info", 1}, {"settings", 1}, {"clean", 1}, {"reset", 1}, {"projects", 2}, {"select", 2}, {"remove", 2}, {"confdir", 2}, {"print", 2}, {"open", 2}, {"colorwheel", 2}, {"rename", 3}, {"get", 3}, {"unset", 3}, {"cache", 3}, {"add", 4}, {"set", 4}, {"plotmode", 2}, {"color", 2}, {"verbosity", 2}, {"matchmode", 2}, {"matchcase", 2}, {"screenscale", 2}, {"bitmapscale", 2}};
     if (auto words = maxWords.find(command); words != maxWords.end() && argc - 1 > words->second) {
       logger::error("Too many arguments for srp {} (srp help shows its arguments; quote a value containing spaces).", command);
       return 1;
@@ -180,7 +184,7 @@ int main(int argc, char* argv[])
   }
   // the commands too: an unreadable or looping config folder makes the file system calls throw
   try {
-    return run_command(command, project, property, setting);
+    return run_command(command, project, property, setting, vector<string>(argv + std::min(argc, 2), argv + argc));
   } catch (std::exception& e) {
     logger::error(R"(Exception "{}", exiting.)", e.what());
     return 1;
@@ -277,6 +281,7 @@ int command_help(listing_t& listing)
   row("srp print <table file>", "data name, rows and column types of a table");
   row("srp print <data source>[:<path>]", "objects of a data source of the current project as read");
   row("srp plot <file>[:<path>] <pattern>", "show the matching objects of a ROOT file on screen");
+  row("srp plot <file>:<object> ...", "show objects (of one or several files) in one frame");
   row("srp open <file>", "open a ROOT file in a TBrowser");
   row("srp colorwheel [<file>]", "ROOT's colours with their names");
   heading("Environment");
@@ -336,25 +341,143 @@ int command_open(const string& project)
  * srp plot.
  */
 //**************************************************************************************************
-int command_plot(const string& project, const string& property)
+int command_plot(const vector<string>& words)
 {
-  // objects shown in the shipped look, without a project: the file (or a folder in it) is the data source, the names are paths below it
-  if (project.empty() || property.empty()) {
-    logger::error("Specify a file and an object or pattern: srp plot <file>[:<path>] <pattern>.");
+  // objects shown in the shipped look, without a project: a file (or a folder in it) is the data source, the names are paths below it
+  const string usage = "srp plot <file>[:<path>] <pattern> (one by one) or srp plot <file>:<object> ... (in one frame)";
+  if (words.empty()) {
+    logger::error("Specify a file and an object: {}.", usage);
     return 1;
   }
-  if (util::is_hepdata_input(project)) {
-    logger::error("srp plot shows objects of ROOT files: srp print {} lists the data names of the record, which a plotting program reads from a data source {}.", project, project);
+  const auto record = std::find_if(words.begin(), words.end(), [](const string& word) { return util::is_hepdata_input(word); });
+  if (record != words.end()) {
+    logger::error("srp plot shows objects of ROOT files: srp print {} lists the data names of the record, which a plotting program reads from a data source {}.", *record, *record);
     return 1;
   }
-  const auto input = util::expand_path(project);  // as in the inputs of data sources
-  if (!input) return 1;                           // reported
-  const auto fileAndFolder = util::split_input_path(*input);
-  std::error_code existsError;
-  if (util::is_missing_local_file(fileAndFolder[0], existsError)) {
-    logger::error("Could not find file {}.", fileAndFolder[0]);
+  // a word naming a file (with a folder or object in it): file and path below it, as the inputs of data sources
+  struct input_t {
+    string file;
+    string path;
+  };
+  bool readable = true;
+  auto fileOf = [&](const string& word) -> std::optional<input_t> {
+    const auto expanded = util::expand_path(word);
+    if (!expanded) {  // reported
+      readable = false;
+      return {};
+    }
+    const auto fileAndPath = util::split_input_path(*expanded);
+    if (!util::is_root_input(fileAndPath[0]) && (words.size() != 2 || &word != &words[0])) return {};
+    return input_t{fileAndPath[0], (fileAndPath.size() > 1) ? fileAndPath[1] : ""};
+  };
+  vector<input_t> inputs;
+  for (const auto& word : words) {
+    if (const auto input = fileOf(word)) inputs.push_back(*input);
+  }
+  if (!readable) return 1;
+  // a file and a pattern, or objects each with their file
+  const bool together = inputs.size() == words.size();
+  if (!together && (words.size() != 2 || inputs.size() != 1)) {
+    logger::error("Cannot tell the objects to show from '{}': {}.", fmt::join(words, " "), usage);
     return 1;
   }
+  for (const auto& input : inputs) {
+    std::error_code existsError;
+    if (util::is_missing_local_file(input.file, existsError)) {
+      logger::error("Could not find file {}.", input.file);
+      return 1;
+    }
+  }
+  // what the reader takes apart (folders, stacks) or reads through projections (trees, n-dimensional histograms) cannot be shown as is
+  auto isShown = [](TObject* object, const string& name, const string& printLine, const string& pattern) {
+    if (object && util::is_container(object->IsA())) {
+      logger::error("{} holds other objects ({}): {} lists them, srp plot shows them one by one with a pattern ('{}').", name, object->ClassName(), printLine, pattern);
+      return false;
+    }
+    if (object && (object->InheritsFrom(TTree::Class()) || object->InheritsFrom(THnBase::Class()) || string(object->ClassName()) == "ROOT::RNTuple")) {
+      logger::error("{} is a {}: srp plot shows histograms, graphs and functions; {} lists its {}, and a plotting program projects it (Project1D, ...).", name, object->ClassName(), printLine, (object->InheritsFrom(THnBase::Class())) ? "axes" : "columns");
+      return false;
+    }
+    return true;
+  };
+  auto openFile = [](const string& fileName) {
+    std::unique_ptr<TFile> file;
+    {
+      auto quiet = util::ignore_root_messages_below(kFatal);  // a file that is not a ROOT file is reported below
+      file = util::open_input_file(fileName);
+    }
+    if (!file || file->IsZombie()) {
+      logger::error("Cannot read {}: srp plot shows objects of ROOT files.", fileName);
+      file.reset();
+    }
+    return file;
+  };
+  // 2d data gets the base plot with colour scale; the dimension of an efficiency is not in its class: it is read
+  auto is2d = [](const TClass* cl, TObject* root, const string& path) {
+    if (cl->InheritsFrom(TEfficiency::Class())) {
+      auto* efficiency = dynamic_cast<TEfficiency*>(find_in_file(root, path));
+      return efficiency && efficiency->GetDimension() > 1;
+    }
+    return cl->InheritsFrom(TH2::Class()) || cl->InheritsFrom(TH3::Class()) || cl->InheritsFrom(TF2::Class()) || cl->InheritsFrom(TGraph2D::Class());
+  };
+  // a plot is named after its object, with the characters a plot name cannot hold as _
+  auto plotNameOf = [](string name) {
+    for (auto& c : name) {
+      if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_' && c != '-') c = '_';
+    }
+    return name;
+  };
+  PlotManager plotManager;
+  if (together) {
+    // one frame: a data source per file, each object by its path in it
+    const auto unnamed = std::find_if(inputs.begin(), inputs.end(), [](const input_t& input) { return input.path.empty(); });
+    if (unnamed != inputs.end()) {
+      logger::error("Name the object of {} to show ({}:<object>).", unnamed->file, unnamed->file);
+      return 1;
+    }
+    vector<string> files;
+    size_t n2d{};
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      const auto& [fileName, path] = inputs[i];
+      if (std::find(files.begin(), files.end(), fileName) == files.end()) files.push_back(fileName);
+      const auto file = openFile(fileName);
+      if (!file) return 1;
+      TObject* object = find_in_file(file.get(), path);
+      if (!isShown(object, words[i], fmt::format("srp print {}", words[i]), path + "/.+")) return 1;
+      if (object && is2d(object->IsA(), file.get(), path)) ++n2d;
+    }
+    if (inputs.size() > 1 && n2d) {
+      logger::error("{} of the {} objects {} 2d data, which is shown alone: srp plot draws 1d histograms, graphs and functions into one frame.", n2d, inputs.size(), (n2d == 1) ? "is" : "are");
+      return 1;
+    }
+    const auto labels = distinguishing_labels(words);
+    auto sourceOf = [&](const string& fileName) { return (files.size() == 1) ? string("file") : fmt::format("file{}", std::find(files.begin(), files.end(), fileName) - files.begin() + 1); };
+    for (const auto& fileName : files)
+      plotManager.AddDataSource(sourceOf(fileName), fileName);
+    const string basePlot = (n2d) ? "2d" : "1d";
+    plotManager.AddBasePlot(PlotManager::MakeBasePlot(basePlot));
+    // named after the object, where they differ after all of them
+    string plotName;
+    for (const auto& input : inputs) {
+      const string name = plotNameOf(input.path);
+      if (("_" + plotName + "_").find("_" + name + "_") == string::npos) plotName += (plotName.empty() ? "" : "_") + name;
+    }
+    Plot plot(plotName, "srp", basePlot);
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      if (inputs.size() == 1) {
+        plot[1].AddData(inputs[i].path, sourceOf(inputs[i].file));
+      } else {
+        plot[1].AddData(inputs[i].path, sourceOf(inputs[i].file), labels[i]);
+      }
+    }
+    if (inputs.size() > 1) plot[1].AddLegend();
+    plotManager.AddPlot(plot);
+    if (!plotManager.GeneratePlots("show")) return 1;
+    return 0;
+  }
+  const string& project = words[0];
+  const string& property = words[1];
+  const string input = inputs[0].file + (inputs[0].path.empty() ? "" : ":" + inputs[0].path);
   // the objects to show: the one of the name, and every histogram, graph and function whose path matches the name as a pattern (as plot
   // matches the names of plots); 2d data gets the base plot with colour scale
   struct shown_t {
@@ -363,35 +486,11 @@ int command_plot(const string& project, const string& property)
   };
   vector<shown_t> shown;
   {
-    std::unique_ptr<TFile> file;
-    {
-      auto quiet = util::ignore_root_messages_below(kFatal);  // a file that is not a ROOT file is reported below
-      file = util::open_input_file(fileAndFolder[0]);
-    }
-    if (!file || file->IsZombie()) {
-      logger::error("Cannot read {}: srp plot shows objects of ROOT files.", fileAndFolder[0]);
-      return 1;
-    }
-    TObject* root = find_in_file(file.get(), (fileAndFolder.size() > 1) ? fileAndFolder[1] : "");
+    const auto file = openFile(inputs[0].file);
+    if (!file) return 1;
+    TObject* root = find_in_file(file.get(), inputs[0].path);
     TObject* object = (root) ? find_in_file(root, property) : nullptr;
-    // what the reader takes apart (folders, stacks) or reads through projections (trees, n-dimensional histograms) cannot be shown as is
-    const string printLine = fmt::format("srp print {}{}{}", project, (fileAndFolder.size() > 1) ? "/" : ":", property);
-    if (object && util::is_container(object->IsA())) {
-      logger::error("{} holds other objects ({}): {} lists them, srp plot shows them one by one with a pattern ('{}/.+').", property, object->ClassName(), printLine, property);
-      return 1;
-    }
-    if (object && (object->InheritsFrom(TTree::Class()) || object->InheritsFrom(THnBase::Class()) || string(object->ClassName()) == "ROOT::RNTuple")) {
-      logger::error("{} is a {}: srp plot shows histograms, graphs and functions; {} lists its {}, and a plotting program projects it (Project1D, ...).", property, object->ClassName(), printLine, (object->InheritsFrom(THnBase::Class())) ? "axes" : "columns");
-      return 1;
-    }
-    // the dimension of an efficiency is not in its class: it is read
-    auto is2d = [&](const TClass* cl, const string& path) {
-      if (cl->InheritsFrom(TEfficiency::Class())) {
-        auto* efficiency = dynamic_cast<TEfficiency*>(find_in_file(root, path));
-        return efficiency && efficiency->GetDimension() > 1;
-      }
-      return cl->InheritsFrom(TH2::Class()) || cl->InheritsFrom(TH3::Class()) || cl->InheritsFrom(TF2::Class()) || cl->InheritsFrom(TGraph2D::Class());
-    };
+    if (!isShown(object, property, fmt::format("srp print {}{}{}", project, inputs[0].path.empty() ? ":" : "/", property), property + "/.+")) return 1;
     const util::RegexMatcher pattern(property, Config::Get().MatchContains(), Config::Get().MatchCaseInsensitive());
     if (root && util::is_container(root->IsA()) && pattern.IsValid()) {
       // by the keys of the file: only what is shown is read
@@ -400,14 +499,14 @@ int command_plot(const string& project, const string& property)
         const bool showable = cl && (cl->InheritsFrom(TH1::Class()) || cl->InheritsFrom(TGraph::Class()) || cl->InheritsFrom(TGraph2D::Class()) || cl->InheritsFrom(TF1::Class()) || cl->InheritsFrom(TEfficiency::Class()));
         if (path == property) {
           object = nullptr;  // in its place among the others
-          shown.push_back({path, cl && is2d(cl, path)});
+          shown.push_back({path, cl && is2d(cl, root, path)});
         } else if (showable && pattern.Matches(path)) {
-          shown.push_back({path, is2d(cl, path)});
+          shown.push_back({path, is2d(cl, root, path)});
         }
       };
       walk_contents(root, "", listObject, false);
     }
-    if (object) shown.insert(shown.begin(), {property, is2d(object->IsA(), property)});
+    if (object) shown.insert(shown.begin(), {property, is2d(object->IsA(), root, property)});
     if (shown.empty() && property.find_first_of("*+?()[]{}|^$\\") != string::npos) {
       const string asRegex = util::RegexMatcher::FromWildcards(property);
       const string hint = asRegex.empty() ? fmt::format("srp print {} lists the objects", project) : fmt::format("patterns are regular expressions: did you mean '{}'?", asRegex);
@@ -420,18 +519,13 @@ int command_plot(const string& project, const string& property)
     }
     if (shown.empty()) shown.push_back({property, false});  // a name that is not there: reported by the plot
   }
-  PlotManager plotManager;
-  plotManager.AddDataSource("file", *input);
+  plotManager.AddDataSource("file", input);
   std::set<string> plotNames, basePlots;
-  for (const auto& [path, is2d] : shown) {
-    // the plot is named after the object, with the characters a plot name cannot hold as _
-    string plotName = path;
-    for (auto& c : plotName) {
-      if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_' && c != '-') c = '_';
-    }
+  for (const auto& [path, in2d] : shown) {
+    string plotName = plotNameOf(path);
     while (!plotNames.insert(plotName).second)
       plotName += "_";
-    const string basePlot = (is2d) ? "2d" : "1d";
+    const string basePlot = (in2d) ? "2d" : "1d";
     if (basePlots.insert(basePlot).second) plotManager.AddBasePlot(PlotManager::MakeBasePlot(basePlot));
     Plot plot(plotName, "srp", basePlot);
     plot[1].AddData(path, "file");
@@ -706,10 +800,10 @@ int command_get(const string& project, const string& property)
 
 //**************************************************************************************************
 /**
- * Runs an srp command (0 on success, 1 with an error reported).
+ * Runs an srp command (0 on success, 1 with an error reported); words: everything after the command.
  */
 //**************************************************************************************************
-int run_command(const string& command, const string& project, const string& property, const string& setting)
+int run_command(const string& command, const string& project, const string& property, const string& setting, const vector<string>& words)
 {
   listing_t listing;  // help, info, projects and settings
 
@@ -718,7 +812,7 @@ int run_command(const string& command, const string& project, const string& prop
   } else if (command == "open") {
     return command_open(project);
   } else if (command == "plot") {
-    return command_plot(project, property);
+    return command_plot(words);
   } else if (command == "colorwheel") {
     return command_colorwheel(project);
   } else if (command == "print" && util::is_hepdata_input(project)) {
@@ -1239,4 +1333,56 @@ std::unique_ptr<TApplication> open_window_application(const string& command)
     return nullptr;
   }
   return app;
+}
+
+//**************************************************************************************************
+/**
+ * Labels telling inputs given as <file>[:<path>] apart (legends of srp plot): what is left of each without the leading and
+ * trailing parts of file name and path that all share, the file without its ending (a.root:hPt and b.root:hPt: a and b; f.root:hPt and
+ * f.root:hEta: hPt and hEta; a.root:hPt and b.root:hEta: "a: hPt" and "b: hEta"). In full where nothing or everything is shared.
+ */
+//**************************************************************************************************
+vector<string> distinguishing_labels(const vector<string>& inputs)
+{
+  // the parts of the file name, then those of the path below it
+  vector<vector<string>> parts;
+  vector<size_t> nFileParts;
+  for (const auto& input : inputs) {
+    const auto fileAndPath = util::split_input_path(input);
+    vector<string> split;
+    for (size_t i = 0; i < fileAndPath.size(); ++i) {
+      std::istringstream stream(fileAndPath[i]);
+      for (string part; std::getline(stream, part, '/');) {
+        if (!part.empty()) split.push_back(part);
+      }
+      if (i == 0) nFileParts.push_back(split.size());
+    }
+    parts.push_back(split);
+  }
+  auto shared = [&](bool fromEnd) {
+    size_t n = 0;
+    while (std::all_of(parts.begin(), parts.end(), [&](const vector<string>& p) {
+      const auto& first = parts[0];
+      return n < p.size() && n < first.size() && (fromEnd ? p[p.size() - 1 - n] == first[first.size() - 1 - n] : p[n] == first[n]);
+    })) {
+      ++n;
+    }
+    return n;
+  };
+  size_t nLeading = shared(false);
+  size_t nTrailing = shared(true);
+  auto leavesNothing = [&] { return std::any_of(parts.begin(), parts.end(), [&](const vector<string>& p) { return nLeading + nTrailing >= p.size(); }); };
+  if (leavesNothing()) nTrailing = 0;
+  if (leavesNothing()) nLeading = 0;
+  vector<string> labels;
+  for (size_t i = 0; i < parts.size(); ++i) {
+    string file, path;
+    for (size_t j = nLeading; j + nTrailing < parts[i].size(); ++j) {
+      string& label = (j < nFileParts[i]) ? file : path;
+      label += (label.empty() ? "" : "/") + parts[i][j];
+    }
+    if (util::str_ends_with(file, ".root")) file.erase(file.size() - 5);
+    labels.push_back(file + ((file.empty() || path.empty()) ? "" : ": ") + path);
+  }
+  return labels;
 }

@@ -1,11 +1,13 @@
-"""A quick look into a ROOT file without a plotting program: srp plot <file>[:<path>] <pattern> shows every histogram, graph and function
+"""A quick look into ROOT files without a plotting program. srp plot <file>[:<path>] <pattern> shows every histogram, graph and function
 whose path below the file (or folder) matches the pattern, one by one in the order of the file, matched as plot matches the names of
 plots (srp matchmode, srp matchcase); an object named exactly like the pattern is shown whatever the pattern means as a regular
-expression; trees and folders are not among the matches; 2d data is drawn as a map of colours. What cannot be shown is refused with
-exit status 1 and one error before any window opens.
-The plots are followed in the messages of the program (verbosity debug: the data of each plot), browsing with s typed in the terminal
-on a virtual display; these checks are left out without one.
-Covers: pattern as regular expression and as exact name, match mode and case, objects in folders and lists."""
+expression; trees and folders are not among the matches; 2d data is drawn as a map of colours. srp plot <file>:<object> ...
+draws the objects named into one frame, with a legend telling them apart by what differs between the words (the file, the object, or
+both); one object alone gets no legend. What cannot be shown is refused with exit status 1 and one error before any window opens.
+The plots are followed in the messages of the program (verbosity debug: the data and legend rows of each plot), browsing with s typed
+in the terminal on a virtual display; these checks are left out without one.
+Covers: pattern as regular expression and as exact name, match mode and case, objects in folders and lists, labels from files, objects
+and both, same file names in different folders."""
 
 import os
 import pty
@@ -18,6 +20,8 @@ import srptest as S
 from srptest import ROOT, SRP, check, config_folder, finish, own, run
 
 folder = config_folder("files")
+os.makedirs(os.path.join(folder, "old"))
+os.makedirs(os.path.join(folder, "new"))
 
 
 def hist(name, contents, error=None):
@@ -53,20 +57,27 @@ for i in range(3):
 func = own(ROOT.TF1("func", "x", 0.0, 1.0))
 tree = own(ROOT.TTree("tree", ""))
 one = os.path.join(folder, "one.root")
+two = os.path.join(folder, "two.root")
 # one.root: in this order (the order the objects are shown in)
 write(one, [hist("hA", [4, 9, 16]), hist("hB", [1, 2, 3]), hist("hAB", [5, 5, 5]), hist("h(1)", [2, 2, 2]), map2d, graph, func, tree], inFolder=[hist("hC", [3, 3, 3], error=1.0)], inList=[hist("hL", [1, 1, 1])])
+write(two, [hist("hB", [1, 2, 3]), hist("hA", [4, 9, 25])])
+write(os.path.join(folder, "old", "out.root"), [hist("hA", [4, 9, 16])])
+write(os.path.join(folder, "new", "out.root"), [hist("hA", [4, 9, 16])])
 missing = os.path.join(folder, "nosuch.root")
 
 # refused before any window opens: exit 1 and one error saying why
 noDisplay = {"DISPLAY": None, "WAYLAND_DISPLAY": None}
 refused = (
     (("plot",), "Specify a file and an object"),
-    (("plot", one, "dir"), "srp print"),
-    (("plot", one, "tree"), "srp print"),
-    (("plot", missing, "hA"), "Could not find file"),
+    (("plot", one), "Name the object"),
     (("plot", one, "x*"), "did you mean 'x.*'"),
     (("plot", one, "h("), "is not a valid pattern"),
     (("plot", one, "nosuch.+"), "No histogram, graph or function"),
+    (("plot", one, "hA", "hB"), "Cannot tell the objects to show"),
+    (("plot", one + ":map", two + ":hA"), "2d data, which is shown alone"),
+    (("plot", one + ":dir", two + ":hA"), "srp print"),
+    (("plot", one + ":tree", two + ":hA"), "srp print"),
+    (("plot", missing + ":hA", one + ":hA"), "Could not find file"),
 )
 for args, reason in refused:
     out = run(SRP, *args, env=noDisplay, timeout=60)
@@ -117,6 +128,11 @@ def plots(out):
     return [f"{name}:{group}" for name, group in re.findall(r"Created plot (\S+) from group (\S+)\.", out.text)]
 
 
+def rows(out, plot, pad=1):
+    """the legend rows of a plot"""
+    return re.findall(rf'Plot {re.escape(plot)} from group \S+: Pad {pad}, legend 1, row \d+: "([^"]*)"', out.text)
+
+
 def data(out, plot, pad=1):
     """the data of a pad as (name:source, class)"""
     return re.findall(rf"Plot {re.escape(plot)} from group \S+: Pad {pad}, data \d+ \((.+?)\): (\w+) drawn", out.text)
@@ -147,5 +163,20 @@ for why, args, config, want in patterns:
         want = {"hA": [("hA:file", "TH1D")], "map": [("map:file", "TH2D")], "g": [("g:file", "TGraphErrors")], "func": [("func:file", "TF1")], "dir_hC": [("dir/hC:file", "TH1D")], "list_hL": [("list/hL:file", "TH1D")]}
         check("each plot holds the object it is named after, read by its path", all(kinds[name] == item for name, item in want.items()), f"{kinds}")
         check("2d data is drawn as a map of colours", 'TH2D drawn "COL' in " ".join(out.lines("Plot map ")), " | ".join(out.lines("Plot map ")))
+
+# objects in one frame: one plot, a legend row per object, telling them apart by what differs
+old = os.path.join(folder, "old", "out.root")
+new = os.path.join(folder, "new", "out.root")
+together = (
+    ("the same object of two files: the files", (one + ":hA", two + ":hA"), "hA", ["one", "two"], ["hA:file1", "hA:file2"]),
+    ("objects of one file: the objects", (one + ":hA", one + ":hB", one + ":dir/hC"), "hA_hB_dir_hC", ["hA", "hB", "dir/hC"], ["hA:file", "hB:file", "dir/hC:file"]),
+    ("other objects of other files: both", (one + ":hA", two + ":hB", one + ":g"), "hA_hB_g", ["one: hA", "two: hB", "one: g"], ["hA:file1", "hB:file2", "g:file1"]),
+    ("files of the same name: their folders", (old + ":hA", new + ":hA"), "hA", ["old", "new"], ["hA:file1", "hA:file2"]),
+    ("one object: no legend", (one + ":dir/hC",), "dir_hC", [], ["dir/hC:file"]),
+)
+for why, args, name, labels, items in together:
+    out = browse("plot", *args)
+    got = (plots(out), rows(out, name), [item for item, cls in data(out, name)])
+    check(f"srp plot {' '.join(os.path.basename(a) for a in args)} ({why}): one plot of {items}, legend {labels}", got == ([f"{name}:srp"], labels, items) and not out.errors(), f"{got} {out.tail()}")
 
 finish()
