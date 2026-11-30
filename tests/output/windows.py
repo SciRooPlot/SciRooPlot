@@ -1,8 +1,8 @@
 """The windows of modes show and spread, driven like a user on a virtual display with a window manager (Xvfb and openbox, keys and
 window actions by xdotool and wmctrl): browsing with s and a, d moving the shown plot into a window of its own (in front, the browsing
 window going on with the next plot), q closing one window, x all, the window manager closing or minimizing windows, the keys typed
-in the terminal, and c copying the plot to the clipboard (compared with the picture mode png writes of the plot). Prints PASS/FAIL
-per step; screenshots of the screen after some steps are in the work folder (ImageMagick's import).
+in the terminal, c copying the plot to the clipboard and l switching the log scale of the axis under the pointer (the plot copied is
+compared with the pictures mode png writes of the plot with and without the log scale). Prints PASS/FAIL per step; screenshots of the screen after some steps are in the work folder (ImageMagick's import).
 Timing-dependent: the pause after each action is SRP_WINDOWS_WAIT seconds (default 1; the weekly run takes 2) or --wait.
 Needs: Xvfb, openbox, xdotool, wmctrl, xwininfo, xclip (apt-get install xvfb openbox xdotool wmctrl imagemagick x11-utils xclip); skipped without them.
 Also: show after a plot that could not be made opens one window, for the plot made after it.
@@ -62,11 +62,14 @@ p.pm.AddPlot(plot)
 plot = S.S.Plot("after", "fail", "1d")
 plot[1].AddData("hist", "inputs")
 p.pm.AddPlot(plot)
-# the first plot once more: the picture the plot copied from its window is compared with
-plot = S.S.Plot("p1", "ref", "1d")
-plot[1].AddData("hist", "inputs", "p1")
-plot[1].AddLegend()
-p.pm.AddPlot(plot)
+# the first plot once more, as it is and with a log y axis: the pictures the plot copied from its window is compared with
+for name, isLog in (("p1", False), ("p1_log", True)):
+    plot = S.S.Plot(name, "ref", "1d")
+    plot[1].AddData("hist", "inputs", "p1")
+    plot[1].AddLegend()
+    if isLog:
+        plot[1]["Y"].SetLog()
+    p.pm.AddPlot(plot)
 p.plot()  # saves and selects the project
 p.plot("ref", ".+", "png")
 
@@ -80,7 +83,7 @@ def picture(file):
     return np.frombuffer(image.GetArgbArray(), dtype=np.uint32, count=width * height).reshape(height, width).copy()
 
 
-REFERENCE = {name: picture(p.path("out", "ref", f"{name}.png")) for name in ("p1",)}
+REFERENCE = {name: picture(p.path("out", "ref", f"{name}.png")) for name in ("p1", "p1_log")}
 
 
 def sh(command):
@@ -97,12 +100,17 @@ def active():
     return next((line.split(None, 3)[3] for line in sh("wmctrl -l").splitlines() if wid and int(line.split()[0], 16) == int(wid)), None)
 
 
-def key(title, keys):
-    """a key typed into a window: ROOT takes keys only with its window active and the pointer inside it"""
+Y_AXIS = (118, 500)  # on the labels of the y axis of a 1d plot, in thousandths of the window
+
+
+def key(title, keys, at=(500, 500)):
+    """a key typed into a window: ROOT takes keys only with its window active and the pointer inside it (at: where, in thousandths of
+    the window; the pointer is moved there in two steps, ROOT finds what it is on when it moves inside the window)"""
     wid = next((line.split()[0] for line in sh("wmctrl -l").splitlines() if line.split(None, 3)[3:] == [title]), None)
     if wid is None:
         return False
-    sh(f"xdotool windowactivate --sync {wid}; eval $(xdotool getwindowgeometry --shell {wid}); xdotool mousemove $((X + WIDTH / 2)) $((Y + HEIGHT / 2))")
+    position = f"$((X + WIDTH * {at[0]} / 1000)) $((Y + HEIGHT * {at[1]} / 1000 - 2))"
+    sh(f"xdotool windowactivate --sync {wid}; eval $(xdotool getwindowgeometry --shell {wid}); xdotool mousemove {position}; xdotool mousemove_relative 0 2")
     time.sleep(0.3)
     sh(f"xdotool key {keys}")
     time.sleep(2 * wait)
@@ -205,6 +213,31 @@ text = open(p.path("show.log")).read()
 text = re.sub(r"\x1b\[\d+m", "", text)  # without colours
 copies = (text.count("Copied plot p1 from group g to the clipboard"), text.count("Copied plot p2 from group g to the clipboard"))
 check("c says which plot was copied, each time the key is pressed", copies == (2, 2), f"p1 {copies[0]} times, p2 {copies[1]} times: {text[-600:]}")
+
+# show: l switches the log scale of the axis under the pointer; what the window shows then is read from the clipboard
+proc, log = start("show")
+key("p1:g", "l", at=Y_AXIS)
+step("l with the pointer on the y axis: the plot stays in its window", titles("p1"))
+key("p1:g", "c", at=Y_AXIS)
+copied("l with the pointer on the y axis: the plot is painted as with SetLog on that axis", "p1_log")
+key("p1:g", "l", at=Y_AXIS)
+key("p1:g", "c", at=Y_AXIS)
+copied("l again: the axis is linear again", "p1")
+key("p1:g", "l")
+key("p1:g", "c")
+copied("l with the pointer on no axis: nothing changes", "p1")
+key("p1:g", "d")
+key("p1:g", "l", at=Y_AXIS)
+step("l in a window of its own: the plot stays in its window", titles("p1", "p2"))
+key("p1:g", "c")
+copied("l in a window of its own: the plot is painted as with SetLog on that axis", "p1_log")
+key("p2:g", "x")
+check("show ends normally after l", ended(proc) == 0, f"exit status {proc.returncode}")
+log.close()
+text = re.sub(r"\x1b\[\d+m", "", open(p.path("show.log")).read())  # without colours
+setters = (text.count("Pad 1, y axis: plot[1]['Y'].SetLog()"), text.count("Pad 1, y axis: plot[1]['Y'].SetLog(False)"))
+check("l prints the line setting the scale shown, to be copied into the code", setters == (2, 1), f"SetLog() {setters[0]} times, SetLog(False) {setters[1]} times: {text[-600:]}")
+check("l with the pointer on no axis says what the key is for", text.count("move the pointer onto an axis") == 1, text[-600:])
 
 # spread: every plot in a window, closed by the window manager, by q, minimized, by x
 proc, log = start("spread")

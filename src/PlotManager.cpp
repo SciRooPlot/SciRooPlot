@@ -1842,6 +1842,7 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
     mExitInteractiveBrowsing = false;
     mDetached.reset();
     mBrowseCanvases.clear();
+    mWindowLogScales.clear();
     if (isInteractiveMode) SetTerminalKeys(true);
     auto terminalKeysGuard = make_scope_guard([]() { SetTerminalKeys(false); });
 
@@ -2757,17 +2758,11 @@ vector<tuple<string, string, Plot::Pad::Data::data_info_t>> PlotManager::GetMiss
 
 //**************************************************************************************************
 /**
- * Generates plot.
+ * The plot on top of its base plot, with the log scales switched in its window (key l); nothing if its base plot is missing.
  */
 //**************************************************************************************************
-bool PlotManager::GeneratePlot(Plot& plot, const string& mode)
+optional<Plot> PlotManager::FullPlot(const Plot& plot)
 {
-  const bool isInteractiveMode = (mode == "show" || mode == "spread");
-
-  if (plot.GetGroup().empty()) {
-    logger::error("No group was specified for plot {}.", plot.GetName());
-    return false;
-  }
   Plot fullPlot;
   if (plot.GetBasePlotName()) {
     const string& basePlotName = *plot.GetBasePlotName();
@@ -2777,10 +2772,34 @@ bool PlotManager::GeneratePlot(Plot& plot, const string& mode)
       if (mMissingBasePlots.insert(basePlotName).second) {
         logger::error("Could not find base plot {}: add it with AddBasePlot(PlotManager::MakeBasePlot(\"{}\")) or define it yourself.", basePlotName, basePlotName);
       }
-      return false;
+      return nullopt;
     }
   }
   fullPlot += plot;
+  if (auto switched = mWindowLogScales.find(fullPlot.GetUniqueName()); switched != mWindowLogScales.end()) {
+    for (const auto& [axis, isLog] : switched->second) {
+      fullPlot[axis.first][axis.second].SetLog(isLog);
+    }
+  }
+  return fullPlot;
+}
+
+//**************************************************************************************************
+/**
+ * Generates plot. With repainted, a plot of an interactive mode is handed back instead of being shown.
+ */
+//**************************************************************************************************
+bool PlotManager::GeneratePlot(Plot& plot, const string& mode, shared_ptr<TCanvas>* repainted)
+{
+  const bool isInteractiveMode = (mode == "show" || mode == "spread");
+
+  if (plot.GetGroup().empty()) {
+    logger::error("No group was specified for plot {}.", plot.GetName());
+    return false;
+  }
+  auto withBasePlot = FullPlot(plot);
+  if (!withBasePlot) return false;
+  Plot& fullPlot = *withBasePlot;
   if (mode == "print") {
     logger::print("Settings of plot {}:", Plot::Label(fullPlot));
     Plot::Print(fullPlot.GetPropertyTree(), "");
@@ -2843,6 +2862,10 @@ bool PlotManager::GeneratePlot(Plot& plot, const string& mode)
     logger::throw_out_of_range("Too many custom colours in one session.");
   }
   // if interactive mode is specified, open window instead of saving the plot
+  if (repainted) {
+    *repainted = canvas;
+    return true;
+  }
   if (isInteractiveMode) return BrowseInteractively(fullPlot, mode, canvas);
 
   return WriteOutput(fullPlot, mode, canvas, painter.GetMapPalettes());
@@ -2938,13 +2961,23 @@ bool PlotManager::BrowseInteractively(const Plot& fullPlot, const string& mode, 
     if (key == 'h') {
       // asked for: shown at any verbosity
       logger::print("Keys in the window or the terminal: s next plot, a previous plot, d moves the plot into a window of its own, c copies the plot to the clipboard, q quits, x closes all windows.");
+      logger::print("In the window: l with the pointer on an axis switches its log scale.");
       logger::print("A double-click on the right or left half browses as well, one on a legend, text or shape reports its position.");
       oldEvent = ConsumeEvent(canvas.get());
       gSystem->Sleep(20);
       continue;
     }
-    if (key == 'c') {
-      CopyToClipboard(canvas.get());
+    if (key == 'c' || windowKey == 'l') {
+      if (key == 'c') {
+        CopyToClipboard(canvas.get());
+      } else if (auto repainted = SwitchLog(canvas.get())) {
+        // the plot painted again takes the place of the one shown
+        KeepOnClose(repainted.get());
+        ShowAt(repainted.get(), canvas->GetWindowTopX(), canvas->GetWindowTopY());
+        Hide(canvas.get());
+        mBrowseCanvases[current] = repainted;
+        canvas = repainted;
+      }
       oldEvent = ConsumeEvent(canvas.get());
       gSystem->Sleep(20);
       continue;
@@ -3915,6 +3948,14 @@ bool PlotManager::HandleOpenWindows(bool& closeAll)
         if (key == 'x') closeAll = true;
         if (key == 'h') LogWindowKeys();
         if (key == 'c') CopyToClipboard(canvas);
+        if (auto repainted = (key == 'l') ? SwitchLog(canvas) : nullptr) {
+          // the plot painted again takes the place of the one shown
+          KeepOnClose(repainted.get());
+          ShowAt(repainted.get(), canvas->GetWindowTopX(), canvas->GetWindowTopY());
+          Hide(canvas);
+          window.canvas = repainted;
+          window.handledEvent = CanvasEvent(repainted.get());
+        }
       } else if (auto report = (canvas->GetEvent() == kButton1Double) ? PositionReport(canvas->GetSelected(), canvas->GetSelectedPad()) : nullopt) {
         logger::print("{}", *report);  // asked for: shown at any verbosity
       }
@@ -3932,7 +3973,99 @@ bool PlotManager::HandleOpenWindows(bool& closeAll)
 void PlotManager::LogWindowKeys()
 {
   // asked for: shown at any verbosity
-  logger::print("Keys: q closes the window, x closes all windows (q or x in the terminal: all), c copies the plot to the clipboard; a double-click on a legend, text or shape reports its position.");
+  logger::print("Keys: q closes the window, x closes all windows (q or x in the terminal: all), c copies the plot to the clipboard, l with the pointer on an axis switches its log scale.");
+  logger::print("A double-click on a legend, text or shape reports its position.");
+}
+
+//**************************************************************************************************
+/**
+ * Key l in a window: switches the log scale of the axis under the pointer (an x, y or z axis, or a colour scale) and gives the plot
+ * painted with it, as GeneratePlot paints it with that setting (ranges, boxes and shapes follow); null if the pointer is on no axis or
+ * the plot could not be painted. Prints the line that sets the scale shown, to be copied into the code (as a double-click does for a
+ * position). Pads sharing the axis switch together, and the line names the pad of them whose setting the code has to change.
+ */
+//**************************************************************************************************
+shared_ptr<TCanvas> PlotManager::SwitchLog(TCanvas* canvas)
+{
+  // the object the pointer is on: the axis of a histogram (the frame, or data drawn in a 3d view), or the colour scale of 2d data
+  TObject* selected = canvas->GetSelected();
+  TVirtualPad* selectedPad = canvas->GetSelectedPad();
+  const string padName = (selectedPad) ? selectedPad->GetName() : "";
+  const auto* axisObject = dynamic_cast<TAxis*>(selected);
+  const string axisName = (axisObject) ? axisObject->GetName() : "";
+  char axisLabel{};
+  if (axisName == "xaxis" || axisName == "yaxis" || axisName == "zaxis") {
+    axisLabel = static_cast<char>(std::toupper(axisName[0]));
+  } else if (selected && selected->InheritsFrom("TPaletteAxis")) {
+    axisLabel = 'Z';
+  }
+  const string uniqueName = canvas->GetTitle();  // <name>:<group>
+  auto plot = std::find_if(mPlots.begin(), mPlots.end(), [&](const Plot& candidate) { return candidate.GetUniqueName() == uniqueName; });
+  auto fullPlot = (axisLabel && str_starts_with(padName, "Pad_") && plot != mPlots.end()) ? FullPlot(*plot) : nullopt;
+  if (!fullPlot) {
+    // asked for: shown at any verbosity (not in a 3d view, which ROOT turns with this key)
+    if (!selectedPad || !selectedPad->GetView()) logger::print("Key l switches the log scale of the axis under the pointer: move the pointer onto an axis.");
+    return nullptr;
+  }
+  auto padID = static_cast<uint8_t>(selectedPad->GetNumber());
+  const bool isLog = !((axisLabel == 'X') ? selectedPad->GetLogx() : (axisLabel == 'Y') ? selectedPad->GetLogy()
+                                                                                        : selectedPad->GetLogz());
+  // a ColorScale() cell shows the scale of another pad
+  const auto& pads = fullPlot->GetPads();
+  if (auto pad = pads.find(padID); axisLabel == 'Z' && pad != pads.end() && pad->second.GetColorScaleOf().value_or(0) > 0) {
+    padID = static_cast<uint8_t>(*pad->second.GetColorScaleOf());
+  }
+  // pads sharing the axis have one scale: the first of them setting it in the code decides (ApplySharedAxes), else the pad itself
+  vector<uint8_t> group{padID};
+  const auto sharedAxes = fullPlot->GetSharedAxes();
+  if (auto shared = sharedAxes.find(axisLabel); shared != sharedAxes.end()) {
+    for (const auto& candidate : shared->second) {
+      if (std::find(candidate.pads.begin(), candidate.pads.end(), padID) != candidate.pads.end()) group = candidate.pads;
+    }
+  }
+  auto& switched = mWindowLogScales[uniqueName];
+  const auto switchedBefore = switched;
+  uint8_t setterPad = padID;
+  for (auto member = group.rbegin(); member != group.rend(); ++member) {
+    auto pad = pads.find(*member);
+    auto axis = (pad != pads.end()) ? pad->second.GetAxes().find(axisLabel) : std::map<char, Plot::Pad::Axis>::const_iterator{};
+    if (pad != pads.end() && axis != pad->second.GetAxes().end() && axis->second.GetLog() && !switched.count({*member, axisLabel})) setterPad = *member;
+  }
+  for (uint8_t member : group) {
+    switched[{member, axisLabel}] = isLog;
+  }
+  shared_ptr<TCanvas> repainted;
+  if (!GeneratePlot(*plot, "show", &repainted) || !repainted) {
+    ReportFailedPlot(*plot);
+    mWindowLogScales[uniqueName] = switchedBefore;  // the plot shown stays
+    return nullptr;
+  }
+  const bool isPython = str_ends_with(Config::Get().Program(mProjectName), ".py");
+  const string argument = (isLog) ? "" : (isPython) ? "False"
+                                                    : "false";
+  // asked for: shown at any verbosity
+  logger::print("{}Pad {}, {} axis{}: {}plot[{}]['{}'].SetLog({}){}", logger::begin_color(logger::Color::Yellow), selectedPad->GetNumber(), static_cast<char>(std::tolower(axisLabel)), logger::end_color(),
+                logger::begin_color(logger::Color::Green), setterPad, axisLabel, argument, logger::end_color());
+  // the pointer is still on the axis: the next key l switches it back without moving the pointer first
+  if (auto* pad = dynamic_cast<TPad*>(repainted->GetListOfPrimitives()->FindObject(padName.data()))) {
+    const TObject* parent = (axisObject) ? axisObject->GetParent() : nullptr;
+    TObject* onAxis{nullptr};
+    for (auto* primitive : *pad->GetListOfPrimitives()) {
+      auto* hist = dynamic_cast<TH1*>(primitive);
+      if (!hist || onAxis) continue;
+      if (!axisObject) {
+        onAxis = hist->GetListOfFunctions()->FindObject("palette");
+      } else if (parent && string(parent->GetName()) == hist->GetName()) {
+        onAxis = (axisLabel == 'X') ? hist->GetXaxis() : (axisLabel == 'Y') ? hist->GetYaxis()
+                                                                            : hist->GetZaxis();
+      }
+    }
+    if (onAxis) {
+      repainted->SetSelected(onAxis);
+      repainted->SetSelectedPad(pad);
+    }
+  }
+  return repainted;
 }
 
 //**************************************************************************************************

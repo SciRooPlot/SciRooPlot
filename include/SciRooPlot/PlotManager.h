@@ -145,7 +145,8 @@ class PlotManager
 
  private:
   std::string DeclareSetting(const std::string& name, const std::string& type, const std::string& defaultValue, const std::string& description, const std::vector<std::string>& choices);
-  bool GeneratePlot(Plot& plot, const std::string& mode = "pdf");
+  std::optional<Plot> FullPlot(const Plot& plot);
+  bool GeneratePlot(Plot& plot, const std::string& mode = "pdf", std::shared_ptr<TCanvas>* repainted = nullptr);
   std::unique_ptr<TCanvas> Paint(PlotPainter& painter, Plot& toPaint);
   std::unique_ptr<TCanvas> ApplySharedAxes(PlotPainter& painter, Plot& fullPlot, const std::map<char, std::vector<Plot::shared_group_t>>& sharedAxes);
   Plot* FindBasePlot(const std::string& name);
@@ -166,6 +167,7 @@ class PlotManager
   std::optional<size_t> NextBrowseIndex(size_t index, bool forward) const;
   bool HandleOpenWindows(bool& closeAll);
   static void LogWindowKeys();
+  std::shared_ptr<TCanvas> SwitchLog(TCanvas* canvas);
   static void CopyToClipboard(TCanvas* canvas);
   std::optional<std::string> PositionReport(TObject* selected, TVirtualPad* pad) const;
   void LogReport(const Plot& plot, TCanvas* canvas, const PlotPainter& painter) const;
@@ -239,6 +241,8 @@ class PlotManager
   std::optional<size_t> mShownIndex;                           // the plot in the browsing window
   std::vector<size_t> mBrowseHistory;                          // the plots shown, the one shown last at the end (each once)
   std::optional<std::pair<int32_t, int32_t>> mBrowsePosition;  // the top left corner of the browsing window
+  // modes "show" and "spread": plot (unique name) -> the log scales switched in its window with key l, per pad and axis
+  std::map<std::string, std::map<std::pair<uint8_t, char>, bool>> mWindowLogScales;
   int32_t mWindowOffsetY{};
   std::optional<bool> mHasDisplay;  // a graphical display is available (required for modes "show", "spread" and "macro"), determined by the first GeneratePlots in such a mode
 
