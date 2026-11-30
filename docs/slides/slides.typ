@@ -696,7 +696,7 @@
           [List plots matching the request or print their settings.],
           table.hline(stroke: 1pt + rgb("d0d7de")),
           [`pdf`, `eps`, `ps`,#linebreak()`svg`, `png`, `jpg`],
-          [Export each plot into `<outdir>/<group>/` (also `root`, `json`, `xml`, `html`; several at once: `pdf,png`).],
+          [Export each plot into `<outdir>/<group>/` (also `root`, `json`, `xml`, `html`; several at once: `pdf,png`; `pdf+`: one pdf, a page per plot).],
           table.hline(stroke: 1pt + rgb("d0d7de")),
           [`macro`], [Generate ROOT `.C` macros that reproduce the plots.],
           table.hline(stroke: 1pt + rgb("d0d7de")),

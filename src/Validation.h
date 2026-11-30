@@ -28,10 +28,10 @@
 
 namespace SciRooPlot
 {
-// output modes of GeneratePlots (in addition: gif+<centiseconds between frames>[++[<repeats>]]), explained by srp help
+// output modes of GeneratePlots (in addition: gif+<centiseconds between frames>[++[<repeats>]]), explained by srp help; pdf+: one pdf of all plots
 inline const std::vector<std::string>& plot_modes()
 {
-  static const std::vector<std::string> modes{"show", "spread", "print", "file", "data", "macro", "pdf", "eps", "ps", "svg", "png", "jpg", "gif", "html", "json", "xml", "root"};
+  static const std::vector<std::string> modes{"show", "spread", "print", "file", "data", "macro", "pdf", "pdf+", "eps", "ps", "svg", "png", "jpg", "gif", "html", "json", "xml", "root"};
   return modes;
 }
 

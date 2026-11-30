@@ -1838,7 +1838,7 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
   try {
     FillBuffer();
     ReportMissingData(selectedPlots);
-    SetUpGif(mode, selectedPlots);
+    SetUpJoinedFile(mode, selectedPlots);
     mExitInteractiveBrowsing = false;
     mDetached.reset();
     mBrowseCanvases.clear();
@@ -1885,15 +1885,26 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
       }
       WaitForOpenWindows();
     }
+    bool closed = true;
     if (mGifPendingFrame) {
       mGifPendingFrame->SaveAs((mGifName + mGifLastFrameSuffix).data());
       mGifPendingFrame.reset();
       logger::log("Saved gif {}.", mGifName);
+    } else if (mPdfLastPage) {
+      mPdfLastPage->Print((mPdfName + "]").data());  // closes the file without another page
+      mPdfLastPage.reset();
+      std::error_code pdfError;
+      closed = std::filesystem::is_regular_file(mPdfName, pdfError);
+      if (closed) {
+        logger::log("Saved pdf {} ({}).", mPdfName, plural(mPdfPages, "page"));
+      } else {
+        logger::error("Could not write {}.", mPdfName);
+      }
     } else if (mWroteFile && !mFurtherMode) {
       logger::log("The files are in {} (a folder per group).", OutputFolder());
     }
     const bool saved = SaveOutputFile(mode, selectedPlots);
-    return allCreated && saved;
+    return allCreated && saved && closed;
   } catch (const std::exception& e) {
     logger::error("An unexpected error occurred: {}.", util::without_final_period(e.what()));
     return false;
@@ -2041,18 +2052,24 @@ void PlotManager::ReportMissingData(const vector<Plot*>& selectedPlots)
 
 //**************************************************************************************************
 /**
- * The frames of a gif are the plots that can be made, in the order they were defined; the last one closes it (its file name tells ROOT
- * how the animation repeats). The gif is named after the deepest group all frames are in and lies next to the folder of that group
- * (frames of animations/legoRotation: animations/legoRotation.gif); frames without a common group make animation.gif in the output directory
+ * The frames of a gif and the pages of the pdf of mode pdf+ are the plots that can be made, in the order they were defined; the last
+ * frame closes a gif (its file name tells ROOT how the animation repeats). The file is named after the deepest group all its plots are in
+ * and lies next to the folder of that group (plots of animations/legoRotation: animations/legoRotation.gif); plots without a common group
+ * make animation.gif, or a pdf named after the project (plots.pdf without one), in the output directory
  */
 //**************************************************************************************************
-void PlotManager::SetUpGif(const string& mode, const vector<Plot*>& selectedPlots)
+void PlotManager::SetUpJoinedFile(const string& mode, const vector<Plot*>& selectedPlots)
 {
   mGifName.clear();
   mGifPendingFrame.reset();
   mGifSize.reset();
   mGifSizeReported = false;
-  if (str_starts_with(mode, "gif")) {
+  mPdfName.clear();
+  mPdfGroup.clear();
+  mPdfPages = 0;
+  mPdfLastPage.reset();
+  const bool isPdf = (mode == "pdf+");
+  if (str_starts_with(mode, "gif") || isPdf) {
     // ROOT's syntax: +<centiseconds a frame is shown>; the last frame +NN plays the animation once, ++NN++ loops endlessly, +NN++RR repeats
     // it RR times (mode gif+<centiseconds>[++[<repeats>]], checked by is_valid_plot_mode)
     const size_t loopPos = mode.find("++");
@@ -2078,8 +2095,13 @@ void PlotManager::SetUpGif(const string& mode, const vector<Plot*>& selectedPlot
       string folder = OutputFolder();
       for (size_t i = 0; i + 1 < commonGroup->size(); ++i)
         folder += "/" + (*commonGroup)[i];
-      mGifName = folder + "/" + (commonGroup->empty() ? string("animation") : commonGroup->back()) + ".gif";
-      gSystem->Unlink(mGifName.data());  // the frames are appended to the file
+      if (isPdf) {
+        mPdfName = folder + "/" + (commonGroup->empty() ? (mProjectName.empty() ? string("plots") : mProjectName) : commonGroup->back()) + ".pdf";
+        mPdfGroup = join_strings(*commonGroup, "/");
+      } else {
+        mGifName = folder + "/" + (commonGroup->empty() ? string("animation") : commonGroup->back()) + ".gif";
+        gSystem->Unlink(mGifName.data());  // the frames are appended to the file
+      }
     }
   }
 }
@@ -3115,6 +3137,65 @@ bool PlotManager::WriteOutput(Plot& fullPlot, const string& mode, const shared_p
     return true;
   }
 
+  float_t previousLineScalePS = gStyle->GetLineScalePS();
+  auto lineScaleGuard = make_scope_guard([previousLineScalePS]() { gStyle->SetLineScalePS(previousLineScalePS); });
+  if ((mode == "pdf") || (mode == "pdf+") || (mode == "eps") || (mode == "ps")) {
+    float_t paperWidthCm{};
+    float_t paperHeightCm{};
+    gStyle->GetPaperSize(paperWidthCm, paperHeightCm);
+    double_t canvasWidthPx = canvas->GetWw();
+    double_t canvasHeightPx = canvas->GetWh();
+    double_t aspectRatio = canvasHeightPx / canvasWidthPx;
+    double_t pageWidthCm = (aspectRatio <= paperHeightCm / paperWidthCm) ? paperWidthCm : paperHeightCm / aspectRatio;
+    double_t pageWidthPt = pageWidthCm / 2.54 * 72.;
+    gStyle->SetLineScalePS(4. * pageWidthPt / canvasWidthPx);
+  }
+  // ROOT writes images into PDF files only from version 6.42 on: before, they are missing there. Said once per run (a logo is usually
+  // on every plot), instead of ROOT's own warning for every image, which is silenced when the file is written
+  bool silenceNoPdfImages = false;
+  if constexpr (ROOT_VERSION_CODE < ROOT_VERSION(6, 42, 0)) {
+    static bool warnedNoPdfImages = false;
+    auto hasImages = [](auto& pad) {
+      return pad.first != 0 && !pad.second.GetImageBoxes().empty();  // pad 0 is not drawn
+    };
+    silenceNoPdfImages = (mode == "pdf" || mode == "pdf+") && std::any_of(fullPlot.GetPads().begin(), fullPlot.GetPads().end(), hasImages);
+    if (silenceNoPdfImages && !warnedNoPdfImages) {
+      logger::warning("Images are missing in the pdf files: ROOT {} cannot write them there (from 6.42 on it can). Use eps or png for plots with images.", gROOT->GetVersion());
+      warnedNoPdfImages = true;
+    }
+  }
+  // only ROOT's "PDF not implemented yet" of TASImage::Paint is dropped (SciRooPlot warned above), every other message passes
+  auto noPdfImagesGuard = filter_root_messages([silenceNoPdfImages](Int_t, Bool_t, const char* location, const char* msg) {
+    return silenceNoPdfImages && TString(location) == "TASImage::Paint" && TString(msg).Contains("PDF");
+  });
+  if (mode == "pdf+") {
+    if (mPdfName.empty()) return false;
+    // the first page opens the file ('[' writes no page); every plot is a page with a bookmark: its name, with the groups below the one all share
+    if (!mPdfPages) {
+      const string folderName = std::filesystem::path(mPdfName).parent_path().string();
+      std::error_code ec;
+      std::filesystem::create_directories(folderName, ec);
+      if (ec) {
+        logger::error("Could not create output directory {}: {}.", folderName, ec.message());
+        return false;
+      }
+      std::error_code writtenError;
+      if (std::filesystem::is_regular_file(mPdfName, writtenError) && gSystem->AccessPathName(mPdfName.data(), kWritePermission)) {
+        logger::error("Could not write {}.", mPdfName);
+        mPdfName.clear();  // said once
+        return false;
+      }
+      canvas->Print((mPdfName + "[").data());
+    }
+    const string& group = fullPlot.GetGroup();
+    const string below = (group.size() > mPdfGroup.size()) ? group.substr(mPdfGroup.empty() ? 0 : mPdfGroup.size() + 1) + "/" : "";
+    canvas->Print(mPdfName.data(), ("Title:" + below + fullPlot.GetName()).data());
+    mPdfLastPage = canvas;
+    ++mPdfPages;
+    LogCreated(fullPlot);
+    return true;
+  }
+
   // names that become C++ identifiers in macros must not contain special characters and must not be keywords (a plot named "auto")
   auto sanitize = [](string s) {
     for (auto& c : s) {
@@ -3169,34 +3250,7 @@ bool PlotManager::WriteOutput(Plot& fullPlot, const string& mode, const shared_p
     logger::error("Could not create output directory {}: {}.", folderName, ec.message());
     return false;
   }
-  float_t previousLineScalePS = gStyle->GetLineScalePS();
-  auto lineScaleGuard = make_scope_guard([previousLineScalePS]() { gStyle->SetLineScalePS(previousLineScalePS); });
-  if ((mode == "pdf") || (mode == "eps") || (mode == "ps")) {
-    float_t paperWidthCm{};
-    float_t paperHeightCm{};
-    gStyle->GetPaperSize(paperWidthCm, paperHeightCm);
-    double_t canvasWidthPx = canvas->GetWw();
-    double_t canvasHeightPx = canvas->GetWh();
-    double_t aspectRatio = canvasHeightPx / canvasWidthPx;
-    double_t pageWidthCm = (aspectRatio <= paperHeightCm / paperWidthCm) ? paperWidthCm : paperHeightCm / aspectRatio;
-    double_t pageWidthPt = pageWidthCm / 2.54 * 72.;
-    gStyle->SetLineScalePS(4. * pageWidthPt / canvasWidthPx);
-  }
   if (mode == "root" || mode == "xml") ReserveColorIndices(canvas.get());
-  // ROOT writes images into PDF files only from version 6.42 on: before, they are missing there. Said once per run (a logo is usually
-  // on every plot), instead of ROOT's own warning for every image, which is silenced when the file is written
-  bool silenceNoPdfImages = false;
-  if constexpr (ROOT_VERSION_CODE < ROOT_VERSION(6, 42, 0)) {
-    static bool warnedNoPdfImages = false;
-    auto hasImages = [](auto& pad) {
-      return pad.first != 0 && !pad.second.GetImageBoxes().empty();  // pad 0 is not drawn
-    };
-    silenceNoPdfImages = mode == "pdf" && std::any_of(fullPlot.GetPads().begin(), fullPlot.GetPads().end(), hasImages);
-    if (silenceNoPdfImages && !warnedNoPdfImages) {
-      logger::warning("Images are missing in the pdf files: ROOT {} cannot write them there (from 6.42 on it can). Use eps or png for plots with images.", gROOT->GetVersion());
-      warnedNoPdfImages = true;
-    }
-  }
   // JSROOT runs no TExec: a json file holds the colours and one palette, the one current when it is written, with which JSROOT colours
   // every map: that of the first pad drawing a map. ROOT stores both with a canvas only if colours were defined since the canvas it wrote
   // last: they are stored with every json file
@@ -3218,10 +3272,6 @@ bool PlotManager::WriteOutput(Plot& fullPlot, const string& mode, const shared_p
     }
     gROOT->ProcessLine(firstPalette.data());
   }
-  // only ROOT's "PDF not implemented yet" of TASImage::Paint is dropped (SciRooPlot warned above), every other message passes
-  auto noPdfImagesGuard = filter_root_messages([silenceNoPdfImages](Int_t, Bool_t, const char* location, const char* msg) {
-    return silenceNoPdfImages && TString(location) == "TASImage::Paint" && TString(msg).Contains("PDF");
-  });
   // written: the file exists and, if one was there before, it could be written over (a failed write leaves the earlier file; its time
   // cannot tell, file systems with timestamps in seconds keep it for a picture written again within the same second)
   std::error_code writtenError;

@@ -192,7 +192,7 @@ class PlotManager
   bool ReadsRemoteInputs(const std::set<std::string>& sourcesToRead) const;
   size_t ExpandInputsToRead(const std::set<std::string>& sourcesToRead);
   void ReportMissingData(const std::vector<Plot*>& selectedPlots);
-  void SetUpGif(const std::string& mode, const std::vector<Plot*>& selectedPlots);
+  void SetUpJoinedFile(const std::string& mode, const std::vector<Plot*>& selectedPlots);
   void ReportFailedPlot(Plot& plot);
   bool SaveOutputFile(const std::string& mode, const std::vector<Plot*>& selectedPlots);
   bool SaveDataToRootFile(const std::set<std::pair<std::string, std::string>>& keys) const;
@@ -227,6 +227,12 @@ class PlotManager
   // canvas size of the first frame of a gif (the size of the gif), and whether a frame of another size was reported (once per gif)
   std::optional<std::pair<uint32_t, uint32_t>> mGifSize;
   bool mGifSizeReported{};
+  // the pdf of mode pdf+, a page per plot: its file, the group its pages share (left out of their bookmarks), the number of pages and
+  // the canvas of the last one (which closes the file)
+  std::string mPdfName;
+  std::string mPdfGroup;
+  size_t mPdfPages{};
+  std::shared_ptr<TCanvas> mPdfLastPage;
   std::map<std::string, std::string> mWrittenFiles;  // output file (lower case) -> group:name of the plot written to it, in the current GeneratePlots call
   // a file was written in the current GeneratePlots call
   bool mWroteFile{};
