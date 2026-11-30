@@ -2,7 +2,8 @@
 every kind and variant in its panels, ratios in ratio panels, tree requests, legends, texts and shapes, and the setters of every
 object with their test values, chained at random: srptest.random_definition).
 - the C++ program compiles and saves the same definitions as the Python program;
-- in every output mode (file, data, pdf, png, svg; macro with a display) every plot is made (mode data: the data file is written), the
+- in every output mode (root+, pdf+, gif+, data, pdf, png, gif, svg; macro with a display) every plot is made (the joined modes: their file
+  is written and named; mode data: the data file is written), the
   plot program ends normally and reports no error of SciRooPlot or ROOT, no crash and nothing of a sanitizer (the weekly sanitizer job
   runs this with the sanitizer build).
 Warnings are allowed: random combinations warn about what does not fit (a range of the wrong axis, a modifier for another kind of data).
@@ -16,7 +17,7 @@ from srptest import check, finish
 
 seeds, nPlots = ((1, 2, 3, 4, 5, 6), 60) if S.FULL else ((1,), 40)
 SANITIZERS = ("AddressSanitizer", "LeakSanitizer", "runtime error:")
-modes = ["root+", "data", "pdf", "png", "svg"] + (["macro"] if S.display() else [])
+modes = [*S.JOINED_MODES, "data", "pdf", "png", "gif", "svg"] + (["macro"] if S.display() else [])
 if "macro" not in modes:
     print("no display: mode macro is left out")
 compiler = shutil.which("cmake") and (shutil.which("c++") or shutil.which("g++") or shutil.which("clang++"))
@@ -59,6 +60,9 @@ for seed in seeds:
         else:
             made = len([line for line in ran.text.splitlines() if "Created plot" in line])
             check(f"seed {seed}, mode {mode}: every plot made", made == nPlots, f"{made} of {nPlots}; {' | '.join(ran.errors()[:3])}")
+        if mode in S.JOINED_MODES:  # one file of all plots, named in the last line
+            joined = S.saved_file(ran.text, "." + mode.rstrip("+"))
+            check(f"seed {seed}, mode {mode}: the joined file is written and named", joined is not None and os.path.isfile(joined), ran.tail(300))
         errors = [line for line in ran.text.splitlines() if line.startswith("[ ERR") or "Error in <" in line or "Fatal in <" in line or "*** Break" in line or any(s in line for s in SANITIZERS)]
         check(f"seed {seed}, mode {mode}: the plot program ends normally without errors", ran.rc == 0 and not errors, f"exit status {ran.rc}: {' | '.join(errors[:5])}"[:1500])
 finish()

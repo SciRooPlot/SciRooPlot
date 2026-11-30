@@ -1,7 +1,8 @@
 """Every file mode writes one file per plot, <output directory>/<group>/<plot>.<mode>, in its format and holding the plot: for every data
 kind of srptest in every variant (every value at least once in the fast run; the normal variant of every kind in every mode always).
 Checked by the structure of each format: pdf (one page, shown in the canvas' aspect: ROOT turns the page of a wide canvas), eps (bounding
-box of the canvas' aspect), ps (one page), svg (an svg document of the canvas' aspect), png and jpg (the canvas' pixels at bitmapscale 1),
+box of the canvas' aspect), ps (one page), svg (an svg document of the canvas' aspect), png and jpg (the canvas' pixels at bitmapscale 1), gif
+(one image of the canvas' size, not looping),
 html (a page holding the canvas), and root, xml and json, whose canvas must be the one of mode root+: the same primitives with
 the same drawing options, in every sub-pad. The json canvas has no colour reservation (a TExec only a canvas read back by ROOT needs) and
 keeps a histogram drawn twice as one object; ROOT writes infinite values into json as 2e308 (JSROOT reads them as infinity) and NaN as
@@ -17,7 +18,7 @@ Mode html needs ROOT 6.42 (before, ROOT writes PostScript under that name): with
 nothing.
 A json file holds one palette, with which JSROOT colours every map: that of the first pad drawing a map (its own or that of pad 0, a ROOT
 palette or a gradient); maps of other pads with another palette are named in one warning per plot.
-Several of these modes given at once, separated by commas (pdf,png), write the files of each mode alone (png byte for byte; the vector formats
+Several of these modes given at once, separated by commas (pdf,png), write the files of each mode alone (png and gif byte for byte; the vector formats
 hold the time they were written), and report everything once; a list naming a mode twice or one that writes no file per plot is refused with an
 error before anything is written.
 Covers: multi-panel plots (maps, legend strip, grid, 3d views), texts beyond ASCII in bitmaps, mode html with an older ROOT."""
@@ -28,7 +29,7 @@ import re
 import shutil
 import xml.etree.ElementTree as ElementTree
 
-from srptest import DATA_KINDS, FILE_MODES, LAYOUT_BASES, LAYOUTS, VARIANTS, Project, ROOT, S, add_data, base_of, bitmap, canvas_tree, cases, check, describe, finish, has_layout, has_variant, layout_plot, read_canvas, rgb, source_of
+from srptest import BITMAP_MODES, DATA_KINDS, FILE_MODES, LAYOUT_BASES, LAYOUTS, VARIANTS, Project, ROOT, S, add_data, base_of, bitmap, canvas_tree, cases, check, describe, finish, gif_info, has_layout, has_variant, layout_plot, read_canvas, rgb, source_of
 
 ROOT_642 = ROOT.gROOT.GetVersionInt() >= 64200
 MODES = tuple(mode for mode in FILE_MODES if ROOT_642 or mode != "html")
@@ -116,6 +117,13 @@ def format_problem(mode, path, canvas):
         if pixels is None:
             return f"no {mode} image"
         return "" if pixels.shape == (height, width) else f"{pixels.shape[1]} x {pixels.shape[0]} pixels, canvas {width} x {height}"
+    if mode == "gif":  # a picture of the plot, no animation
+        info = gif_info(path)
+        if not info:
+            return "no gif image"
+        if info["frames"] != [(width, height)] or info["loops"] is not None:
+            return f"frames {info['frames']}, loops {info['loops']}, canvas {width} x {height}"
+        return ""
     if mode == "html":
         text = data.decode(errors="replace")
         return "" if re.match(r"\s*<!DOCTYPE html>", text, re.I) and '"TCanvas"' in text else f"no html page with the canvas (starts {text[:30]!r})"
@@ -208,7 +216,7 @@ def image_problem(mode, path):
     return "" if any(cls == "TPad" and name == "ImageBox_1" for _, cls, name, _ in tree) and any(cls == "TASImage" for _, cls, _, _ in tree) else "no TASImage in ImageBox_1"
 
 
-for mode in (*MODES, "gif"):
+for mode in MODES:
     run = p.plot("images", ".+", mode)
     files = {name: p.path("out", "images", f"{name}.{mode}") for name in ("image1", "image2")}
     missing = [path for path in files.values() if not os.path.isfile(path)]
@@ -306,10 +314,10 @@ for name in ("first", "second"):  # the same texts in two plots
     plot[1].AddData("counts", "texts", "\u03c0\u2070 data")
     plot[1].AddLegend()
     q.pm.AddPlot(plot)
-for mode in ("png", "jpg", "pdf", "svg"):
+for mode in ("png", "jpg", "gif", "pdf", "svg"):
     run = q.plot("texts", ".+", mode)
     warned = sorted(re.findall(r'The text "(.*?)" has characters beyond ASCII', "\n".join(run.warnings())))
-    expected = sorted(["Z\u00e4hlrate", "\u03c0\u2070 data"]) if mode in ("png", "jpg") else []
+    expected = sorted(["Z\u00e4hlrate", "\u03c0\u2070 data"]) if mode in BITMAP_MODES else []
     check(f"{mode}: texts beyond ASCII warned about once each in bitmaps only", warned == expected, str(warned))
 
 
@@ -321,17 +329,17 @@ def files(folder):
 
 
 alone = {}
-for mode in ("png", "svg", "pdf"):
+for mode in ("png", "svg", "pdf", "gif"):
     q.plot("texts", ".+", mode)
     alone.update(files(q.path("out", "texts")))
-run = q.plot("texts", ".+", "png,svg,pdf")
+run = q.plot("texts", ".+", "png,svg,pdf,gif")
 together = files(q.path("out", "texts"))
-check("png,svg,pdf: the files of each mode", sorted(together) == sorted(alone) and len(together) == 6, f"{sorted(together)}")
-same = [name for name in together if name.endswith(".png") and together[name] == alone.get(name)]
-check("png,svg,pdf: the png files as written by the mode alone", len(same) == 2, f"{same}")
+check("png,svg,pdf,gif: the files of each mode", sorted(together) == sorted(alone) and len(together) == 8, f"{sorted(together)}")
+same = [name for name in together if name.endswith((".png", ".gif")) and together[name] == alone.get(name)]
+check("png,svg,pdf,gif: the png and gif files as written by the mode alone", len(same) == 4, f"{same}")
 created = [line for line in run.lines("LOG") if "Created plot" in line]
 warned = [line for line in run.warnings() if "characters beyond ASCII" in line]
-check("png,svg,pdf: plots, folder and warnings reported once", len(created) == 2 and len(warned) == 2 and run.log.count("The files are in") == 1 and not run.errors(), f"{len(created)} {len(warned)} {run.errors()[:2]}")
+check("png,svg,pdf,gif: plots, folder and warnings reported once", len(created) == 2 and len(warned) == 2 and run.log.count("The files are in") == 1 and not run.errors(), f"{len(created)} {len(warned)} {run.errors()[:2]}")
 for modes in ("pdf,pdf", "pdf,show", "pdf,root+", "png,", ",png", "pdf,gif+", "pdf,pdf+"):
     run = q.plot("texts", ".+", modes)
     refused = [line for line in run.errors() if f"Invalid plot modes '{modes}'" in line and "one file per plot" in line]

@@ -2146,8 +2146,9 @@ def first_five(items):
 # ---------------------------------------------------------------------------------------------
 # files written by the output modes
 # ---------------------------------------------------------------------------------------------
-FILE_MODES = ("pdf", "eps", "ps", "svg", "png", "jpg", "html", "json", "xml", "root")  # one file per plot, named <plot>.<mode>
-BITMAP_MODES = ("png", "jpg")  # and gif: sized by bitmapscale
+FILE_MODES = ("pdf", "eps", "ps", "svg", "png", "jpg", "gif", "html", "json", "xml", "root")  # one file per plot, named <plot>.<mode>
+JOINED_MODES = ("pdf+", "gif+", "root+")  # the selected plots joined into one file, named by the rule of joined files
+BITMAP_MODES = ("png", "jpg", "gif")  # sized by bitmapscale
 
 
 def display(own=False):
@@ -2233,7 +2234,7 @@ def gif_info(path):
 
 def canvas_tree(pad, depth=0, reservation=True):
     """the primitives of a canvas or pad and of its sub-pads in drawing order: (depth, class, name, drawing option); reservation False
-    leaves out a TExec define_colors that only reserves colour indices (added where ROOT reads the canvas back: modes file, root, xml)"""
+    leaves out a TExec define_colors that only reserves colour indices (added where ROOT reads the canvas back: modes root+, root, xml)"""
     found = []
     link = pad.GetListOfPrimitives().FirstLink()
     while link:

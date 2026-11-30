@@ -1,6 +1,6 @@
 """Plots made again and again in one process leave no ROOT objects behind: a program generates the same plots several times in a row
 (every data kind read from a file and handed over in memory in a list, data in every collection class in a file by path and by search, a ratio, a multi-panel plot with a colour-scale cell, legends,
-texts and shapes), clearing the data buffer and the canvases after each run, in the modes file, data and png; from the
+texts and shapes), clearing the data buffer and the canvases after each run, in the modes root+, pdf+, gif+, data and png; from the
 second run on the number of objects of every ROOT class stays the same (ROOT's object table, Root.ObjectStat).
 Not counted: what ROOT keeps of every directory written to a file (one identifier string and list entry per directory at most). Not
 covered: trees (ROOT's multi-threaded event loops over chains keep objects of every loop, about two of four classes per thread).
@@ -12,6 +12,7 @@ import srptest as S
 from srptest import ROOT, check, finish
 
 RUNS = 4
+MODES = ("root+", "pdf+", "gif+", "data", "png")  # data paints nothing
 p = S.Project("repeated")  # the folder and the inputs; the program runs in a process of its own
 inputs = p.path("inputs.root")
 S.write_objects(inputs, S.data_objects())
@@ -82,7 +83,8 @@ def directories():  # the directories written to the output files of the run
 
 
 counts = {{}}
-for mode in ("root+", "data", "png"):
+MODES = {MODES!r}
+for mode in MODES:
     counts[mode] = []
     for run in range({RUNS}):
         shutil.rmtree({p.path("out")!r}, ignore_errors=True)
@@ -108,8 +110,8 @@ if found:
             # ROOT keeps the identifier of every directory it writes (a TObjString in a TList), whatever is deleted
             kept = {cls: k for cls, k in grown.items() if not (cls in ("TObjString", "TList") and 0 < k <= written)}
             check(f"mode {mode}: run {n + 1} leaves as many objects of every class as run {n}", not kept, f"{str(kept)[:600]} ({written} directories written)")
-made = sum(line.count("pm.AddPlot") for line in lines) * RUNS * 2  # modes file and png (mode data paints nothing)
-check("every plot made in modes root+ and png in every run", out.text.count("Created plot") == made, f"{out.text.count('Created plot')} of {made}")
+made = sum(line.count("pm.AddPlot") for line in lines) * RUNS * (len(MODES) - 1)  # mode data paints nothing
+check("every plot made in every mode but data in every run", out.text.count("Created plot") == made, f"{out.text.count('Created plot')} of {made}")
 errors = [line for line in out.text.splitlines() if "[ ERR" in line or "Error in <" in line]
 check("no errors", not errors, " | ".join(errors[:5]))
 finish()
