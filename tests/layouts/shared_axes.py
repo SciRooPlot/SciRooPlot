@@ -88,6 +88,7 @@ SETTINGS = {  # name: (base plot, kinds of pads 1, 2, ..., setup)
     "differing ranges": ("1d_3x1", THREE, lambda pl: (pl[1]["Y"].SetRange(0.0, 10.0), pl[3]["Y"].SetRange(0.0, 20.0))),
     "log in one pad": ("1d_3x1", THREE, lambda pl: pl[3]["Y"].SetLog()),
     "log in pad 0": ("1d_3x1", THREE, lambda pl: pl[0]["Y"].SetLog()),
+    "log with a range from zero": ("1d_3x1", THREE, lambda pl: [pl[pad]["Y"].SetLog().SetRange(0.0, 5000.0) for pad in (1, 2, 3)]),
     "room in pad 0": ("1d_3x1", THREE, lambda pl: pl[0]["Y"].SetRoomAboveMax(0.3)),
     "room in pad 0, each pad on its own": ("1d_3x1", THREE, lambda pl: (pl[0]["Y"].SetRoomAboveMax(0.3), pl.ShareAxis("Y", []))),
     "z range in a map": ("2d_2x1", ("hist2d", "hist3d"), lambda pl: pl[1]["Z"].SetRange(1.0, 30.0)),
@@ -302,6 +303,9 @@ for what in ("log in one pad", "log in pad 0"):
     pads = [run.pad(names[what], pad) for pad in (1, 2, 3)]
     check(f"{what}: log in every pad of the group", all(q and q.GetLogy() for q in pads), str([q.GetLogy() if q else None for q in pads]))
     check(f"{what}: one range", all(same(r, ranges(what)[0]) for r in ranges(what)), str(ranges(what)))
+fromZero = ranges("log with a range from zero")
+check("a range a log scale cannot start at: the pads start at one automatic minimum", all(same(r, fromZero[0]) for r in fromZero) and fromZero[0] and fromZero[0][0] > 0.0 and same((fromZero[0][1],) * 2, (5000.0,) * 2), str(fromZero))
+check("a range a log scale cannot start at is warned about for each pad", len(run.warnings("a log scale shows only positive values")) == 3, str(run.warnings("a log scale shows")))
 room, alone = ranges("room in pad 0"), ranges("room in pad 0, each pad on its own")
 want = union(union(alone[0], alone[1]), alone[2])
 check("room in pad 0: the union of the ranges the pads get with their room on their own", all(same(r, want) for r in room), f"{room}, expected {want}")
@@ -341,6 +345,7 @@ grid = {a: [axis_range(names["grid"], pad, a) for pad in (1, 2, 3, 4)] for a in 
 check("a 2x2 grid: y per row, x per column", same(grid["Y"][0], grid["Y"][1]) and same(grid["Y"][2], grid["Y"][3]) and same(grid["X"][0], grid["X"][2]) and same(grid["X"][1], grid["X"][3]), str(grid))
 known = (
     "set different maxima",
+    "a log scale shows only positive values",
     "the layout shows",
     "listed in two groups",
     "no pad 7",

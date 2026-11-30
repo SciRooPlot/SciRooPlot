@@ -3390,10 +3390,17 @@ std::unique_ptr<TCanvas> PlotManager::ApplySharedAxes(PlotPainter& painter, Plot
         const char padAxis = (axisLabel == 'Z' && painter.GetContentScales().count(padID)) ? 'C' : axisLabel;
         Plot::Pad::Axis& axis = fullPlot[padID][padAxis];
         const auto& defaults = fullPlot[0].GetAxes();
-        const bool defaultMin = defaults.count(padAxis) && defaults.at(padAxis).GetMinRange();
-        const bool defaultMax = defaults.count(padAxis) && defaults.at(padAxis).GetMaxRange();
-        if (!axis.GetMinRange() && !defaultMin) axis.SetMinRange(min);
-        if (!axis.GetMaxRange() && !defaultMax) axis.SetMaxRange(max);
+        auto setting = [&](auto get) {  // of the pad, else of pad 0
+          auto value = get(axis);
+          if (!value && defaults.count(padAxis)) value = get(defaults.at(padAxis));
+          return value;
+        };
+        // a range end a log scale cannot show is ignored by the painter (it warns): the pads then get their common automatic one
+        const bool isLog = setting([](const Plot::Pad::Axis& from) { return from.GetLog(); }).value_or(false);
+        const auto givenMin = setting([](const Plot::Pad::Axis& from) { return from.GetMinRange(); });
+        const auto givenMax = setting([](const Plot::Pad::Axis& from) { return from.GetMaxRange(); });
+        if (!givenMin || (isLog && *givenMin <= 0.)) axis.SetMinRange(min);
+        if (!givenMax || (isLog && *givenMax <= 0.)) axis.SetMaxRange(max);
         commonRanges.insert({padID, padAxis});
       }
     }
