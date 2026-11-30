@@ -109,7 +109,7 @@ byPlot = shell("plot g p list", config=config)
 byHand = shell(f"cd {folder} && python3 def.py", config=config)
 check("a program run by plot does not say what it saved", byPlot.rc == 0 and "Saved 1 plot" not in byPlot.stdout + byPlot.stderr, byPlot.tail())
 pictures = shell("plot g p png", config=config)
-check("plot in a mode writing a file per plot names the output folder", pictures.rc == 0 and f"The files are in {os.path.join(folder, 'out')}" in pictures.stdout, pictures.tail())
+check("plot in a mode writing a file per plot says nothing on where the files went (a folder per group, as always)", pictures.rc == 0 and "Saved " not in pictures.stdout and "The files are in" not in pictures.stdout and os.path.isfile(os.path.join(folder, "out", "g", "p.png")), pictures.tail())
 check("a program run by hand says what it saved and how the plots are made", byHand.rc == 0 and "Saved 1 plot in 1 group of project proj: plot <group> <name>" in byHand.stdout + byHand.stderr, byHand.tail())
 # with another project as the current one of the process (SCIROOPLOT_PROJECT), it names that variable instead of srp select
 python_project(config, os.path.normpath(os.path.join(config, "..", "by_hand_other")), "other")

@@ -80,7 +80,7 @@ names = [f"kind{i:02d}" for i in range(len(KINDS))]
 check("plots of every base plot: one pdf, a page per plot with its name as bookmark, in the order defined", list(written) == ["kinds.pdf"] and titles == names and len(pages) == len(names) and not run.errors(), f"{ {k: v[0] for k, v in written.items()} }, {run.errors()[:2]}")
 differing = [name for name, page in zip(names, pages) if single[name] != [page]]
 check("every page is the plot as mode pdf writes it", len(pages) == len(names) and not differing, f"{differing}")
-check("the pdf is reported with its pages, the plots as created", f"Saved {len(names)} plots to {p.path('out', 'kinds.pdf')}." in run.log and run.log.count("Created plot") == len(names), run.log[-300:])
+check("the pdf is reported with its pages, the plots as created", f"Saved {len(names)} plots to kinds.pdf." in run.log and run.log.count("Created plot") == len(names), run.log[-300:])
 
 for what, pattern in (("three plots", "page.*"), ("the last one misses its data", "(page.*|lastMissing)"), ("the last one misses its base plot", "(page.*|lastNoBase)"), ("the last one fails while painted", "(page.*|lastPaintFails)")):
     run = p.plot("book", pattern, "pdf+")

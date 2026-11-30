@@ -2275,7 +2275,8 @@ _open_files = []
 # a project and its runs
 # ---------------------------------------------------------------------------------------------
 def saved_file(log, ending=".root"):
-    """the file a run of a mode joining plots (root+, pdf+, gif+) names when it saved them (None if it saved none)"""
+    """the file a run of a mode joining plots (root+, pdf+, gif+) names when it saved them, as it names it: by its path within the output
+    directory (None if it saved none)"""
     named = re.findall(r"Saved \d+ plots? to (.+%s)\.\s*$" % re.escape(ending), re.sub(r"\x1b\[[0-9;]*m", "", log), re.M)
     return named[-1] if named else None
 
@@ -2290,7 +2291,8 @@ class Run:
         self._held, self._colours = None, True
         self.file = None
         written = [os.path.join(folder, name) for folder, _, names in os.walk(outdir) for name in names if name.endswith(".root")]
-        plotsFile = self.saved = saved_file(self.log) or (written[0] if len(written) == 1 else None)
+        self.saved = saved_file(self.log)
+        plotsFile = os.path.join(outdir, self.saved) if self.saved else (written[0] if len(written) == 1 else None)
         if plotsFile and os.path.exists(plotsFile):
             shutil.copyfile(plotsFile, snapshot)  # the next run deletes the output folder
             self.file = ROOT.TFile.Open(snapshot)

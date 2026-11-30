@@ -192,6 +192,7 @@ class PlotManager
   size_t ExpandInputsToRead(const std::set<std::string>& sourcesToRead);
   void ReportMissingData(const std::vector<Plot*>& selectedPlots);
   void SetUpJoinedFile(const std::string& mode, const std::vector<Plot*>& selectedPlots);
+  std::string InOutputFolder(const std::string& path) const;
   std::string JoinedFile(const std::vector<std::string>& groups, const std::string& ending, std::string* commonGroup = nullptr) const;
   void ReportFailedPlot(Plot& plot);
   bool SaveOutputFile(const std::string& mode, const std::vector<Plot*>& selectedPlots);
@@ -235,7 +236,6 @@ class PlotManager
   std::shared_ptr<TCanvas> mPdfLastPage;
   std::map<std::string, std::string> mWrittenFiles;  // output file (lower case) -> group:name of the plot written to it, in the current GeneratePlots call
   // a file was written in the current GeneratePlots call
-  bool mWroteFile{};
   bool mFurtherMode{};  // a mode after the first of several given at once (pdf,png): the log lines of the first are not repeated
   bool mExitInteractiveBrowsing{false};
   std::optional<std::pair<std::shared_ptr<TCanvas>, std::pair<int32_t, int32_t>>> mDetached;  // in mode "show": plot detached, shown once the browsing window shows another one (with the browsing window's top)

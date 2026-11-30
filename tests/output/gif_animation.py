@@ -109,7 +109,7 @@ for mode in ("gif++20", "gif+20+", "gif+20++x", "gif20", "gif+-5", "gif+20+++", 
 for scenario, (groups, path) in GROUPS.items():
     run = p.plot(".+", f"{scenario}[0-9]", "gif+10")
     written = gifs()
-    said = f"Saved {len(groups)} plot{'s' if len(groups) > 1 else ''} to {p.path('out', path)}." in run.log
+    said = f"Saved {len(groups)} plot{'s' if len(groups) > 1 else ''} to {path}." in run.log
     frames = len(written[path]["frames"]) if written.get(path) else 0
     check(f"frames of groups {', '.join(groups)}: {path}, named when it is saved", list(written) == [path] and frames == len(groups) and said and not run.errors(), f"{'said' if said else 'not said'}, { {k: len(v['frames']) for k, v in written.items()} }, {run.errors()[:1]}")
 finish()

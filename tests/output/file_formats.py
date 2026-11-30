@@ -339,7 +339,7 @@ same = [name for name in together if name.endswith((".png", ".gif")) and togethe
 check("png,svg,pdf,gif: the png and gif files as written by the mode alone", len(same) == 4, f"{same}")
 created = [line for line in run.lines("LOG") if "Created plot" in line]
 warned = [line for line in run.warnings() if "characters beyond ASCII" in line]
-check("png,svg,pdf,gif: plots, folder and warnings reported once", len(created) == 2 and len(warned) == 2 and run.log.count("The files are in") == 1 and not run.errors(), f"{len(created)} {len(warned)} {run.errors()[:2]}")
+check("png,svg,pdf,gif: plots and warnings reported once, no line on where the files went", len(created) == 2 and len(warned) == 2 and "Saved " not in run.log and not run.errors(), f"{len(created)} {len(warned)} {run.errors()[:2]}")
 for modes in ("pdf,pdf", "pdf,show", "pdf,root+", "png,", ",png", "pdf,gif+", "pdf,pdf+"):
     run = q.plot("texts", ".+", modes)
     refused = [line for line in run.errors() if f"Invalid plot modes '{modes}'" in line and "one file per plot" in line]

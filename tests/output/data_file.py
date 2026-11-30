@@ -218,7 +218,7 @@ renamed = [line for line in out.text.splitlines() if "Data_plots.root: Data.root
 check("plots of a group named as the file of mode data: saved beside it under another name, said", len(renamed) == 1 and "PLOTS True False" in out.stdout, out.text[-600:])
 after = out.text.split("LOCKED")[-1]
 check("a picture that cannot be written over an earlier one: reported, not logged as created", "Could not write" in after and "Created plot" not in after, after[-400:])
-check("no picture written: the output folder is not named as holding the files", "Could not write" in after and "The files are in" not in after, after[-400:])
+check("no picture written: no file or folder is named as holding the plots", "Could not write" in after and "Saved " not in after, after[-400:])
 
 # a picture written again within the same second on a file system with timestamps in seconds (ext2 with 128-byte inodes, like AFS or HFS+):
 # its time does not change, but it was written

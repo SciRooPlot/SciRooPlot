@@ -285,7 +285,7 @@ bool PlotManager::SavePlotsToRootFile()
     // plots of a group named as the file of mode data would replace that file
     if (std::filesystem::path(filePath) == std::filesystem::path(OutputFolder() + "/" + mDataRootFile)) {
       filePath.insert(filePath.size() - 5, "_plots");
-      logger::warning("The plots are saved to {}: {} is the file of mode data.", filePath, mDataRootFile);
+      logger::warning("The plots are saved to {}: {} is the file of mode data.", InOutputFolder(filePath), mDataRootFile);
     }
     const string fileName = std::filesystem::path(filePath).filename().string();
     std::error_code folderError;
@@ -345,7 +345,7 @@ bool PlotManager::SavePlotsToRootFile()
     }
     outputFile.Close();
     if (!ReplaceOutputFile(tmpPath, filePath, outputFile.TestBit(TFile::kWriteError))) return false;
-    logger::log("Saved {} to {}.", plural(nPlots, "plot"), filePath);
+    logger::log("Saved {} to {}.", plural(nPlots, "plot"), InOutputFolder(filePath));
   }
   return true;
 }
@@ -1744,7 +1744,6 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
   // would no longer go into the file it had open
   TDirectory::TContext keepCurrentDirectory;
   mWrittenFiles.clear();
-  mWroteFile = false;
 
   // a caller that set ROOT's batch mode (gROOT->SetBatch) gets no windows; a canvas made then would still paint through gVirtualX,
   // which is the display interface once ROOT's graphics were initialised, and crash
@@ -1892,19 +1891,17 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
     if (mGifPendingFrame) {
       mGifPendingFrame->SaveAs((mGifName + mGifLastFrameSuffix).data());
       mGifPendingFrame.reset();
-      logger::log("Saved {} to {}.", plural(mGifFrames, "plot"), mGifName);
+      logger::log("Saved {} to {}.", plural(mGifFrames, "plot"), InOutputFolder(mGifName));
     } else if (mPdfLastPage) {
       mPdfLastPage->Print((mPdfName + "]").data());  // closes the file without another page
       mPdfLastPage.reset();
       std::error_code pdfError;
       closed = std::filesystem::is_regular_file(mPdfName, pdfError);
       if (closed) {
-        logger::log("Saved {} to {}.", plural(mPdfPages, "plot"), mPdfName);
+        logger::log("Saved {} to {}.", plural(mPdfPages, "plot"), InOutputFolder(mPdfName));
       } else {
         logger::error("Could not write {}.", mPdfName);
       }
-    } else if (mWroteFile && !mFurtherMode) {
-      logger::log("The files are in {} (a folder per group).", OutputFolder());
     }
     const bool saved = SaveOutputFile(mode, selectedPlots);
     return allCreated && saved && closed;
@@ -2051,6 +2048,16 @@ void PlotManager::ReportMissingData(const vector<Plot*>& selectedPlots)
   if (nAffectedPlots > 0) {
     logger::error("{} of {} plots cannot be created due to {}.", nAffectedPlots, selectedPlots.size(), plural(missingItems.size(), "missing data item"));
   }
+}
+
+//**************************************************************************************************
+/**
+ * A written file or folder as the messages name it: by its path within the output directory (users know where that is).
+ */
+//**************************************************************************************************
+string PlotManager::InOutputFolder(const string& path) const
+{
+  return std::filesystem::path(path).lexically_relative(OutputFolder()).string();
 }
 
 //**************************************************************************************************
@@ -3300,7 +3307,6 @@ bool PlotManager::WriteOutput(Plot& fullPlot, const string& mode, const shared_p
     logger::error("Could not write {}.", fullName);
     return false;
   }
-  mWroteFile = true;
   if (isMacroMode) RepairMacro(fullName);
   LogCreated(fullPlot);
   return true;
