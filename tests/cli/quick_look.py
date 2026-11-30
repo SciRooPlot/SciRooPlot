@@ -3,17 +3,20 @@ whose path below the file (or folder) matches the pattern, one by one in the ord
 plots (srp matchmode, srp matchcase); an object named exactly like the pattern is shown whatever the pattern means as a regular
 expression; trees and folders are not among the matches; 2d data is drawn as a map of colours. srp plot <file>:<object> ...
 draws the objects named into one frame, with a legend telling them apart by what differs between the words (the file, the object, or
-both); one object alone gets no legend. What cannot be shown is refused with exit status 1 and one error before any window opens.
-The plots are followed in the messages of the program (verbosity debug: the data and legend rows of each plot), browsing with s typed
+both); one object alone gets no legend. srp compare <file> <file> [<pattern>] prints which histograms of the same name differ (contents,
+errors or binning) and which only one file has, then shows the 1d ones of both files in one frame with the ratio second / first below,
+those that differ first. What cannot be shown is refused with exit status 1 and one error before any window opens.
+The plots are followed in the messages of the programs (verbosity debug: the data and legend rows of each plot), browsing with s typed
 in the terminal on a virtual display; these checks are left out without one.
 Covers: pattern as regular expression and as exact name, match mode and case, objects in folders and lists, labels from files, objects
-and both, same file names in different folders."""
+and both, same file names in different folders, histograms differing only in errors, 2d histograms in a comparison."""
 
 import os
 import pty
 import re
 import select
 import subprocess
+import sys
 import time
 
 import srptest as S
@@ -50,6 +53,8 @@ def write(path, objects, inFolder=(), inList=()):
 
 map2d = own(ROOT.TH2D("map", "", 2, 0.0, 1.0, 2, 0.0, 1.0))
 map2d.Fill(0.2, 0.2)
+map2dOther = own(map2d.Clone("map"))
+map2dOther.Fill(0.7, 0.7)
 graph = own(ROOT.TGraphErrors(3))
 graph.SetName("g")
 for i in range(3):
@@ -60,9 +65,13 @@ one = os.path.join(folder, "one.root")
 two = os.path.join(folder, "two.root")
 # one.root: in this order (the order the objects are shown in)
 write(one, [hist("hA", [4, 9, 16]), hist("hB", [1, 2, 3]), hist("hAB", [5, 5, 5]), hist("h(1)", [2, 2, 2]), map2d, graph, func, tree], inFolder=[hist("hC", [3, 3, 3], error=1.0)], inList=[hist("hL", [1, 1, 1])])
-write(two, [hist("hB", [1, 2, 3]), hist("hA", [4, 9, 25])])
+# two.root: hA with other contents, hC with other errors only, the map with other contents, hB as in one.root
+write(two, [hist("hNew", [1, 1, 1]), hist("hB", [1, 2, 3]), hist("hA", [4, 9, 25]), map2dOther, graph], inFolder=[hist("hC", [3, 3, 3], error=2.0)])
 write(os.path.join(folder, "old", "out.root"), [hist("hA", [4, 9, 16])])
 write(os.path.join(folder, "new", "out.root"), [hist("hA", [4, 9, 16])])
+text = os.path.join(folder, "notes.txt")
+with open(text, "w") as fh:
+    fh.write("no ROOT file\n")
 missing = os.path.join(folder, "nosuch.root")
 
 # refused before any window opens: exit 1 and one error saying why
@@ -78,11 +87,43 @@ refused = (
     (("plot", one + ":dir", two + ":hA"), "srp print"),
     (("plot", one + ":tree", two + ":hA"), "srp print"),
     (("plot", missing + ":hA", one + ":hA"), "Could not find file"),
+    (("compare", one), "Specify two files"),
+    (("compare", one, missing), "Could not find file"),
+    (("compare", one, text), "Cannot read"),
+    (("compare", one, two, "h("), "is not a valid pattern"),
+    (("compare", one, two, "zz.*"), "no histogram of the same name matching 'zz.*'"),
+    (("compare", one, two, "zz*"), "did you mean 'zz.*'"),
+    (("compare", one, two + ":tree"), "is no folder"),
+    (("compare", one, two, "hA", "hB"), "Too many arguments"),
 )
 for args, reason in refused:
     out = run(SRP, *args, env=noDisplay, timeout=60)
     shownArgs = " ".join(os.path.basename(a) for a in args)
     check(f"srp {shownArgs}: exit 1, one error ({reason})", out.rc == 1 and len(out.errors()) == 1 and reason in out.errors()[0], out.tail())
+
+# the summary of srp compare: the histograms both have (by their paths, those of lists too), which differ, which only one has
+summary = [
+    "4 histograms in both one and two: 3 differ",
+    "- differs: hA",
+    "- differs: map (not 1d: not shown)",
+    "- differs: dir/hC",
+    "- only in one: hAB",
+    "- only in one: h(1)",
+    "- only in one: list/hL",
+    "- only in two: hNew",
+]
+cases = (
+    ("all histograms", (one, two), summary),
+    ("a pattern", (one, two, "h[AB]+"), ["2 histograms in both one and two: 1 differs", "- differs: hA", "- only in one: hAB"]),
+    ("folders of the files", (one + ":dir", two + ":dir"), ["1 histogram in both one and two: 1 differs", "- differs: hC"]),
+    ("files of the same name", (os.path.join(folder, "old", "out.root"), os.path.join(folder, "new", "out.root")), ["1 histogram in both old and new: none differs"]),
+)
+if sys.platform.startswith("linux"):  # X11: without DISPLAY there is no display, the summary comes before the window
+    for why, args, want in cases:
+        out = run(SRP, "compare", *args, env=noDisplay, timeout=60)
+        check(f"srp compare, {why}: the summary, then the error of the missing display", out.stdout.splitlines() == want and out.rc == 1 and len(out.errors()) == 1 and "graphical display" in out.errors()[0], out.tail(800))
+out = run(SRP, "compare", one, two, "map", env=noDisplay, timeout=60)
+check("srp compare of 2d histograms only: the summary, no window", out.rc == 0 and out.stdout.splitlines() == ["1 histogram in both one and two: 1 differs", "- differs: map (not 1d: not shown)"], out.tail())
 
 if not S.display():
     finish()
@@ -179,4 +220,15 @@ for why, args, name, labels, items in together:
     got = (plots(out), rows(out, name), [item for item, cls in data(out, name)])
     check(f"srp plot {' '.join(os.path.basename(a) for a in args)} ({why}): one plot of {items}, legend {labels}", got == ([f"{name}:srp"], labels, items) and not out.errors(), f"{got} {out.tail()}")
 
+# srp compare: the 1d histograms both have, those that differ first (group differs), then the others (group identical); both in the
+# upper pad, the ratio second / first below
+out = browse("compare", one, two)
+got = plots(out)
+check("srp compare shows the histograms that differ first, in the order of the first file", got == ["hA:differs", "dir_hC:differs", "hB:identical"], f"{got} {out.tail()}")
+check("srp compare prints the summary before the plots", out.stdout.splitlines()[: len(summary)] == summary, out.tail(800))
+got = (data(out, "dir_hC"), rows(out, "dir_hC"), data(out, "dir_hC", pad=2))
+want = ([("dir/hC:first", "TH1D"), ("dir/hC:second", "TH1D")], ["one", "two"], [("dir/hC:second / dir/hC:first", "TH1D")])
+check("each plot: both histograms with the files as legend, below them the ratio second / first", got == want, f"{got}")
+colours = [re.search(r"marker \d+ (#\w+)", line).group(1) for line in out.lines("Plot hA from group differs") if ": TH1D drawn" in line]
+check("the ratio has the colour of the second histogram", len(colours) == 3 and colours[2] == colours[1] != colours[0], f"{colours}")
 finish()

@@ -653,7 +653,7 @@
           [#prompt `srp matchcase sensitive|insensitive`], [Case sensitivity of the patterns.],
           [#prompt `srp screenscale|bitmapscale <factor>`], [Size of plots on screen, or resolution of png/jpg/gif files (initially `1`).],
           [#prompt `srp print|open <file>`], [List a ROOT file, table or data source, or open it in a `TBrowser`.],
-          [#prompt `srp plot <file> <name>`], [Show one object of a file, without a plotting program.],
+          [#prompt `srp plot|compare <file> ...`], [Show objects of a file, or compare the histograms of two, without a program.],
           [#prompt `srp colorwheel [<file>]`], [ROOT's colours and their names (or saved to a file).],
           [#prompt `srp settings|info|help`], [Settings, installation, all commands.],
         ),

@@ -55,6 +55,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
@@ -133,7 +134,7 @@ int main(int argc, char* argv[])
     pos.add("setting", 1);
 
     // srp plot takes any number of objects (read from the words after the command)
-    const bool anyNumber = argc > 1 && string(argv[1]) == "plot";
+    const bool anyNumber = argc > 1 && string(argv[1]) == "plot";  // srp compare: three, as the other commands
     if (argc > 5 && !anyNumber) {
       logger::error("Too many arguments (srp help lists the commands; quote a value containing spaces).");
       return 1;
@@ -150,7 +151,7 @@ int main(int argc, char* argv[])
       return 1;
     }
     // the most words a command takes (with the command itself), as srp help shows them
-    static const std::map<string, int> maxWords{{"help", 1}, {"info", 1}, {"settings", 1}, {"clean", 1}, {"reset", 1}, {"projects", 2}, {"select", 2}, {"remove", 2}, {"confdir", 2}, {"print", 2}, {"open", 2}, {"colorwheel", 2}, {"rename", 3}, {"get", 3}, {"unset", 3}, {"cache", 3}, {"add", 4}, {"set", 4}, {"plotmode", 2}, {"color", 2}, {"verbosity", 2}, {"matchmode", 2}, {"matchcase", 2}, {"screenscale", 2}, {"bitmapscale", 2}};
+    static const std::map<string, int> maxWords{{"help", 1}, {"info", 1}, {"settings", 1}, {"clean", 1}, {"reset", 1}, {"projects", 2}, {"select", 2}, {"remove", 2}, {"confdir", 2}, {"print", 2}, {"compare", 4}, {"open", 2}, {"colorwheel", 2}, {"rename", 3}, {"get", 3}, {"unset", 3}, {"cache", 3}, {"add", 4}, {"set", 4}, {"plotmode", 2}, {"color", 2}, {"verbosity", 2}, {"matchmode", 2}, {"matchcase", 2}, {"screenscale", 2}, {"bitmapscale", 2}};
     if (auto words = maxWords.find(command); words != maxWords.end() && argc - 1 > words->second) {
       logger::error("Too many arguments for srp {} (srp help shows its arguments; quote a value containing spaces).", command);
       return 1;
@@ -282,6 +283,7 @@ int command_help(listing_t& listing)
   row("srp print <data source>[:<path>]", "objects of a data source of the current project as read");
   row("srp plot <file>[:<path>] <pattern>", "show the matching objects of a ROOT file on screen");
   row("srp plot <file>:<object> ...", "show objects (of one or several files) in one frame");
+  row("srp compare <file> <file> [<pattern>]", "show the histograms two ROOT files share, with ratio");
   row("srp open <file>", "open a ROOT file in a TBrowser");
   row("srp colorwheel [<file>]", "ROOT's colours with their names");
   heading("Environment");
@@ -531,6 +533,140 @@ int command_plot(const vector<string>& words)
     plot[1].AddData(path, "file");
     plotManager.AddPlot(plot);
   }
+  if (!plotManager.GeneratePlots("show")) return 1;
+  return 0;
+}
+
+//**************************************************************************************************
+/**
+ * srp compare: the histograms of the same name in two files (or folders in them). The 1d ones are shown one by one, both in one frame
+ * with the ratio second / first below, those that differ first; a summary in the terminal names what differs and what only one has.
+ */
+//**************************************************************************************************
+int command_compare(const vector<string>& words)
+{
+  if (words.size() < 2) {
+    logger::error("Specify two files: srp compare <file>[:<path>] <file>[:<path>] [<pattern>].");
+    return 1;
+  }
+  const util::RegexMatcher pattern((words.size() > 2) ? words[2] : ".*", Config::Get().MatchContains(), Config::Get().MatchCaseInsensitive());
+  if (!pattern.IsValid()) {
+    const string asRegex = util::RegexMatcher::FromWildcards(words[2]);
+    logger::error("'{}' is not a valid pattern{}.", words[2], asRegex.empty() ? "" : fmt::format(" (patterns are regular expressions: did you mean '{}'?)", asRegex));
+    return 1;
+  }
+  // the histograms of a file or folder by their paths below it, in the order of the file
+  struct side_t {
+    string input;
+    std::unique_ptr<TFile> file;
+    TObject* root{};
+    vector<string> paths;
+    std::set<string> known;
+  };
+  side_t sides[2];
+  for (size_t i = 0; i < 2; ++i) {
+    side_t& side = sides[i];
+    const auto expanded = util::expand_path(words[i]);  // as in the inputs of data sources
+    if (!expanded) return 1;                            // reported
+    side.input = *expanded;
+    const auto fileAndFolder = util::split_input_path(side.input);
+    std::error_code existsError;
+    if (util::is_missing_local_file(fileAndFolder[0], existsError)) {
+      logger::error("Could not find file {}.", fileAndFolder[0]);
+      return 1;
+    }
+    {
+      auto quiet = util::ignore_root_messages_below(kFatal);  // a file that is not a ROOT file is reported below
+      side.file = util::open_input_file(fileAndFolder[0]);
+    }
+    if (!side.file || side.file->IsZombie()) {
+      logger::error("Cannot read {}: srp compare shows histograms of ROOT files.", fileAndFolder[0]);
+      return 1;
+    }
+    side.root = find_in_file(side.file.get(), (fileAndFolder.size() > 1) ? fileAndFolder[1] : "");
+    if (!side.root || !util::is_container(side.root->IsA())) {
+      logger::error("{} is no folder of {}: srp print {} lists its contents.", fileAndFolder[1], fileAndFolder[0], fileAndFolder[0]);
+      return 1;
+    }
+    // by the keys of the file: only the histograms both have are read
+    const auto listHistogram = [&](const string& path, const string& className, TObject*) {
+      const TClass* cl = TClass::GetClass(className.data());
+      if (cl && cl->InheritsFrom(TH1::Class()) && pattern.Matches(path) && side.known.insert(path).second) side.paths.push_back(path);
+    };
+    walk_contents(side.root, "", listHistogram, false);
+  }
+  // contents and errors of every cell (the under- and overflow too) and the binning
+  auto differ = [](const TH1* first, const TH1* second) {
+    if (first->GetDimension() != second->GetDimension() || first->GetNcells() != second->GetNcells()) return true;
+    auto same = [](double_t a, double_t b) { return a == b || (std::isnan(a) && std::isnan(b)); };
+    const TAxis* axes[2][3] = {{first->GetXaxis(), first->GetYaxis(), first->GetZaxis()}, {second->GetXaxis(), second->GetYaxis(), second->GetZaxis()}};
+    for (int32_t dim = 0; dim < first->GetDimension(); ++dim) {
+      if (axes[0][dim]->GetNbins() != axes[1][dim]->GetNbins()) return true;
+      for (int32_t bin = 1; bin <= axes[0][dim]->GetNbins() + 1; ++bin) {
+        if (!same(axes[0][dim]->GetBinLowEdge(bin), axes[1][dim]->GetBinLowEdge(bin))) return true;
+      }
+    }
+    for (int32_t cell = 0; cell < first->GetNcells(); ++cell) {
+      if (!same(first->GetBinContent(cell), second->GetBinContent(cell)) || !same(first->GetBinError(cell), second->GetBinError(cell))) return true;
+    }
+    return false;
+  };
+  struct shared_t {
+    string path;
+    bool differs{};
+    bool is1d{};
+  };
+  vector<shared_t> shared;
+  size_t nDiffering{};
+  for (const auto& path : sides[0].paths) {
+    if (!sides[1].known.count(path)) continue;
+    const std::unique_ptr<TH1> first(dynamic_cast<TH1*>(find_in_file(sides[0].root, path)));
+    const std::unique_ptr<TH1> second(dynamic_cast<TH1*>(find_in_file(sides[1].root, path)));
+    if (!first || !second) continue;
+    shared.push_back({path, differ(first.get(), second.get()), first->GetDimension() == 1 && second->GetDimension() == 1});
+    if (shared.back().differs) ++nDiffering;
+  }
+  const auto labels = distinguishing_labels({words[0], words[1]});
+  if (shared.empty()) {
+    const string asRegex = (words.size() > 2) ? util::RegexMatcher::FromWildcards(words[2]) : "";
+    logger::error("{} and {} have no histogram of the same name{}{}.", words[0], words[1], (words.size() > 2) ? fmt::format(" matching '{}'", words[2]) : "", asRegex.empty() ? "" : fmt::format(" (patterns are regular expressions: did you mean '{}'?)", asRegex));
+    return 1;
+  }
+  logger::print("{} in both {} and {}: {}", util::plural(shared.size(), "histogram"), labels[0], labels[1], (nDiffering == 0) ? "none differs" : ((nDiffering == 1) ? "1 differs" : fmt::format("{} differ", nDiffering)));
+  for (const auto& histogram : shared) {
+    if (histogram.differs) logger::print("- differs: {}{}", histogram.path, histogram.is1d ? "" : " (not 1d: not shown)");
+  }
+  for (size_t i = 0; i < 2; ++i) {
+    for (const auto& path : sides[i].paths) {
+      if (!sides[1 - i].known.count(path)) logger::print("- only in {}: {}", labels[i], path);
+    }
+  }
+  // those that differ first; the group, shown in the title of the window, says which they are
+  PlotManager plotManager;
+  plotManager.AddDataSource("first", sides[0].input);
+  plotManager.AddDataSource("second", sides[1].input);
+  plotManager.AddBasePlot(PlotManager::MakeBasePlot("1d_ratio"));
+  std::set<string> plotNames;
+  for (const bool differing : {true, false}) {
+    for (const auto& histogram : shared) {
+      if (histogram.differs != differing || !histogram.is1d) continue;
+      // named after the histogram, with the characters a plot name cannot hold as _
+      string plotName = histogram.path;
+      for (auto& c : plotName) {
+        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_' && c != '-') c = '_';
+      }
+      while (!plotNames.insert(plotName).second)
+        plotName += "_";
+      Plot plot(plotName, (differing) ? "differs" : "identical", "1d_ratio");
+      plot[1].AddData(histogram.path, "first", labels[0]);
+      plot[1].AddData(histogram.path, "second", labels[1]);
+      plot[1].AddLegend();
+      plot[2].AddRatio({histogram.path, "second"}, {histogram.path, "first"}).SetColor(kP10Blue);  // as the second histogram above (the second default colour)
+      plot[2]['Y'].SetTitle(labels[1] + " / " + labels[0]);
+      plotManager.AddPlot(plot);
+    }
+  }
+  if (plotNames.empty()) return 0;  // nothing that can be shown
   if (!plotManager.GeneratePlots("show")) return 1;
   return 0;
 }
@@ -813,6 +949,8 @@ int run_command(const string& command, const string& project, const string& prop
     return command_open(project);
   } else if (command == "plot") {
     return command_plot(words);
+  } else if (command == "compare") {
+    return command_compare(words);
   } else if (command == "colorwheel") {
     return command_colorwheel(project);
   } else if (command == "print" && util::is_hepdata_input(project)) {
