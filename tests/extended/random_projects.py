@@ -16,7 +16,7 @@ from srptest import check, finish
 
 seeds, nPlots = ((1, 2, 3, 4, 5, 6), 60) if S.FULL else ((1,), 40)
 SANITIZERS = ("AddressSanitizer", "LeakSanitizer", "runtime error:")
-modes = ["file", "data", "pdf", "png", "svg"] + (["macro"] if S.display() else [])
+modes = ["root+", "data", "pdf", "png", "svg"] + (["macro"] if S.display() else [])
 if "macro" not in modes:
     print("no display: mode macro is left out")
 compiler = shutil.which("cmake") and (shutil.which("c++") or shutil.which("g++") or shutil.which("clang++"))

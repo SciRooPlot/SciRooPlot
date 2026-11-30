@@ -139,7 +139,7 @@ for name, (text, base, flawed, clean) in PAIRS.items():
 for scale in (1, 2):
     if scale != 1:
         p.srp("bitmapscale", str(scale))
-    run = p.plot(mode="file" if scale == 1 else "png")
+    run = p.plot(mode="root+" if scale == 1 else "png")
     check(f"scale {scale}: the plots are made without errors", not run.errors(), " | ".join(run.errors()[:3]))
     for name, (text, base, flawed, clean) in PAIRS.items():
         hints = run.hints(text)

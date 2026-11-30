@@ -7,9 +7,9 @@ same file. The plots themselves are not painted. Only the data of the selected p
 before; a plot whose data is missing is reported with its reasons and the run fails, as in the other modes; when no plot has its data,
 nothing is written (an earlier Data.root stays).
 Covers: a data source restricted to a folder (also given with a trailing slash, or empty), a path in a name, functions and points of the plot
-definition, the fixed key order, missing data, data read by earlier calls in the same process, a canvas of Plots.root drawn in the
-process that wrote it (a plot whose canvas ROOT deleted that way and that is not plotted again is left out, with a warning), names of Plots.root and Data.root outside of the output directory or the same for both (refused with a warning
-where set), a picture that cannot be written over an earlier one (reported, not logged as created), a picture written again within the
+definition, the fixed key order, missing data, data read by earlier calls in the same process, a canvas of the file of mode root+ drawn in the
+process that wrote it (a plot whose canvas ROOT deleted that way and that is not plotted again is left out, with a warning), a name of Data.root outside of the output directory (refused with a warning where set), plots of a group
+named as that file, a picture that cannot be written over an earlier one (reported, not logged as created), a picture written again within the
 same second on a file system with timestamps in seconds (written, not reported; only where an ext2 image can be mounted, as root)."""
 
 import os
@@ -142,7 +142,7 @@ check("only the data of the selected plots, not that of earlier calls", created 
 created, printed = captured(lambda: p.pm.GeneratePlots("data", "missing", "missing"))
 kept = keys(p.path("in_process", "Data.root"))
 check("missing data of every plot in mode data: the earlier Data.root stays, nothing said saved", created is False and bool(names) and kept == names and "Saved data" not in printed, f"{kept}, before {names} | {printed.strip()[-300:]}")
-# a canvas read back from Plots.root and drawn in the process that wrote it (as a notebook checking its output does): ROOT deletes the
+# a canvas read back from the file of mode root+ and drawn in the process that wrote it (as a notebook checking its output does): ROOT deletes the
 # manager's canvas of that name, which the manager does not delete again when it ends
 out = python(f"""
 import ROOT
@@ -154,16 +154,16 @@ plot = S.Plot("drawn", "g", "1d")
 plot[1].AddData(S.Function("x"), S.kUserFunctions)
 pm.AddPlot(plot)
 pm.SetOutputDirectory({p.path("redrawn")!r})
-pm.GeneratePlots("file")
-f = ROOT.TFile.Open({p.path("redrawn", "Plots.root")!r})
+pm.GeneratePlots("root+")
+f = ROOT.TFile.Open({p.path("redrawn", "g.root")!r})
 canvas = f.Get("g/" + next(k.GetName() for k in f.Get("g").GetListOfKeys()))
 canvas.Draw()
-pm.GeneratePlots("file")
+pm.GeneratePlots("root+")
 print("DONE")
 """)
-check("a canvas of Plots.root drawn in the process that wrote it: the process ends cleanly, Plots.root written again", out.rc == 0 and "DONE" in out.stdout and out.text.count("Saved 1 plot") == 2, f"exit status {out.rc}: {out.text[-400:]}")
+check("a canvas of the file of mode root+ drawn in the process that wrote it: the process ends cleanly, the file written again", out.rc == 0 and "DONE" in out.stdout and out.text.count("Saved 1 plot") == 2, f"exit status {out.rc}: {out.text[-400:]}")
 
-# a plot of an earlier call whose canvas ROOT deleted (one of its name read back and drawn), not plotted again: left out of Plots.root, said
+# a plot of an earlier call whose canvas ROOT deleted (one of its name read back and drawn), not plotted again: left out of the file, said
 out = python(f"""
 import ROOT
 import SciRooPlot as S
@@ -175,16 +175,16 @@ for name in ("a", "b"):
     plot[1].AddData(S.Function("x"), S.kUserFunctions)
     pm.AddPlot(plot)
 pm.SetOutputDirectory({p.path("redrawn_other")!r})
-pm.GeneratePlots("file")
-f = ROOT.TFile.Open({p.path("redrawn_other", "Plots.root")!r})
+pm.GeneratePlots("root+")
+f = ROOT.TFile.Open({p.path("redrawn_other", "g.root")!r})
 f.Get("g/a").Draw()
-pm.GeneratePlots("file", "b")
-pm.GeneratePlots("file", "b")
+pm.GeneratePlots("root+", "b")
+pm.GeneratePlots("root+", "b")
 """)
-left = [line for line in out.text.splitlines() if "is left out of Plots.root: ROOT deleted its canvas" in line]
-check("a plot whose canvas ROOT deleted is left out of Plots.root, said once", len(left) == 1 and "Plot a from group g" in re.sub(r"\x1b\[[0-9;]*m", "", left[0]) and out.text.count("Saved 1 plot") == 2, out.text[-600:])
+left = [line for line in out.text.splitlines() if "is left out of g.root: ROOT deleted its canvas" in line]
+check("a plot whose canvas ROOT deleted is left out of the file, said once", len(left) == 1 and "Plot a from group g" in re.sub(r"\x1b\[[0-9;]*m", "", left[0]) and out.text.count("Saved 1 plot") == 2, out.text[-600:])
 
-# names of the two files outside of the output directory or the same for both: refused where set; a picture whose earlier file cannot be
+# a name of the data file outside of the output directory: refused where set; plots of a group named as that file; a picture whose earlier file cannot be
 # written over (immutable for root, read-only otherwise) is reported, not logged as created
 out = python(f"""
 import os
@@ -194,18 +194,16 @@ import SciRooPlot as S
 ROOT.gROOT.SetBatch(True)
 pm = S.PlotManager("")
 pm.AddBasePlot(S.PlotManager.MakeBasePlot("1d"))
-for name in ("", "sub/P.root"):
-    pm.SetPlotsRootFile(name)
-pm.SetPlotsRootFile("Data.root")
-pm.SetDataRootFile("Plots.root")
-plot = S.Plot("kept", "g", "1d")
+for name in ("", "sub/D.root"):
+    pm.SetDataRootFile(name)
+plot = S.Plot("kept", "Data", "1d")
 plot[1].AddData(S.Function("x"), S.kUserFunctions)
 pm.AddPlot(plot)
 pm.SetOutputDirectory({p.path("names")!r})
-pm.GeneratePlots("file")
-print("PLOTS", os.path.isfile({p.path("names", "Plots.root")!r}), flush=True)
+pm.GeneratePlots("root+")
+print("PLOTS", os.path.isfile({p.path("names", "Data_plots.root")!r}), os.path.exists({p.path("names", "Data.root")!r}), flush=True)
 pm.GeneratePlots("png")
-png = {p.path("names", "g", "kept.png")!r}
+png = {p.path("names", "Data", "kept.png")!r}
 locked = os.geteuid() == 0 and subprocess.run(["chattr", "+i", png], capture_output=True).returncode == 0
 if not locked:
     os.chmod(png, 0o444)
@@ -215,7 +213,9 @@ if locked:
     subprocess.run(["chattr", "-i", png])
 """)
 refused = [line for line in out.text.splitlines() if "is ignored: it must be a name within the output directory" in line]
-check("names of Plots.root and Data.root outside of the output directory or the same for both: refused where set, Plots.root written", len(refused) == 4 and "PLOTS True" in out.stdout, out.text[-600:])
+check("a name of Data.root outside of the output directory or empty: refused where set", len(refused) == 2, out.text[-600:])
+renamed = [line for line in out.text.splitlines() if "Data_plots.root: Data.root is the file of mode data" in line]
+check("plots of a group named as the file of mode data: saved beside it under another name, said", len(renamed) == 1 and "PLOTS True False" in out.stdout, out.text[-600:])
 after = out.text.split("LOCKED")[-1]
 check("a picture that cannot be written over an earlier one: reported, not logged as created", "Could not write" in after and "Created plot" not in after, after[-400:])
 check("no picture written: the output folder is not named as holding the files", "Could not write" in after and "The files are in" not in after, after[-400:])

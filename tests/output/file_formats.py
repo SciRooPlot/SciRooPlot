@@ -2,7 +2,7 @@
 kind of srptest in every variant (every value at least once in the fast run; the normal variant of every kind in every mode always).
 Checked by the structure of each format: pdf (one page, shown in the canvas' aspect: ROOT turns the page of a wide canvas), eps (bounding
 box of the canvas' aspect), ps (one page), svg (an svg document of the canvas' aspect), png and jpg (the canvas' pixels at bitmapscale 1),
-html (a page holding the canvas), and root, xml and json, whose canvas must be the one of mode file (Plots.root): the same primitives with
+html (a page holding the canvas), and root, xml and json, whose canvas must be the one of mode root+: the same primitives with
 the same drawing options, in every sub-pad. The json canvas has no colour reservation (a TExec only a canvas read back by ROOT needs) and
 keeps a histogram drawn twice as one object; ROOT writes infinite values into json as 2e308 (JSROOT reads them as infinity) and NaN as
 null, which its own reader refuses: they are read back as the largest double and as 0.
@@ -11,7 +11,7 @@ json hold it in its sub-pad; pdf only from ROOT 6.42 on, before which one warnin
 The same for multi-panel plots (srptest's LAYOUTS: a grid, ratio panels, a gap with an explicit group, a legend strip with the rows of
 other pads, a flat panel beside a 3D view): as pdf of every data kind, in every mode of a 1d and a 2d histogram (normal variant; the
 variants of the data are the single-pad plots' part).
-No mode gives errors, or warnings mode file does not give for the same data. Texts with characters beyond ASCII, which ROOT's png, jpg and
+No mode gives errors, or warnings mode root+ does not give for the same data. Texts with characters beyond ASCII, which ROOT's png, jpg and
 gif output draws wrongly, are warned about there, once per text and run, not in the vector formats.
 Mode html needs ROOT 6.42 (before, ROOT writes PostScript under that name): with an older ROOT it is refused with an error and writes
 nothing.
@@ -62,8 +62,8 @@ for name in ("image1", "image2"):  # two plots with images: the pdf warning is g
     plot[1].AddImage(0.3, 0.8, logo).SetWidth(0.3)
     p.pm.AddPlot(plot)
 
-reference = p.plot()  # mode file: the canvases of Plots.root, and the warnings about the data (its NaN and infinite values)
-check("mode file: no errors", not reference.errors(), " | ".join(reference.errors()[:3]))
+reference = p.plot()  # mode root+: the canvases of mode root+, and the warnings about the data (its NaN and infinite values)
+check("mode root+: no errors", not reference.errors(), " | ".join(reference.errors()[:3]))
 
 
 def aspect(width, height):
@@ -81,7 +81,7 @@ def json_tree(canvas):
 
 
 def format_problem(mode, path, canvas):
-    """what is wrong with the file of a plot ("" if nothing); canvas: the one of mode file"""
+    """what is wrong with the file of a plot ("" if nothing); canvas: the one of mode root+"""
     data = contents(path)
     width, height = canvas.GetWw(), canvas.GetWh()
     if mode == "pdf":
@@ -125,7 +125,7 @@ def format_problem(mode, path, canvas):
     want, got = (json_tree(canvas), json_tree(stored)) if mode == "json" else (canvas_tree(canvas), canvas_tree(stored))
     if got != want:
         diff = next((f"{g} instead of {w}" for w, g in zip(want, got) if w != g), f"{len(got)} primitives, expected {len(want)}")
-        return f"canvas differs from Plots.root: {diff}"
+        return f"canvas differs from mode root+: {diff}"
     return ""
 
 
@@ -161,7 +161,7 @@ canvas = reference.canvas("image1", "images")
 box = canvas.GetPrimitive("Pad_1").GetPrimitive("ImageBox_1") if canvas else None
 if box:
     logoPixels = box.GetAbsWNDC() * canvas.GetWw() * box.GetAbsHNDC() * canvas.GetWh()
-check("the image is drawn in its sub-pad ImageBox_1 (mode file)", logoPixels > 1000)
+check("the image is drawn in its sub-pad ImageBox_1 (mode root+)", logoPixels > 1000)
 
 
 def image_problem(mode, path):
@@ -332,7 +332,7 @@ check("png,svg,pdf: the png files as written by the mode alone", len(same) == 2,
 created = [line for line in run.lines("LOG") if "Created plot" in line]
 warned = [line for line in run.warnings() if "characters beyond ASCII" in line]
 check("png,svg,pdf: plots, folder and warnings reported once", len(created) == 2 and len(warned) == 2 and run.log.count("The files are in") == 1 and not run.errors(), f"{len(created)} {len(warned)} {run.errors()[:2]}")
-for modes in ("pdf,pdf", "pdf,show", "pdf,file", "png,", ",png", "pdf,gif+", "pdf,pdf+"):
+for modes in ("pdf,pdf", "pdf,show", "pdf,root+", "png,", ",png", "pdf,gif+", "pdf,pdf+"):
     run = q.plot("texts", ".+", modes)
     refused = [line for line in run.errors() if f"Invalid plot modes '{modes}'" in line and "one file per plot" in line]
     check(f"modes {modes}: refused with an error, nothing written", len(refused) == 1 and not os.path.exists(q.path("out")), f"{run.errors()[:2]}")

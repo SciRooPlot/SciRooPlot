@@ -164,7 +164,7 @@ for name, prog in (("memory_cpp", program), ("memory_py", script)):
     outdir = os.path.join(folder, f"{name}_out")
     run(SRP, "add", name, prog, outdir)
     run(SRP, "select", name)
-    runs[name] = Run(run_in_terminal([PLOT, "memory", ".+", "file"], 600), os.path.join(outdir, "Plots.root"), os.path.join(folder, f"{name}.root"))
+    runs[name] = Run(run_in_terminal([PLOT, "memory", ".+", "root+"], 600), outdir, os.path.join(folder, f"{name}.root"))
     check(f"{name}: plotted without errors or warnings", runs[name].file and not runs[name].errors() and not runs[name].warnings(), runs[name].log[-500:])
 
 

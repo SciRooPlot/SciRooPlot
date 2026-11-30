@@ -4,7 +4,7 @@ drawn (class, drawing option, marker, line and fill with their colours, the z ra
 graphs in a flat pad how many values lie within the x range of the frame and how many of them above or below it; for a histogram drawn
 with HBAR within the y range and right or left of it), the title and the rows of each legend. Below verbosity debug nothing of it is logged.
 Covers: the report of every data kind alone (default and set colours, with a log y axis, cut by a y range, a log y range ending at values; 2d histograms with a z range and on log z; a histogram drawn with HBAR; a legend title), a ColorScale() cell and an empty panel, and in multi-panel layouts (ratio panels, shared axes, a legend strip,
-a 3d view beside a map), checked against the canvas read back from Plots.root (the positions of boxes and shapes: boxes/coordinate_systems.py).
+a 3d view beside a map), checked against the canvas read back from the file of mode root+ (the positions of boxes and shapes: boxes/coordinate_systems.py).
 """
 
 import re

@@ -1,14 +1,14 @@
-"""plot runs of one project at the same time and interrupted: two runs into one output folder at once (one writing Plots.root, one the
-pictures of mode png) both end with exit status 0 and write all they make (every plot in Plots.root, every picture complete); a run whose
-write of Plots.root is cut short leaves the Plots.root of the earlier run as it was; Ctrl-C (SIGINT
-to the process group, as a terminal sends it) ends a long run within seconds, in mode file and png, and leaves the Plots.root of an earlier
-run as it was (it is written at the end of a run); a Plots.root that is a symbolic link is written where it points, the link kept (also
+"""plot runs of one project at the same time and interrupted: two runs into one output folder at once (one writing the ROOT file, one the
+pictures of mode png) both end with exit status 0 and write all they make (every plot in the ROOT file, every picture complete); a run whose
+write of the ROOT file is cut short leaves the the ROOT file of the earlier run as it was; Ctrl-C (SIGINT
+to the process group, as a terminal sends it) ends a long run within seconds, in mode root+ and png, and leaves the the ROOT file of an earlier
+run as it was (it is written at the end of a run); a the ROOT file that is a symbolic link is written where it points, the link kept (also
 a link to a file not written yet, through another link).
 The UserData.root of a project is replaced only when the program saves the project, and the files a process writes the in-memory inputs
 to are gone when it ends (also those of a process ended by a signal, once another one writes in-memory inputs).
 SCIROOPLOT_OUTDIR sends the files of one process to another folder, the output folder of the project and its stored path untouched; one
 naming a variable that is not set writes nothing (said once).
-Covers: two runs at once, a write of Plots.root cut short, Ctrl-C during a long run, a Plots.root linked elsewhere, in-memory inputs."""
+Covers: two runs at once, a write of the ROOT file cut short, Ctrl-C during a long run, a the ROOT file linked elsewhere, in-memory inputs."""
 
 import os
 import pty
@@ -20,7 +20,7 @@ import time
 
 from srptest import PLOT, ROOT, SRP, Project, S, check, config_folder, finish, python, run
 
-N = 300  # plots of the project: a run in mode file takes several seconds
+N = 300  # plots of the project: a run in mode root+ takes several seconds
 p = Project("runs", bases=("1d",))
 h = ROOT.TH1D("h", "", 50, 0.0, 1.0)
 for b in range(1, 51):
@@ -88,7 +88,7 @@ def finished(proc, master, timeout):
 
 
 def plots_in(path):
-    """the plots in a Plots.root, or None if it cannot be read"""
+    """the plots in a the ROOT file, or None if it cannot be read"""
     f = ROOT.TFile.Open(path)
     if not f or f.IsZombie():
         return None
@@ -100,58 +100,58 @@ def plots_in(path):
 
 # two runs at once into one output folder
 pictures = sorted(f"p{i}" for i in range(N) if str(i).startswith("1"))
-runs = [start(".+", "file")]
+runs = [start(".+", "root+")]
 time.sleep(1.0)
 runs.append(start("p1.*", "png"))
 (fileStatus, fileOutput), (pngStatus, pngOutput) = (finished(proc, master, 600) for proc, master in runs)
 check("two runs at once into one output folder: both end with exit status 0", fileStatus == 0 and pngStatus == 0, f"{fileStatus} {pngStatus}: {fileOutput[-300:]} || {pngOutput[-300:]}")
-found = plots_in(os.path.join(out, "Plots.root"))
-check("two runs at once: the run in mode file wrote every plot into Plots.root", found == sorted(f"p{i}" for i in range(N)), f"{len(found or [])} plots")
+found = plots_in(os.path.join(out, "g.root"))
+check("two runs at once: the run in mode root+ wrote every plot into the ROOT file", found == sorted(f"p{i}" for i in range(N)), f"{len(found or [])} plots")
 written = sorted(f[:-4] for f in os.listdir(os.path.join(out, "g")) if f.endswith(".png")) if os.path.isdir(os.path.join(out, "g")) else []
 broken = [name for name in written if not (img := ROOT.TImage.Open(os.path.join(out, "g", f"{name}.png"))) or img.GetWidth() == 0]
 check("two runs at once: the run in mode png wrote every picture, each complete", written == pictures and not broken, f"{len(written)} of {len(pictures)}, unreadable {broken[:3]}")
 
-# a run whose write of Plots.root is cut short (here by a file size limit, as by a full disk) leaves the Plots.root of the earlier run
-size = os.path.getsize(os.path.join(out, "Plots.root"))
-cut = subprocess.run(["bash", "-c", f"ulimit -f {size // 2048}; exec {PLOT} g '.+' file"], capture_output=True, text=True)
-check("a write of Plots.root cut short: the run fails", cut.returncode != 0, f"exit status {cut.returncode}")
-check("a write of Plots.root cut short: the Plots.root of the earlier run is left as it was", plots_in(os.path.join(out, "Plots.root")) == found and os.path.getsize(os.path.join(out, "Plots.root")) == size, f"{len(plots_in(os.path.join(out, 'Plots.root')) or [])} plots")
+# a run whose write of the ROOT file is cut short (here by a file size limit, as by a full disk) leaves the the ROOT file of the earlier run
+size = os.path.getsize(os.path.join(out, "g.root"))
+cut = subprocess.run(["bash", "-c", f"ulimit -f {size // 2048}; exec {PLOT} g '.+' root+"], capture_output=True, text=True)
+check("a write of the ROOT file cut short: the run fails", cut.returncode != 0, f"exit status {cut.returncode}")
+check("a write of the ROOT file cut short: the the ROOT file of the earlier run is left as it was", plots_in(os.path.join(out, "g.root")) == found and os.path.getsize(os.path.join(out, "g.root")) == size, f"{len(plots_in(os.path.join(out, 'g.root')) or [])} plots")
 for leftover in [f for f in os.listdir(out) if f.endswith(".tmp")]:  # the temporary file of the run killed while writing
     os.remove(os.path.join(out, leftover))
 
 # Ctrl-C during a long run
-before = os.path.getmtime(os.path.join(out, "Plots.root"))
-for mode in ("file", "png"):
+before = os.path.getmtime(os.path.join(out, "g.root"))
+for mode in ("root+", "png"):
     proc, master = start(".+", mode)
     time.sleep(3.0)
     os.killpg(proc.pid, signal.SIGINT)
     interrupted = time.time()
     status, output = finished(proc, master, 30)
     check(f"Ctrl-C during a run in mode {mode}: it ends within seconds", status is not None and time.time() - interrupted < 10, f"status {status} after {time.time() - interrupted:.1f} s: {output[-200:]}")
-    check(f"Ctrl-C during a run in mode {mode}: the Plots.root of the earlier run is left as it was", os.path.getmtime(os.path.join(out, "Plots.root")) == before and plots_in(os.path.join(out, "Plots.root")) == found, "changed")
+    check(f"Ctrl-C during a run in mode {mode}: the the ROOT file of the earlier run is left as it was", os.path.getmtime(os.path.join(out, "g.root")) == before and plots_in(os.path.join(out, "g.root")) == found, "changed")
 
-# a Plots.root that is a symbolic link: written where it points, the link kept
-target = p.path("elsewhere", "Plots.root")
+# a the ROOT file that is a symbolic link: written where it points, the link kept
+target = p.path("elsewhere", "g.root")
 os.makedirs(os.path.dirname(target), exist_ok=True)
-os.replace(os.path.join(out, "Plots.root"), target)
-os.symlink(target, os.path.join(out, "Plots.root"))
-linked = subprocess.run([PLOT, "g", "p0", "file"], capture_output=True, text=True)
+os.replace(os.path.join(out, "g.root"), target)
+os.symlink(target, os.path.join(out, "g.root"))
+linked = subprocess.run([PLOT, "g", "p0", "root+"], capture_output=True, text=True)
 check(
-    "a Plots.root that is a link: written where it points, the link kept",
-    linked.returncode == 0 and os.path.islink(os.path.join(out, "Plots.root")) and plots_in(target) == ["p0"] and not [f for f in os.listdir(os.path.dirname(target)) if f.endswith(".tmp")],
-    f"exit status {linked.returncode}, link {os.path.islink(os.path.join(out, 'Plots.root'))}, target {plots_in(target)}",
+    "a the ROOT file that is a link: written where it points, the link kept",
+    linked.returncode == 0 and os.path.islink(os.path.join(out, "g.root")) and plots_in(target) == ["p0"] and not [f for f in os.listdir(os.path.dirname(target)) if f.endswith(".tmp")],
+    f"exit status {linked.returncode}, link {os.path.islink(os.path.join(out, 'g.root'))}, target {plots_in(target)}",
 )
 # a link to a file not written yet (its folder exists), also through a second link: written where it points, the links kept
-os.remove(os.path.join(out, "Plots.root"))
-dangling = p.path("elsewhere", "later", "Plots.root")
+os.remove(os.path.join(out, "g.root"))
+dangling = p.path("elsewhere", "later", "g.root")
 os.makedirs(os.path.dirname(dangling))
 os.symlink(os.path.relpath(dangling, p.path("elsewhere")), p.path("elsewhere", "hop.root"))
-os.symlink(p.path("elsewhere", "hop.root"), os.path.join(out, "Plots.root"))
-linked = subprocess.run([PLOT, "g", "p0", "file"], capture_output=True, text=True)
+os.symlink(p.path("elsewhere", "hop.root"), os.path.join(out, "g.root"))
+linked = subprocess.run([PLOT, "g", "p0", "root+"], capture_output=True, text=True)
 check(
-    "a Plots.root that is a link to a file not written yet: written where it points, the links kept",
-    linked.returncode == 0 and os.path.islink(os.path.join(out, "Plots.root")) and os.path.islink(p.path("elsewhere", "hop.root")) and plots_in(dangling) == ["p0"],
-    f"exit status {linked.returncode}, link {os.path.islink(os.path.join(out, 'Plots.root'))}, target {plots_in(dangling) if os.path.exists(dangling) else 'missing'}",
+    "a the ROOT file that is a link to a file not written yet: written where it points, the links kept",
+    linked.returncode == 0 and os.path.islink(os.path.join(out, "g.root")) and os.path.islink(p.path("elsewhere", "hop.root")) and plots_in(dangling) == ["p0"],
+    f"exit status {linked.returncode}, link {os.path.islink(os.path.join(out, 'g.root'))}, target {plots_in(dangling) if os.path.exists(dangling) else 'missing'}",
 )
 
 # the in-memory inputs of a program: its project's UserData.root replaced only once the program saves the project (a second run of the

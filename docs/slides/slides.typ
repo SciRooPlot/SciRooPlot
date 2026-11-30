@@ -703,7 +703,7 @@
           [`gif+`],
           [Combine matching plots into an animated GIF #linebreak() (`gif+N`: frame delay in units of 10 ms; `gif+N++` loops).],
           table.hline(stroke: 1pt + rgb("d0d7de")),
-          [`file`], [Save all requested plots into a single ROOT file.],
+          [`root+`], [Save all requested plots into a single ROOT file.],
           table.hline(stroke: 1pt + rgb("d0d7de")),
           [`data`], [Save input data for requested plots into a ROOT file.],
         )
@@ -1913,7 +1913,7 @@
     ]),
     ([Share with ROOT-only colleagues], [
       - `macro` writes a ROOT macro (`.C`) per plot that redraws it without SciRooPlot.
-      - `file` collects the canvases in one ROOT file, `data` the input objects of the plots.
+      - `root+` collects the canvases in one ROOT file, `data` the input objects of the plots.
     ]),
     ([When a plot looks wrong], [
       - `plot <group> <name> print` prints the full definition of a plot, merged with its base plot.
@@ -1952,7 +1952,7 @@
         [`ListPlots()`], [Print all registered plots.],
         [#names("ClearDataBuffer()", "ClearCanvasRegistry()")], [Free the buffered input data, or clear the cache of already-generated canvases.],
         [`SetOutputDirectory(path)`], [Set the output directory for generated files.],
-        [#names("SetPlotsRootFile(fileName)", "SetDataRootFile(fileName)")], [Names of the ROOT files written in the modes `file` and `data` (default: `Plots.root`, `Data.root`).],
+        [`SetDataRootFile(fileName)`], [Name of the ROOT file written in mode `data` (default: `Data.root`).],
         [`Setting(name, default, description = "", choices = {})`], [Declare a setting and get the value given via `srp set <project> <name> <value>`.],
         [`SaveProject()`], [Persist the current project to disk.],
       ), text-size: 11.5pt)

@@ -33,7 +33,6 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `std::string Setting(const std::string& name, const std::string& defaultValue, const std::string& description = "", const std::vector<std::string>& choices = {})`
 - `std::string Setting(const std::string& name, const char* defaultValue, const std::string& description = "", const std::vector<std::string>& choices = {})`
 - `void SetOutputDirectory(const std::string& path)`
-- `void SetPlotsRootFile(const std::string& fileName)`
 - `void SetDataRootFile(const std::string& fileName)`
 - `color_t`: a ROOT colour (`kRed + 1`, `632`), `"#rrggbb"` or `{r, g, b}` from 0 to 1 (Python: tuple); transparency with the alpha setters
 

@@ -3,7 +3,7 @@ centiseconds and plays the animation once, gif+<cs> shows them cs centiseconds, 
 times (ROOT's spelling on the last frame); other spellings are refused. The repetition is right also when the last selected plots cannot be
 made (missing data, missing base plot, failing while painted); a gif whose frames all fail is not reported as saved. The file is <group>.gif next to the folder of the deepest group all frames are in, <project>.gif
 in the output directory if they have none. Checked in the gif file itself (screen size, the size and delay of every frame, the loop count),
-for frames of every data kind of srptest (each frame the size of its canvas, so the order shows); the canvases from mode file.
+for frames of every data kind of srptest (each frame the size of its canvas, so the order shows); the canvases from mode root+.
 The gif has the size of its first frame (ROOT's): frames of another canvas size give one warning per gif, naming the first such plot.
 Covers: the gif named after the deepest common group, frames of other canvas sizes."""
 
@@ -49,7 +49,7 @@ for scenario, (groups, _) in GROUPS.items():
     for i, group in enumerate(groups):
         add(f"{scenario}{i}", group)
 
-reference = p.plot()  # mode file: the canvas sizes
+reference = p.plot()  # mode root+: the canvas sizes
 sizes = {}
 for i in range(len(KINDS)):
     canvas = reference.canvas(f"kind{i:02d}", "kinds")

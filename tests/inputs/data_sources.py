@@ -287,8 +287,8 @@ for name, data, source in (("t", "t", "s"), ("h", "h", "r"), ("b", "only_b", "s"
     pm.AddPlot(plot)
 pm.SetOutputDirectory({p.path("regenerate")!r})
 def report(step):
-    pm.GeneratePlots("file")
-    f = ROOT.TFile.Open({p.path("regenerate", "Plots.root")!r})
+    pm.GeneratePlots("root+")
+    f = ROOT.TFile.Open({p.path("regenerate", "g.root")!r})
     for name in ("t", "h", "b"):
         key = next((k for k in f.Get("g").GetListOfKeys() if k.GetName().split(":")[0] == name), None) if f.Get("g") else None
         pad = key.ReadObj().GetPrimitive("Pad_1") if key else None
@@ -337,8 +337,8 @@ plot[1].AddData("t", "m").Join(["u", "j"]).Project1D(("v", 4, [0.0, 4.0]))
 pm.AddPlot(plot)
 pm.SetOutputDirectory({p.path("rejoin")!r})
 def report(step):
-    pm.GeneratePlots("file")
-    f = ROOT.TFile.Open({p.path("rejoin", "Plots.root")!r})
+    pm.GeneratePlots("root+")
+    f = ROOT.TFile.Open({p.path("rejoin", "g.root")!r})
     key = next(k for k in f.Get("g").GetListOfKeys() if k.GetName().split(":")[0] == "joined")
     data = [o for o in key.ReadObj().GetPrimitive("Pad_1").GetListOfPrimitives() if o.GetName().startswith("1:")]
     print("MEAN", step, data[0].GetMean() if data else None)
@@ -369,8 +369,8 @@ plot[1].AddData("t", "m").Join(["u", "j"], ["k"], "e", True).Project1D(("e.match
 pm.AddPlot(plot)
 pm.SetOutputDirectory({p.path("rejoinempty")!r})
 def report(step):
-    pm.GeneratePlots("file")
-    f = ROOT.TFile.Open({p.path("rejoinempty", "Plots.root")!r})
+    pm.GeneratePlots("root+")
+    f = ROOT.TFile.Open({p.path("rejoinempty", "g.root")!r})
     data = [o for o in f.Get("g/joined").GetPrimitive("Pad_1").GetListOfPrimitives() if o.GetName().startswith("1:")]
     print("MATCHED", step, data[0].GetBinContent(2) if data else None)
     f.Close()

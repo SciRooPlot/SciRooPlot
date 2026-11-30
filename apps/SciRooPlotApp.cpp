@@ -254,9 +254,9 @@ int command_help(listing_t& listing)
   row("pdf eps ps svg png jpg gif", "one image file per plot (several at once: pdf,png)");
   row("pdf+", "all plots in one pdf, a page with bookmark per plot");
   row("gif+[<centiseconds>[++[<repeats>]]]", "all plots as one animation, ++ loops it");
+  row("root+", "all plots (canvases) in one ROOT file");
   row("root html json xml", "one ROOT or web file per plot");
   row("macro", "one ROOT macro per plot");
-  row("file", "all canvases in one ROOT file");
   row("data", "all input objects in one ROOT file");
   row("print", "the definitions in the terminal");
   row("list", "the names in the terminal");

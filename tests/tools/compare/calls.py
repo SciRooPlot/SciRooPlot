@@ -2,7 +2,7 @@
 change adds per plot, pad or bin. The project must be defined and selected in the configuration (SCIROOPLOT_CONFIG_PATH).
 With a RelWithDebInfo build, --backtrace prints where the first calls of the first function come from.
 
-usage: python3 tests/tools/compare/calls.py <prefix> <group> <name> [--mode file] [--functions TPad::Paint TExec::Exec ...] [--backtrace 3]
+usage: python3 tests/tools/compare/calls.py <prefix> <group> <name> [--mode root+] [--functions TPad::Paint TExec::Exec ...] [--backtrace 3]
        default functions: TPad::Paint, TExec::Exec, TROOT::ProcessLine, THistPainter::PaintColorLevels, TCanvas::Update
 """
 
@@ -17,7 +17,7 @@ args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.Raw
 args.add_argument("prefix")
 args.add_argument("group")
 args.add_argument("name")
-args.add_argument("--mode", default="file")
+args.add_argument("--mode", default="root+")
 args.add_argument("--functions", nargs="*", default=["TPad::Paint", "TExec::Exec", "TROOT::ProcessLine", "THistPainter::PaintColorLevels", "TCanvas::Update"])
 args.add_argument("--backtrace", type=int, default=0)
 args = args.parse_args()

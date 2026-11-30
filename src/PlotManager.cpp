@@ -210,8 +210,8 @@ string PlotManager::UserDataFile(const string& projectName, const PlotManager* m
 
 //**************************************************************************************************
 /**
- * The canvases painted that still exist: ROOT deletes a canvas when another one of its name is drawn (e.g. one read back from Plots.root),
- * which a canvas kept for mode file must then neither be written nor deleted again. ROOT tells its cleanups about every canvas deleted.
+ * The canvases painted that still exist: ROOT deletes a canvas when another one of its name is drawn (e.g. one read back from the file of mode root+),
+ * which a canvas kept for mode root+ must then neither be written nor deleted again. ROOT tells its cleanups about every canvas deleted.
  */
 //**************************************************************************************************
 map<const TObject*, uint64_t>& PlotManager::PaintedCanvases()
@@ -277,7 +277,19 @@ bool PlotManager::SavePlotsToRootFile()
 {
   if (!mCanvasRegistry.empty()) {
     if (!CreateOutputDirectory()) return false;
-    const string filePath = OutputFolder() + "/" + mPlotsRootFile;
+    vector<string> groups;
+    for (const auto& [uniqueName, canvas] : mCanvasRegistry) {
+      groups.push_back(uniqueName.substr(uniqueName.find(":") + 1));
+    }
+    string filePath = JoinedFile(groups, ".root");
+    // plots of a group named as the file of mode data would replace that file
+    if (std::filesystem::path(filePath) == std::filesystem::path(OutputFolder() + "/" + mDataRootFile)) {
+      filePath.insert(filePath.size() - 5, "_plots");
+      logger::warning("The plots are saved to {}: {} is the file of mode data.", filePath, mDataRootFile);
+    }
+    const string fileName = std::filesystem::path(filePath).filename().string();
+    std::error_code folderError;
+    std::filesystem::create_directories(std::filesystem::path(filePath).parent_path(), folderError);
     const string tmpPath = util::temporary_file(filePath);
     TFile outputFile(tmpPath.data(), "RECREATE");
     if (outputFile.IsZombie()) {
@@ -291,7 +303,7 @@ bool PlotManager::SavePlotsToRootFile()
     // a ROOT directory cannot hold an object and a subdirectory of the same name: a plot named like a subgroup of its group gets a suffix
     set<string> directories;
     set<string> plotPaths;
-    // a canvas ROOT deleted (another one of its name was drawn, e.g. one read back from Plots.root) is lost: said once, then forgotten
+    // a canvas ROOT deleted (another one of its name was drawn, e.g. one read back from the file) is lost: said once, then forgotten
     for (auto it = mCanvasRegistry.begin(); it != mCanvasRegistry.end();) {
       if (canvas_deleter_t::Exists(it->second)) {
         ++it;
@@ -299,7 +311,7 @@ bool PlotManager::SavePlotsToRootFile()
       }
       const size_t delimiterPos = it->first.find(":");
       logger::warning("Plot {} is left out of {}: ROOT deleted its canvas when another one of its name was drawn; plot it again to store it.",
-                      Plot::Label(it->first.substr(0, delimiterPos), it->first.substr(delimiterPos + 1)), mPlotsRootFile);
+                      Plot::Label(it->first.substr(0, delimiterPos), it->first.substr(delimiterPos + 1)), fileName);
       it = mCanvasRegistry.erase(it);
     }
     for (const auto& [uniqueName, canvas] : mCanvasRegistry) {
@@ -321,7 +333,7 @@ bool PlotManager::SavePlotsToRootFile()
         keyName += "_plot";
       }
       if (keyName != plotName) {
-        logger::warning("Plot {} is stored as {} in {}, since the group has a subgroup of the same name.", Plot::Label(plotName, subfolder), keyName, mPlotsRootFile);
+        logger::warning("Plot {} is stored as {} in {}, since the group has a subgroup of the same name.", Plot::Label(plotName, subfolder), keyName, fileName);
       }
       if (!outputFile.GetDirectory(subfolder.data(), kFALSE, "cd")) {
         outputFile.mkdir(subfolder.data());
@@ -333,7 +345,7 @@ bool PlotManager::SavePlotsToRootFile()
     }
     outputFile.Close();
     if (!ReplaceOutputFile(tmpPath, filePath, outputFile.TestBit(TFile::kWriteError))) return false;
-    logger::info("Saved {} to file {}.", plural(nPlots, "plot"), filePath);
+    logger::log("Saved {} to {}.", plural(nPlots, "plot"), filePath);
   }
   return true;
 }
@@ -371,7 +383,7 @@ void PlotManager::ReserveColorIndices(TCanvas* canvas)
 //**************************************************************************************************
 bool PlotManager::SaveDataToRootFile(const set<std::pair<string, string>>& keys) const
 {
-  // none of the data was read (every plot lacks its data): nothing is written, an earlier file of the name stays (as for Plots.root)
+  // none of the data was read (every plot lacks its data): nothing is written, an earlier file of the name stays (as for the file of mode root+)
   const bool anyData = std::any_of(keys.begin(), keys.end(), [&](const auto& key) {
     auto source = mDataBuffer.find(key.first);
     if (source == mDataBuffer.end()) return false;
@@ -518,22 +530,13 @@ void PlotManager::SetOutputDirectory(const string& path)
 
 //**************************************************************************************************
 /**
- * Set the names of the ROOT files that the modes file and data write to the output directory (default: Plots.root, Data.root).
+ * Set the name of the ROOT file that mode data writes to the output directory (default: Data.root).
  */
 //**************************************************************************************************
-void PlotManager::SetPlotsRootFile(const string& fileName)
-{
-  // a file name within the output directory, not that of the other file
-  if (is_blank(fileName) || fileName.find('/') != string::npos || fileName == mDataRootFile) {
-    logger::warning("The file name '{}' of the plots is ignored: it must be a name within the output directory, other than that of the data ({}).", fileName, mDataRootFile);
-    return;
-  }
-  mPlotsRootFile = fileName;
-}
 void PlotManager::SetDataRootFile(const string& fileName)
 {
-  if (is_blank(fileName) || fileName.find('/') != string::npos || fileName == mPlotsRootFile) {
-    logger::warning("The file name '{}' of the data is ignored: it must be a name within the output directory, other than that of the plots ({}).", fileName, mPlotsRootFile);
+  if (is_blank(fileName) || fileName.find('/') != string::npos) {
+    logger::warning("The file name '{}' of the data is ignored: it must be a name within the output directory.", fileName);
     return;
   }
   mDataRootFile = fileName;
@@ -2052,7 +2055,7 @@ void PlotManager::ReportMissingData(const vector<Plot*>& selectedPlots)
 
 //**************************************************************************************************
 /**
- * The file of a mode joining plots (pdf+, gif+): named after the deepest group all its plots are in, next to the folder of that
+ * The file of a mode joining plots (pdf+, gif+, root+): named after the deepest group all its plots are in, next to the folder of that
  * group (plots of animations/legoRotation: animations/legoRotation.gif); plots without a common group: named after the project (plots
  * in a program without one), in the output directory. commonGroup: gets that group.
  */
@@ -2154,13 +2157,13 @@ void PlotManager::ReportFailedPlot(Plot& plot)
 
 //**************************************************************************************************
 /**
- * Modes file and data: the plots or their data in one ROOT file.
+ * Modes root+ and data: the plots or their data in one ROOT file.
  */
 //**************************************************************************************************
 bool PlotManager::SaveOutputFile(const string& mode, const vector<Plot*>& selectedPlots)
 {
   bool saved = true;
-  if (mode == "file") {
+  if (mode == "root+") {
     saved = SavePlotsToRootFile();
   } else if (mode == "data") {
     set<std::pair<string, string>> keys;
@@ -3065,7 +3068,7 @@ bool PlotManager::BrowseInteractively(const Plot& fullPlot, const string& mode, 
 
 //**************************************************************************************************
 /**
- * Writes the plot to its file in the output directory, or a frame of the gif or a page of the pdf being made (mode file keeps the canvas for the ROOT file
+ * Writes the plot to its file in the output directory, or a frame of the gif or a page of the pdf being made (mode root+ keeps the canvas for the ROOT file
  * written at the end of the run, mode data writes no file per plot). mapPalettes: the pads drawing a map with the commands setting their palettes.
  */
 //**************************************************************************************************
@@ -3078,7 +3081,7 @@ bool PlotManager::WriteOutput(Plot& fullPlot, const string& mode, const shared_p
   // a histogram drawn more than once in a pad (the axis histogram for the axes and again for the grid) is one object with several
   // entries in the pad: where the canvas itself is stored, each entry gets its own copy, since a macro would declare the object twice
   // (for 2D histograms this does not compile) and a canvas read back from a file and deleted without being drawn would delete it twice
-  if (mode == "file" || mode == "macro" || mode == "root" || mode == "xml") {
+  if (mode == "root+" || mode == "macro" || mode == "root" || mode == "xml") {
     std::function<void(TPad*)> cloneRedrawnHistograms;
     cloneRedrawnHistograms = [&](TPad* pad) {
       set<TObject*> drawnObjects;
@@ -3124,7 +3127,7 @@ bool PlotManager::WriteOutput(Plot& fullPlot, const string& mode, const shared_p
     copySetups(canvas.get());
   }
 
-  if (mode == "file") {
+  if (mode == "root+") {
     mCanvasRegistry[fullPlot.GetUniqueName()] = canvas;
     LogCreated(fullPlot);
     return true;
@@ -4283,7 +4286,7 @@ void PlotManager::ClearDataBuffer()
 
 //**************************************************************************************************
 /**
- * Clear the canvas registry of already produced canvae that would all be saved in "file" mode.
+ * Clear the canvas registry of already produced canvases that would all be saved in mode root+.
  */
 //**************************************************************************************************
 void PlotManager::ClearCanvasRegistry()

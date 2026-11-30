@@ -189,14 +189,14 @@ pm.AddDataSource("t", {os.path.join(localeFolder, "points.csv")!r})
 plot = Plot("p", "g", "1d")
 plot[1].AddData("points", "t").Project1D(("y", 4, [2.0, 4.0])).SetDrawOption(points_text).SetTextFormat(".2f")
 pm.AddPlot(plot)
-pm.GeneratePlots("file")
+pm.GeneratePlots("root+")
 print("DECIMAL", locale.localeconv()["decimal_point"])
 """
 out = python(code)
 if "NO_LOCALE" in out.text:
     print("[SKIP] the locale de_DE.UTF-8 is not installed: the decimal-comma case is not run")
 else:
-    f = ROOT.TFile(os.path.join(localeFolder, "Plots.root"))
+    f = ROOT.TFile(os.path.join(localeFolder, "g.root"))
     canvas = f.Get("g/p")
     hist = next((o for o in canvas.GetPrimitive("Pad_1").GetListOfPrimitives() if o.InheritsFrom("TH1") and ":" in o.GetName()), None) if canvas else None
     check("a decimal-comma locale: the table read as numbers", hist is not None and math.isclose(hist.GetMean(), 3.0) and not out.errors(), out.tail())

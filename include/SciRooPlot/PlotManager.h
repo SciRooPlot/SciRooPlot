@@ -139,8 +139,7 @@ class PlotManager
   std::string Setting(const std::string& name, const char* defaultValue, const std::string& description = "", const std::vector<std::string>& choices = {});
 
   void SetOutputDirectory(const std::string& path);
-  // names of the ROOT files written to the output directory in the modes file (plots) and data (input data)
-  void SetPlotsRootFile(const std::string& fileName);
+  // name of the ROOT file written to the output directory in mode data (the input data)
   void SetDataRootFile(const std::string& fileName);
 
  private:
@@ -200,7 +199,6 @@ class PlotManager
   static bool ReplaceOutputFile(const std::string& tmpPath, const std::string& filePath, bool writeError);
 
   std::string mProjectName;
-  std::string mPlotsRootFile{"Plots.root"};
   std::string mDataRootFile{"Data.root"};
   const std::string mUserDataFile;
   std::map<std::string, std::shared_ptr<TCanvas>> mCanvasRegistry;

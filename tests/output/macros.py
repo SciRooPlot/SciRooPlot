@@ -1,8 +1,8 @@
 """Mode macro writes for every plot a ROOT macro that runs in ROOT and makes its canvas again: the macro compiles and runs without errors,
-and the canvas it makes has the primitives of the canvas of mode file (Plots.root), with the same drawing options, in every sub-pad, and
+and the canvas it makes has the primitives of the canvas of mode root+, with the same drawing options, in every sub-pad, and
 the same legend rows (label and symbol), and the setup of every pad (palette, text format, kept axis ranges) runs before the pad is
 painted, and every histogram (frames included) has the line colour and the divisions of its axes (with their max digits, which
-scale the divisions by the pad width) of Plots.root; for every data kind of srptest in every variant (every value at least once in the fast run, the normal variant of every kind
+scale the divisions by the pad width) of mode root+; for every data kind of srptest in every variant (every value at least once in the fast run, the normal variant of every kind
 always), for multi-panel plots of every kind (srptest's LAYOUTS: a grid with a colour-scale cell, ratio panels, a gap, a legend strip
 with the rows of other pads, a flat panel beside a 3D view) and for a plot with an image. The macro is <output directory>/<group>/<name>.C,
 named after the plot as a C++ identifier (ROOT names the macro's function after the file): other characters replaced by _, a leading
@@ -198,7 +198,7 @@ jobs += [(f"macro runs in ROOT and makes the canvas: {describe(case)}", p.path("
 jobs.append(("macro runs in ROOT and makes the canvas: plot with an image", p.path("out", "macros", "image.C"), "image", "macros"))
 for name, file in NAMES.items():
     jobs.append((f"plot {name!r}: macro {file}.C runs in ROOT and makes the canvas", p.path("out", "names", "a-b", f"{file}.C"), name, "names/a-b"))
-wanted = {}  # the canvas of Plots.root: what it draws, the setups of its pads
+wanted = {}  # the canvas of mode root+: what it draws, the setups of its pads
 for _, path, name, group in jobs:
     canvas = reference.canvas(name, group)
     if canvas:
@@ -211,19 +211,19 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as p
 for title, path, _, _ in jobs:
     want, result = wanted.get(path), replayed[path]
     if result is None or want is None:
-        check(title, False, "no macro written" if result is None else "no canvas in Plots.root")
+        check(title, False, "no macro written" if result is None else "no canvas in mode root+")
         continue
     tree, rows, hists, errors = result
     got = drawn(tree)
     missing, extra = [e for e in want[0] if e not in got], [e for e in got if e not in want[0]]
-    diff = f"missing {missing[:2]}, not in Plots.root {extra[:2]}" if missing or extra else ""
+    diff = f"missing {missing[:2]}, not in mode root+ {extra[:2]}" if missing or extra else ""
     lost = sorted(want[1] - setups(tree))
     if not diff and lost:
         diff = f"the setup runs after the pad is painted: {lost[:2]}"
     if not diff and rows != want[2]:
-        diff = f"legend rows {rows[:3]}, in Plots.root {want[2][:3]}"
+        diff = f"legend rows {rows[:3]}, in mode root+ {want[2][:3]}"
     if not diff and hists != want[3]:
-        diff = f"histograms {[h for h in hists if h not in want[3]][:2]}, in Plots.root {[h for h in want[3] if h not in hists][:2]}"
+        diff = f"histograms {[h for h in hists if h not in want[3]][:2]}, in mode root+ {[h for h in want[3] if h not in hists][:2]}"
     check(title, not errors and not diff, " | ".join(errors[:2]) or diff)
 written = sorted(f[:-2] for f in os.listdir(p.path("out", "names", "a-b")) if f.endswith(".C")) if os.path.isdir(p.path("out", "names", "a-b")) else []
 check("macros named after the plots as C++ identifiers", written == sorted(NAMES.values()), f"{written}")

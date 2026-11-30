@@ -3,9 +3,9 @@ repeated; prints the median time per project and prefix. Projects: many histogra
 bins), large 2d histograms (one per plot, --bins x --bins / 10), random plot definitions (srptest.random_definition, --seeds), many plots
 of one histogram each (--many plots), one pad crowded with data (--crowded histograms in one plot).
 Runs on a 2-core machine vary by about 10 %: compare medians of several repeats, with nothing else running. For reference, on the 2-core
-container (2026-11-12, mode file): 3000 plots of one project 55 s, 300 data in one pad 1.2 s.
+container (2026-11-12, mode root+): 3000 plots of one project 55 s, 300 data in one pad 1.2 s.
 
-usage: PYTHONPATH=tests python3 tests/tools/compare/speed.py <prefix> [<prefix> ...] [--repeat 3] [--mode file] [--items 50] [--bins 1000]
+usage: PYTHONPATH=tests python3 tests/tools/compare/speed.py <prefix> [<prefix> ...] [--repeat 3] [--mode root+] [--items 50] [--bins 1000]
        [--plots 20] [--seeds 1] [--many 3000] [--crowded 300] [--out compare-speed]
 """
 
@@ -19,7 +19,7 @@ import time
 args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 args.add_argument("prefixes", nargs="+")
 args.add_argument("--repeat", type=int, default=3)
-args.add_argument("--mode", default="file")
+args.add_argument("--mode", default="root+")
 args.add_argument("--items", type=int, default=50)
 args.add_argument("--bins", type=int, default=1000)
 args.add_argument("--plots", type=int, default=20)

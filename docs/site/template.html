@@ -1819,7 +1819,8 @@ const REF = [
 <tr><td><code>pdf+</code></td><td>All matching plots in one pdf, a page per plot in the order they were defined, with the plot names as bookmarks: <code>plot spectra .+ pdf+</code> writes <code>spectra.pdf</code> next to the folder of the group all its plots share (plots of several groups: <code>&lt;project&gt;.pdf</code>)</td></tr>
 <tr><td><code>gif+</code>, <code>gif+8++</code></td><td>All matching plots as one animation (see above); a <code>+</code> joins the matching plots into one file, named after the group they share. Plain <code>gif</code> writes one picture per plot, as <code>png</code></td></tr>
 <tr><td><code>macro</code></td><td>A ROOT macro per plot that redraws it without SciRooPlot</td></tr>
-<tr><td><code>file</code> / <code>data</code></td><td>The canvases / the input objects of the plots in a ROOT file</td></tr>
+<tr><td><code>root+</code></td><td>The canvases of all matching plots in one ROOT file, named like the file of <code>pdf+</code> (<code>spectra.root</code>, <code>&lt;project&gt;.root</code>); the run ends with the line <code>Saved … plots to &lt;file&gt;.</code></td></tr>
+<tr><td><code>data</code></td><td>The input objects of the plots in a ROOT file (<code>Data.root</code>)</td></tr>
 <tr><td><code>html</code> <code>json</code> <code>xml</code> <code>root</code></td><td>The canvas in ROOT's other formats</td></tr>
 <tr><td><code>list</code> / <code>print</code></td><td>The names (with the description set by <code>SetDescription</code>) / the full definitions of the matching plots</td></tr>
 </tbody></table></div>

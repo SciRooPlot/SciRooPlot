@@ -1,7 +1,7 @@
 """Shared building blocks of the SciRooPlot tests.
 
 A test file defines its plots through the Python interface in one isolated project, runs the plot program once, reads the drawn
-objects back from Plots.root and checks them against an independent reference (plain ROOT, an invariant, the requested values).
+objects back from the ROOT file of mode root+ and checks them against an independent reference (plain ROOT, an invariant, the requested values).
 It exits 0 if every check passes, 1 if one fails and 77 if it cannot run (shown as skipped by CTest).
 
 Environment (set by CTest): SRP_PREFIX, a build or install directory with bin/plot; SRP_TESTS_WORK, the scratch folder of the test;
@@ -2273,15 +2273,24 @@ _open_files = []
 # ---------------------------------------------------------------------------------------------
 # a project and its runs
 # ---------------------------------------------------------------------------------------------
-class Run:
-    """the result of one run of the plot program"""
+def saved_file(log, ending=".root"):
+    """the file a run of a mode joining plots (root+, pdf+, gif+) names when it saved them (None if it saved none)"""
+    named = re.findall(r"Saved \d+ plots? to (.+%s)\.\s*$" % re.escape(ending), re.sub(r"\x1b\[[0-9;]*m", "", log), re.M)
+    return named[-1] if named else None
 
-    def __init__(self, proc, plotsFile, snapshot):
+
+class Run:
+    """the result of one run of the plot program; outdir: its output directory, for the ROOT file of mode root+ (named by the run;
+    with the messages of the run switched off, the one ROOT file below it)"""
+
+    def __init__(self, proc, outdir, snapshot):
         self.rc = proc.returncode
         self.log = re.sub(r"\x1b\[[0-9;]*m", "", proc.stdout + proc.stderr).replace("\r\n", "\n")
         self._held, self._colours = None, True
         self.file = None
-        if os.path.exists(plotsFile):
+        written = [os.path.join(folder, name) for folder, _, names in os.walk(outdir) for name in names if name.endswith(".root")]
+        plotsFile = self.saved = saved_file(self.log) or (written[0] if len(written) == 1 else None)
+        if plotsFile and os.path.exists(plotsFile):
             shutil.copyfile(plotsFile, snapshot)  # the next run deletes the output folder
             self.file = ROOT.TFile.Open(snapshot)
 
@@ -2423,7 +2432,7 @@ def is_box(obj):
 
 
 def pixels(canvas, keep, pad=1):
-    """Paints a canvas read from Plots.root (Run.canvas gives a fresh copy, which is deleted here) with only the primitives of the pad
+    """Paints a canvas read from the file of mode root+ (Run.canvas gives a fresh copy, which is deleted here) with only the primitives of the pad
     keep(obj) is true for, and returns its pixels as an array of ARGB values (rows from the top) and a function giving the pixel
     (column, row) of a point of the pad in NDC. TExec is left out: ROOT compiles its command at every paint and keeps the code (memory
     runs out over thousands of paints); it only sets colours and styles, which no comparison of two paints depends on."""
@@ -2518,7 +2527,7 @@ class Chunks:
         self.groupOf[name] = f"{self.group}/{len(self.groupOf) // self.CHUNK}"
         return self.groupOf[name]
 
-    def plot(self, project, mode="file"):
+    def plot(self, project, mode="root+"):
         for group in dict.fromkeys(self.groupOf.values()):
             self.runs[group] = project.plot(f"^{group}$", mode=mode)
         return self
@@ -2592,7 +2601,7 @@ class Project:
             for storage in storages:
                 self.source(source_of(variant, storage), stocked if storage == "double" else {k: stored(o, storage) for k, o in stocked.items() if k in STORED_KINDS})
 
-    def plot(self, group=".+", name=".+", mode="file", timeout=1800, env=None):
+    def plot(self, group=".+", name=".+", mode="root+", timeout=1800, env=None):
         """runs plot; env: variables changed for it (None as value: removed)"""
         if not self.saved:
             self.pm.SaveProject()
@@ -2607,7 +2616,7 @@ class Project:
         if STOPPED in proc.stdout:  # all checks of its plots would fail without saying why: a run per group of Chunks keeps runs short
             check(f"the plot run of groups {group} ends within {timeout} s", False, "stopped; its plots are missing")
         self.nRuns += 1
-        return Run(proc, self.path("out", "Plots.root"), self.path(f"run{self.nRuns}_Plots.root"))
+        return Run(proc, self.path("out"), self.path(f"run{self.nRuns}_Plots.root"))
 
 
 # ---------------------------------------------------------------------------------------------

@@ -261,13 +261,13 @@ for name, data, source in (("a", "named", "nameless"), ("b", "h", "twice"), ("c"
     plot[1].AddData(data, source)
     pm.AddPlot(plot)
 print("PRINTED", pm.GeneratePlots("print"))  # no output directory needed
-pm.GeneratePlots("file")  # no output directory yet: said once for all plots
+pm.GeneratePlots("root+")  # no output directory yet: said once for all plots
 pm.SetOutputDirectory({p.path("no_parent", "out")!r})
 pm.GeneratePlots("png")  # the parent of the output directory missing: said once, before painting
 print("LIST", pm.GeneratePlots("list"))  # a mode of the plot command
 pm.SetOutputDirectory({p.path("defining")!r})
-pm.GeneratePlots("file")
-f = ROOT.TFile.Open({p.path("defining", "Plots.root")!r})
+pm.GeneratePlots("root+")
+f = ROOT.TFile.Open({p.path("defining", "g.root")!r})
 for name in ("a", "b", "c"):
     key = next((k for k in f.Get("g").GetListOfKeys() if k.GetName().split(":")[0] == name), None)
     pad = key.ReadObj().GetPrimitive("Pad_1") if key else None

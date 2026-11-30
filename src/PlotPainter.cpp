@@ -7455,7 +7455,7 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
 //**************************************************************************************************
 /**
  * Draws an image in a transparent sub-pad of the pad, at its position or placed automatically like the other boxes.
- * The image itself is stored with the canvas (Plots.root then opens without the file); a size not given keeps its aspect ratio.
+ * The image itself is stored with the canvas (the file of mode root+ then opens without the file); a size not given keeps its aspect ratio.
  */
 //**************************************************************************************************
 void PlotPainter::DrawImage(const Plot::Pad::ImageBox& box, const Plot::Pad& pad, const Plot::Pad& padDefaults, TPad* pad_ptr, const string& name)

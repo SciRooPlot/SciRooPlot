@@ -4,7 +4,7 @@ the resident memory, the memory after malloc_trim (what the allocator only keeps
 count grew (Root.ObjectStat). Memory growing while no object count grows is ROOT's interpreter (about 30 kB per ProcessLine, also
 for every TExec run when a pad is painted).
 
-usage: PYTHONPATH=tests python3 tests/tools/compare/memory.py <prefix> [--mode file] [--batches 8] [--plots 30] [--seed 1] [--out compare-memory]
+usage: PYTHONPATH=tests python3 tests/tools/compare/memory.py <prefix> [--mode root+] [--batches 8] [--plots 30] [--seed 1] [--out compare-memory]
 """
 
 import argparse
@@ -13,7 +13,7 @@ import subprocess
 
 args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 args.add_argument("prefix")
-args.add_argument("--mode", default="file")
+args.add_argument("--mode", default="root+")
 args.add_argument("--batches", type=int, default=8)
 args.add_argument("--plots", type=int, default=30)
 args.add_argument("--seed", type=int, default=1)

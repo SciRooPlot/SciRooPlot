@@ -1,4 +1,4 @@
-"""A plot read back from Plots.root and shown in ROOT's web canvas (TWebCanvas, which paints the data in the browser with the palette and
+"""A plot read back from the file of mode root+ and shown in ROOT's web canvas (TWebCanvas, which paints the data in the browser with the palette and
 gStyle it sends along) keeps the global settings it was painted with: the canvas asks for one palette per pad, and each pad gets the
 colours plain ROOT gives for its palette (a ROOT palette of the pad or of pad 0, with its alpha, else kBird); where a web canvas sends one
 palette for the whole canvas (its default, e.g. for images made by the web canvas) it is that of the first pad drawing a map. gStyle

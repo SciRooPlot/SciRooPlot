@@ -72,9 +72,9 @@ def directories():  # the directories written to the output files of the run
         subs = [directory.GetDirectory(key.GetName()) for key in directory.GetListOfKeys() if key.GetClassName() == "TDirectoryFile"]
         return len(subs) + sum(count(sub) for sub in subs)
     n = 0
-    for name in ("Plots.root", "Data.root"):
+    for name in (os.listdir({p.path("out")!r}) if os.path.isdir({p.path("out")!r}) else []):  # the file of mode root+ or of mode data
         path = {p.path("out")!r} + "/" + name
-        f = ROOT.TFile.Open(path) if os.path.exists(path) else None
+        f = ROOT.TFile.Open(path) if name.endswith(".root") else None
         if f:
             n += count(f) + 1
             f.Close()
@@ -82,7 +82,7 @@ def directories():  # the directories written to the output files of the run
 
 
 counts = {{}}
-for mode in ("file", "data", "png"):
+for mode in ("root+", "data", "png"):
     counts[mode] = []
     for run in range({RUNS}):
         shutil.rmtree({p.path("out")!r}, ignore_errors=True)
@@ -109,7 +109,7 @@ if found:
             kept = {cls: k for cls, k in grown.items() if not (cls in ("TObjString", "TList") and 0 < k <= written)}
             check(f"mode {mode}: run {n + 1} leaves as many objects of every class as run {n}", not kept, f"{str(kept)[:600]} ({written} directories written)")
 made = sum(line.count("pm.AddPlot") for line in lines) * RUNS * 2  # modes file and png (mode data paints nothing)
-check("every plot made in modes file and png in every run", out.text.count("Created plot") == made, f"{out.text.count('Created plot')} of {made}")
+check("every plot made in modes root+ and png in every run", out.text.count("Created plot") == made, f"{out.text.count('Created plot')} of {made}")
 errors = [line for line in out.text.splitlines() if "[ ERR" in line or "Error in <" in line]
 check("no errors", not errors, " | ".join(errors[:5]))
 finish()
