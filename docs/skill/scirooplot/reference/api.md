@@ -267,6 +267,8 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Data& Profile(const std::vector<data_dim_t>& dataDims, const std::string& profile, std::optional<std::string> weight = {})`
 - `Data& Profile1D(data_dim_t x, const std::string& profile, std::optional<std::string> weight = {})`
 - `Data& Profile2D(data_dim_t x, data_dim_t y, const std::string& profile, std::optional<std::string> weight = {})`
+- `Data& Efficiency1D(data_dim_t x, const std::string& passed, std::optional<std::string> weight = {})`
+- `Data& Efficiency2D(data_dim_t x, data_dim_t y, const std::string& passed, std::optional<std::string> weight = {})`
 - `Data& Define(const std::string& key, const std::string& value)`
 - `Data& Filter(const std::string& filter)`
 - `Data& Join(const join_tree_t& tree, const std::vector<std::string>& keys = {}, const std::string& alias = "", bool keepUnmatched = false)`
@@ -304,6 +306,8 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Ratio& Profile(const std::vector<data_dim_t>& dataDims, const std::string& profile, std::optional<std::string> weight = {})`
 - `Ratio& Profile1D(data_dim_t x, const std::string& profile, std::optional<std::string> weight = {})`
 - `Ratio& Profile2D(data_dim_t x, data_dim_t y, const std::string& profile, std::optional<std::string> weight = {})`
+- `Ratio& Efficiency1D(data_dim_t x, const std::string& passed, std::optional<std::string> weight = {})`
+- `Ratio& Efficiency2D(data_dim_t x, data_dim_t y, const std::string& passed, std::optional<std::string> weight = {})`
 - `Ratio& Define(const std::string& key, const std::string& value)`
 - `Ratio& Filter(const std::string& filter)`
 - `Ratio& Join(const join_tree_t& tree, const std::vector<std::string>& keys = {}, const std::string& alias = "", bool keepUnmatched = false)`

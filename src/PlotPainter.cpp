@@ -11538,7 +11538,7 @@ void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::f
               replaceStr += ((axis == projInfo->dims.rbegin()) ? "" : ":") + axisName(*axis);
             }
           } else if (!dataInfo.dataDims.empty()) {
-            if (dataInfo.isProfileNoScatter && *dataInfo.isProfileNoScatter) replaceStr = "prof. ";
+            if (dataInfo.isProfileNoScatter && *dataInfo.isProfileNoScatter) replaceStr = dataInfo.isEfficiency.value_or(false) ? "eff. " : "prof. ";
             const bool isScatter = dataInfo.isProfileNoScatter && !*dataInfo.isProfileNoScatter;
             const size_t nDims = (isScatter && dataInfo.dataDims.size() != 3) ? 2 : dataInfo.dataDims.size();  // a scatter: x and y (and z), not their errors
             for (size_t dim = nDims; dim-- > 0;) {

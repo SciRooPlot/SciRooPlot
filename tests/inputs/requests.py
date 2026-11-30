@@ -1,5 +1,5 @@
 """Every request of a tree or table (Project1D with fixed bins, edges, automatic range and bins, Project2D, Project in 3d, 4d, 5d (one axis
-with edges) and 7d, Profile1D, Profile2D, Scatter of 2, 3, 4 and 6 columns) gives what the same rows give when filled directly, for every input format (a tree in a file,
+with edges) and 7d, Profile1D, Profile2D, Efficiency1D, Efficiency2D, Scatter of 2, 3, 4 and 6 columns) gives what the same rows give when filled directly, for every input format (a tree in a file,
 chained over files and over folders of a file, in a list handed over in memory, a table() of numpy arrays, a CSV file, an RNTuple in one
 file and chained over two), every column type a user may have (double, float, signed and unsigned integers of 8 to 64 bits, bool, a
 collection; values that are not finite) and every selection (Filter, two filters, a filter comparing a string or C-string column, Define
@@ -40,6 +40,7 @@ from srptest import (
     drawn_diff,
     finish,
     graph_diff,
+    own,
     write_csv,
     write_tree,
 )
@@ -262,6 +263,12 @@ def kind_request(kind, data, var, rng_, weight):
         data.Profile1D(var, "y", weight)
     elif kind == "profile2d":
         data.Profile2D((var, 6, [lo, hi]), ("y", 4, [-1.0, 1.0]), "z", weight)
+    elif kind == "efficiency1d":
+        data.Efficiency1D((var, 10, [lo, hi]), "y > 0", weight).SetDrawOption(S.points_xerr)
+    elif kind == "efficiency1d_edges":
+        data.Efficiency1D((var, edges), "b", weight).SetDrawOption(S.points_xerr)
+    elif kind == "efficiency2d":
+        data.Efficiency2D((var, 6, [lo, hi]), ("y", EDGES_Y), "wi - 1", weight)
     elif kind == "scatter2":
         data.Scatter(var, "y")
     elif kind == "scatter3":
@@ -270,7 +277,7 @@ def kind_request(kind, data, var, rng_, weight):
         data.Scatter(var, "y", "ex", "ey").SetDrawOption(S.points_xerr)
     elif kind == "scatter6":
         data.Scatter(var, "y", "ex", "ex2", "ey", "ey2").SetDrawOption(S.points_xerr)
-    if not kind.startswith("scatter"):
+    if not kind.startswith(("scatter", "efficiency1d")):
         data.SetShowOverflowBins()
 
 
@@ -303,6 +310,18 @@ def kind_reference(kind, values, rows, integer, rng_, weights):
         return filled(ROOT.TProfile("ref", "", 10, lo, hi), [values, col["y"]], weights)
     if kind == "profile2d":
         return filled(ROOT.TProfile2D("ref", "", 6, lo, hi, 4, -1.0, 1.0), [values, col["y"], col["z"]], weights)
+    if kind.startswith("efficiency"):
+        # the rows whose expression holds (is not 0) among all rows, as the graph or map ROOT makes of the two histograms
+        passed = {"efficiency1d": col["y"] > 0, "efficiency1d_edges": COLUMNS["b"][rows] != 0, "efficiency2d": COLUMNS["wi"][rows] != 1}[kind]
+        if kind == "efficiency2d":
+            total, columns = ROOT.TH2D("ref", "", 6, lo, hi, 4, np.array(EDGES_Y)), [values, col["y"]]
+        else:
+            total, columns = (ROOT.TH1D("ref", "", 10, lo, hi) if kind == "efficiency1d" else ROOT.TH1D("ref", "", 4, edges)), [values]
+        hists = filled(total.Clone("passed"), [c[passed] for c in columns], weights[passed]), filled(total, columns, weights)
+        efficiency = own(ROOT.TEfficiency(*hists))
+        if efficiency.UsesWeights():
+            efficiency.SetStatisticOption(ROOT.TEfficiency.kFNormal)
+        return own(efficiency.CreateGraph() if kind != "efficiency2d" else efficiency.CreateHistogram())
     if kind == "scatter2":
         return {"x": list(values), "y": list(col["y"])}
     if kind == "scatter3":
@@ -311,8 +330,29 @@ def kind_reference(kind, values, rows, integer, rng_, weights):
     return {"x": list(values), "y": list(col["y"]), **{k: list(e) for k, e in zip(("ErrorXlow", "ErrorXhigh", "ErrorYlow", "ErrorYhigh"), errors)}}
 
 
-KINDS = ("project1d", "project1d_edges", "project1d_auto", "project1d_bins", "project2d", "project2d_auto", "project3d", "project4d", "project5d_edges", "project7d", "profile1d", "profile1d_auto", "profile2d", "scatter2", "scatter3", "scatter4", "scatter6")
-BASE = {"project2d": "2d", "project2d_auto": "2d", "project3d": "2d", "project4d": "2d", "project5d_edges": "2d", "project7d": "2d", "profile2d": "2d", "scatter3": "2d"}
+KINDS = (
+    "project1d",
+    "project1d_edges",
+    "project1d_auto",
+    "project1d_bins",
+    "project2d",
+    "project2d_auto",
+    "project3d",
+    "project4d",
+    "project5d_edges",
+    "project7d",
+    "profile1d",
+    "profile1d_auto",
+    "profile2d",
+    "efficiency1d",
+    "efficiency1d_edges",
+    "efficiency2d",
+    "scatter2",
+    "scatter3",
+    "scatter4",
+    "scatter6",
+)
+BASE = {"project2d": "2d", "project2d_auto": "2d", "project3d": "2d", "project4d": "2d", "project5d_edges": "2d", "project7d": "2d", "profile2d": "2d", "efficiency2d": "2d", "scatter3": "2d"}
 AUTO = ("project1d_auto", "project1d_bins", "project2d_auto", "profile1d_auto")  # kinds with an automatic range of the first axis
 
 
@@ -323,6 +363,8 @@ def valid(case):
         return False
     if kind.startswith("scatter") and (SELECTIONS[sel][1] or col in ("vec", "xnf")):
         return False  # a scatter has no weights; graphs of points that are not finite: a matter of drawing
+    if kind.startswith("efficiency") and col == "vec":
+        return False  # an efficiency counts rows: one value per row
     if not FULL:
         return True
     # the full list: each of kind, column and selection varied on its own and in pairs around the plain values, for every format
@@ -348,6 +390,8 @@ todo = cases(
         {"format": "tree", "kind": "project1d_auto", "column": "xnf", "selection": "none", "why": "automatic binning of values not finite"},
         {"format": "csv", "kind": "project1d_auto", "column": "xnf", "selection": "none", "why": "automatic binning of values not finite"},
         {"format": "tree", "kind": "project1d_auto", "column": "vec", "selection": "none", "why": "automatic binning of a collection"},
+        {"format": "tree", "kind": "efficiency1d", "column": "x", "selection": "weight", "why": "an efficiency of weighted rows has normal intervals"},
+        {"format": "tree", "kind": "efficiency2d", "column": "x", "selection": "filter", "why": "an efficiency of the rows a filter keeps"},
     ],
     always=lambda case: (case["selection"] == "none" and case["column"] == "x") or (case["format"] == "tree" and case["selection"] == "none"),
 )
@@ -416,6 +460,14 @@ same_tree("a define using a define", filled(ROOT.TH1D("ref", "", 30, -6.0, 6.0),
 same_tree("a column whose name contains return", filled(ROOT.TH1D("ref", "", 20, -3.0, 3.0), [xs], np.ones(N)), lambda d: d.Define("returnValue", "x").Project1D(("returnValue", 20, [-3.0, 3.0])))
 same_tree("a lambda in an expression", filled(ROOT.TH1D("ref", "", 20, -6.0, 6.0), [xs * 2], np.ones(N)), lambda d: d.Project1D(("[](double v) { return 2 * v; }(x)", 20, [-6.0, 6.0])))
 same_tree("a define replacing the column a filter uses", filled(ROOT.TH1D("ref", "", 20, -3.0, 3.0), [xs[2 * xs > 1] * 2], np.ones(int((2 * xs > 1).sum()))), lambda d: d.Define("x", "x*2").Filter("x > 1").Project1D(("x", 20, [-3.0, 3.0])))
+fractions = {}
+for what, passedExpr, passed in (("a condition", "y > 0", ys > 0), ("a number that is not 0", "wi - 1", wis != 1), ("a bool column", "b", COLUMNS["b"] != 0)):
+    plotName = f"f{len(fractions)}"
+    plot = S.Plot(plotName, "distinct", "1d")
+    plot[1].AddData("t", "tree").Efficiency1D(("x", 6, [-3.0, 3.0]), passedExpr)
+    p.pm.AddPlot(plot)
+    counts = [np.histogram(v, 6, (-3.0, 3.0))[0] for v in (xs[passed], xs)]
+    fractions[plotName] = (what, [k / n for k, n in zip(*counts) if n])
 mask = (ys > 0) & (np.arange(N) >= 100) & (np.arange(N) < 900)
 same_tree("a weight, a filter and an entry range", filled(ROOT.TH1D("ref", "", 20, -3.0, 3.0), [xs[mask]], ws[mask]), lambda d: d.Filter("y > 0").Entries(100, 900).Project1D(("x", 20, [-3.0, 3.0]), "w"))
 same_tree("the same tree name in a folder of the file", filled(ROOT.TH1D("ref", "", 20, -6.0, 6.0), [xs * 2], np.ones(N)), lambda d: d.Project1D(("x", 20, [-6.0, 6.0])), "dir/t")
@@ -523,6 +575,9 @@ for source, kind in (("tree", "tree"), ("csv", "table"), ("rntuple", "tree"), ("
     invalid(f"{source}: no request", source, "t", lambda d: d, f"Cannot plot {kind} {source}:t directly")
 invalid("tree: an alias RDataFrame cannot read", "aliases", "t", lambda d: d.Project1D(("bad", 10, [0.0, 1.0])), "Cannot use alias bad of tree aliases:t: RDataFrame cannot read its expression Sum$(x).")
 invalid("tree: a C-string column as axis", "tree", "t", lambda d: d.Project1D(("cstr", 10, [0.0, 1.0])), "Expression cstr for tree tree:t is not numeric.")
+invalid("tree: an efficiency of a collection", "tree", "t", lambda d: d.Efficiency1D(("vec", 10, [0.0, 1.0]), "y > 0"), "An efficiency needs one value per row")
+invalid("tree: an efficiency with weights that are not all positive", "tree", "t", lambda d: d.Efficiency1D(("x", 10, [-3.0, 3.0]), "y > 0", "y"), "No efficiency for tree tree:t")
+invalid("tree: an efficiency of an unknown column", "tree", "t", lambda d: d.Efficiency2D(("x", 2, [0.0, 1.0]), ("y", 2, [0.0, 1.0]), "nope"), "Illegal expression nope for tree tree:t")
 invalid("tree: a scatter in 3d of a collection", "tree", "t", lambda d: d.Scatter("vec", "y", "z"), "A scatter plot in 3d needs scalar values: tree tree:t")
 valids = {}
 for source in ("tree", "csv", "rntuple", "table"):
@@ -563,6 +618,7 @@ for plotName, (case, ref) in expected.items():
         var = first_axis(case["column"], case["selection"])[0]
         counts = "weighted counts" if SELECTIONS[case["selection"]][1] else "counts"
         want = {"project2d": (var, "y", counts), "project2d_auto": (var, "y", counts), "profile1d_auto": (var, "#LT y #GT"), "project3d": (var, "y", "z"), "project4d": (var, "y"), "profile1d": (var, "#LT y #GT"), "profile2d": (var, "y", "#LT z #GT"), "scatter3": (var, "y", "z")}
+        want |= {"efficiency1d": (var, "efficiency"), "efficiency1d_edges": (var, "efficiency"), "efficiency2d": (var, "y", "efficiency")}
         want |= dict.fromkeys(("project5d_edges", "project7d"), (var, "y"))  # projected onto their first two axes as project4d
         want = want.get(case["kind"], (var, "y") if case["kind"].startswith("scatter") else (var, counts))
         got = tuple(getattr(obs[0], f"Get{axis}axis")().GetTitle() for axis in "XYZ"[: len(want)])
@@ -588,6 +644,11 @@ distinctRun = p.plot("distinct")
 for plotName, (what, ref) in distinct.items():
     diff = drawn_diff([ref], distinctRun.objects(plotName, "distinct"))
     check(f"requests differing slightly: {what}", not diff, diff)
+for plotName, (what, ref) in fractions.items():
+    obs = distinctRun.objects(plotName, "distinct")
+    got = [obs[0].GetPointY(i) for i in range(obs[0].GetN())] if obs else []
+    inside = obs and all(0 <= obs[0].GetErrorYlow(i) <= y and 0 <= obs[0].GetErrorYhigh(i) <= 1 - y for i, y in enumerate(got))
+    check(f"Efficiency1D of {what}: the fraction of the rows of each bin that passed, its interval within [0, 1]", np.allclose(got, ref, rtol=1e-12) and len(got) == len(ref) and inside, f"{got}, expected {ref}")
 a, b = distinctRun.objects("same_a", "distinct"), distinctRun.objects("same_b", "distinct")
 ref = filled(ROOT.TH1D("ref", "", 20, -3.0, 3.0), [xs[ys > 0]], np.ones(int((ys > 0).sum())))
 check("the same request in two plots: the same values", a and not drawn_diff([ref], a), drawn_diff([ref], a))

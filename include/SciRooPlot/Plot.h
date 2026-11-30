@@ -1126,6 +1126,9 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   virtual Data& Profile(const std::vector<data_dim_t>& dataDims, const std::string& profile, std::optional<std::string> weight = {});
   virtual Data& Profile1D(data_dim_t x, const std::string& profile, std::optional<std::string> weight = {});
   virtual Data& Profile2D(data_dim_t x, data_dim_t y, const std::string& profile, std::optional<std::string> weight = {});
+  // the fraction of the rows of each bin for which the expression passed holds (is not 0), with binomial errors (a TEfficiency)
+  virtual Data& Efficiency1D(data_dim_t x, const std::string& passed, std::optional<std::string> weight = {});
+  virtual Data& Efficiency2D(data_dim_t x, data_dim_t y, const std::string& passed, std::optional<std::string> weight = {});
 
   virtual Data& Define(const std::string& key, const std::string& value);
   virtual Data& Filter(const std::string& filter);
@@ -1242,6 +1245,7 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
     std::vector<data_dim_t> dataDims{};
     std::optional<std::string> weight{};
     std::optional<bool> isProfileNoScatter{};
+    std::optional<bool> isEfficiency{};  // a profile-like request whose last expression says which rows passed
     struct definitions_t {
       std::optional<std::vector<std::string>> keys{};
       std::optional<std::vector<std::string>> values{};
@@ -1491,6 +1495,8 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   Ratio& Profile(const std::vector<data_dim_t>& dataDims, const std::string& profile, std::optional<std::string> weight = {}) override;
   Ratio& Profile1D(data_dim_t x, const std::string& profile, std::optional<std::string> weight = {}) override;
   Ratio& Profile2D(data_dim_t x, data_dim_t y, const std::string& profile, std::optional<std::string> weight = {}) override;
+  Ratio& Efficiency1D(data_dim_t x, const std::string& passed, std::optional<std::string> weight = {}) override;
+  Ratio& Efficiency2D(data_dim_t x, data_dim_t y, const std::string& passed, std::optional<std::string> weight = {}) override;
 
   Ratio& Define(const std::string& key, const std::string& value) override;
   Ratio& Filter(const std::string& filter) override;

@@ -103,7 +103,7 @@ for given, bad, good, base in (
     cases.append({**plain, "plainCase": plain, "param": "range", "bad": bad, "valid": False, "py": f"{head}{bad}\npm.AddPlot(p)"})
 plains = list({id(case["plainCase"]): case["plainCase"] for case in cases}.values())
 # projections need data that can be projected: a 3d histogram for those of histograms, the trees for the requests
-REQUESTS = ("Project1D", "Project2D", "Profile1D", "Profile2D", "Scatter")
+REQUESTS = ("Project1D", "Project2D", "Profile1D", "Profile2D", "Efficiency1D", "Efficiency2D", "Scatter")
 for case in plains + cases:
     method = case["label"].split("(")[0].split(".")[1]
     if method in S.SELECTIONS:

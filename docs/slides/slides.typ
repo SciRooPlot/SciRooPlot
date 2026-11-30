@@ -2206,6 +2206,7 @@
       #api-section("Tree & table data", (
         [`Project1D(x, weight = {})` / `Project2D(x, y, weight = {})`], [1D/2D histogram from a column; `x` accepts a name, #if lang == "py" [`(name, nBins)`, `(name, nBins, (min, max))`, or `(name, edges)`] else [`{name, nBins}`, `{name, nBins, {min, max}}`, or `{name, edges}`].],
         [`Profile1D(x, profile, weight = {})` / `Profile2D(x, y, profile, weight = {})`], [1D/2D profile of one column over one or two others.],
+        [`Efficiency1D(x, passed, weight = {})` / `Efficiency2D(x, y, passed, weight = {})`], [Fraction of the rows per bin for which `passed` holds, e.g. `"isReconstructed"`, with binomial errors (`TEfficiency`).],
         [`Scatter(x, y)`], [Scatter plot from two columns; expressions like `"sqrt(x*x+y*y)"` are valid.],
         [`Scatter(x, y, xErr, yErr)`], [Scatter plot with symmetric errors.],
         [`Scatter(x, y, xLo, xHi, yLo, yHi)`], [Scatter plot with asymmetric errors.],

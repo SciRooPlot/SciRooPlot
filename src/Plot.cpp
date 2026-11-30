@@ -2490,6 +2490,7 @@ void Plot::Pad::Data::ReadDataInfo(const ptree& tree, data_info_t& dataInfo, con
     dataInfo.entries.Set(get_from_tree<uint32_t>(tree, prefix + "entry_min"), *entryMax);
   }
   read_from_tree(tree, dataInfo.isProfileNoScatter, prefix + "is_profile_no_scatter");
+  read_from_tree(tree, dataInfo.isEfficiency, prefix + "is_efficiency");
   read_from_tree(tree, dataInfo.definitions.keys, prefix + "definitions_keys");
   read_from_tree(tree, dataInfo.definitions.values, prefix + "definitions_values");
 }
@@ -2514,6 +2515,7 @@ void Plot::Pad::Data::PutDataInfo(ptree& tree, const data_info_t& dataInfo, cons
   put_in_tree(tree, dataInfo.entries.min, prefix + "entry_min");
   put_in_tree(tree, dataInfo.entries.max, prefix + "entry_max");
   put_in_tree(tree, dataInfo.isProfileNoScatter, prefix + "is_profile_no_scatter");
+  put_in_tree(tree, dataInfo.isEfficiency, prefix + "is_efficiency");
   put_in_tree(tree, dataInfo.definitions.keys, prefix + "definitions_keys");
   put_in_tree(tree, dataInfo.definitions.values, prefix + "definitions_values");
 }
@@ -3185,14 +3187,16 @@ void Plot::Pad::Data::data_info_t::set(const data_info_t& other)
 {
   const bool isProfile = other.isProfileNoScatter.value_or(false);
   if (other.dataDims.size() < (isProfile ? 2u : 1u)) {  // a profile: a binned axis and the profiled variable
-    if (isProfile) {
+    if (other.isEfficiency.value_or(false)) {
+      logger::throw_invalid_argument("Efficiency needs a binned axis besides the expression that says which rows passed.");
+    } else if (isProfile) {
       logger::throw_invalid_argument("Profile needs at least one binned axis besides the profiled variable.");
     } else {
       logger::throw_invalid_argument("Project needs at least one dimension.");
     }
   }
   for (const auto& dim : other.dataDims) {
-    if (is_blank(dim.var)) logger::throw_invalid_argument("Empty expression for an axis of a projection, profile or scatter.");
+    if (is_blank(dim.var)) logger::throw_invalid_argument("Empty expression for an axis of a projection, profile, efficiency or scatter.");
   }
   if (other.weight && is_blank(*other.weight)) logger::throw_invalid_argument("Empty weight expression (leave the weight out instead).");
   // binned axes (all of a projection, all but the profiled one of a profile) need a positive number of bins or explicit edges
@@ -3219,6 +3223,7 @@ void Plot::Pad::Data::data_info_t::set(const data_info_t& other)
   dataDims = other.dataDims;
   weight = other.weight;
   isProfileNoScatter = other.isProfileNoScatter;
+  isEfficiency = other.isEfficiency;
 }
 auto Plot::Pad::Data::Project(std::initializer_list<data_dim_t> dataDims, optional<string> weight) -> decltype(*this)
 {
@@ -3274,6 +3279,16 @@ auto Plot::Pad::Data::Profile1D(data_dim_t x, const string& profile, optional<st
 auto Plot::Pad::Data::Profile2D(data_dim_t x, data_dim_t y, const string& profile, optional<string> weight) -> decltype(*this)
 {
   mDataInfo.set({{x, y, {profile, {}}}, weight, true});
+  return *this;
+}
+auto Plot::Pad::Data::Efficiency1D(data_dim_t x, const string& passed, optional<string> weight) -> decltype(*this)
+{
+  mDataInfo.set({{x, {passed, {}}}, weight, true, true});
+  return *this;
+}
+auto Plot::Pad::Data::Efficiency2D(data_dim_t x, data_dim_t y, const string& passed, optional<string> weight) -> decltype(*this)
+{
+  mDataInfo.set({{x, y, {passed, {}}}, weight, true, true});
   return *this;
 }
 auto Plot::Pad::Data::Define(const string& key, const string& value) -> decltype(*this)
@@ -3583,7 +3598,7 @@ string Plot::Pad::Data::data_info_t::GetNameSuffix() const
   }
   if (weight) fields.push_back("weight=" + escape(compact(*weight), "@"));
   if (entries.max) fields.push_back((entries.min) ? "entries=" + number_to_string(*entries.min) + "-" + number_to_string(*entries.max) : "first=" + number_to_string(*entries.max));
-  if (isProfileNoScatter) fields.push_back(*isProfileNoScatter ? "profile" : "scatter");
+  if (isProfileNoScatter) fields.push_back(isEfficiency.value_or(false) ? "efficiency" : (*isProfileNoScatter ? "profile" : "scatter"));
   return "{" + join_strings(fields, "@") + "}";
 }
 
@@ -3594,7 +3609,7 @@ string Plot::Pad::Data::data_info_t::GetNameSuffix() const
 //**************************************************************************************************
 string Plot::Pad::Data::data_info_t::GetDescription() const
 {
-  string description = !isProfileNoScatter ? "projection" : (*isProfileNoScatter ? "profile" : "scatter");
+  string description = !isProfileNoScatter ? "projection" : (isEfficiency.value_or(false) ? "efficiency" : (*isProfileNoScatter ? "profile" : "scatter"));
   for (size_t i = 0; i < dataDims.size(); ++i) {
     description += ((i == 0) ? " of " : ", ") + dataDims[i].var;
   }
@@ -3877,6 +3892,14 @@ auto Plot::Pad::Ratio::Profile1D(data_dim_t x, const string& profile, optional<s
 auto Plot::Pad::Ratio::Profile2D(data_dim_t x, data_dim_t y, const string& profile, optional<string> weight) -> decltype(*this)
 {
   return SelectInput("Profile2D", [&]() { Data::Profile2D(x, y, profile, weight); });
+}
+auto Plot::Pad::Ratio::Efficiency1D(data_dim_t x, const string& passed, optional<string> weight) -> decltype(*this)
+{
+  return SelectInput("Efficiency1D", [&]() { Data::Efficiency1D(x, passed, weight); });
+}
+auto Plot::Pad::Ratio::Efficiency2D(data_dim_t x, data_dim_t y, const string& passed, optional<string> weight) -> decltype(*this)
+{
+  return SelectInput("Efficiency2D", [&]() { Data::Efficiency2D(x, y, passed, weight); });
 }
 auto Plot::Pad::Ratio::Define(const string& key, const string& value) -> decltype(*this)
 {

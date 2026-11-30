@@ -98,6 +98,7 @@ DESCRIPTIONS = {  # name: (definition, label, expected label)
     "tree": (lambda pad, lab: pad.AddData("t", "t", lab).Project1D("x"), L, "t|t|x|"),
     "tree2d_weight": (lambda pad, lab: pad.AddData("t", "t", lab).Project2D("x", "y", "w"), L, "t|t|y:x (w)|"),
     "tree_profile": (lambda pad, lab: pad.AddData("t", "t", lab).Profile1D("x", "y"), L, "t|t|prof. y:x|"),
+    "tree_efficiency": (lambda pad, lab: pad.AddData("t", "t", lab).Efficiency1D("x", "q == 1", "w"), L, "t|t|eff. q == 1:x (w)|"),
     "tree_scatter": (lambda pad, lab: pad.AddData("t", "t", lab).Scatter("x", "y", "w", "w"), L, "t|t|y:x|"),
     "tree_filters": (lambda pad, lab: pad.AddData("t", "t", lab).Filter("x > 4").Filter("q == 1 || y < 2").Project1D("x"), L, "t|t|x|x > 4 && (q == 1 || y < 2)"),
     "tree_define_entries": (lambda pad, lab: pad.AddData("t", "t", lab).Define("z", "2 * x").Entries(10, 50).Project1D("z"), L, "t|t|z|entries [10, 50)"),

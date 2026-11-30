@@ -1024,7 +1024,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
     <section><h4>Data</h4><table>
       <tr><td><code>AddDataSource("src", "/path/*.root")</code></td><td>files, folders, wildcards, CSV</td></tr>
       <tr><td><code>AddData("name", "src", "label")</code></td><td>name or <code>"dir/list/name"</code></td></tr>
-      <tr><td><code>.Project1D("col")</code> <code>.Project2D</code> <code>.Profile1D</code> <code>.Filter("pt &gt; 1")</code> <code>.Define</code></td><td>from trees</td></tr>
+      <tr><td><code>.Project1D("col")</code> <code>.Project2D</code> <code>.Profile1D</code> <code>.Efficiency1D</code> <code>.Filter("pt &gt; 1")</code> <code>.Define</code></td><td>from trees</td></tr>
       <tr><td><code>.Scatter("x", "y", "ex", "ey")</code></td><td>graph from a table</td></tr>
       <tr><td><code>.ProjectX(lo, hi)</code> <code>.ProjectY</code> <code>.ProfileX</code></td><td>from 2D histograms; <code>lo</code>, <code>hi</code> are bin numbers, axis values with a third argument <code data-py="True" data-cpp="true">True</code></td></tr>
       <tr><td><code>AddRatio(num, den)</code> + <code>Numer()</code> <code>Denom()</code> <code>Both()</code></td><td>modifiers for the inputs</td></tr>
@@ -1703,7 +1703,7 @@ const exImage = k => `img/ex/${k}.${EXAMPLES[k].gif ? "gif" : "png"}`;  // an an
 const EX_TAGS = [
   ["ratio", "ratio", /AddRatio\(|_ratio"/, "ratios"], ["panels", "several panels", /_\d+x\d+|PanelLayout\(/, "baseplots"],
   ["2d", "2D", /"2d|Project2D|Profile2D|colz|lego|surf|cont_|candle|violin/, "appearance"], ["polar", "polar", /_polar\b|polar graph/, "appearance"],
-  ["tree", "tree", /Project1D|Project2D|Profile1D|Profile2D|\.Project\(|Filter\(|Define\(/, "trees"],
+  ["tree", "tree", /Project1D|Project2D|Profile1D|Profile2D|Efficiency1D|Efficiency2D|\.Project\(|Filter\(|Define\(/, "trees"],
   ["table", "table (CSV)", /Scatter\(/, "trees"], ["modifiers", "modifiers", /Normalize|Rebin|\.Scale\(|ScaleX|Cumulative|DivideBinWidth|Smooth/, "modifiers"],
   ["projection", "projection", /ProjectX|ProjectY|ProfileX/, "modifiers"], ["uncertainty", "uncertainties", /\bboxes\b|\bband\b|brackets|SetCorrelated/, "appearance"],
   ["function", "functions, lines and shapes", /AddFunction|AddLine|AddArrow|AddVerticalLine|AddHorizontalLine|AddRegion|AddEllipse|SetRefFunc/, "adding"], ["numbers", "numbers in labels", /"[^"]*<(mean|entries|integral|name|title|stddev|maximum|minimum|source|projection|selection)[^"]*"/, "labels"],
@@ -2200,11 +2200,13 @@ plot[2].AddRatio({"model", "src"}, {"data", "src"});   // model / data: a functi
   trees: { py: `plot[1].AddData("tracks", "src").Project1D(("pt", 100, [0.0, 10.0])).Filter("abs(eta) < 0.8")
 plot[1].AddData("tracks", "src").Project2D(("pt", 50), ("eta", 50))
 plot[1].AddData("tracks", "src").Profile1D(("eta", 70), "pt")          # <pt> vs eta
+plot[1].AddData("tracks", "src").Efficiency1D(("pt", 50), "isReconstructed")  # fraction of the rows that pass, binomial errors
 plot[1].AddData("table", "src").Scatter("x", "y", "ex", "ey")          # graph from columns
 plot[1].AddData("events", "src").Define("r", "sqrt(x*x + y*y)").Project1D("r").Entries(1000)
 plot[1].AddData("events", "src").Join("scores").Project1D("scores.value")`, cpp: `plot[1].AddData("tracks", "src").Project1D({"pt", 100, {0.0, 10.0}}).Filter("abs(eta) < 0.8");
 plot[1].AddData("tracks", "src").Project2D({"pt", 50}, {"eta", 50});
 plot[1].AddData("tracks", "src").Profile1D({"eta", 70}, "pt");         // <pt> vs eta
+plot[1].AddData("tracks", "src").Efficiency1D({"pt", 50}, "isReconstructed");  // fraction of the rows that pass, binomial errors
 plot[1].AddData("table", "src").Scatter("x", "y", "ex", "ey");         // graph from columns
 plot[1].AddData("events", "src").Define("r", "sqrt(x*x + y*y)").Project1D("r").Entries(1000);
 plot[1].AddData("events", "src").Join("scores").Project1D("scores.value");` },

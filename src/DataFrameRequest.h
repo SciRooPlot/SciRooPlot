@@ -24,6 +24,7 @@
 
 #include <ROOT/RDataFrame.hxx>
 #include <ROOT/RResultHandle.hxx>
+#include <TEfficiency.h>
 #include <TGraph.h>
 #include <TGraph2D.h>
 #include <TH1.h>
@@ -95,6 +96,8 @@ class DataFrameRequest
   std::string Rename(const std::string& code) const;
   template <typename T>
   void SetResult(ROOT::RDF::RResultPtr<T> result);
+  template <typename T>
+  void SetEfficiency(ROOT::RDF::RResultPtr<T> passed, ROOT::RDF::RResultPtr<T> total);
 
   // range of the finite values of an axis, and the number of the others (inf, nan), for the automatic binning
   struct auto_range_t {
@@ -112,6 +115,7 @@ class DataFrameRequest
   std::string mHistTitle;
   std::vector<std::string> mAxisTitles;
   bool mIsProfile{};
+  bool mIsEfficiency{};  // as a profile, its last expression saying which rows passed
   bool mIsScatter{};
   bool mHasWeights{};
   bool mIsTyped{true};  // all values are stored as double: the actions are booked with their types (not compiled by the interpreter)
@@ -181,8 +185,9 @@ bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, const std::vecto
   bool isProjection = (!mIsProfile && !mIsScatter);
 
   mDims = dataInfo.dataDims;  // copy since it will be modified (the binning is checked where it is defined)
+  mIsEfficiency = mIsProfile && dataInfo.isEfficiency.value_or(false);
   if (mIsProfile && mDims.size() > 3) {
-    logger::error("Too many dimensions specified for profile of {} ({}).", mContext, dataInfo.GetDescription());
+    logger::error("Too many dimensions specified for {} of {} ({}).", (mIsEfficiency) ? "efficiency" : "profile", mContext, dataInfo.GetDescription());
     return false;
   }
 
@@ -407,7 +412,9 @@ bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, const std::vecto
         }
       }
     }
-    if (mIsProfile && axisID == mDims.size()) {
+    if (mIsEfficiency && axisID == mDims.size()) {
+      mHistTitle += ";efficiency";
+    } else if (mIsProfile && axisID == mDims.size()) {
       mHistTitle += ";#LT " + asTitle(dataDim.var) + " #GT";
     } else {
       mHistTitle += ";" + asTitle(dataDim.var);
@@ -459,6 +466,29 @@ void DataFrameRequest<DataInfo>::SetResult(ROOT::RDF::RResultPtr<T> result)
       }
     }
     return obj;
+  };
+}
+
+// an efficiency from the histogram of the rows that passed and the one of all rows (none, with an error, if ROOT cannot divide them)
+template <typename DataInfo>
+template <typename T>
+void DataFrameRequest<DataInfo>::SetEfficiency(ROOT::RDF::RResultPtr<T> passed, ROOT::RDF::RResultPtr<T> total)
+{
+  mHandles.emplace_back(passed);
+  mHandles.emplace_back(total);
+  mGetResult = [passed, total, name = mObjName, title = mHistTitle, context = mContext]() mutable -> TObject* {
+    // weights that are not all positive can leave more passed than there are in total
+    if (!TEfficiency::CheckConsistency(*passed, *total)) {
+      logger::error("No efficiency for {}: with these weights some bins hold more rows that passed than rows in total.", context);
+      return nullptr;
+    }
+    auto* efficiency = new TEfficiency(*passed, *total);
+    // the only intervals ROOT has for weighted rows (it would take them anyway, with a warning at every bin)
+    if (efficiency->UsesWeights()) efficiency->SetStatisticOption(TEfficiency::kFNormal);
+    efficiency->SetDirectory(nullptr);
+    efficiency->SetName(name.data());
+    efficiency->SetTitle(title.data());
+    return efficiency;
   };
 }
 
@@ -521,6 +551,12 @@ bool DataFrameRequest<DataInfo>::Book()
   }
 
   const bool hasWeights = mHasWeights;
+  // an efficiency counts rows: all of them and those whose last expression holds (as a filter of its own, the other requests see all rows)
+  if (mIsEfficiency && !typed) {
+    logger::error("An efficiency needs one value per row for its axes, the expression that says which rows passed and the weight: {} ({}).", mContext, mInfo->GetDescription());
+    return false;
+  }
+  auto passedRows = [&](const char* column) -> ROOT::RDF::RNode { return node.Filter([](double_t value) { return value != 0.; }, {column}); };
   // ROOT merges the profiles filled by its threads wrongly when one of them was filled with weights of 1 only (it has no sums of squared
   // weights then, TProfile::Merge leaves them out): weighted profiles have them from the start
   auto fillWeighted = [&](auto profile, const std::vector<std::string>& columns) {
@@ -568,7 +604,12 @@ bool DataFrameRequest<DataInfo>::Book()
   } else if (dataDims.size() == 2) {
     auto& dataDim1 = dataDims.at(0);
     auto& dataDim2 = dataDims.at(1);
-    if (mIsProfile) {
+    if (mIsEfficiency) {
+      auto histModel = (dataDim1.nBins) ? ROOT::RDF::TH1DModel("tmp", title, dataDim1.nBins, dataDim1.edges[0], dataDim1.edges[1])
+                                        : ROOT::RDF::TH1DModel("tmp", title, static_cast<int32_t>(dataDim1.edges.size()) - 1, dataDim1.edges.data());
+      auto book = [&](ROOT::RDF::RNode rows) { return (hasWeights) ? rows.Histo1D<D, D>(histModel, "SRP_AXIS_1", "SRP_AXIS_W") : rows.Histo1D<D>(histModel, "SRP_AXIS_1"); };
+      SetEfficiency(book(passedRows("SRP_AXIS_2")), book(node));
+    } else if (mIsProfile) {
       auto profileModel = ROOT::RDF::TProfile1DModel();
       if (!dataDim1.nBins) {
         profileModel = ROOT::RDF::TProfile1DModel("tmp", title, static_cast<int32_t>(dataDim1.edges.size()) - 1, dataDim1.edges.data());
@@ -593,7 +634,13 @@ bool DataFrameRequest<DataInfo>::Book()
     auto& dataDim2 = dataDims.at(1);
     auto& dataDim3 = dataDims.at(2);
 
-    if (mIsProfile) {
+    if (mIsEfficiency) {
+      auto histModel = model2d(ROOT::RDF::TH2DModel(), dataDim1, dataDim2);
+      auto book = [&](ROOT::RDF::RNode rows) {
+        return (hasWeights) ? rows.Histo2D<D, D, D>(histModel, "SRP_AXIS_1", "SRP_AXIS_2", "SRP_AXIS_W") : rows.Histo2D<D, D>(histModel, "SRP_AXIS_1", "SRP_AXIS_2");
+      };
+      SetEfficiency(book(passedRows("SRP_AXIS_3")), book(node));
+    } else if (mIsProfile) {
       auto profileModel = model2d(ROOT::RDF::TProfile2DModel(), dataDim1, dataDim2);
       if (hasWeights) {
         SetResult(fillWeighted(*profileModel.GetProfile(), {"SRP_AXIS_1", "SRP_AXIS_2", "SRP_AXIS_3", "SRP_AXIS_W"}));

@@ -3057,6 +3057,7 @@ SETTER_VALUES = {
     "pos1": {"plain": (1.0, 2.0), "extreme": (-1e300, 1e-300)},
     "pos2": {"plain": (3.0, 4.0), "extreme": (1e300, -1e-300)},
     "profile": {"plain": "y"},
+    "passed": {"plain": "y > 1", "text": 'q == 1 && (std::string("$;") == "$;")'},
     "radiusX": {"plain": 2.0},
     "radiusY": {"plain": 0.3, "precise": 1 / 3},
     "range": {"plain": 0.5},
@@ -3105,7 +3106,7 @@ for _part, _style, _styles in (("Marker", 33, [33, 21]), ("Line", 7, [7, 2]), ("
     SETTER_VALUES[f"SetDefault{_part}Styles.styles"] = {"plain": _styles}
 SETTER_VALUES["SetArrowHead.style"] = {"plain": "<|>"}
 # the parameters of the data selections are column names and expressions
-for _method in ("Project1D", "Project2D", "Profile1D", "Profile2D"):
+for _method in ("Project1D", "Project2D", "Profile1D", "Profile2D", "Efficiency1D", "Efficiency2D"):
     SETTER_VALUES[f"{_method}.x"] = {"plain": "x", "precise": ("x", 7, (1 / 3, 22 / 3))}
     SETTER_VALUES[f"{_method}.y"] = {"plain": ("y", 20), "precise": ("y", (1 / 3, 0.5, 4.0))}
 for _param in ("x", "y", "z", "xErr", "yErr", "xErrLow", "xErrHigh", "yErrLow", "yErrHigh"):
@@ -3297,7 +3298,7 @@ SETTER_HOSTS = {
     },
 }
 # The hosts each call is meant for (the others are misplaced: the call must be stored there too, or reported)
-SELECTIONS = ("Project", "ProjectX", "ProjectY", "Profile", "ProfileX", "ProfileY", "Project1D", "Project2D", "Profile1D", "Profile2D", "Scatter")
+SELECTIONS = ("Project", "ProjectX", "ProjectY", "Profile", "ProfileX", "ProfileY", "Project1D", "Project2D", "Profile1D", "Profile2D", "Efficiency1D", "Efficiency2D", "Scatter")
 TREE_SELECTIONS = ("Filter", "Define", "Join", "JoinByIndex", "Entries")
 PAD_ADDERS = ("AddData", "AddFunction", "AddPoints", "AddRatio", "SetFrame")
 

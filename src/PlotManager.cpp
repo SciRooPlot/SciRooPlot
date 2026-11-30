@@ -5630,7 +5630,9 @@ void PlotManager::ProcessDataRequests(const string& type, const string& dataSour
       if (nMatched && !nUnmatched) nUnmatched = *nEntriesTotal - **nMatched;
       for (auto& request : requests) {
         if (!request.IsBooked()) continue;
-        mDataBuffer[dataSource][name + request.GetInfo()->GetNameSuffix()].reset(request.GetResult());
+        TObject* result = request.GetResult();
+        if (!result) continue;  // reported by the request
+        mDataBuffer[dataSource][name + request.GetInfo()->GetNameSuffix()].reset(result);
         entryCounts.push_back({request.GetInfo(), {request.GetEntriesPreFilter(), request.GetEntriesPostFilter()}});
         ++nRequests;
       }
