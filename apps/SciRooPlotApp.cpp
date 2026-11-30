@@ -37,7 +37,9 @@
 #include <TGraph.h>
 #include <TGraph2D.h>
 #include <TH1.h>
+#include <TH2.h>
 #include <TH2Poly.h>
+#include <TH3.h>
 #include <THashList.h>
 #include <THnBase.h>
 #include <TKey.h>
@@ -72,6 +74,7 @@
 #include "Validation.h"
 #include "util/HepData.h"
 #include "util/Paths.h"
+#include "util/Regex.h"
 #include "util/RootContainers.h"
 #include "util/ScopeGuard.h"
 #include "util/Strings.h"
@@ -94,7 +97,7 @@ bool print_table_contents(const string& fileName);
 bool print_data_source(const string& dataSource, const string& path);
 bool is_data_source_of(const string& project, const string& dataSource);
 TObject* find_in_file(TObject* root, const string& path);
-void walk_contents(TObject* object, const string& path, const std::function<void(const string&, const string&, TObject*)>& onObject);
+void walk_contents(TObject* object, const string& path, const std::function<void(const string&, const string&, TObject*)>& onObject, bool readData = true);
 std::unique_ptr<TApplication> open_window_application(const string& command);
 
 //**************************************************************************************************
@@ -273,7 +276,7 @@ int command_help(listing_t& listing)
   row("srp print hepdata:<record>[:<table>]", "data names of a HEPData record (or downloaded file)");
   row("srp print <table file>", "data name, rows and column types of a table");
   row("srp print <data source>[:<path>]", "objects of a data source of the current project as read");
-  row("srp plot <file>[:<path>] <name>", "show one object of a ROOT file on screen");
+  row("srp plot <file>[:<path>] <pattern>", "show the matching objects of a ROOT file on screen");
   row("srp open <file>", "open a ROOT file in a TBrowser");
   row("srp colorwheel [<file>]", "ROOT's colours with their names");
   heading("Environment");
@@ -335,9 +338,9 @@ int command_open(const string& project)
 //**************************************************************************************************
 int command_plot(const string& project, const string& property)
 {
-  // one object shown in the shipped look, without a project: the file (or a folder in it) is the data source, the name a path below it
+  // objects shown in the shipped look, without a project: the file (or a folder in it) is the data source, the names are paths below it
   if (project.empty() || property.empty()) {
-    logger::error("Specify a file and an object: srp plot <file>[:<path>] <name>.");
+    logger::error("Specify a file and an object or pattern: srp plot <file>[:<path>] <pattern>.");
     return 1;
   }
   if (util::is_hepdata_input(project)) {
@@ -352,8 +355,13 @@ int command_plot(const string& project, const string& property)
     logger::error("Could not find file {}.", fileAndFolder[0]);
     return 1;
   }
-  // 2d data gets the base plot with colour scale; data not found is reported by the plot
-  bool is2d{};
+  // the objects to show: the one of the name, and every histogram, graph and function whose path matches the name as a pattern (as plot
+  // matches the names of plots); 2d data gets the base plot with colour scale
+  struct shown_t {
+    string path;
+    bool is2d{};
+  };
+  vector<shown_t> shown;
   {
     std::unique_ptr<TFile> file;
     {
@@ -364,40 +372,71 @@ int command_plot(const string& project, const string& property)
       logger::error("Cannot read {}: srp plot shows objects of ROOT files.", fileAndFolder[0]);
       return 1;
     }
-    const string folder = (fileAndFolder.size() > 1) ? fileAndFolder[1] + "/" : "";
-    TObject* object = find_in_file(file.get(), folder + property);
+    TObject* root = find_in_file(file.get(), (fileAndFolder.size() > 1) ? fileAndFolder[1] : "");
+    TObject* object = (root) ? find_in_file(root, property) : nullptr;
     // what the reader takes apart (folders, stacks) or reads through projections (trees, n-dimensional histograms) cannot be shown as is
     const string printLine = fmt::format("srp print {}{}{}", project, (fileAndFolder.size() > 1) ? "/" : ":", property);
     if (object && util::is_container(object->IsA())) {
-      logger::error("{} holds other objects ({}): {} lists them, srp plot shows one of them.", property, object->ClassName(), printLine);
+      logger::error("{} holds other objects ({}): {} lists them, srp plot shows them one by one with a pattern ('{}/.+').", property, object->ClassName(), printLine, property);
       return 1;
     }
     if (object && (object->InheritsFrom(TTree::Class()) || object->InheritsFrom(THnBase::Class()) || string(object->ClassName()) == "ROOT::RNTuple")) {
       logger::error("{} is a {}: srp plot shows histograms, graphs and functions; {} lists its {}, and a plotting program projects it (Project1D, ...).", property, object->ClassName(), printLine, (object->InheritsFrom(THnBase::Class())) ? "axes" : "columns");
       return 1;
     }
-    if (auto* hist = dynamic_cast<TH1*>(object)) {
-      is2d = hist->GetDimension() > 1;
-    } else if (auto* function = dynamic_cast<TF1*>(object)) {
-      is2d = function->GetNdim() > 1;
-    } else if (auto* efficiency = dynamic_cast<TEfficiency*>(object)) {
-      is2d = efficiency->GetDimension() > 1;
-    } else {
-      is2d = dynamic_cast<TGraph2D*>(object);
+    // the dimension of an efficiency is not in its class: it is read
+    auto is2d = [&](const TClass* cl, const string& path) {
+      if (cl->InheritsFrom(TEfficiency::Class())) {
+        auto* efficiency = dynamic_cast<TEfficiency*>(find_in_file(root, path));
+        return efficiency && efficiency->GetDimension() > 1;
+      }
+      return cl->InheritsFrom(TH2::Class()) || cl->InheritsFrom(TH3::Class()) || cl->InheritsFrom(TF2::Class()) || cl->InheritsFrom(TGraph2D::Class());
+    };
+    const util::RegexMatcher pattern(property, Config::Get().MatchContains(), Config::Get().MatchCaseInsensitive());
+    if (root && util::is_container(root->IsA()) && pattern.IsValid()) {
+      // by the keys of the file: only what is shown is read
+      const auto listObject = [&](const string& path, const string& className, TObject*) {
+        const TClass* cl = TClass::GetClass(className.data());
+        const bool showable = cl && (cl->InheritsFrom(TH1::Class()) || cl->InheritsFrom(TGraph::Class()) || cl->InheritsFrom(TGraph2D::Class()) || cl->InheritsFrom(TF1::Class()) || cl->InheritsFrom(TEfficiency::Class()));
+        if (path == property) {
+          object = nullptr;  // in its place among the others
+          shown.push_back({path, cl && is2d(cl, path)});
+        } else if (showable && pattern.Matches(path)) {
+          shown.push_back({path, is2d(cl, path)});
+        }
+      };
+      walk_contents(root, "", listObject, false);
     }
+    if (object) shown.insert(shown.begin(), {property, is2d(object->IsA(), property)});
+    if (shown.empty() && property.find_first_of("*+?()[]{}|^$\\") != string::npos) {
+      const string asRegex = util::RegexMatcher::FromWildcards(property);
+      const string hint = asRegex.empty() ? fmt::format("srp print {} lists the objects", project) : fmt::format("patterns are regular expressions: did you mean '{}'?", asRegex);
+      if (pattern.IsValid()) {
+        logger::error("No histogram, graph or function of {} matches '{}' ({}).", project, property, hint);
+      } else {
+        logger::error("'{}' is not a valid pattern ({}).", property, hint);
+      }
+      return 1;
+    }
+    if (shown.empty()) shown.push_back({property, false});  // a name that is not there: reported by the plot
   }
-  // the plot is named after the object, with the characters a plot name cannot hold as _
-  string plotName = property;
-  for (auto& c : plotName) {
-    if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_' && c != '-') c = '_';
-  }
-  const string basePlot = (is2d) ? "2d" : "1d";
   PlotManager plotManager;
   plotManager.AddDataSource("file", *input);
-  plotManager.AddBasePlot(PlotManager::MakeBasePlot(basePlot));
-  Plot plot(plotName, "srp", basePlot);
-  plot[1].AddData(property, "file");
-  plotManager.AddPlot(plot);
+  std::set<string> plotNames, basePlots;
+  for (const auto& [path, is2d] : shown) {
+    // the plot is named after the object, with the characters a plot name cannot hold as _
+    string plotName = path;
+    for (auto& c : plotName) {
+      if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_' && c != '-') c = '_';
+    }
+    while (!plotNames.insert(plotName).second)
+      plotName += "_";
+    const string basePlot = (is2d) ? "2d" : "1d";
+    if (basePlots.insert(basePlot).second) plotManager.AddBasePlot(PlotManager::MakeBasePlot(basePlot));
+    Plot plot(plotName, "srp", basePlot);
+    plot[1].AddData(path, "file");
+    plotManager.AddPlot(plot);
+  }
   if (!plotManager.GeneratePlots("show")) return 1;
   return 0;
 }
@@ -850,10 +889,11 @@ TObject* find_in_file(TObject* root, const string& path)
 /**
  * The objects below a file, directory or collection as the reader sees them: each object that is no container with its path (as stored,
  * the name to access it with) and class, the objects of a level before the contents of its containers; of a directory the latest cycle of
- * a name. The object is null for a key of a class that is no TObject (an RNTuple, a std::vector).
+ * a name. The object is null for a key of a class that is no TObject (an RNTuple, a std::vector) and, without readData, for every key
+ * holding data (only directories and collections are read then).
  */
 //**************************************************************************************************
-void walk_contents(TObject* object, const string& path, const std::function<void(const string&, const string&, TObject*)>& onObject)
+void walk_contents(TObject* object, const string& path, const std::function<void(const string&, const string&, TObject*)>& onObject, bool readData)
 {
   auto pathOf = [&](const string& name) { return path.empty() ? name : path + "/" + name; };
   vector<std::tuple<TObject*, string, bool>> containers;
@@ -873,7 +913,7 @@ void walk_contents(TObject* object, const string& path, const std::function<void
       const string name = key->GetName();
       const TClass* keyClass = TClass::GetClass(key->GetClassName());
       if (!listed.emplace(name, util::is_container(keyClass)).second) continue;
-      if (keyClass && !keyClass->IsTObject()) {
+      if (keyClass && (!keyClass->IsTObject() || (!readData && !util::is_container(keyClass)))) {
         onObject(pathOf(name), key->GetClassName(), nullptr);
         continue;
       }
@@ -891,7 +931,7 @@ void walk_contents(TObject* object, const string& path, const std::function<void
     });
   }
   for (auto& [container, name, ownsContainer] : containers) {
-    walk_contents(container, pathOf(name), onObject);
+    walk_contents(container, pathOf(name), onObject, readData);
     if (ownsContainer) delete container;
   }
 }
