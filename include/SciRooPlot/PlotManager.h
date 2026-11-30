@@ -160,11 +160,13 @@ class PlotManager
   void CloseOpenWindows();
   using canvas_event_t = std::tuple<int32_t, int32_t, int32_t>;  // event, x, y
   static canvas_event_t CanvasEvent(const TCanvas* canvas);
+  static canvas_event_t ConsumeEvent(TCanvas* canvas);
   void OpenWindow(std::shared_ptr<TCanvas> canvas, std::optional<std::pair<int32_t, int32_t>> followTop = std::nullopt, bool cascade = true);
   void ShowDetached();
   std::optional<size_t> NextBrowseIndex(size_t index, bool forward) const;
   bool HandleOpenWindows(bool& closeAll);
   static void LogWindowKeys();
+  static void CopyToClipboard(TCanvas* canvas);
   std::optional<std::string> PositionReport(TObject* selected, TVirtualPad* pad) const;
   void LogReport(const Plot& plot, TCanvas* canvas, const PlotPainter& painter) const;
   void WaitForOpenWindows();

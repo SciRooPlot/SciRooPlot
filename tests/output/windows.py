@@ -1,9 +1,10 @@
 """The windows of modes show and spread, driven like a user on a virtual display with a window manager (Xvfb and openbox, keys and
 window actions by xdotool and wmctrl): browsing with s and a, d moving the shown plot into a window of its own (in front, the browsing
-window going on with the next plot), q closing one window, x all, the window manager closing or minimizing windows, and the keys typed
-in the terminal. Prints PASS/FAIL per step; screenshots of the screen after some steps are in the work folder (ImageMagick's import).
+window going on with the next plot), q closing one window, x all, the window manager closing or minimizing windows, the keys typed
+in the terminal, and c copying the plot to the clipboard (compared with the picture mode png writes of the plot). Prints PASS/FAIL
+per step; screenshots of the screen after some steps are in the work folder (ImageMagick's import).
 Timing-dependent: the pause after each action is SRP_WINDOWS_WAIT seconds (default 1; the weekly run takes 2) or --wait.
-Needs: Xvfb, openbox, xdotool, wmctrl, xwininfo (apt-get install xvfb openbox xdotool wmctrl imagemagick x11-utils); skipped without them.
+Needs: Xvfb, openbox, xdotool, wmctrl, xwininfo, xclip (apt-get install xvfb openbox xdotool wmctrl imagemagick x11-utils xclip); skipped without them.
 Also: show after a plot that could not be made opens one window, for the plot made after it.
 
 usage: SRP_PREFIX=<build or install> SRP_TESTS_WORK=<folder> PYTHONPATH=tests python3 tests/output/windows.py [--wait 1]
@@ -12,6 +13,7 @@ usage: SRP_PREFIX=<build or install> SRP_TESTS_WORK=<folder> PYTHONPATH=tests py
 import os
 import pty
 import random
+import re
 import select
 import shutil
 import subprocess
@@ -19,10 +21,11 @@ import sys
 import time
 
 wait = float(sys.argv[sys.argv.index("--wait") + 1]) if "--wait" in sys.argv else float(os.environ.get("SRP_WINDOWS_WAIT", "1"))
+import numpy as np  # noqa: E402
 import srptest as S  # noqa: E402
 from srptest import check, finish  # noqa: E402
 
-missingTools = [tool for tool in ("Xvfb", "openbox", "xdotool", "wmctrl", "xwininfo") if not shutil.which(tool)]
+missingTools = [tool for tool in ("Xvfb", "openbox", "xdotool", "wmctrl", "xwininfo", "xclip") if not shutil.which(tool)]
 if missingTools:
     S.skip(f"needs {', '.join(missingTools)}")
 number = random.randrange(100, 30000)
@@ -59,7 +62,25 @@ p.pm.AddPlot(plot)
 plot = S.S.Plot("after", "fail", "1d")
 plot[1].AddData("hist", "inputs")
 p.pm.AddPlot(plot)
+# the first plot once more: the picture the plot copied from its window is compared with
+plot = S.S.Plot("p1", "ref", "1d")
+plot[1].AddData("hist", "inputs", "p1")
+plot[1].AddLegend()
+p.pm.AddPlot(plot)
 p.plot()  # saves and selects the project
+p.plot("ref", ".+", "png")
+
+
+def picture(file):
+    """the pixels of a png file (None if it is no picture)"""
+    image = S.ROOT.TASImage.Open(file) if os.path.getsize(file) else None
+    if not image or not image.IsValid():
+        return None
+    width, height = image.GetWidth(), image.GetHeight()
+    return np.frombuffer(image.GetArgbArray(), dtype=np.uint32, count=width * height).reshape(height, width).copy()
+
+
+REFERENCE = {name: picture(p.path("out", "ref", f"{name}.png")) for name in ("p1",)}
 
 
 def sh(command):
@@ -151,6 +172,39 @@ step("x closes every window", set())
 check("show ends normally after x", ended(proc) == 0, f"exit status {proc.returncode}")
 log.close()
 check("no waiting message when no window is left", "Waiting until all windows are closed" not in open(p.path("show.log")).read())
+
+
+# show: c copies the plot as shown to the clipboard
+def copied(what, reference):
+    """checks that the clipboard holds the picture mode png writes of the reference plot"""
+    file = p.path("clipboard.png")
+    with open(file, "wb") as out:
+        out.write(subprocess.run(["xclip", "-selection", "clipboard", "-t", "image/png", "-o"], capture_output=True, check=False).stdout)
+    image, expected = picture(file), REFERENCE[reference]
+    if image is None or image.shape != expected.shape:
+        check(what, False, "no picture in the clipboard" if image is None else f"picture of {image.shape}, expected {expected.shape}")
+        return
+    differing = float(np.mean(image != expected))
+    check(what, differing < 0.001, f"{differing:.2%} of the pixels differ from ref/{reference}.png")
+
+
+proc, log = start("show")
+key("p1:g", "c")
+copied("c: the clipboard holds the plot as mode png writes it", "p1")
+key("p1:g", "s")
+key("p2:g", "c")
+key("p2:g", "c")
+key("p2:g", "a")
+key("p1:g", "d")
+key("p1:g", "c")
+copied("c in a window of its own", "p1")
+key("p2:g", "x")
+check("show ends normally after c", ended(proc) == 0, f"exit status {proc.returncode}")
+log.close()
+text = open(p.path("show.log")).read()
+text = re.sub(r"\x1b\[\d+m", "", text)  # without colours
+copies = (text.count("Copied plot p1 from group g to the clipboard"), text.count("Copied plot p2 from group g to the clipboard"))
+check("c says which plot was copied, each time the key is pressed", copies == (2, 2), f"p1 {copies[0]} times, p2 {copies[1]} times: {text[-600:]}")
 
 # spread: every plot in a window, closed by the window manager, by q, minimized, by x
 proc, log = start("spread")

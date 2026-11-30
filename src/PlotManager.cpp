@@ -2937,9 +2937,15 @@ bool PlotManager::BrowseInteractively(const Plot& fullPlot, const string& mode, 
     }
     if (key == 'h') {
       // asked for: shown at any verbosity
-      logger::print("Keys in the window or the terminal: s next plot, a previous plot, d moves the plot into a window of its own, q quits, x closes all windows.");
+      logger::print("Keys in the window or the terminal: s next plot, a previous plot, d moves the plot into a window of its own, c copies the plot to the clipboard, q quits, x closes all windows.");
       logger::print("A double-click on the right or left half browses as well, one on a legend, text or shape reports its position.");
-      oldEvent = CanvasEvent(canvas.get());
+      oldEvent = ConsumeEvent(canvas.get());
+      gSystem->Sleep(20);
+      continue;
+    }
+    if (key == 'c') {
+      CopyToClipboard(canvas.get());
+      oldEvent = ConsumeEvent(canvas.get());
       gSystem->Sleep(20);
       continue;
     }
@@ -3483,6 +3489,12 @@ PlotManager::canvas_event_t PlotManager::CanvasEvent(const TCanvas* canvas)
 {
   return {canvas->GetEvent(), canvas->GetEventX(), canvas->GetEventY()};
 }
+// a key that was handled is no longer the canvas' current event: the same key pressed again is a new one
+PlotManager::canvas_event_t PlotManager::ConsumeEvent(TCanvas* canvas)
+{
+  canvas->HandleInput(kNoEvent, 0, 0);
+  return CanvasEvent(canvas);
+}
 
 //**************************************************************************************************
 /**
@@ -3895,12 +3907,14 @@ bool PlotManager::HandleOpenWindows(bool& closeAll)
       window.handledEvent = event;
       if (canvas->GetEvent() == kKeyPress) {
         const char key = static_cast<char>(canvas->GetEventX());
+        window.handledEvent = ConsumeEvent(canvas);
         if (key == 'q') {
           Close(canvas);
           continue;
         }
         if (key == 'x') closeAll = true;
         if (key == 'h') LogWindowKeys();
+        if (key == 'c') CopyToClipboard(canvas);
       } else if (auto report = (canvas->GetEvent() == kButton1Double) ? PositionReport(canvas->GetSelected(), canvas->GetSelectedPad()) : nullopt) {
         logger::print("{}", *report);  // asked for: shown at any verbosity
       }
@@ -3918,7 +3932,48 @@ bool PlotManager::HandleOpenWindows(bool& closeAll)
 void PlotManager::LogWindowKeys()
 {
   // asked for: shown at any verbosity
-  logger::print("Keys: q closes the window, x closes all windows (q or x in the terminal: all); a double-click on a legend, text or shape reports its position.");
+  logger::print("Keys: q closes the window, x closes all windows (q or x in the terminal: all), c copies the plot to the clipboard; a double-click on a legend, text or shape reports its position.");
+}
+
+//**************************************************************************************************
+/**
+ * Key c in a window: copies the plot as shown to the clipboard, as a png picture (to be pasted into slides, mails or chats), with the
+ * tool of the system: osascript on macOS, wl-copy on Wayland, else xclip.
+ */
+//**************************************************************************************************
+void PlotManager::CopyToClipboard(TCanvas* canvas)
+{
+  const string uniqueName = canvas->GetTitle();  // <name>:<group>
+  const size_t separator = uniqueName.rfind(':');
+  const string label = Plot::Label(uniqueName.substr(0, separator), uniqueName.substr(separator + 1));
+  std::error_code ec;
+  const string file = (std::filesystem::temp_directory_path(ec) / fmt::format("scirooplot_clipboard_{}.png", gSystem->GetPid())).string();
+#ifdef __APPLE__
+  const string command = fmt::format("osascript -e 'set the clipboard to (read (POSIX file \"{}\") as «class PNGf»)' >/dev/null 2>&1", file);
+#else
+  auto available = [](const char* tool) { return gSystem->Exec(fmt::format("command -v {} >/dev/null 2>&1", tool).data()) == 0; };
+  const char* tool = (gSystem->Getenv("WAYLAND_DISPLAY") && available("wl-copy")) ? "wl-copy" : "xclip";
+  if (!available(tool)) {
+    logger::warning("Plot {} was not copied to the clipboard: this needs xclip (on Wayland wl-copy).", label);
+    return;
+  }
+  const string command = (string(tool) == "xclip") ? fmt::format("xclip -selection clipboard -t image/png -i '{}' >/dev/null 2>&1", file) : fmt::format("wl-copy --type image/png < '{}' >/dev/null 2>&1", file);
+#endif
+  // the picture as mode png writes it (ROOT takes one of a canvas on screen from the window system instead)
+  {
+    const bool wasBatch = gROOT->IsBatch();
+    gROOT->SetBatch(true);
+    auto batchGuard = make_scope_guard([wasBatch]() { gROOT->SetBatch(wasBatch); });
+    auto infoGuard = filter_root_messages([](Int_t level, Bool_t, const char*, const char*) { return level <= kInfo; });
+    canvas->Print(file.data());
+  }
+  const bool copied = std::filesystem::exists(file, ec) && gSystem->Exec(command.data()) == 0;
+  std::filesystem::remove(file, ec);
+  if (copied) {
+    logger::print("Copied plot {} to the clipboard.", label);  // asked for: shown at any verbosity
+  } else {
+    logger::warning("Plot {} could not be copied to the clipboard.", label);
+  }
 }
 
 //**************************************************************************************************
