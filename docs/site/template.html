@@ -861,6 +861,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
       <tbody>
         <tr><td><code>np.histogram(x, bins, range, weights=w)</code>, <code>plt.hist</code></td><td><code>histo("name", x, bins, range, weights=w)</code>: <code>bins</code> a number or the edges</td></tr>
         <tr><td><code>np.histogram2d</code>, <code>plt.hist2d</code></td><td><code>histo2d("name", x, y, bins, range, weights=w)</code></td></tr>
+        <tr><td>counts you already have (<code>counts, edges = np.histogram(...)</code>, <code>plt.stairs</code>, <code>plt.bar</code>)</td><td><code>histo("name", counts=counts, edges=edges)</code>, with <code>errors=…</code> if they are not √N</td></tr>
         <tr><td><code>plt.plot(x, y)</code>, <code>plt.errorbar(x, y, yerr)</code></td><td><code>graph("name", x, y, xerr=…, yerr=…)</code></td></tr>
         <tr><td>a DataFrame and boolean masks</td><td><code>table("name", df)</code>, then <code>Project1D(("pt", 50, [0.0, 10.0])).Filter("label == 1")</code> per curve; a 2D array with <code>columns=["a", "b"]</code></td></tr>
         <tr><td><code>density=True</code></td><td><code>.Density()</code> (data that already is a density: <code>.Normalize(True)</code>); <code>.Normalize()</code> scales the integral to 1</td></tr>
@@ -1905,6 +1906,7 @@ srp set myProject syst off                # pm.Setting("syst", True, "draw syste
 <p>Lists, tuples, numpy arrays and pandas columns become ROOT objects without PyROOT constructors:</p>
 <div class="tablewrap"><table class="cmd"><tbody>
 <tr><td><code>histo(name, values, bins=100, range=None, weights=None)</code></td><td>fills a <code>TH1D</code>, like <code>numpy.histogram</code>: <code>bins</code> is a number (without a range it is taken from the data) or the bin edges</td></tr>
+<tr><td><code>histo(name, counts=..., edges=..., errors=None)</code></td><td>a <code>TH1D</code> of bins counted elsewhere (<code>counts, edges = numpy.histogram(...)</code>, a published table): one edge more than counts; without <code>errors</code> the counts have the errors of counts (√N)</td></tr>
 <tr><td><code>histo2d(name, x, y, bins=None, range=None, weights=None)</code></td><td>fills a <code>TH2D</code> with the pairs, like <code>numpy.histogram2d</code>: <code>bins</code> is a number, <code>(nx, ny)</code> or <code>(x edges, y edges)</code> (default 50 x 50); <code>range=((x0, x1), (y0, y1))</code></td></tr>
 <tr><td><code>graph(name, x, y, xerr=None, yerr=None)</code></td><td>a <code>TGraphErrors</code> through the points</td></tr>
 <tr><td><code>table(name, data, columns=None)</code></td><td>a tree from a pandas DataFrame, a dict of arrays, a numpy structured array, or a 2D array (rows × columns) with <code>columns=[names]</code>, for <code>Project1D</code>, <code>Filter</code> and <code>Define</code>; numbers and bools keep their type, strings become <code>std::string</code>, other columns are skipped with a warning</td></tr>

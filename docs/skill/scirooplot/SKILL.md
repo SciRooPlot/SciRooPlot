@@ -271,7 +271,7 @@ Identical names and chains. Differences:
 - Optional arguments may be left out as in C++; `std::optional` values are `None` when unset.
 - No `SRC_DIR` macro: use `Path(__file__).resolve().parent`. The program is plain Python; `plot` runs it with the interpreter from the environment script.
 - Python projects are created with `srp init-py` / `srp example-py` and otherwise behave identically.
-- numpy/pandas data in memory (Python only): `histo(name, values, bins=100, range=None, weights=None)`, `histo2d(name, x, y, bins=None, range=None, weights=None)`, `graph(name, x, y, xerr=None, yerr=None)` and `table(name, data, columns=None)` (dict of arrays, structured array, DataFrame) return ROOT objects for `pm.AddDataSource("src", [...])`; tables work with `Project1D`/`Filter`/`Define`.
+- numpy/pandas data in memory (Python only): `histo(name, values, bins=100, range=None, weights=None)` (bins counted elsewhere: `histo(name, counts=..., edges=..., errors=None)`), `histo2d(name, x, y, bins=None, range=None, weights=None)`, `graph(name, x, y, xerr=None, yerr=None)` and `table(name, data, columns=None)` (dict of arrays, structured array, DataFrame) return ROOT objects for `pm.AddDataSource("src", [...])`; tables work with `Project1D`/`Filter`/`Define`.
 - Text, legend and image boxes are made only with `AddText`/`AddLegend`/`AddImage`; `StatsBox()` and `LegendEntry()` take no arguments, as in C++ (use their setters).
 
 ## Pitfalls that cost time

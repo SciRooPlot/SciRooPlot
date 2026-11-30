@@ -1177,7 +1177,7 @@
       [
         - `histo()`, `histo2d()`, `graph()` and `table()` build ROOT objects straight from Python data: lists, numpy arrays, pandas columns.
 
-        - `histo()` works like `numpy.histogram`: `bins` is a number (default 100, `range` from the data if not given) or the bin edges; optional `weights`.
+        - `histo()` works like `numpy.histogram`: `bins` is a number (default 100, `range` from the data if not given) or the bin edges; optional `weights`. Binned data: `histo(name, counts=c, edges=e, errors=err)`.
 
         - `histo2d()` works like `numpy.histogram2d`: `bins` is one number, `(nx, ny)` or `(x edges, y edges)` (default 50 x 50), `range` is `((x0, x1), (y0, y1))`.
 

@@ -1257,8 +1257,48 @@ auto graph(const string& name, py::object xValues, py::object yValues, py::objec
   return bind_owned(reinterpret_cast<std::uintptr_t>(g), "TGraphErrors");
 }
 
-auto histo(const string& name, py::object xValues, py::object bins, py::object range, py::object weights)
+// bins counted elsewhere (numpy.histogram, a published table): the counts of the bins between the edges, with their errors if given
+auto binned(const string& name, py::handle countValues, py::handle edgeValues, py::handle errorValues)
 {
+  if (edgeValues.is_none()) throw py::value_error("Counts need the bin edges: histo(name, counts=..., edges=...).");
+  const Values counts = values(countValues, "counts");
+  const auto spec = binning(edgeValues, "edges");
+  const auto* edges = std::get_if<vector<double>>(&spec);
+  if (!edges) throw py::type_error("The edges must be a sequence of bin edges.");
+  if (edges->size() != counts.size() + 1) {
+    throw py::value_error("The edges must have one entry more than the counts (" + std::to_string(counts.size()) + " counts, " + std::to_string(edges->size()) + " edges).");
+  }
+  optional<Values> errors;
+  if (!errorValues.is_none()) {
+    errors = values(errorValues, "errors");
+    if (errors->size() != counts.size()) throw py::value_error("The errors must have as many entries as the counts.");
+  }
+  TDirectory::TContext noDirectory(nullptr);  // keeps a same-named object in the caller's open file
+  auto* h = new TH1D(name.data(), "", static_cast<int>(counts.size()), edges->data());
+  h->SetDirectory(nullptr);
+  if (errors) h->Sumw2();
+  double sum{};
+  for (size_t i = 0; i < counts.size(); ++i) {
+    const int bin = static_cast<int>(i) + 1;
+    h->SetBinContent(bin, counts.data()[i]);
+    if (errors) h->SetBinError(bin, errors->data()[i]);
+    sum += counts.data()[i];
+  }
+  // without errors the counts are entries, as if filled (SetBinContent counts one entry per bin); with errors their number is not known
+  if (!errors && std::isfinite(sum)) h->SetEntries(sum);
+  return bind_owned(reinterpret_cast<std::uintptr_t>(h), "TH1D");
+}
+
+auto histo(const string& name, py::object xValues, py::object bins, py::object range, py::object weights, py::object counts, py::object edges, py::object errors)
+{
+  if (!counts.is_none()) {
+    if (!xValues.is_none() || !range.is_none() || !weights.is_none()) {
+      throw py::value_error("Counts are the bins themselves: give them with edges (and errors), without values, range or weights.");
+    }
+    return binned(name, counts, edges, errors);
+  }
+  if (!edges.is_none() || !errors.is_none()) throw py::value_error("Edges and errors belong to counts: histo(name, counts=..., edges=..., errors=...); values to fill take bins.");
+  if (xValues.is_none()) throw py::value_error("Give the values to fill, or the counts of the bins with their edges.");
   const Values x = values(xValues, "values");
   const auto w = weightsFor(weights, x.size());
   const auto spec = binning(bins, "bins");
@@ -1513,8 +1553,10 @@ void export_python_data_interfaces(py::module_& m)
         arg("name"), arg("x"), arg("y"), arg("xerr") = py::none(), arg("yerr") = py::none());
   m.def("histo", python_data::histo,
         "A TH1D filled with the values, like numpy.histogram: bins is a number (with the range taken from the values if not given, widened by 1% on each side) or the bin edges; "
-        "with weights the errors come from the sum of the squared weights.",
-        arg("name"), arg("values"), arg("bins") = 100, arg("range") = py::none(), arg("weights") = py::none());
+        "with weights the errors come from the sum of the squared weights. "
+        "Bins counted elsewhere are given as counts with their edges (one more than the counts, e.g. both from numpy.histogram) and optionally their errors, instead of values.",
+        arg("name"), arg("values") = py::none(), arg("bins") = 100, arg("range") = py::none(), arg("weights") = py::none(),
+        py::kw_only(), arg("counts") = py::none(), arg("edges") = py::none(), arg("errors") = py::none());
   m.def("histo2d", python_data::histo2d,
         "A TH2D filled with the pairs (x, y), like numpy.histogram2d (but 50 x 50 bins by default, a range from the values widened by 1%): bins is one number for both axes, (nx, ny) or (x edges, y edges), "
         "where a number and edges can be mixed; range is ((x0, x1), (y0, y1)); optional weights.",

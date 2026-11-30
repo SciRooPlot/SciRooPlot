@@ -1706,9 +1706,9 @@ def graph(name: str, x: typing.Any, y: typing.Any, xerr: typing.Any = None, yerr
     """
     A TGraphErrors through the points (x, y), with optional symmetric errors (one per point), like matplotlib's errorbar.
     """
-def histo(name: str, values: typing.Any, bins: typing.Any = 100, range: typing.Any = None, weights: typing.Any = None) -> typing.Any:
+def histo(name: str, values: typing.Any = None, bins: typing.Any = 100, range: typing.Any = None, weights: typing.Any = None, *, counts: typing.Any = None, edges: typing.Any = None, errors: typing.Any = None) -> typing.Any:
     """
-    A TH1D filled with the values, like numpy.histogram: bins is a number (with the range taken from the values if not given, widened by 1% on each side) or the bin edges; with weights the errors come from the sum of the squared weights.
+    A TH1D filled with the values, like numpy.histogram: bins is a number (with the range taken from the values if not given, widened by 1% on each side) or the bin edges; with weights the errors come from the sum of the squared weights. Bins counted elsewhere are given as counts with their edges (one more than the counts, e.g. both from numpy.histogram) and optionally their errors, instead of values.
     """
 def histo2d(name: str, x: typing.Any, y: typing.Any, bins: typing.Any = None, range: typing.Any = None, weights: typing.Any = None) -> typing.Any:
     """
