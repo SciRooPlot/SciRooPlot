@@ -380,7 +380,7 @@ int command_plot(const vector<string>& words)
   // a file and a pattern, or objects each with their file
   const bool together = inputs.size() == words.size();
   if (!together && (words.size() != 2 || inputs.size() != 1)) {
-    logger::error("Cannot tell the objects to show from '{}': {}.", fmt::join(words, " "), usage);
+    logger::error("Cannot tell the objects to show from '{}': {}.", util::join_strings(words, " "), usage);
     return 1;
   }
   for (const auto& input : inputs) {
