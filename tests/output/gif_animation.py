@@ -1,7 +1,7 @@
-"""Mode gif makes one animation of the selected plots that can be made, in the order they were defined: gif shows every frame 50
+"""Mode gif+ makes one animation of the selected plots that can be made, in the order they were defined: gif+ shows every frame 50
 centiseconds and plays the animation once, gif+<cs> shows them cs centiseconds, gif+<cs>++ loops endlessly, gif+<cs>++<n> repeats it n
 times (ROOT's spelling on the last frame); other spellings are refused. The repetition is right also when the last selected plots cannot be
-made (missing data, missing base plot, failing while painted); a gif whose frames all fail is not reported as saved. The file is <group>.gif next to the folder of the deepest group all frames are in, animation.gif
+made (missing data, missing base plot, failing while painted); a gif whose frames all fail is not reported as saved. The file is <group>.gif next to the folder of the deepest group all frames are in, <project>.gif
 in the output directory if they have none. Checked in the gif file itself (screen size, the size and delay of every frame, the loop count),
 for frames of every data kind of srptest (each frame the size of its canvas, so the order shows); the canvases from mode file.
 The gif has the size of its first frame (ROOT's): frames of another canvas size give one warning per gif, naming the first such plot.
@@ -42,7 +42,7 @@ GROUPS = {
     "deep": (["anim/rot", "anim/rot", "anim/rot"], "anim/rot.gif"),
     "common": (["anim/a", "anim/b/c"], "anim.gif"),
     "nested": (["anim/x", "anim/x/y"], "anim/x.gif"),
-    "none": (["first", "second"], "animation.gif"),
+    "none": (["first", "second"], "gif_animation.gif"),
     "single": (["solo"], "solo.gif"),
 }
 for scenario, (groups, _) in GROUPS.items():
@@ -71,7 +71,7 @@ def size_warnings(run):
 
 
 # every data kind as frames: one frame per plot, in the order defined
-run = p.plot("kinds", "kind.*", "gif")
+run = p.plot("kinds", "kind.*", "gif+")
 written = gifs()
 info = written.get("kinds.gif")
 want = [sizes[i] for i in range(len(KINDS))]
@@ -88,7 +88,7 @@ check(
 )
 
 # the modes: delay of every frame and repetition, also when the last selected plots cannot be made
-MODES = {"gif": (50, None), "gif+20": (20, None), "gif+7++": (7, 0), "gif+20++3": (20, 3), "gif+1++1": (1, 1)}
+MODES = {"gif+": (50, None), "gif+20": (20, None), "gif+7++": (7, 0), "gif+20++3": (20, 3), "gif+1++1": (1, 1)}
 for selection, what in (("frame.*", "plots that can all be made"), ("frame.*|last.*", "the last three selected plots cannot be made")):
     for mode, (delay, loops) in MODES.items():
         run = p.plot("modes", selection, mode)
@@ -96,9 +96,12 @@ for selection, what in (("frame.*", "plots that can all be made"), ("frame.*|las
         detail = f"{info}" if info else f"no modes.gif: {sorted(gifs())}, {run.errors()[:2]}"
         good = info is not None and info["delays"] == [delay] * 3 and len(info["frames"]) == 3 and info["loops"] == loops and not size_warnings(run)
         check(f"{mode}, {what}: 3 frames of {delay} cs, {'played once' if loops is None else ('looping' if loops == 0 else f'repeated {loops} times')}", good, detail)
-run = p.plot("failing", "alone", "gif")
-check("a single frame that fails while painted: no gif, none reported as saved", not gifs() and "Saved gif" not in run.log, f"{sorted(gifs())}")
-for mode in ("gif++20", "gif+20+", "gif+", "gif+20++x", "gif20", "gif+-5", "gif+20+++", "gif+ 20", "GIF"):
+run = p.plot("failing", "alone", "gif+")
+check("a single frame that fails while painted: no gif, none reported as saved", not gifs() and "Saved " not in run.log, f"{sorted(gifs())}")
+run = p.plot("modes", "frame.*", "gif")
+single = {path: len(info["frames"]) for path, info in gifs().items()}
+check("mode gif (without +): a gif of one picture per plot, as the other picture modes", single == {f"modes/frame{i}.gif": 1 for i in range(3)} and not run.errors(), f"{single}")
+for mode in ("gif++20", "gif+20+", "gif+20++x", "gif20", "gif+-5", "gif+20+++", "gif+ 20", "GIF"):
     run = p.plot("modes", "frame.*", mode)
     check(f"{mode!r} refused: an error, no gif", not gifs() and any("Invalid plot mode" in line for line in run.lines("ERR")), f"{sorted(gifs())}, {run.lines('ERR')[:1]}")
 
@@ -106,6 +109,7 @@ for mode in ("gif++20", "gif+20+", "gif+", "gif+20++x", "gif20", "gif+-5", "gif+
 for scenario, (groups, path) in GROUPS.items():
     run = p.plot(".+", f"{scenario}[0-9]", "gif+10")
     written = gifs()
+    said = f"Saved {len(groups)} plot{'s' if len(groups) > 1 else ''} to {p.path('out', path)}." in run.log
     frames = len(written[path]["frames"]) if written.get(path) else 0
-    check(f"frames of groups {', '.join(groups)}: {path}", list(written) == [path] and frames == len(groups) and not run.errors(), f"{ {k: len(v['frames']) for k, v in written.items()} }, {run.errors()[:1]}")
+    check(f"frames of groups {', '.join(groups)}: {path}, named when it is saved", list(written) == [path] and frames == len(groups) and said and not run.errors(), f"{'said' if said else 'not said'}, { {k: len(v['frames']) for k, v in written.items()} }, {run.errors()[:1]}")
 finish()

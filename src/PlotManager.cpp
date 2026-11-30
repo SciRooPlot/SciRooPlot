@@ -1889,14 +1889,14 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
     if (mGifPendingFrame) {
       mGifPendingFrame->SaveAs((mGifName + mGifLastFrameSuffix).data());
       mGifPendingFrame.reset();
-      logger::log("Saved gif {}.", mGifName);
+      logger::log("Saved {} to {}.", plural(mGifFrames, "plot"), mGifName);
     } else if (mPdfLastPage) {
       mPdfLastPage->Print((mPdfName + "]").data());  // closes the file without another page
       mPdfLastPage.reset();
       std::error_code pdfError;
       closed = std::filesystem::is_regular_file(mPdfName, pdfError);
       if (closed) {
-        logger::log("Saved pdf {} ({}).", mPdfName, plural(mPdfPages, "page"));
+        logger::log("Saved {} to {}.", plural(mPdfPages, "plot"), mPdfName);
       } else {
         logger::error("Could not write {}.", mPdfName);
       }
@@ -2052,10 +2052,34 @@ void PlotManager::ReportMissingData(const vector<Plot*>& selectedPlots)
 
 //**************************************************************************************************
 /**
- * The frames of a gif and the pages of the pdf of mode pdf+ are the plots that can be made, in the order they were defined; the last
- * frame closes a gif (its file name tells ROOT how the animation repeats). The file is named after the deepest group all its plots are in
- * and lies next to the folder of that group (plots of animations/legoRotation: animations/legoRotation.gif); plots without a common group
- * make animation.gif, or a pdf named after the project (plots.pdf without one), in the output directory
+ * The file of a mode joining plots (pdf+, gif+): named after the deepest group all its plots are in, next to the folder of that
+ * group (plots of animations/legoRotation: animations/legoRotation.gif); plots without a common group: named after the project (plots
+ * in a program without one), in the output directory. commonGroup: gets that group.
+ */
+//**************************************************************************************************
+string PlotManager::JoinedFile(const vector<string>& groups, const string& ending, string* commonGroup) const
+{
+  optional<vector<string>> common;
+  for (const auto& group : groups) {
+    const vector<string> parts = split_string(group, '/');
+    if (!common) {
+      common = parts;
+      continue;
+    }
+    common->erase(std::mismatch(common->begin(), common->end(), parts.begin(), parts.end()).first, common->end());
+  }
+  if (!common) common.emplace();
+  string folder = OutputFolder();
+  for (size_t i = 0; i + 1 < common->size(); ++i)
+    folder += "/" + (*common)[i];
+  if (commonGroup) *commonGroup = join_strings(*common, "/");
+  return folder + "/" + (common->empty() ? (mProjectName.empty() ? string("plots") : mProjectName) : common->back()) + ending;
+}
+
+//**************************************************************************************************
+/**
+ * The frames of the gif of mode gif+ and the pages of the pdf of mode pdf+ are the plots that can be made, in the order they were
+ * defined; the last frame closes a gif (its file name tells ROOT how the animation repeats).
  */
 //**************************************************************************************************
 void PlotManager::SetUpJoinedFile(const string& mode, const vector<Plot*>& selectedPlots)
@@ -2064,46 +2088,37 @@ void PlotManager::SetUpJoinedFile(const string& mode, const vector<Plot*>& selec
   mGifPendingFrame.reset();
   mGifSize.reset();
   mGifSizeReported = false;
+  mGifFrames = 0;
   mPdfName.clear();
   mPdfGroup.clear();
   mPdfPages = 0;
   mPdfLastPage.reset();
   const bool isPdf = (mode == "pdf+");
-  if (str_starts_with(mode, "gif") || isPdf) {
-    // ROOT's syntax: +<centiseconds a frame is shown>; the last frame +NN plays the animation once, ++NN++ loops endlessly, +NN++RR repeats
-    // it RR times (mode gif+<centiseconds>[++[<repeats>]], checked by is_valid_plot_mode)
-    const size_t loopPos = mode.find("++");
-    const string delay = (mode.size() > 4) ? mode.substr(4, (loopPos == string::npos) ? string::npos : loopPos - 4) : "50";
-    const string repeats = (loopPos == string::npos) ? "" : mode.substr(loopPos + 2);
-    mGifFrameSuffix = "+" + delay;
-    mGifLastFrameSuffix = (loopPos == string::npos) ? mGifFrameSuffix : (repeats.empty() ? "++" + delay + "++" : "+" + delay + "++" + repeats);
-    optional<vector<string>> commonGroup;
-    // frames that cannot be made are left out of the name here already (missing data, a missing base plot)
-    auto hasBasePlot = [this](const Plot& plot) {
-      return !plot.GetBasePlotName() || FindBasePlot(*plot.GetBasePlotName());
-    };
-    for (auto plot : selectedPlots) {
-      if (!GetMissingData(*plot).empty() || plot->GetGroup().empty() || !hasBasePlot(*plot)) continue;
-      const vector<string> parts = split_string(plot->GetGroup(), '/');
-      if (!commonGroup) {
-        commonGroup = parts;
-        continue;
-      }
-      commonGroup->erase(std::mismatch(commonGroup->begin(), commonGroup->end(), parts.begin(), parts.end()).first, commonGroup->end());
-    }
-    if (commonGroup) {
-      string folder = OutputFolder();
-      for (size_t i = 0; i + 1 < commonGroup->size(); ++i)
-        folder += "/" + (*commonGroup)[i];
-      if (isPdf) {
-        mPdfName = folder + "/" + (commonGroup->empty() ? (mProjectName.empty() ? string("plots") : mProjectName) : commonGroup->back()) + ".pdf";
-        mPdfGroup = join_strings(*commonGroup, "/");
-      } else {
-        mGifName = folder + "/" + (commonGroup->empty() ? string("animation") : commonGroup->back()) + ".gif";
-        gSystem->Unlink(mGifName.data());  // the frames are appended to the file
-      }
-    }
+  const bool isGif = str_starts_with(mode, "gif+");
+  if (!isGif && !isPdf) return;
+  // plots that cannot be made are left out of the name here already (missing data, a missing base plot)
+  auto hasBasePlot = [this](const Plot& plot) {
+    return !plot.GetBasePlotName() || FindBasePlot(*plot.GetBasePlotName());
+  };
+  vector<string> groups;
+  for (auto plot : selectedPlots) {
+    if (!GetMissingData(*plot).empty() || plot->GetGroup().empty() || !hasBasePlot(*plot)) continue;
+    groups.push_back(plot->GetGroup());
   }
+  if (groups.empty()) return;
+  if (isPdf) {
+    mPdfName = JoinedFile(groups, ".pdf", &mPdfGroup);
+    return;
+  }
+  // ROOT's syntax: +<centiseconds a frame is shown>; the last frame +NN plays the animation once, ++NN++ loops endlessly, +NN++RR repeats
+  // it RR times (mode gif+[<centiseconds>[++[<repeats>]]], checked by is_valid_plot_mode)
+  const size_t loopPos = mode.find("++");
+  const string delay = (mode.size() > 4) ? mode.substr(4, (loopPos == string::npos) ? string::npos : loopPos - 4) : "50";
+  const string repeats = (loopPos == string::npos) ? "" : mode.substr(loopPos + 2);
+  mGifFrameSuffix = "+" + delay;
+  mGifLastFrameSuffix = (loopPos == string::npos) ? mGifFrameSuffix : (repeats.empty() ? "++" + delay + "++" : "+" + delay + "++" + repeats);
+  mGifName = JoinedFile(groups, ".gif");
+  gSystem->Unlink(mGifName.data());  // the frames are appended to the file
 }
 
 //**************************************************************************************************
@@ -3050,7 +3065,7 @@ bool PlotManager::BrowseInteractively(const Plot& fullPlot, const string& mode, 
 
 //**************************************************************************************************
 /**
- * Writes the plot to its file in the output directory, or a frame of the gif being made (mode file keeps the canvas for the ROOT file
+ * Writes the plot to its file in the output directory, or a frame of the gif or a page of the pdf being made (mode file keeps the canvas for the ROOT file
  * written at the end of the run, mode data writes no file per plot). mapPalettes: the pads drawing a map with the commands setting their palettes.
  */
 //**************************************************************************************************
@@ -3058,7 +3073,7 @@ bool PlotManager::WriteOutput(Plot& fullPlot, const string& mode, const shared_p
 {
   if (!CreateOutputDirectory()) return false;
   const bool isMacroMode = (mode == "macro");
-  const bool isGifMode = str_starts_with(mode, "gif");
+  const bool isGifMode = str_starts_with(mode, "gif+");
 
   // a histogram drawn more than once in a pad (the axis histogram for the axes and again for the grid) is one object with several
   // entries in the pad: where the canvas itself is stored, each entry gets its own copy, since a macro would declare the object twice
@@ -3133,6 +3148,7 @@ bool PlotManager::WriteOutput(Plot& fullPlot, const string& mode, const shared_p
     // the frame before is written now that this one is painted; this one waits for the next (or closes the gif at the end)
     if (mGifPendingFrame) mGifPendingFrame->SaveAs((mGifName + mGifFrameSuffix).data());
     mGifPendingFrame = canvas;
+    ++mGifFrames;
     LogCreated(fullPlot);
     return true;
   }

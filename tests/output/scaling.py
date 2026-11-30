@@ -88,7 +88,7 @@ for scale in SCALES:
     p.srp("bitmapscale", str(scale))
     for mode in ("png", "jpg", "gif", "svg", "pdf", "eps"):
         run = p.plot("scaling", "lines", mode)
-        path = p.path("out", "scaling.gif") if mode == "gif" else p.path("out", "scaling", f"lines.{mode}")
+        path = p.path("out", "scaling", f"lines.{mode}")
         check(f"bitmapscale {scale}, mode {mode}: written without errors", os.path.isfile(path) and not run.errors(), " | ".join(run.errors()[:2]))
         if not os.path.isfile(path):
             continue

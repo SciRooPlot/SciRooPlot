@@ -2245,7 +2245,7 @@ void DefineOtherSciencePlots(PlotManager& pm)
 
 //**************************************************************************************************
 /**
- * Animations: one plot per frame, in a group of its own; mode gif writes all plots it is given as one animated gif.
+ * Animations: one plot per frame, in a group of its own; mode gif+ writes all plots it is given as one animated gif.
  */
 //**************************************************************************************************
 void DefineAnimations(PlotManager& pm)

@@ -210,7 +210,7 @@ def image_problem(mode, path):
 
 for mode in (*MODES, "gif"):
     run = p.plot("images", ".+", mode)
-    files = {name: p.path("out", "images", f"{name}.{mode}") for name in ("image1", "image2")} if mode != "gif" else {"animation": p.path("out", "images.gif")}
+    files = {name: p.path("out", "images", f"{name}.{mode}") for name in ("image1", "image2")}
     missing = [path for path in files.values() if not os.path.isfile(path)]
     noPdfImages = [line for line in run.warnings() if "Images are missing in the pdf files" in line]
     others = [line for line in run.warnings() if line not in noPdfImages]
@@ -332,7 +332,7 @@ check("png,svg,pdf: the png files as written by the mode alone", len(same) == 2,
 created = [line for line in run.lines("LOG") if "Created plot" in line]
 warned = [line for line in run.warnings() if "characters beyond ASCII" in line]
 check("png,svg,pdf: plots, folder and warnings reported once", len(created) == 2 and len(warned) == 2 and run.log.count("The files are in") == 1 and not run.errors(), f"{len(created)} {len(warned)} {run.errors()[:2]}")
-for modes in ("pdf,pdf", "pdf,show", "pdf,file", "png,", ",png", "pdf,gif"):
+for modes in ("pdf,pdf", "pdf,show", "pdf,file", "png,", ",png", "pdf,gif+", "pdf,pdf+"):
     run = q.plot("texts", ".+", modes)
     refused = [line for line in run.errors() if f"Invalid plot modes '{modes}'" in line and "one file per plot" in line]
     check(f"modes {modes}: refused with an error, nothing written", len(refused) == 1 and not os.path.exists(q.path("out")), f"{run.errors()[:2]}")

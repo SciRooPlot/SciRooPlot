@@ -80,14 +80,14 @@ names = [f"kind{i:02d}" for i in range(len(KINDS))]
 check("plots of every base plot: one pdf, a page per plot with its name as bookmark, in the order defined", list(written) == ["kinds.pdf"] and titles == names and len(pages) == len(names) and not run.errors(), f"{ {k: v[0] for k, v in written.items()} }, {run.errors()[:2]}")
 differing = [name for name, page in zip(names, pages) if single[name] != [page]]
 check("every page is the plot as mode pdf writes it", len(pages) == len(names) and not differing, f"{differing}")
-check("the pdf is reported with its pages, the plots as created", f"Saved pdf {p.path('out', 'kinds.pdf')} ({len(names)} pages)." in run.log and run.log.count("Created plot") == len(names), run.log[-300:])
+check("the pdf is reported with its pages, the plots as created", f"Saved {len(names)} plots to {p.path('out', 'kinds.pdf')}." in run.log and run.log.count("Created plot") == len(names), run.log[-300:])
 
 for what, pattern in (("three plots", "page.*"), ("the last one misses its data", "(page.*|lastMissing)"), ("the last one misses its base plot", "(page.*|lastNoBase)"), ("the last one fails while painted", "(page.*|lastPaintFails)")):
     run = p.plot("book", pattern, "pdf+")
     titles, pages = pdfs().get("book.pdf", ([], []))
-    check(f"pdf+, {what}: the three pages that can be made, the file closed", titles == ["page0", "page1", "page2"] and len(pages) == 3 and "(3 pages)" in run.log, f"{titles}, {len(pages)} pages, {run.errors()[:2]}")
+    check(f"pdf+, {what}: the three pages that can be made, the file closed", titles == ["page0", "page1", "page2"] and len(pages) == 3 and "Saved 3 plots to" in run.log, f"{titles}, {len(pages)} pages, {run.errors()[:2]}")
 run = p.plot("failing", "alone", "pdf+")
-check("a single plot that fails while painted: no pdf reported as saved", "Saved pdf" not in run.log and all(not pages for _, pages in pdfs().values()), f"{sorted(pdfs())}")
+check("a single plot that fails while painted: no pdf reported as saved", "Saved " not in run.log and all(not pages for _, pages in pdfs().values()), f"{sorted(pdfs())}")
 for mode in ("pdf,pdf+", "pdf+,png", "pdf++", "pdf+2", "PDF+"):
     run = p.plot("book", "page.*", mode)
     check(f"{mode!r} refused: an error, no pdf", not pdfs() and any("Invalid plot mode" in line for line in run.lines("ERR")), f"{sorted(pdfs())}, {run.lines('ERR')[:1]}")

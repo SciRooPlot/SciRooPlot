@@ -695,12 +695,12 @@
           [`list, print`],
           [List plots matching the request or print their settings.],
           table.hline(stroke: 1pt + rgb("d0d7de")),
-          [`pdf`, `eps`, `ps`,#linebreak()`svg`, `png`, `jpg`],
+          [`pdf`, `eps`, `ps`,#linebreak()`svg`, `png`, `jpg`, `gif`],
           [Export each plot into `<outdir>/<group>/` (also `root`, `json`, `xml`, `html`; several at once: `pdf,png`; `pdf+`: one pdf, a page per plot).],
           table.hline(stroke: 1pt + rgb("d0d7de")),
           [`macro`], [Generate ROOT `.C` macros that reproduce the plots.],
           table.hline(stroke: 1pt + rgb("d0d7de")),
-          [`gif`],
+          [`gif+`],
           [Combine matching plots into an animated GIF #linebreak() (`gif+N`: frame delay in units of 10 ms; `gif+N++` loops).],
           table.hline(stroke: 1pt + rgb("d0d7de")),
           [`file`], [Save all requested plots into a single ROOT file.],
@@ -1904,7 +1904,7 @@
       - In a loop this gives a whole family, e.g. one plot per multiplicity class.
     ]),
     ([Animate a series], [
-      - Mode `gif` turns all matching plots into one animation, e.g. a spectrum per multiplicity class.
+      - Mode `gif+` turns all matching plots into one animation, e.g. a spectrum per multiplicity class.
       - `plot spectra multiplicity.* gif+80` shows each frame for 0.8 s, `gif+80++` loops.
     ]),
     ([Same code on every machine], [

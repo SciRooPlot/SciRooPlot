@@ -193,6 +193,7 @@ class PlotManager
   size_t ExpandInputsToRead(const std::set<std::string>& sourcesToRead);
   void ReportMissingData(const std::vector<Plot*>& selectedPlots);
   void SetUpJoinedFile(const std::string& mode, const std::vector<Plot*>& selectedPlots);
+  std::string JoinedFile(const std::vector<std::string>& groups, const std::string& ending, std::string* commonGroup = nullptr) const;
   void ReportFailedPlot(Plot& plot);
   bool SaveOutputFile(const std::string& mode, const std::vector<Plot*>& selectedPlots);
   bool SaveDataToRootFile(const std::set<std::pair<std::string, std::string>>& keys) const;
@@ -218,7 +219,7 @@ class PlotManager
     canvas_event_t handledEvent;  // the last event handled (it stays the canvas' current one until the next)
   };
   std::vector<open_window_t> mOpenWindows;  // windows open until the user closes them: all plots in mode "spread", plots detached in mode "show"
-  // the animated gif of mode gif: its file, the suffixes ROOT reads from the file name of a frame and of the one closing it, and the frame
+  // the animated gif of mode gif+: its file, the suffixes ROOT reads from the file name of a frame and of the one closing it, and the frame
   // painted last (written once the next one is painted, or at the end closing the gif, so a frame that fails cannot leave it unclosed)
   std::string mGifName;
   std::string mGifFrameSuffix;
@@ -227,6 +228,7 @@ class PlotManager
   // canvas size of the first frame of a gif (the size of the gif), and whether a frame of another size was reported (once per gif)
   std::optional<std::pair<uint32_t, uint32_t>> mGifSize;
   bool mGifSizeReported{};
+  size_t mGifFrames{};
   // the pdf of mode pdf+, a page per plot: its file, the group its pages share (left out of their bookmarks), the number of pages and
   // the canvas of the last one (which closes the file)
   std::string mPdfName;

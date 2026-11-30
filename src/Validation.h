@@ -28,17 +28,18 @@
 
 namespace SciRooPlot
 {
-// output modes of GeneratePlots (in addition: gif+<centiseconds between frames>[++[<repeats>]]), explained by srp help; pdf+: one pdf of all plots
+// output modes of GeneratePlots, explained by srp help; a + joins the plots into one file: pdf+ a pdf, gif+ an animation (also
+// gif+<centiseconds between frames>[++[<repeats>]])
 inline const std::vector<std::string>& plot_modes()
 {
-  static const std::vector<std::string> modes{"show", "spread", "print", "file", "data", "macro", "pdf", "pdf+", "eps", "ps", "svg", "png", "jpg", "gif", "html", "json", "xml", "root"};
+  static const std::vector<std::string> modes{"show", "spread", "print", "file", "data", "macro", "pdf", "pdf+", "eps", "ps", "svg", "png", "jpg", "gif", "gif+", "html", "json", "xml", "root"};
   return modes;
 }
 
 // the modes of a list separated by commas (pdf,png): each must write one file per plot and be given once; empty if the list is not valid
 inline std::vector<std::string> combined_plot_modes(const std::string& mode)
 {
-  static const std::vector<std::string> fileModes{"pdf", "eps", "ps", "svg", "png", "jpg", "html", "json", "xml", "root"};
+  static const std::vector<std::string> fileModes{"pdf", "eps", "ps", "svg", "png", "jpg", "gif", "html", "json", "xml", "root"};
   std::vector<std::string> modes;
   size_t start = 0;
   while (start <= mode.size()) {
@@ -55,7 +56,7 @@ inline bool is_valid_plot_mode(const std::string& mode)
 {
   if (std::find(plot_modes().begin(), plot_modes().end(), mode) != plot_modes().end()) return true;
   if (mode.find(',') != std::string::npos) return !combined_plot_modes(mode).empty();
-  // an animation: gif+<centiseconds>, played once, or with ++ looping endlessly, with ++<repeats> that many times
+  // an animation: gif+<centiseconds>, played once, or with ++ looping endlessly, with ++<repeats> that many times (gif+: 50 centiseconds)
   static const std::regex gifMode(R"(gif\+\d+(\+\+\d*)?)");
   return std::regex_match(mode, gifMode);
 }
@@ -64,7 +65,7 @@ inline bool is_valid_plot_mode(const std::string& mode)
 inline std::string invalid_plot_mode_message(const std::string& mode)
 {
   if (mode.find(',') != std::string::npos) {
-    return "Invalid plot modes '" + mode + "': modes given together must each write one file per plot (pdf, eps, ps, svg, png, jpg, html, json, xml, root) and be named once.";
+    return "Invalid plot modes '" + mode + "': modes given together must each write one file per plot (pdf, eps, ps, svg, png, jpg, gif, html, json, xml, root) and be named once.";
   }
   return "Invalid plot mode '" + mode + "' (srp help lists the modes).";
 }

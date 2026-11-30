@@ -11,7 +11,7 @@ import re
 
 from srptest import SRP, WORK, cases, check, config_files, config_folder, describe, finish, python, run
 
-MODES = ["show", "spread", "pdf", "pdf+", "eps", "ps", "svg", "png", "jpg", "gif", "gif+20", "gif+20++", "gif+20++3", "root", "html", "json", "xml", "macro", "file", "data", "print", "list"]
+MODES = ["show", "spread", "pdf", "pdf+", "eps", "ps", "svg", "png", "jpg", "gif", "gif+", "gif+20", "gif+20++", "gif+20++3", "root", "html", "json", "xml", "macro", "file", "data", "print", "list"]
 VALID = {
     "verbosity": ["debug", "hint", "log", "info", "warning", "error", "silent"],
     "color": ["bright", "dark", "off"],
@@ -25,7 +25,7 @@ VALID = {
 INVALID = {
     "verbosity": ["loud"],
     "color": ["red"],
-    "plotmode": ["nosuchmode", "gif+", "gif++", "pdf png", "pdf++", "pdf,pdf+"],
+    "plotmode": ["nosuchmode", "gif++", "gif+x", "pdf png", "pdf++", "pdf,pdf+"],
     "matchmode": ["regex"],
     "matchcase": ["maybe"],
     "screenscale": ["0", "-1", "abc", "nan", "inf", "1.5x"],

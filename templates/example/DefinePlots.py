@@ -1908,7 +1908,7 @@ def DefineOtherSciencePlots(pm: PlotManager):
 
 
 def DefineAnimations(pm: PlotManager):
-    """Animations: one plot per frame, in a group of its own; mode gif writes all plots it is given as one animated gif."""
+    """Animations: one plot per frame, in a group of its own; mode gif+ writes all plots it is given as one animated gif."""
     # a camera flight around a lego plot: the same plot seen from 36 angles ---------------------------------------------
     # plot animations/legoRotation .+ gif+8++ makes them one gif, 8 centiseconds per frame, looping endlessly
     # the axes change sides while the view turns, so the base plot leaves the same room on both sides
