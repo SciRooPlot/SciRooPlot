@@ -145,6 +145,7 @@ class PlotManager
  private:
   std::string DeclareSetting(const std::string& name, const std::string& type, const std::string& defaultValue, const std::string& description, const std::vector<std::string>& choices);
   std::optional<Plot> FullPlot(const Plot& plot);
+  void WarnReshaped(const Plot& basePlot, const Plot& plot);
   bool GeneratePlot(Plot& plot, const std::string& mode = "pdf", std::shared_ptr<TCanvas>* repainted = nullptr);
   std::unique_ptr<TCanvas> Paint(PlotPainter& painter, Plot& toPaint);
   std::unique_ptr<TCanvas> ApplySharedAxes(PlotPainter& painter, Plot& fullPlot, const std::map<char, std::vector<Plot::shared_group_t>>& sharedAxes);
@@ -211,6 +212,7 @@ class PlotManager
   std::vector<Plot> mBasePlots;
   boost::property_tree::ptree mSettings;                       // declared with Setting, in their order
   std::set<std::string> mMissingBasePlots;                     // reported once each
+  std::set<std::string> mReshapedPlots;                        // plots whose dimensions change the proportions of their base plot: warned once each
   std::set<std::string> mNonAsciiTexts;                        // reported once each (bitmap modes)
   std::map<std::string, std::set<std::string>> mNotFoundData;  // data source -> names not found in any of its inputs (last reading)
   // data source -> name not found -> names like it in its inputs

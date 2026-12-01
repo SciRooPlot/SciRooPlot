@@ -2863,6 +2863,7 @@ optional<Plot> PlotManager::FullPlot(const Plot& plot)
       return nullopt;
     }
   }
+  WarnReshaped(fullPlot, plot);
   fullPlot += plot;
   if (auto switched = mWindowLogScales.find(fullPlot.GetUniqueName()); switched != mWindowLogScales.end()) {
     for (const auto& [axis, isLog] : switched->second) {
@@ -2870,6 +2871,38 @@ optional<Plot> PlotManager::FullPlot(const Plot& plot)
     }
   }
   return fullPlot;
+}
+
+//**************************************************************************************************
+/**
+ * A plot whose own width or height changes the width / height ratio of its base plot by more than 2%: the margins, tick lengths and
+ * text sizes of the base plot are made for its proportions, so they come out squeezed or stretched (warned once per plot). A base plot
+ * made for the proportions keeps them right: the _wide or _tall form of a shipped one, a BasePlotShape, or a plot of the same ratio,
+ * only larger.
+ */
+//**************************************************************************************************
+void PlotManager::WarnReshaped(const Plot& basePlot, const Plot& plot)
+{
+  if (!plot.GetBasePlotName() || (!plot.GetWidth() && !plot.GetHeight()) || !basePlot.GetWidth() || !basePlot.GetHeight()) return;
+  const int32_t baseWidth = *basePlot.GetWidth(), baseHeight = *basePlot.GetHeight();
+  const int32_t width = plot.GetWidth().value_or(baseWidth), height = plot.GetHeight().value_or(baseHeight);
+  const double_t baseRatio = static_cast<double_t>(baseWidth) / baseHeight, ratio = static_cast<double_t>(width) / height;
+  if (std::abs(ratio / baseRatio - 1.) <= 0.02 || !mReshapedPlots.insert(plot.GetUniqueName()).second) return;
+  // the form of a shipped base plot made for the proportions: its _wide or _tall form, else one with its own aspect ratio
+  const string& baseName = *plot.GetBasePlotName();
+  static const std::regex shipped(R"(^(1d|2d)(?:_(wide|tall))?((?:_[1-9]\d*x[1-9]\d*)?(?:_ratio)?(?:_gap)?)$)");
+  std::smatch parts;
+  string fitting;
+  if (std::regex_match(baseName, parts, shipped)) {
+    const string form = (ratio > baseRatio) ? "wide" : "tall";
+    const string shape = fmt::format("MakeBasePlot(\"{}_{}{}\", PanelLayout(), BasePlotShape().SetAspectRatio(...))", parts[1].str(), form, parts[3].str());
+    fitting = (parts[2].str() == form) ? ": " + shape : fmt::format(": MakeBasePlot(\"{}_{}{}\"), or {}", parts[1].str(), form, parts[3].str(), shape);
+  }
+  logger::warning(
+    "Plot {}: its dimensions {} x {} change the proportions of its base plot {} ({} x {}), whose margins, tick lengths and text "
+    "sizes are made for those: they come out distorted. A base plot made for the new proportions keeps them right{}; to make "
+    "the plot larger, keep the width / height ratio of its base plot.",
+    plot.GetUniqueName(), width, height, baseName, baseWidth, baseHeight, fitting);
 }
 
 //**************************************************************************************************
