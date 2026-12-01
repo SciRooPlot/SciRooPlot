@@ -87,6 +87,9 @@ refused = (
     (("plot", one + ":dir", two + ":hA"), "srp print"),
     (("plot", one + ":tree", two + ":hA"), "srp print"),
     (("plot", missing + ":hA", one + ":hA"), "Could not find file"),
+    (("plot", one + ":dir"), f"srp plot {one}:dir '.+' shows them one by one"),  # a command that works as it is written
+    (("plot", one, "dir"), f"srp plot {one} 'dir/.+' shows them one by one"),
+    (("plot", one + ":hA", "hB"), "hA is no folder of"),  # an object where a folder is expected
     (("compare", one), "Specify two files"),
     (("compare", one, missing), "Could not find file"),
     (("compare", one, text), "Cannot read"),

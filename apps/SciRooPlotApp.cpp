@@ -392,9 +392,9 @@ int command_plot(const vector<string>& words)
     }
   }
   // what the reader takes apart (folders, stacks) or reads through projections (trees, n-dimensional histograms) cannot be shown as is
-  auto isShown = [](TObject* object, const string& name, const string& printLine, const string& pattern) {
+  auto isShown = [](TObject* object, const string& name, const string& printLine, const string& browseLine) {
     if (object && util::is_container(object->IsA())) {
-      logger::error("{} holds other objects ({}): {} lists them, srp plot shows them one by one with a pattern ('{}').", name, object->ClassName(), printLine, pattern);
+      logger::error("{} holds other objects ({}): {} lists them, {} shows them one by one.", name, object->ClassName(), printLine, browseLine);
       return false;
     }
     if (object && (object->InheritsFrom(TTree::Class()) || object->InheritsFrom(THnBase::Class()) || string(object->ClassName()) == "ROOT::RNTuple")) {
@@ -446,7 +446,7 @@ int command_plot(const vector<string>& words)
       const auto file = openFile(fileName);
       if (!file) return 1;
       TObject* object = find_in_file(file.get(), path);
-      if (!isShown(object, words[i], fmt::format("srp print {}", words[i]), path + "/.+")) return 1;
+      if (!isShown(object, words[i], fmt::format("srp print {}", words[i]), fmt::format("srp plot {} '.+'", words[i]))) return 1;
       if (object && is2d(object->IsA(), file.get(), path)) ++n2d;
     }
     if (inputs.size() > 1 && n2d) {
@@ -492,8 +492,13 @@ int command_plot(const vector<string>& words)
     const auto file = openFile(inputs[0].file);
     if (!file) return 1;
     TObject* root = find_in_file(file.get(), inputs[0].path);
+    // an object given where its folder is expected (srp plot a.root:hPt hEta: objects for one frame are each given with their file)
+    if (root && !util::is_container(root->IsA())) {
+      logger::error("{} is no folder of {}: srp print {} lists its contents; objects drawn into one frame are each given as <file>:<object>.", inputs[0].path, inputs[0].file, inputs[0].file);
+      return 1;
+    }
     TObject* object = (root) ? find_in_file(root, property) : nullptr;
-    if (!isShown(object, property, fmt::format("srp print {}{}{}", project, inputs[0].path.empty() ? ":" : "/", property), property + "/.+")) return 1;
+    if (!isShown(object, property, fmt::format("srp print {}{}{}", project, inputs[0].path.empty() ? ":" : "/", property), fmt::format("srp plot {} '{}/.+'", project, property))) return 1;
     const util::RegexMatcher pattern(property, Config::Get().MatchContains(), Config::Get().MatchCaseInsensitive());
     if (root && util::is_container(root->IsA()) && pattern.IsValid()) {
       // by the keys of the file: only what is shown is read
