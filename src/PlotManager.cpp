@@ -2915,7 +2915,7 @@ void PlotManager::WarnReshaped(const Plot& basePlot, const Plot& plot)
   const int32_t width = plot.GetWidth().value_or(baseWidth), height = plot.GetHeight().value_or(baseHeight);
   const double_t baseRatio = static_cast<double_t>(baseWidth) / baseHeight, ratio = static_cast<double_t>(width) / height;
   if (std::abs(ratio / baseRatio - 1.) <= 0.02 || !mReshapedPlots.insert(plot.GetUniqueName()).second) return;
-  // the form of a shipped base plot made for the proportions: its _wide or _tall form, else one with its own aspect ratio
+  // the forms of a shipped base plot nearer to the proportions: the next one of tall, plain and wide, or one with its own aspect ratio
   const string& baseName = *plot.GetBasePlotName();
   static const std::regex shipped(R"(^(1d|2d)(?:_(wide|tall))?((?:_[1-9]\d*x[1-9]\d*)?(?:_ratio)?(?:_gap)?)$)");
   std::smatch parts;
@@ -2923,7 +2923,13 @@ void PlotManager::WarnReshaped(const Plot& basePlot, const Plot& plot)
   if (std::regex_match(baseName, parts, shipped)) {
     const string form = (ratio > baseRatio) ? "wide" : "tall";
     const string shape = fmt::format("MakeBasePlot(\"{}_{}{}\", PanelLayout(), BasePlotShape().SetAspectRatio(...))", parts[1].str(), form, parts[3].str());
-    fitting = (parts[2].str() == form) ? ": " + shape : fmt::format(": MakeBasePlot(\"{}_{}{}\"), or {}", parts[1].str(), form, parts[3].str(), shape);
+    if (parts[2].str() == form) {
+      fitting = ": " + shape;
+    } else if (parts[2].matched) {  // from wide towards tall or back: the plain form lies between them
+      fitting = fmt::format(": MakeBasePlot(\"{}{}\"), or {}", parts[1].str(), parts[3].str(), shape);
+    } else {
+      fitting = fmt::format(": MakeBasePlot(\"{}_{}{}\"), or {}", parts[1].str(), form, parts[3].str(), shape);
+    }
   }
   logger::warning(
     "Plot {}: its dimensions {} x {} change the proportions of its base plot {} ({} x {}), whose margins, tick lengths and text "
