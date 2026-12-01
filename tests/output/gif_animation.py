@@ -83,8 +83,8 @@ if info:
 other = next((i for i, size in enumerate(want) if size != want[0]), None)
 warned = size_warnings(run)
 check(
-    "frames of different sizes: one warning, naming the first plot of another size and both sizes",
-    other is not None and len(warned) == 1 and f"plot kind{other:02d} " in warned[0] and "{}x{}".format(*want[other]) in warned[0] and "{}x{}".format(*want[0]) in warned[0],
+    "frames of different sizes: one warning, naming the gif (within the output directory), the first plot of another size and both sizes",
+    other is not None and len(warned) == 1 and "The frames of kinds.gif differ" in warned[0] and f"plot kind{other:02d} " in warned[0] and "{}x{}".format(*want[other]) in warned[0] and "{}x{}".format(*want[0]) in warned[0],
     f"{warned}",
 )
 

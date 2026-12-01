@@ -92,6 +92,7 @@ def keys(path):
 
 run = p.plot("data", ".+", "data")
 check("mode data: no errors", not run.errors(), " | ".join(run.errors()[:3]))
+check("mode data names its file within the output directory", "Saved data to Data.root." in run.log, " | ".join(line for line in run.log.splitlines() if "Saved" in line)[:300])
 check("mode data paints nothing: no plot reported as created", "Created plot" not in run.log, " | ".join(line for line in run.log.splitlines() if "Created plot" in line)[:300])
 written = ROOT.TFile.Open(p.path("out", "Data.root"))
 check("mode data: Data.root in the output directory", bool(written))

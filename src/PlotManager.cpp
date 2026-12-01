@@ -455,7 +455,7 @@ bool PlotManager::SaveDataToRootFile(const set<std::pair<string, string>>& keys)
   }
   outputFile.Close();
   if (!ReplaceOutputFile(tmpPath, filePath, outputFile.TestBit(TFile::kWriteError))) return false;
-  logger::info("Saved data to file {}.", filePath);
+  logger::info("Saved data to {}.", InOutputFolder(filePath));
   return true;
 }
 
@@ -3197,7 +3197,7 @@ bool PlotManager::WriteOutput(Plot& fullPlot, const string& mode, const shared_p
       gSystem->Unlink(mGifName.data());
       mGifSize = size;
     } else if (size != *mGifSize && !mGifSizeReported) {
-      logger::warning("The frames of {} differ in size: plot {} is {}x{}, the first frame {}x{}. Viewers show every frame in the size of the first.", mGifName, Plot::Label(fullPlot), size.first, size.second, mGifSize->first, mGifSize->second);
+      logger::warning("The frames of {} differ in size: plot {} is {}x{}, the first frame {}x{}. Viewers show every frame in the size of the first.", InOutputFolder(mGifName), Plot::Label(fullPlot), size.first, size.second, mGifSize->first, mGifSize->second);
       mGifSizeReported = true;
     }
     // the frame before is written now that this one is painted; this one waits for the next (or closes the gif at the end)
