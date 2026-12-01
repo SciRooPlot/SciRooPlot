@@ -363,6 +363,20 @@ got = [[round(obs[0].GetBinContent(x, y), 9) for y in (1, 2)] for x in (1, 2, 3)
 check("NormalizeColumns: a column summing up to zero is left as it is, the others sum up to 1, an empty one stays empty", got == [[3.0, -3.0], [0.25, 0.75], [0.0, 0.0]], f"{got}")
 said = [w for w in sliceRun.warnings() if "Cannot normalize 1 column of zeroSum" in w]
 check("NormalizeColumns: the column summing up to zero is said, the empty one not", len(said) == 1 and len(sliceRun.warnings()) == 1, " | ".join(sliceRun.warnings()))
+# contents that cancel up to rounding (0.1 + 0.2 - 0.3 is 2.8e-17) count as summing up to zero: not divided by what is left
+r = Project("rounded_slices", bases=("2d",))
+rounded = ROOT.TH2D("rounded", "", 2, 0.0, 2.0, 3, 0.0, 3.0)
+for (x, y), v in {(1, 1): 0.1, (1, 2): 0.2, (1, 3): -0.3, (2, 1): 1.0, (2, 2): 1.0, (2, 3): 2.0}.items():
+    rounded.SetBinContent(x, y, v)
+r.source("rs", {"rounded": rounded})
+plot = S.Plot("columns", "slices", "2d")
+plot[1].AddData("rounded", "rs").NormalizeColumns()
+r.pm.AddPlot(plot)
+roundedRun = r.plot("slices")
+obs = [o for o in roundedRun.objects("columns", "slices") if o.InheritsFrom("TH2")]
+got = [[round(obs[0].GetBinContent(x, y), 9) for y in (1, 2, 3)] for x in (1, 2)] if obs else None
+said = [w for w in roundedRun.warnings() if "Cannot normalize 1 column of rounded" in w]
+check("NormalizeColumns: a column whose contents cancel up to rounding is left as it is and said", got == [[0.1, 0.2, -0.3], [0.25, 0.25, 0.5]] and len(said) == 1, f"{got} | {' | '.join(roundedRun.warnings())}")
 
 # 2d graphs are painted through a histogram interpolated from their points (ROOT keeps it once made): a scaled graph is painted as the
 # same points scaled beforehand, also one with a stored range (whose reset makes that histogram)

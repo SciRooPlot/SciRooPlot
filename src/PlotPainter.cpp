@@ -5005,13 +5005,15 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
         for (int32_t slice = 1; slice <= nSlices; ++slice) {
           auto bin = [&](int32_t i) { return (columns) ? ptr->GetBin(slice, i) : ptr->GetBin(i, slice); };
           double_t sum = 0.;
-          bool empty = true;
+          double_t sumAbs = 0.;
           for (int32_t i = 1; i <= along->GetNbins(); ++i) {
-            sum += ptr->GetBinContent(bin(i)) * ((isDensity) ? along->GetBinWidth(i) : 1.);
-            empty = empty && ptr->GetBinContent(bin(i)) == 0.;
+            const double_t term = ptr->GetBinContent(bin(i)) * ((isDensity) ? along->GetBinWidth(i) : 1.);
+            sum += term;
+            sumAbs += std::abs(term);
           }
-          if (sum == 0.) {
-            if (!empty) ++nZeroSums;
+          // zero also where the contents cancel up to rounding (0.1 + 0.2 - 0.3): dividing by what is left would blow them up
+          if (std::abs(sum) <= 1e-12 * sumAbs) {
+            if (sumAbs > 0.) ++nZeroSums;
             continue;  // an empty slice stays empty
           }
           for (int32_t i = 0; i <= along->GetNbins() + 1; ++i) {
