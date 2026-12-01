@@ -841,6 +841,10 @@ std::map<char, vector<Plot::shared_group_t>> Plot::GetSharedAxes() const
       groups.clear();
       continue;
     }
+    // the same group given again (by the plot after its base plot) replaces the earlier one without a word
+    for (auto& [members, layoutGroup] : groups) {
+      if (std::is_permutation(members.begin(), members.end(), pads.begin(), pads.end())) members.clear();
+    }
     for (uint8_t padID : pads) {
       for (auto& [members, layoutGroup] : groups) {
         auto member = std::find(members.begin(), members.end(), padID);
