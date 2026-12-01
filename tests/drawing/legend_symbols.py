@@ -29,6 +29,7 @@ ALIASES_2D = ["default", "col", "colz", "box", "lego", "surf", "cont", "cont_col
 ALIASES_GRAPH_2D = ["default", "points", "points_col", "line", "col", "colz", "lego", "surf", "cont", "cont_col", "triangles", "triangles_col"]
 ALIASES_FUNC_2D = ["default", "col", "colz", "lego", "surf", "cont", "cont_col", "cont_fill", "cont_fillz"]
 ALIASES_3D = ["default", "col", "colz", "box", "iso"]
+RAW_2D = ["TEXTE"]  # the contents and their errors as numbers
 RAW_POLY = ["L", "P", "F", "LF", "LP"]  # ROOT draws polygon bins filled, outlined or as markers (THistPainter::PaintTH2PolyBins)
 ALIASES_FUNC_3D = ["default", "iso"]
 STYLES = {
@@ -52,7 +53,7 @@ OPTIONS = {
     "hist1d": ALIASES_1D + RAW_HIST,
     "graph": ALIASES_1D + RAW_GRAPH,
     "function": ALIASES_FUNC,
-    "hist2d": ALIASES_2D,
+    "hist2d": ALIASES_2D + RAW_2D,
     "graph2d": ALIASES_GRAPH_2D,
     "function2d": ALIASES_FUNC_2D,
     "hist3d": ALIASES_3D,
@@ -98,6 +99,7 @@ todo = cases(
     valid=compared,
     always=lambda c: False,
     named=[{"kind": "hist2poly", "option": option, "style": "split", "variant": "normal", "why": "polygon bins filled, outlined or as markers"} for option in RAW_POLY]
+    + [{"kind": "hist2d", "option": option, "style": "split", "variant": "normal", "why": "numbers only, no symbol"} for option in RAW_2D]
     + [
         {"kind": kind, "option": option, "style": "solid_lw1", "variant": "normal", "why": f"error bars ending {ends}"}
         for kind, option, ends in [

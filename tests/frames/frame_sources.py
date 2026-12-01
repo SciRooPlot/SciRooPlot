@@ -6,7 +6,7 @@ data takes its frame from the ranges of its axes, and a pad missing one of them 
 The frame input takes nothing from the data: no number, no colour, no legend row; its bin labels label the frame. It wins over data
 marked SetDefinesFrame() (with a warning), a second call replaces it, and a pad of only a frame input is made with that frame. A frame
 input in pad 0 or in a base plot is ignored with a warning when the plot is added; a ratio or a frame without name or source is refused.
-A pad with only a frame (input or axis ranges) draws its reference function; a pad without data, frame or ranges is warned about,
+A pad with only a frame (input or axis ranges) draws its reference function, also a pad only the base plot has; a pad without data, frame or ranges is warned about,
 naming its reference function (not one switched off) and its shapes, which need a frame.
 Cases: every data kind of a flat frame giving the frame, first, marked or set, with other data of a wider range in the pad, and the named
 cases.
@@ -194,11 +194,19 @@ plot[1]["X"].SetRange(1.0, 10.0)
 plot[1]["Y"].SetRange(0.0, 5.0)
 plot[1].SetRefFunc("2")
 ref.pm.AddPlot(plot)
+# a pad only the base plot has (the ratio panel, with its line at 1), its frame from ranges set for all pads
+ref.pm.AddBasePlot(S.PlotManager.MakeBasePlot("1d_ratio"))
+plot = S.Plot("base_pad", "ref", "1d_ratio")
+plot[0]["X"].SetRange(1.0, 10.0)
+plot[0]["Y"].SetRange(0.0, 5.0)
+add_data(plot[1], "hist")
+ref.pm.AddPlot(plot)
 refRun = ref.plot("ref")
-for name in ("set_frame", "ranges"):
-    pad = refRun.pad(name, "ref")
+check("the plots of pads with only a frame are made", not refRun.errors(), " | ".join(refRun.errors()[:3]))
+for name, padID, function in (("set_frame", 1, "2"), ("ranges", 1, "2"), ("base_pad", 2, "1")):
+    pad = refRun.pad(name, "ref", padID)
     functions = [o.GetTitle() for o in pad.GetListOfPrimitives() if o.InheritsFrom("TF1")] if pad else None
-    check(f"a pad with only a frame draws its reference function: {name}", functions == ["2"], str(functions))
+    check(f"a pad with only a frame draws its reference function: {name}", functions == [function], str(functions))
 # a pad with only a reference function and no ranges: the warning says the function needs a frame; sharing an axis it draws nothing
 r = Project("ref_only", bases=("1d",))
 r.inputs()
