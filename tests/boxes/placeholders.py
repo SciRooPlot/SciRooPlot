@@ -13,7 +13,7 @@
   given to a text (<name[.2f]>) is ignored with a warning
 - a range in x in parentheses after the word, (min,max) with either end left out, restricts <integral>, <mean>, <stddev>, <median>,
   <maximum> and <minimum> to the bins reaching into it (the points within it), whatever the frame shows; a range that is none, or given
-  to another word, is ignored with a warning; one without bins leaves the placeholder as it is, with a warning
+  to another word, is ignored with a warning; one without bins (points of a graph) leaves the placeholder as it is, with a warning
 - <underflow> and <overflow> of a 1d histogram as read and modified (the drawn histogram has them cleared), <scale> the factor given to
   Scale (1 without), <date> the day the plot is made (ISO, or in a format of strftime; needs no data)
 Cases: every data kind × every numeric placeholder × legend label or text × the frame at the data or an x range inside it × hostile data
@@ -191,6 +191,10 @@ p.pm.AddPlot(plot)
 plot = S.Plot("range_problems", "texts", "1d")
 plot[1].AddData("h", "s", "<integral(7,3)[.9g]> <entries(3,7)[d]> <mean(3;7)[.9g]> <integral(100,200)> <integral(3,7)x>")
 plot[1].AddLegend()
+p.pm.AddPlot(plot)
+plot = S.Plot("graph_range_empty", "texts", "1d")
+plot[1].AddData("g", "s")
+plot[1].AddText(0.2, 0.8, "<maximum(10,):1> <minimum(0,0.5):1>")
 p.pm.AddPlot(plot)
 plot = S.Plot("flows", "texts", "1d")
 plot[1].AddData("hFlow", "s", "<underflow> <overflow> <median[.4f]> <scale>").Scale(2.0)
@@ -372,6 +376,9 @@ check("a range that is none or given to <entries> is ignored, one without bins o
 messages = run.messages("range_problems", "texts")
 for text in ("<integral(7,3)[.9g]>: (7,3) is no range in x", "<entries(3,7)[d]>: a range applies to", "<mean(3;7)[.9g]>: (3;7) is no range in x", "<integral(100,200)>: its range contains no bins of h", "Placeholder <integral(3,7)x> is not valid"):
     check(f"a warning: {text}", sum(text in line for line in messages) == 1, " | ".join(messages))
+messages = [m for m in run.messages("graph_range_empty", "texts") if "its range contains no points of g" in m]
+found = labels("graph_range_empty", "texts")
+check("a range in x without points of a graph leaves the placeholder as it is, with a warning", found == ["<maximum(10,):1> <minimum(0,0.5):1>"] and len(messages) == 2, f"{found} {messages}")
 check("<underflow>, <overflow>, <median> and <scale> of a scaled histogram", labels("flows", "texts") == ["2 24 6.6875 2"] and not warnings("flows"), f"{labels('flows', 'texts')} {warnings('flows')}")
 messages = [m for m in run.messages("flows_2d", "texts") if "is not available for TH2D" in m]
 check("<overflow> and <median> of a 2d histogram: left as they are, a warning each", labels("flows_2d", "texts") == ["<overflow:1> <median:1>"] and len(messages) == 2, f"{labels('flows_2d', 'texts')} {messages}")

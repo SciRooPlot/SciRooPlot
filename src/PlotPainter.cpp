@@ -11838,7 +11838,11 @@ void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::f
           }
           extreme = (isMax) ? std::max(extreme, graph->GetY()[i]) : std::min(extreme, graph->GetY()[i]);
         }
-        value = std::isfinite(extreme) ? extreme : 0.;
+        if (std::isfinite(extreme)) {
+          value = extreme;
+        } else {
+          logger::warning("Placeholder {}: {} contains no points of {}.", matchStr, (hasRange) ? "its range" : "the frame", drawnName());
+        }
       }
     } else if (auto* graph2d = dynamic_cast<TGraph2D*>(data_ptr); graph2d && (word == "entries" || (graph2d->GetN() > 0 && (word == "maximum" || word == "minimum")))) {
       // as for graphs: the number of points and the smallest / largest z of the points inside the frame
@@ -11858,7 +11862,11 @@ void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::f
           }
           extreme = (isMax) ? std::max(extreme, graph2d->GetZ()[i]) : std::min(extreme, graph2d->GetZ()[i]);
         }
-        value = std::isfinite(extreme) ? extreme : 0.;
+        if (std::isfinite(extreme)) {
+          value = extreme;
+        } else {
+          logger::warning("Placeholder {}: {} contains no points of {}.", matchStr, (hasRange) ? "its range" : "the frame", drawnName());
+        }
       }
     } else {
       logger::warning("Placeholder {} is not available for {} {}.", matchStr, data_ptr->ClassName(), drawnName());
