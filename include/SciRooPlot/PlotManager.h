@@ -240,8 +240,6 @@ class PlotManager
   // the file of a plot written last (key p reports it)
   std::string mLastWrittenFile;
   bool mFurtherMode{};  // a mode after the first of several given at once (pdf,png): the log lines of the first are not repeated
-  // the reports of plots that could not be made, given with the first of several modes
-  std::set<std::string> mReportedFailures;
   bool mExitInteractiveBrowsing{false};
   std::optional<std::pair<std::shared_ptr<TCanvas>, std::pair<int32_t, int32_t>>> mDetached;  // in mode "show": plot detached, shown once the browsing window shows another one (with the browsing window's top)
   // mode "show": the selected plots, made when browsing reaches them

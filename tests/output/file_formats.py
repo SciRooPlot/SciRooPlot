@@ -29,7 +29,7 @@ import re
 import shutil
 import xml.etree.ElementTree as ElementTree
 
-from srptest import BITMAP_MODES, DATA_KINDS, FILE_MODES, LAYOUT_BASES, LAYOUTS, VARIANTS, Project, ROOT, S, add_data, base_of, bitmap, canvas_tree, cases, check, describe, finish, gif_info, has_layout, has_variant, layout_plot, read_canvas, rgb, source_of
+from srptest import BITMAP_MODES, DATA_KINDS, FILE_MODES, LAYOUT_BASES, LAYOUTS, VARIANTS, Project, ROOT, S, add_data, base_of, bitmap, canvas_tree, cases, check, describe, finish, gif_info, has_layout, has_variant, layout_plot, np, read_canvas, rgb, source_of, write_tree
 
 ROOT_642 = ROOT.gROOT.GetVersionInt() >= 64200
 MODES = tuple(mode for mode in FILE_MODES if ROOT_642 or mode != "html")
@@ -341,18 +341,38 @@ created = [line for line in run.lines("LOG") if "Created plot" in line]
 warned = [line for line in run.warnings() if "characters beyond ASCII" in line]
 check("png,svg,pdf,gif: plots and warnings reported once, no line on where the files went", len(created) == 2 and len(warned) == 2 and "Saved " not in run.log and not run.errors(), f"{len(created)} {len(warned)} {run.errors()[:2]}")
 # plots that cannot be made: said once, not again for every mode
-f = Project("failing_modes", bases=("1d",))
+f = Project("failing_modes", bases=("1d", "2d"))
 present = ROOT.TH1D("present", "", 10, 0.0, 10.0)
 present.Fill(3.0)
-f.source("fs", {"present": present})
+f.source("fs", {"present": present, "map": ROOT.TH2D("map", "", 2, 0.0, 2.0, 2, 0.0, 2.0)})
+write_tree(f.path("ts.root"), {"x": np.linspace(0.5, 19.5, 20)}, name="tree")
+f.pm.AddDataSource("ts", f.path("ts.root"))
 for name, base, data in (("ok", "1d", "present"), ("missing", "1d", "absent"), ("nobase", "unknown", "present")):
     plot = S.Plot(name, "failing", base)
     plot[1].AddData(data, "fs")
     f.pm.AddPlot(plot)
+# errors given while the data is read (a tree without a request, a column the tree does not have) and while a plot is painted
+plot = S.Plot("rawtree", "failing", "1d")
+plot[1].AddData("tree", "ts")
+f.pm.AddPlot(plot)
+plot = S.Plot("nocolumn", "failing", "1d")
+plot[1].AddData(S.Data("tree", "ts").Project1D(("nope", 10, [0.0, 10.0])))
+f.pm.AddPlot(plot)
+plot = S.Plot("unpaintable", "failing", "2d")
+plot[1].AddRatio(S.Data("map", "fs"), S.Data("present", "fs"))
+f.pm.AddPlot(plot)
 run = f.plot("failing", ".+", "png,svg,pdf")
 written = sorted(files(f.path("out", "failing")))
 check("png,svg,pdf with plots that cannot be made: the files of the others", written == ["ok.pdf", "ok.png", "ok.svg"], f"{written}")
-for text in ("1 of 3 plots cannot be created", "Plot missing from group failing could not be created", "Plot nobase from group failing could not be created"):
+for text in (
+    "3 of 6 plots cannot be created",
+    "Plot missing from group failing could not be created",
+    "Plot nobase from group failing could not be created",
+    "Cannot plot tree",
+    "Illegal expression nope",
+    "Cannot divide",
+    "Plot unpaintable from group failing could not be created",
+):
     check(f"png,svg,pdf: said once: {text}", sum(text in line for line in run.errors()) == 1, " | ".join(run.errors()))
 for modes in ("pdf,pdf", "pdf,show", "pdf,root+", "png,", ",png", "pdf,gif+", "pdf,pdf+"):
     run = q.plot("texts", ".+", modes)

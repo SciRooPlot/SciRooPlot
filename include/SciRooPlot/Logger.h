@@ -134,14 +134,20 @@ inline bool& muted()
   return isMuted;
 }
 
-// the errors given while a plot is painted a first time, so that a second paint gives only new ones: recorded, then muted
+// the errors given while something is done a first time, so that doing it again gives only new ones (a plot painted twice, a run in
+// several modes): recorded, then muted. A memory set up while another one is in use (outer) lets pass only what that one does
 struct error_memory_t {
   std::set<std::string> texts{};
   bool muteRecorded{};
+  error_memory_t* outer{};
   // whether an error with this text is printed
-  bool Pass(const std::string& text) { return (muteRecorded) ? !texts.count(text) : (texts.insert(text), true); }
+  bool Pass(const std::string& text)
+  {
+    if (outer && !outer->Pass(text)) return false;
+    return (muteRecorded) ? !texts.count(text) : (texts.insert(text), true);
+  }
 };
-// set while errors are remembered (only for plots painted twice)
+// set while errors are remembered
 inline error_memory_t*& error_memory()
 {
   static error_memory_t* memory{};
