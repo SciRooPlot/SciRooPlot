@@ -210,12 +210,31 @@ got, out = bash_complete("plot", "QA1", "p1", "")
 check("plot offers the modes of srp help", set(got) == modes, f"offers {sorted(got)}, documented {sorted(modes)}")
 # modes given together: after a comma the modes that can still join those named
 together = re.search(r"must each write one file per plot \(([^)]*)\)", run(os.path.join(os.path.dirname(SRP), "plot"), "QA1", "p1", "pdf,show", config=config).text).group(1).split(", ")
-for word, want in (("pdf,", [f"pdf,{m}" for m in together if m != "pdf"]), ("pdf,p", ["pdf,png", "pdf,ps"]), ("png,pdf,", [f"png,pdf,{m}" for m in together if m not in ("png", "pdf")]), ("pdf,pn", ["pdf,png"]), ("pdf,q", []), ("p", ["pdf", "pdf+", "png", "print", "ps"])):
+for word, want in (
+    ("pdf,", [f"pdf,{m}" for m in together if m != "pdf"]),
+    ("pdf,p", ["pdf,png", "pdf,ps"]),
+    ("png,pdf,", [f"png,pdf,{m}" for m in together if m not in ("png", "pdf")]),
+    ("pdf,pn", ["pdf,png"]),
+    ("pdf,q", []),
+    ("p", ["pdf", "pdf+", "png", "print", "ps"]),
+    ("show,", []),
+    ("pdf+,", []),
+    ("gif+10,", []),
+    ("root+,p", []),
+    (",", []),
+    ("pdf,,", []),
+):
     for sh in SHELLS:  # (the matches of both shells come from one helper)
         out = shell(f'_scirooplot_helper load_plot_lists; _scirooplot_helper filter_modes {quote(word)}; printf "%s\\n" "${{matches[@]}}"', sh, config=config, interactive=True)
         check(f"{sh}: the modes completing {word!r}: {want}", sorted(out.stdout.split()) == sorted(want), out.tail())
     got, out = bash_complete("plot", "QA1", "p1", word)
     check(f"bash completion of the mode {word!r}: {want}", sorted(got) == sorted(want), f"{got} {out.stderr[-200:]}")
+# srp plotmode: the same completion after a comma, and the same reason when modes cannot be given together
+for word, want in (("pdf,p", ["pdf,png", "pdf,ps"]), ("show,", []), ("p", ["pdf", "pdf+", "png", "print", "ps"])):
+    got, out = bash_complete("srp", "plotmode", word)
+    check(f"bash completion of srp plotmode {word!r}: {want}", sorted(got) == sorted(want), f"{got} {out.stderr[-200:]}")
+said = run(SRP, "plotmode", "show,png", config=config_folder("config_plotmode"))
+check("srp plotmode show,png: refused with the modes that can be given together", said.rc != 0 and "must each write one file per plot" in said.text, said.text[-300:])
 settingsConfig = config_folder("config_settings")
 for setting, documented in values.items():
     got, out = bash_complete("srp", setting, "")

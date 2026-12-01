@@ -1280,7 +1280,11 @@ bool Config::SetSetting(const string& key, const string& value)
                                               {"bitmapscale", "positive number, e.g. 1.5"},
                                               {"cache", "on | on <absolute folder> | off"}};
   if (!ApplySetting(key, value).value_or(false)) {
-    logger::error("Invalid {} '{}' ({}).", key, value, hints.at(key));
+    if (key == "plotmode" && value.find(',') != string::npos) {
+      logger::error("{}", invalid_plot_mode_message(value));  // which modes can be given together
+    } else {
+      logger::error("Invalid {} '{}' ({}).", key, value, hints.at(key));
+    }
     return false;
   }
   mChangedSettings.insert(key);
