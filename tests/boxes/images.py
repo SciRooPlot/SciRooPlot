@@ -39,9 +39,13 @@ for b in range(1, 11):
     hist.SetBinContent(b, 0.1)
 p.source("s", {"h": hist})
 POSITION = (0.25, 0.9)
+for canvas, dimensions in CANVASES.items():  # base plots of these proportions (a plot changing those of its base plot is warned about)
+    shaped = S.PlotManager.MakeBasePlot("1d")
+    shaped.SetName(f"1d_{canvas}")
+    shaped.SetDimensions(*dimensions)
+    p.pm.AddBasePlot(shaped)
 for i, case in enumerate(todo):
-    plot = S.Plot(f"i{i}", "images", "1d")
-    plot.SetDimensions(*CANVASES[case["canvas"]])
+    plot = S.Plot(f"i{i}", "images", f"1d_{case['canvas']}")
     plot[1].AddData("h", "s")
     plot[1]["Y"].SetRange(0.0, 1.0)
     w, h, fmt = PICTURES[case["picture"]]
