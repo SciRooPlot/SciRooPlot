@@ -6615,8 +6615,8 @@ PlotPainter::legend_symbol_t PlotPainter::GetLegendSymbol(TObject* obj, string o
   const bool isFunction2D = obj->InheritsFrom(TF2::Class());
   if (isGraph2D || isFunction2D || obj->InheritsFrom(TH2::Class()) || obj->InheritsFrom(TH3::Class())) {
     takeToken("POL");  // polar coordinates, not a symbol
-    // the contents as numbers and nothing else (TEXT, TEXT45): no symbol
-    if (hasText && obj->InheritsFrom(TH2::Class()) && option.find_first_not_of(" 0123456789") == string::npos) return {};
+    // the contents as numbers and nothing else (TEXT, TEXT45; with an E ROOT writes the errors below them, TEXTE): no symbol
+    if (hasText && obj->InheritsFrom(TH2::Class()) && option.find_first_not_of(" 0123456789E") == string::npos) return {};
     // coloured by the palette (also LEGO2, SURF1-4, the filled contours, the boxes of 3d histograms coloured by the content and the
     // coloured triangles of 2d graphs)
     if (IsFilledContour(option)) return {};
