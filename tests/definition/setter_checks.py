@@ -230,12 +230,12 @@ for case in plains + cases:
 
 def new_messages(case, plain, phase):
     """the messages of a phase that the plain call does not give (the plot named as in the plain one; points named by their values lying
-    outside the frame in both; a box on the data at another place or size, e.g. of another alignment or margin)"""
+    outside the frame in both; a box on the data, or touching it, at another place or size, e.g. of another alignment or margin)"""
     outside = re.compile(r"Data .+ lies entirely ")
-    onData = re.compile(r"(at the position set for it lies on drawn data) \(.*\)")
+    onData = re.compile(r"(at the position set for it) (?:lies on|touches) drawn data.*")
 
     def normal(line, name):
-        return onData.sub(r"\1", outside.sub("Data {data} lies entirely ", line.replace(name, "{name}")))
+        return onData.sub(r"\1 is on drawn data", outside.sub("Data {data} lies entirely ", line.replace(name, "{name}")))
 
     left = [normal(line, plain["name"]) for line in plain[phase] or []]
     new = []
