@@ -326,5 +326,24 @@ class PlotManager
                                         std::vector<std::shared_ptr<join_match_t>>& joinMatches, std::vector<std::string>& joinedFiles);
 };
 
+namespace detail
+{
+// The layout of the public classes (their sizes and alignments) as the code including these headers sees it. Code compiled against other
+// headers than the library it is linked to (one target rebuilt, another not) reads the members at the wrong places and crashes:
+// LibraryLayout() is the value the library was compiled with, to compare with this one.
+constexpr std::size_t HeaderLayout()
+{
+  std::size_t layout = 0;
+  for (const std::size_t value :
+       {sizeof(PlotManager), alignof(PlotManager), sizeof(BasePlotShape), sizeof(Plot), alignof(Plot), sizeof(Plot::Pad), sizeof(Plot::Pad::Data),
+        sizeof(Plot::Pad::Ratio), sizeof(Plot::Pad::Axis), sizeof(Plot::Pad::LegendEntry), sizeof(Plot::Pad::TextBox), sizeof(Plot::Pad::ImageBox),
+        sizeof(Plot::Pad::StatsBox), sizeof(Plot::Pad::LegendBox), sizeof(Plot::Pad::Shape), sizeof(Panel), sizeof(PanelLayout)}) {
+    layout = layout * 1000003 + value;
+  }
+  return layout;
+}
+std::size_t LibraryLayout();
+}  // namespace detail
+
 }  // end namespace SciRooPlot
 #endif  // INCLUDE_SCIROOPLOT_PLOTMANAGER_H_

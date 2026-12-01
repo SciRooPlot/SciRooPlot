@@ -256,6 +256,14 @@ PYBIND11_MODULE(SciRooPlot, m)
         pm.GeneratePlots(mode="pdf")
   )pbdoc";
 
+  // a module compiled against other headers than the library it loads (the library rebuilt, the module not) would crash at the first
+  // member it reads
+  if (SciRooPlot::detail::LibraryLayout() != SciRooPlot::detail::HeaderLayout()) {
+    throw py::import_error(
+      "The SciRooPlot module was compiled against other headers than the SciRooPlot library it loads: rebuild both "
+      "(cmake --build <build folder>, then install again if installed).");
+  }
+
   // add path to root lib to be independent of user environment
   py::module_ sys = py::module_::import("sys");
   py::list path = sys.attr("path");

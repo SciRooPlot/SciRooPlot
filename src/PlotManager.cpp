@@ -6057,4 +6057,10 @@ void PlotManager::SaveProject() const
     logger::log("Saved {} in {} of project {}: {}plot <group> <name> [<mode>] makes them.", plural(mPlots.size(), "plot"), plural(groups.size(), "group"), mProjectName, select);
   }
 }
+
+// compiled with the headers of the library (see HeaderLayout)
+std::size_t detail::LibraryLayout()
+{
+  return HeaderLayout();
+}
 }  // end namespace SciRooPlot
