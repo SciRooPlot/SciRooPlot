@@ -1882,6 +1882,7 @@
     ([Place text and legends by hand], [
       - Double-click a text, legend or shape: its name and position are printed to the terminal.
       - Drag the box to where you want it, double-click, and copy the printed coordinates into your #plot-def-file.
+      - Zoom an axis by dragging along it, double-click it: its range is printed as `SetRange(a, b)`.
     ]),
     ([Compare plots side by side], [
       - Press `d` while browsing in `show` mode to move the current plot into a window of its own next to the browsing window.

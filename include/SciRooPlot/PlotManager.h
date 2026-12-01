@@ -170,6 +170,7 @@ class PlotManager
   static void CopyToClipboard(TCanvas* canvas);
   void SaveShown(TCanvas* canvas);
   std::optional<std::string> PositionReport(TObject* selected, TVirtualPad* pad) const;
+  std::optional<std::string> ClickReport(TCanvas* canvas);
   void LogReport(const Plot& plot, TCanvas* canvas, const PlotPainter& painter) const;
   void WaitForOpenWindows();
   static void SetTerminalKeys(bool on);

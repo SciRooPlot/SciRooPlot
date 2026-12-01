@@ -68,6 +68,7 @@
 #include <TMath.h>
 #include <TMultiGraph.h>
 #include <TNamed.h>
+#include <TPaletteAxis.h>
 #include <TPave.h>
 #include <TPaveText.h>
 #include <TPolyLine.h>
@@ -3045,7 +3046,7 @@ bool PlotManager::BrowseInteractively(const Plot& fullPlot, const string& mode, 
       // asked for: shown at any verbosity
       logger::print("Keys in the window or the terminal: s next plot, a previous plot, d moves the plot into a window of its own, c copies the plot to the clipboard, p saves it (as pdf, or in the mode of srp plotmode), q quits, x closes all windows.");
       logger::print("In the window: l with the pointer on an axis switches its log scale.");
-      logger::print("A double-click on the right or left half browses as well, one on a legend, text or shape reports its position.");
+      logger::print("A double-click on the right or left half browses as well, one on a legend, text or shape reports its position, one on an axis its range.");
       oldEvent = ConsumeEvent(canvas.get());
       gSystem->Sleep(20);
       continue;
@@ -3090,7 +3091,7 @@ bool PlotManager::BrowseInteractively(const Plot& fullPlot, const string& mode, 
       mBrowseHistory.pop_back();
       mBrowseForward = true;
       if (browseTo((mBrowseHistory.empty()) ? *NextBrowseIndex(current, true) : mBrowseHistory.back())) break;
-    } else if (auto report = (isClick) ? PositionReport(canvas->GetSelected(), canvas->GetSelectedPad()) : nullopt) {
+    } else if (auto report = (isClick) ? ClickReport(canvas.get()) : nullopt) {
       if (!boxClicked) logger::print("{}", *report);  // asked for: shown at any verbosity
       boxClicked = true;
     } else if (isClick || isValidKey) {
@@ -4048,7 +4049,74 @@ optional<string> PlotManager::PositionReport(TObject* selected, TVirtualPad* pad
 
 //**************************************************************************************************
 /**
- * Handles the pending events of the windows kept open ('q' closes one, 'x' all of them, a double-click reports a position); returns whether any is still open.
+ * The line a double-click in show mode prints: for a legend, text, statistics box, image or shape its position (PositionReport), for an
+ * axis of a flat frame or a colour scale the range shown (zooms made by hand included), as the call that sets it, to be copied into the
+ * code: "Pad 1, x axis: plot[1]['X'].SetRange(0.5, 20)". Pads sharing the axis have one range: the line names the first of them setting
+ * it in the code (as key l does for the log scale). Nothing elsewhere, nor on the axes of a 3d view (a click there browses).
+ */
+//**************************************************************************************************
+optional<string> PlotManager::ClickReport(TCanvas* canvas)
+{
+  TObject* selected = canvas->GetSelected();
+  TVirtualPad* pad = canvas->GetSelectedPad();
+  if (auto report = PositionReport(selected, pad)) return report;
+  const auto* axis = dynamic_cast<TAxis*>(selected);
+  const string axisName = (axis) ? axis->GetName() : "";
+  const bool isScale = selected && selected->InheritsFrom("TPaletteAxis");
+  if ((axisName != "xaxis" && axisName != "yaxis" && !isScale) || !pad || pad->GetView() || !str_starts_with(pad->GetName(), "Pad_")) return nullopt;
+  const string uniqueName = canvas->GetTitle();  // <name>:<group>
+  auto plot = std::find_if(mPlots.begin(), mPlots.end(), [&](const Plot& candidate) { return candidate.GetUniqueName() == uniqueName; });
+  auto fullPlot = (plot != mPlots.end()) ? FullPlot(*plot) : nullopt;
+  if (!fullPlot) return nullopt;
+  char axisLabel = (isScale) ? 'Z' : static_cast<char>(std::toupper(axisName[0]));
+  double_t min{}, max{};
+  if (isScale) {
+    // the ends of the scale as TPaletteAxis::Paint takes them, with its floor of a log scale
+    const TH1* hist = static_cast<TPaletteAxis*>(selected)->GetHistogram();
+    if (!hist) return nullopt;
+    min = hist->GetMinimum(), max = hist->GetMaximum();
+    if (pad->GetLogz() && min <= 0. && max > 0.) min = std::min(1., 0.001 * max);
+  } else {
+    const bool isX = (axisLabel == 'X');
+    min = (isX) ? pad->GetUxmin() : pad->GetUymin(), max = (isX) ? pad->GetUxmax() : pad->GetUymax();
+    if ((isX) ? pad->GetLogx() : pad->GetLogy()) min = std::pow(10., min), max = std::pow(10., max);
+  }
+  // a ColorScale() cell shows the scale of another pad, the scale of a 3d histogram is its contents (C)
+  auto padID = static_cast<uint8_t>(pad->GetNumber());
+  const auto& pads = fullPlot->GetPads();
+  if (auto cell = pads.find(padID); isScale && cell != pads.end() && cell->second.GetColorScaleOf().value_or(0) > 0) {
+    padID = static_cast<uint8_t>(*cell->second.GetColorScaleOf());
+  }
+  if (auto scalePad = pads.find(padID); isScale && scalePad != pads.end() && PlotPainter::IsContentScale(scalePad->second, mDataBuffer)) {
+    axisLabel = 'C';
+  }
+  // pads sharing the axis have one range: the first of them setting it decides (ApplySharedAxes), else the pad itself
+  uint8_t setterPad = padID;
+  const auto sharedAxes = fullPlot->GetSharedAxes();
+  if (auto shared = sharedAxes.find((axisLabel == 'C') ? 'Z' : axisLabel); shared != sharedAxes.end()) {
+    auto setsRange = [&](uint8_t member) {
+      auto memberPad = pads.find(member);
+      if (memberPad == pads.end()) return false;
+      auto memberAxis = memberPad->second.GetAxes().find(axisLabel);
+      return memberAxis != memberPad->second.GetAxes().end() && (memberAxis->second.GetMinRange() || memberAxis->second.GetMaxRange());
+    };
+    for (const auto& group : shared->second) {
+      if (std::find(group.pads.begin(), group.pads.end(), padID) == group.pads.end()) continue;
+      if (auto first = std::find_if(group.pads.begin(), group.pads.end(), setsRange); first != group.pads.end()) {
+        setterPad = *first;
+      }
+    }
+  }
+  // four digits, more where the range is narrow against its values (so that its ends stay apart)
+  const double_t largest = std::max(std::abs(min), std::abs(max));
+  const int32_t digits = std::min(15, 4 + ((max > min && largest > 0.) ? std::max(0, static_cast<int32_t>(std::ceil(std::log10(largest / (max - min))))) : 0));
+  return fmt::format("{}Pad {}, {} axis{}: {}plot[{}]['{}'].SetRange({:.{}g}, {:.{}g}){}", logger::begin_color(logger::Color::Yellow), pad->GetNumber(), static_cast<char>(std::tolower(axisLabel)),
+                     logger::end_color(), logger::begin_color(logger::Color::Green), setterPad, axisLabel, min, digits, max, digits, logger::end_color());
+}
+
+//**************************************************************************************************
+/**
+ * Handles the pending events of the windows kept open ('q' closes one, 'x' all of them, a double-click reports a position or a range); returns whether any is still open.
  */
 //**************************************************************************************************
 bool PlotManager::HandleOpenWindows(bool& closeAll)
@@ -4078,7 +4146,7 @@ bool PlotManager::HandleOpenWindows(bool& closeAll)
           window.canvas = repainted;
           window.handledEvent = CanvasEvent(repainted.get());
         }
-      } else if (auto report = (canvas->GetEvent() == kButton1Double) ? PositionReport(canvas->GetSelected(), canvas->GetSelectedPad()) : nullopt) {
+      } else if (auto report = (canvas->GetEvent() == kButton1Double) ? ClickReport(canvas) : nullopt) {
         logger::print("{}", *report);  // asked for: shown at any verbosity
       }
     }
@@ -4096,7 +4164,7 @@ void PlotManager::LogWindowKeys()
 {
   // asked for: shown at any verbosity
   logger::print("Keys: q closes the window, x closes all windows (q or x in the terminal: all), c copies the plot to the clipboard, p saves it (as pdf, or in the mode of srp plotmode), l with the pointer on an axis switches its log scale.");
-  logger::print("A double-click on a legend, text or shape reports its position.");
+  logger::print("A double-click on a legend, text or shape reports its position, one on an axis its range.");
 }
 
 //**************************************************************************************************

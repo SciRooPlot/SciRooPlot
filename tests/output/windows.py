@@ -3,7 +3,8 @@ window actions by xdotool and wmctrl): browsing with s and a, d moving the shown
 window going on with the next plot), q closing one window, x all, the window manager closing or minimizing windows, the keys typed
 in the terminal, c copying the plot to the clipboard and l switching the log scale of the axis under the pointer (the plot copied is
 compared with the pictures mode png writes of the plot with and without the log scale), p saving the plot shown as pdf or in the
-modes of srp plotmode (with the log scale switched; the window keeps the dashes of its lines). Prints PASS/FAIL per step; screenshots of the screen after some steps are in the work folder (ImageMagick's import).
+modes of srp plotmode (with the log scale switched; the window keeps the dashes of its lines), a double-click on an axis or a colour
+scale printing the range shown (also after l and after zooming by hand). Prints PASS/FAIL per step; screenshots of the screen after some steps are in the work folder (ImageMagick's import).
 Timing-dependent: the pause after each action is SRP_WINDOWS_WAIT seconds (default 1; the weekly run takes 2) or --wait.
 Needs: Xvfb, openbox, xdotool, wmctrl, xwininfo, xclip (apt-get install xvfb openbox xdotool wmctrl imagemagick x11-utils xclip); skipped without them.
 Also: show after a plot that could not be made opens one window, for the plot made after it.
@@ -75,7 +76,18 @@ for name, isLog in (("p1", False), ("p1_log", True)):
     if isLog:
         plot[1]["Y"].SetLog()
     p.pm.AddPlot(plot)
-p.plot()  # saves and selects the project
+# a map with a colour scale
+plot = S.S.Plot("m", "map", "2d")
+plot[1].AddData("hist2d", "inputs")
+p.pm.AddPlot(plot)
+first = p.plot()  # saves and selects the project
+# the ranges a double-click on an axis reports: the frames of the plots, the ends of the colour scale; where the colour scale is in its
+# window (in thousandths of the window, the middle of the bar)
+FRAMES = {name: first.frame(name, "ref") for name in ("p1", "p1_log")}
+mapFrame = first.frame_hist("m", "map")
+SCALE_RANGE = (mapFrame.GetMinimum(), mapFrame.GetMaximum())
+scale, mapPad = mapFrame.GetListOfFunctions().FindObject("palette"), first.pad("m", "map")
+SCALE = (round(1000 * (mapPad.GetXlowNDC() + mapPad.GetWNDC() * (scale.GetX1NDC() + scale.GetX2NDC()) / 2)), round(1000 * (1 - mapPad.GetYlowNDC() - mapPad.GetHNDC() * (scale.GetY1NDC() + scale.GetY2NDC()) / 2)))
 p.plot("ref", ".+", "png")
 
 
@@ -106,18 +118,51 @@ def active():
 
 
 Y_AXIS = (118, 500)  # on the labels of the y axis of a 1d plot, in thousandths of the window
+X_AXIS = (500, 858)  # on the labels of its x axis
 
 
-def key(title, keys, at=(500, 500)):
-    """a key typed into a window: ROOT takes keys only with its window active and the pointer inside it (at: where, in thousandths of
-    the window; the pointer is moved there in two steps, ROOT finds what it is on when it moves inside the window)"""
+def pointer(title, at):
+    """activates a window and puts the pointer at a place in it (at: in thousandths of the window; moved there in two steps, ROOT finds
+    what it is on when it moves inside the window); False if there is no such window"""
     wid = next((line.split()[0] for line in sh("wmctrl -l").splitlines() if line.split(None, 3)[3:] == [title]), None)
     if wid is None:
         return False
     position = f"$((X + WIDTH * {at[0]} / 1000)) $((Y + HEIGHT * {at[1]} / 1000 - 2))"
     sh(f"xdotool windowactivate --sync {wid}; eval $(xdotool getwindowgeometry --shell {wid}); xdotool mousemove {position}; xdotool mousemove_relative 0 2")
     time.sleep(0.3)
+    return True
+
+
+def key(title, keys, at=(500, 500)):
+    """a key typed into a window: ROOT takes keys only with its window active and the pointer inside it"""
+    if not pointer(title, at):
+        return False
     sh(f"xdotool key {keys}")
+    time.sleep(2 * wait)
+    return True
+
+
+def double_click(title, at, log, printed="SetRange("):
+    """a double-click in a window: two presses within ROOT's 350 ms, in one xdotool call, the second held (plot sees a double-click
+    as the last event of the canvas, which a release handled in the same go replaces; so xdotool's click --repeat is not seen).
+    Synthetic double-clicks still get lost now and then: one after which the log of plot has no new line holding printed is repeated,
+    up to three times"""
+    for _ in range(3):
+        before = open(log).read().count(printed)
+        if not pointer(title, at):
+            return False
+        sh("xdotool mousedown 1 sleep 0.05 mouseup 1 sleep 0.1 mousedown 1 sleep 0.4 mouseup 1")
+        time.sleep(2 * wait)
+        if open(log).read().count(printed) > before:
+            break
+    return True
+
+
+def drag(title, start, end):
+    """the pointer dragged with the left button held, e.g. along an axis to zoom it"""
+    if not pointer(title, start):
+        return False
+    sh(f"xdotool mousedown 1; sleep 0.1; eval $(xdotool getactivewindow getwindowgeometry --shell); xdotool mousemove $((X + WIDTH * {end[0]} / 1000)) $((Y + HEIGHT * {end[1]} / 1000)); sleep 0.1; xdotool mouseup 1")
     time.sleep(2 * wait)
     return True
 
@@ -133,7 +178,8 @@ def titles(*names):
 
 def start(mode, group="g"):
     log = open(p.path(f"{mode}.log"), "w")
-    proc = subprocess.Popen([S.PLOT, group, ".+", mode], stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    # its lines written at once (into a file plot writes in blocks): the double-clicks read what they printed
+    proc = subprocess.Popen(["stdbuf", "-oL", "-eL", S.PLOT, group, ".+", mode], stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
     time.sleep(8 * wait)
     return proc, log
 
@@ -294,6 +340,49 @@ same_picture("after p the window is painted as before (dashed lines)", clipboard
 key("dashed:dash", "x")
 check("show ends normally after p on a plot with dashed lines", ended(proc) == 0, f"exit status {proc.returncode}")
 log.close()
+
+
+# show: a double-click on an axis or a colour scale prints the range shown (zooms made by hand included) as the call that sets it
+def ranges(text, axis):
+    """the ranges printed for an axis of pad 1, in order"""
+    pattern = re.escape(f"Pad 1, {axis.lower()} axis: plot[1]['{axis}'].SetRange(") + r"([-+0-9.e]+), ([-+0-9.e]+)\)"
+    return [(float(a), float(b)) for a, b in re.findall(pattern, text)]
+
+
+def same_range(what, got, expected):
+    """checks a printed range against the one expected (to the digits printed)"""
+    width = expected[1] - expected[0]
+    ok = got is not None and all(abs(g - e) <= 1e-3 * abs(e) + 1e-6 * width for g, e in zip(got, expected))
+    check(what, ok, f"printed {got}, expected {expected}")
+
+
+proc, log = start("show")
+double_click("p1:g", Y_AXIS, log.name)
+step("a double-click on an axis does not browse", titles("p1"))
+double_click("p1:g", X_AXIS, log.name)
+key("p1:g", "l", at=Y_AXIS)
+double_click("p1:g", Y_AXIS, log.name)
+drag("p1:g", (300, X_AXIS[1]), (600, X_AXIS[1]))
+double_click("p1:g", X_AXIS, log.name)
+key("p1:g", "x")
+check("show ends normally after double-clicks on axes", ended(proc) == 0, f"exit status {proc.returncode}")
+log.close()
+text = re.sub(r"\x1b\[\d+m", "", open(p.path("show.log")).read())
+yRanges, xRanges = ranges(text, "Y"), ranges(text, "X")
+check("a double-click on an axis prints its range, once per double-click", len(yRanges) == 2 and len(xRanges) == 2, text[-800:])
+same_range("double-click on the y axis: the range of the frame", yRanges[0] if yRanges else None, FRAMES["p1"]["Y"])
+same_range("double-click on the x axis: the range of the frame", xRanges[0] if xRanges else None, FRAMES["p1"]["X"])
+same_range("double-click on a log axis (after l): the range in axis values", yRanges[1] if len(yRanges) > 1 else None, FRAMES["p1_log"]["Y"])
+full, zoomed = FRAMES["p1"]["X"], xRanges[1] if len(xRanges) > 1 else None
+check("double-click after zooming the x axis by hand: the zoomed range", zoomed is not None and full[0] < zoomed[0] < zoomed[1] < full[1], f"printed {zoomed}, full range {full}")
+
+proc, log = start("show", "map")
+double_click("m:map", SCALE, log.name)
+key("m:map", "x")
+check("show ends normally after a double-click on a colour scale", ended(proc) == 0, f"exit status {proc.returncode}")
+log.close()
+zRanges = ranges(re.sub(r"\x1b\[\d+m", "", open(p.path("show.log")).read()), "Z")
+same_range("double-click on a colour scale: its range", zRanges[0] if zRanges else None, SCALE_RANGE)
 
 # spread: every plot in a window, closed by the window manager, by q, minimized, by x
 proc, log = start("spread")
