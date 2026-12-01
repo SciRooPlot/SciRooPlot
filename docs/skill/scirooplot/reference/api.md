@@ -211,7 +211,7 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Data& SetRangeY()` — no range restriction in y
 - `Data& SetMaxRangeY(double_t max)`
 - `Data& SetMinRangeY(double_t min)`
-- `Data& SetShowOverflowBins(bool showOverflowBins = true)`
+- `Data& SetShowOverflowBins(bool showOverflowBins = true)` — keeps under- and overflow for the statistics box (cleared otherwise); nothing is drawn beyond the axis
 - `Data& SetLegendLabel(const std::string& legendLabel)`
 - `Data& SetLegend(uint8_t legendID)`
 - `Data& SetLegendEntry(const LegendEntry& legendEntry)`

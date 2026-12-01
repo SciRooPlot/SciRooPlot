@@ -532,10 +532,10 @@ def DefineDetectorPlots(pm: PlotManager):
     plot[1]['Z'].SetRange(0.0, 1.0)
     pm.AddPlot(plot)
 
-    # shapes compared at their maxima; the overflow bin shows entries beyond the axis range
+    # shapes compared at their maxima
     plot = Plot("pileUp", "detector/events", "1d")
-    plot[1].AddData("hNPV", "EventQA", "data").NormalizeToMaximum().SetShowOverflowBins()
-    plot[1].AddData("hNPV", "EventQA_MC", "simulation").NormalizeToMaximum().SetShowOverflowBins().SetDrawOption(hist).SetLine(kSolid, 3.0, "#d6403a")
+    plot[1].AddData("hNPV", "EventQA", "data").NormalizeToMaximum()
+    plot[1].AddData("hNPV", "EventQA_MC", "simulation").NormalizeToMaximum().SetDrawOption(hist).SetLine(kSolid, 3.0, "#d6403a")
     plot[1].AddLegend(0.05, 0.94)
     plot[1]['Y'].SetTitle("normalised to maximum").SetRoomAboveMax(0.25)  # a quarter of the frame free above the data for the legend
     pm.AddPlot(plot)
