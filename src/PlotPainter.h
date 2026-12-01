@@ -233,6 +233,8 @@ class PlotPainter
   // the colours the n-th data item of a pad takes when neither the data nor its pad nor pad 0 sets one
   static const std::vector<color_t>& DefaultColors();
   static void RestoreStyle();  // undo the scale of the last plot in gStyle (sUnscaledStyle)
+  // sets the absolute sizes of gStyle back to those of now (the plots on screen keep theirs while a file is painted, key p)
+  static std::function<void()> StyleSetter();
   // the frame of a pad as fractions of the pad (x1, y1, x2, y2); a 3d view: the pad within its margins; an empty layout cell: the pad
   static std::array<double_t, 4> FrameInPad(const TVirtualPad* pad);
   // the values of a 1d histogram (bins not empty) or graph within the x range of the frame (x1, y1, x2, y2 in axis values; a log y axis
@@ -669,6 +671,7 @@ class PlotPainter
     std::vector<std::string> lineStyles;
   };
   static inline std::optional<style_sizes_t> sUnscaledStyle;  // absolute sizes in gStyle before the scale of the last plot was applied
+  static void SetStyleSizes(const style_sizes_t& sizes);
 };
 }  // end namespace SciRooPlot
 #endif  // SRC_PLOTPAINTER_H_

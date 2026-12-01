@@ -509,14 +509,42 @@ struct PlotPainter::item_state_t {
 void PlotPainter::RestoreStyle()
 {
   if (!sUnscaledStyle) return;
-  gStyle->SetLineWidth(sUnscaledStyle->lineWidth);
-  gStyle->SetHatchesLineWidth(sUnscaledStyle->hatchesLineWidth);
-  gStyle->SetEndErrorSize(sUnscaledStyle->endErrorSize);
-  gStyle->SetGridStyle(sUnscaledStyle->gridStyle);
-  for (int32_t style = 1; style <= static_cast<int32_t>(sUnscaledStyle->lineStyles.size()); ++style) {
-    gStyle->SetLineStyleString(style, sUnscaledStyle->lineStyles[style - 1].data());
-  }
+  SetStyleSizes(*sUnscaledStyle);
   sUnscaledStyle.reset();
+}
+
+//**************************************************************************************************
+/**
+ * Sets the absolute sizes of gStyle (line width, hatches, ends of error bars, grid style, dashes).
+ */
+//**************************************************************************************************
+void PlotPainter::SetStyleSizes(const style_sizes_t& sizes)
+{
+  gStyle->SetLineWidth(sizes.lineWidth);
+  gStyle->SetHatchesLineWidth(sizes.hatchesLineWidth);
+  gStyle->SetEndErrorSize(sizes.endErrorSize);
+  gStyle->SetGridStyle(sizes.gridStyle);
+  for (int32_t style = 1; style <= static_cast<int32_t>(sizes.lineStyles.size()); ++style) {
+    gStyle->SetLineStyleString(style, sizes.lineStyles[style - 1].data());
+  }
+}
+
+//**************************************************************************************************
+/**
+ * Gives what sets the absolute sizes of gStyle back to those of now: ROOT paints the plots on screen with them whenever their windows
+ * are drawn again, so they are kept while a plot is painted for a file in between (key p).
+ */
+//**************************************************************************************************
+std::function<void()> PlotPainter::StyleSetter()
+{
+  style_sizes_t now{gStyle->GetLineWidth(), gStyle->GetHatchesLineWidth(), gStyle->GetEndErrorSize(), gStyle->GetGridStyle(), {}};
+  for (int32_t style = 1; style < 30; ++style) {
+    now.lineStyles.emplace_back(gStyle->GetLineStyleString(style));
+  }
+  return [now, unscaled = sUnscaledStyle]() {
+    SetStyleSizes(now);
+    sUnscaledStyle = unscaled;
+  };
 }
 
 //**************************************************************************************************

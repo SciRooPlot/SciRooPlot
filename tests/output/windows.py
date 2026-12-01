@@ -2,7 +2,8 @@
 window actions by xdotool and wmctrl): browsing with s and a, d moving the shown plot into a window of its own (in front, the browsing
 window going on with the next plot), q closing one window, x all, the window manager closing or minimizing windows, the keys typed
 in the terminal, c copying the plot to the clipboard and l switching the log scale of the axis under the pointer (the plot copied is
-compared with the pictures mode png writes of the plot with and without the log scale). Prints PASS/FAIL per step; screenshots of the screen after some steps are in the work folder (ImageMagick's import).
+compared with the pictures mode png writes of the plot with and without the log scale), p saving the plot shown as pdf or in the
+modes of srp plotmode (with the log scale switched; the window keeps the dashes of its lines). Prints PASS/FAIL per step; screenshots of the screen after some steps are in the work folder (ImageMagick's import).
 Timing-dependent: the pause after each action is SRP_WINDOWS_WAIT seconds (default 1; the weekly run takes 2) or --wait.
 Needs: Xvfb, openbox, xdotool, wmctrl, xwininfo, xclip (apt-get install xvfb openbox xdotool wmctrl imagemagick x11-utils xclip); skipped without them.
 Also: show after a plot that could not be made opens one window, for the plot made after it.
@@ -61,6 +62,10 @@ plot[1].AddData("nosuch", "inputs")
 p.pm.AddPlot(plot)
 plot = S.S.Plot("after", "fail", "1d")
 plot[1].AddData("hist", "inputs")
+p.pm.AddPlot(plot)
+# a plot with dashed lines: on screen ROOT draws them with line styles of its own, whose dashes gStyle holds while the window is open
+plot = S.S.Plot("dashed", "dash", "1d")
+plot[1].AddData("hist", "inputs", "p1").SetLineStyle(2).SetDrawOption("hist")
 p.pm.AddPlot(plot)
 # the first plot once more, as it is and with a log y axis: the pictures the plot copied from its window is compared with
 for name, isLog in (("p1", False), ("p1_log", True)):
@@ -126,9 +131,9 @@ def titles(*names):
     return {f"{name}:g" for name in names}
 
 
-def start(mode):
+def start(mode, group="g"):
     log = open(p.path(f"{mode}.log"), "w")
-    proc = subprocess.Popen([S.PLOT, "g", ".+", mode], stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    proc = subprocess.Popen([S.PLOT, group, ".+", mode], stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
     time.sleep(8 * wait)
     return proc, log
 
@@ -183,17 +188,26 @@ check("no waiting message when no window is left", "Waiting until all windows ar
 
 
 # show: c copies the plot as shown to the clipboard
-def copied(what, reference):
-    """checks that the clipboard holds the picture mode png writes of the reference plot"""
+def clipboard():
+    """the picture in the clipboard (None if there is none)"""
     file = p.path("clipboard.png")
     with open(file, "wb") as out:
         out.write(subprocess.run(["xclip", "-selection", "clipboard", "-t", "image/png", "-o"], capture_output=True, check=False).stdout)
-    image, expected = picture(file), REFERENCE[reference]
-    if image is None or image.shape != expected.shape:
-        check(what, False, "no picture in the clipboard" if image is None else f"picture of {image.shape}, expected {expected.shape}")
+    return picture(file)
+
+
+def same_picture(what, image, expected, name):
+    """checks that a picture is (nearly) pixel for pixel the expected one"""
+    if image is None or expected is None or image.shape != expected.shape:
+        check(what, False, "no picture" if image is None or expected is None else f"picture of {image.shape}, expected {expected.shape}")
         return
     differing = float(np.mean(image != expected))
-    check(what, differing < 0.001, f"{differing:.2%} of the pixels differ from ref/{reference}.png")
+    check(what, differing < 0.001, f"{differing:.2%} of the pixels differ from {name}")
+
+
+def copied(what, reference):
+    """checks that the clipboard holds the picture mode png writes of the reference plot"""
+    same_picture(what, clipboard(), REFERENCE[reference], f"ref/{reference}.png")
 
 
 proc, log = start("show")
@@ -238,6 +252,48 @@ text = re.sub(r"\x1b\[\d+m", "", open(p.path("show.log")).read())  # without col
 setters = (text.count("Pad 1, y axis: plot[1]['Y'].SetLog()"), text.count("Pad 1, y axis: plot[1]['Y'].SetLog(False)"))
 check("l prints the line setting the scale shown, to be copied into the code", setters == (2, 1), f"SetLog() {setters[0]} times, SetLog(False) {setters[1]} times: {text[-600:]}")
 check("l with the pointer on no axis says what the key is for", text.count("move the pointer onto an axis") == 1, text[-600:])
+
+# show: p saves the plot shown as pdf, or in the modes of srp plotmode writing a file per plot, with the log scales switched by l
+proc, log = start("show")
+key("p1:g", "p")
+step("p: the plot stays in its window", titles("p1"))
+key("p1:g", "x")
+check("show ends normally after p", ended(proc) == 0, f"exit status {proc.returncode}")
+log.close()
+text = re.sub(r"\x1b\[\d+m", "", open(p.path("show.log")).read())  # without colours
+pdf = p.path("out", "g", "p1.pdf")
+check("p with srp plotmode show saves a pdf in the folder of the group", os.path.isfile(pdf), text[-600:])
+check("p says where the plot went (its path in the output directory)", "Saved plot p1 from group g to g/p1.pdf." in text, text[-600:])
+check("p repeats nothing the plot said when it was shown", text.count("Created plot p1 from group g") == 1, text[-600:])
+p.srp("plotmode", "png,svg")
+proc, log = start("show")
+key("p1:g", "p")
+png, svg = p.path("out", "g", "p1.png"), p.path("out", "g", "p1.svg")
+same_picture("p with srp plotmode png,svg: the png as mode png writes the plot", picture(png) if os.path.isfile(png) else None, REFERENCE["p1"], "ref/p1.png")
+check("p with srp plotmode png,svg: the svg too", os.path.isfile(svg))
+key("p1:g", "l", at=Y_AXIS)
+key("p1:g", "p")
+same_picture("p after l: the file has the log scale switched in the window", picture(png), REFERENCE["p1_log"], "ref/p1_log.png")
+os.remove(png)
+key("p1:g", "d")
+key("p1:g", "p")
+same_picture("p in a window of its own", picture(png) if os.path.isfile(png) else None, REFERENCE["p1_log"], "ref/p1_log.png")
+key("p2:g", "x")
+check("show ends normally after p in the modes of srp plotmode", ended(proc) == 0, f"exit status {proc.returncode}")
+log.close()
+p.srp("plotmode", "show")
+text = re.sub(r"\x1b\[\d+m", "", open(p.path("show.log")).read())
+check("p names every file written", text.count("Saved plot p1 from group g to g/p1.png, g/p1.svg.") == 3, text[-600:])
+# the window keeps the dashes of its lines while the plot is painted for the file
+proc, log = start("show", "dash")
+key("dashed:dash", "c")
+before = clipboard()
+key("dashed:dash", "p")
+key("dashed:dash", "c")
+same_picture("after p the window is painted as before (dashed lines)", clipboard(), before, "the copy before p")
+key("dashed:dash", "x")
+check("show ends normally after p on a plot with dashed lines", ended(proc) == 0, f"exit status {proc.returncode}")
+log.close()
 
 # spread: every plot in a window, closed by the window manager, by q, minimized, by x
 proc, log = start("spread")

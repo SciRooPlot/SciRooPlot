@@ -36,10 +36,17 @@ inline const std::vector<std::string>& plot_modes()
   return modes;
 }
 
+// the modes writing one file per plot (they can be given together: pdf,png)
+inline const std::vector<std::string>& file_per_plot_modes()
+{
+  static const std::vector<std::string> modes{"pdf", "eps", "ps", "svg", "png", "jpg", "gif", "html", "json", "xml", "root"};
+  return modes;
+}
+
 // the modes of a list separated by commas (pdf,png): each must write one file per plot and be given once; empty if the list is not valid
 inline std::vector<std::string> combined_plot_modes(const std::string& mode)
 {
-  static const std::vector<std::string> fileModes{"pdf", "eps", "ps", "svg", "png", "jpg", "gif", "html", "json", "xml", "root"};
+  const auto& fileModes = file_per_plot_modes();
   std::vector<std::string> modes;
   size_t start = 0;
   while (start <= mode.size()) {

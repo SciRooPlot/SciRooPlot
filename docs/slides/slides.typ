@@ -1877,7 +1877,7 @@
     ([Browse through plots], [
       - In `show` mode, browse through the matching plots with `s` (next) and `a` (previous), in the window or in the terminal.
       - Double-clicking the right or left half of the window works too; `q` closes a window, `x` all, `h` lists the keys.
-      - `c` copies the plot to the clipboard; `l` with the pointer on an axis switches its log scale and prints the line that sets it.
+      - `c` copies the plot to the clipboard, `p` saves it; `l` with the pointer on an axis switches its log scale and prints the line that sets it.
     ]),
     ([Place text and legends by hand], [
       - Double-click a text, legend or shape: its name and position are printed to the terminal.

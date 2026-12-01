@@ -3043,16 +3043,18 @@ bool PlotManager::BrowseInteractively(const Plot& fullPlot, const string& mode, 
     }
     if (key == 'h') {
       // asked for: shown at any verbosity
-      logger::print("Keys in the window or the terminal: s next plot, a previous plot, d moves the plot into a window of its own, c copies the plot to the clipboard, q quits, x closes all windows.");
+      logger::print("Keys in the window or the terminal: s next plot, a previous plot, d moves the plot into a window of its own, c copies the plot to the clipboard, p saves it (as pdf, or in the mode of srp plotmode), q quits, x closes all windows.");
       logger::print("In the window: l with the pointer on an axis switches its log scale.");
       logger::print("A double-click on the right or left half browses as well, one on a legend, text or shape reports its position.");
       oldEvent = ConsumeEvent(canvas.get());
       gSystem->Sleep(20);
       continue;
     }
-    if (key == 'c' || windowKey == 'l') {
+    if (key == 'c' || key == 'p' || windowKey == 'l') {
       if (key == 'c') {
         CopyToClipboard(canvas.get());
+      } else if (key == 'p') {
+        SaveShown(canvas.get());
       } else if (auto repainted = SwitchLog(canvas.get())) {
         // the plot painted again takes the place of the one shown
         KeepOnClose(repainted.get());
@@ -3343,6 +3345,7 @@ bool PlotManager::WriteOutput(Plot& fullPlot, const string& mode, const shared_p
     logger::error("Could not write {}.", fullName);
     return false;
   }
+  mLastWrittenFile = fullName;
   if (isMacroMode) RepairMacro(fullName);
   LogCreated(fullPlot);
   return true;
@@ -4066,6 +4069,7 @@ bool PlotManager::HandleOpenWindows(bool& closeAll)
         if (key == 'x') closeAll = true;
         if (key == 'h') LogWindowKeys();
         if (key == 'c') CopyToClipboard(canvas);
+        if (key == 'p') SaveShown(canvas);
         if (auto repainted = (key == 'l') ? SwitchLog(canvas) : nullptr) {
           // the plot painted again takes the place of the one shown
           KeepOnClose(repainted.get());
@@ -4091,7 +4095,7 @@ bool PlotManager::HandleOpenWindows(bool& closeAll)
 void PlotManager::LogWindowKeys()
 {
   // asked for: shown at any verbosity
-  logger::print("Keys: q closes the window, x closes all windows (q or x in the terminal: all), c copies the plot to the clipboard, l with the pointer on an axis switches its log scale.");
+  logger::print("Keys: q closes the window, x closes all windows (q or x in the terminal: all), c copies the plot to the clipboard, p saves it (as pdf, or in the mode of srp plotmode), l with the pointer on an axis switches its log scale.");
   logger::print("A double-click on a legend, text or shape reports its position.");
 }
 
@@ -4225,6 +4229,64 @@ void PlotManager::CopyToClipboard(TCanvas* canvas)
   } else {
     logger::warning("Plot {} could not be copied to the clipboard.", label);
   }
+}
+
+//**************************************************************************************************
+/**
+ * Key p in a window: saves the plot shown in the output directory, as the mode stored with srp plotmode writes it if that mode writes a
+ * file per plot (also several, pdf,png), else as a pdf. The plot is painted for the file as in a run of that mode, with the log scales
+ * switched in its window (key l), without zooms made by hand. What the plot reports was said when it was shown: only errors are given.
+ */
+//**************************************************************************************************
+void PlotManager::SaveShown(TCanvas* canvas)
+{
+  const string uniqueName = canvas->GetTitle();  // <name>:<group>
+  auto plot = std::find_if(mPlots.begin(), mPlots.end(), [&](const Plot& candidate) { return candidate.GetUniqueName() == uniqueName; });
+  if (plot == mPlots.end()) return;
+  const string label = Plot::Label(*plot);
+  if (OutputFolder().empty() && !Config::Get().OutputDirOverride()) {
+    const string how = (mProjectName.empty()) ? "SetOutputDirectory" : fmt::format("srp set {} outdir <folder> (or SetOutputDirectory in the program)", mProjectName);
+    logger::error("Plot {} was not saved: no output directory was specified (set one with {}).", label, how);
+    return;
+  }
+  const string& stored = Config::Get().PlotMode();
+  vector<string> modes = combined_plot_modes(stored);
+  if (modes.empty()) {
+    const auto& fileModes = file_per_plot_modes();
+    modes = {(std::find(fileModes.begin(), fileModes.end(), stored) != fileModes.end()) ? stored : "pdf"};
+  }
+  // ROOT writes html files from 6.42 on (GeneratePlots refuses the mode before)
+  if constexpr (ROOT_VERSION_CODE < ROOT_VERSION(6, 42, 0)) {
+    if (std::find(modes.begin(), modes.end(), "html") != modes.end()) {
+      logger::error("Plot {} was not saved: mode html (srp plotmode) needs ROOT 6.42 or newer.", label);
+      return;
+    }
+  }
+  // painted as for files (batch graphics, the scale of files); ROOT paints the plots on screen with the sizes of gStyle of now
+  auto styleGuard = make_scope_guard(PlotPainter::StyleSetter());
+  TVirtualX* const displayGraphics = gVirtualX;
+  gVirtualX = gGXBatch;
+  auto graphicsGuard = make_scope_guard([displayGraphics, wasBatch = gROOT->IsBatch()]() {
+    gVirtualX = displayGraphics;
+    gROOT->SetBatch(wasBatch);
+  });
+  auto quietGuard = make_scope_guard([this, wasMuted = logger::muted(), wasFurther = mFurtherMode]() {
+    logger::muted() = wasMuted;
+    mFurtherMode = wasFurther;
+  });
+  logger::muted() = true;
+  mFurtherMode = true;  // no "Created plot"
+  vector<string> files;
+  for (const auto& mode : modes) {
+    mLastWrittenFile.clear();
+    if (GeneratePlot(*plot, mode) && !mLastWrittenFile.empty()) files.push_back(InOutputFolder(mLastWrittenFile));
+  }
+  canvas->cd();
+  if (files.empty()) {
+    logger::error("Plot {} could not be saved.", label);
+    return;
+  }
+  logger::print("Saved plot {} to {}.", label, util::join_strings(files, ", "));  // asked for: shown at any verbosity
 }
 
 //**************************************************************************************************

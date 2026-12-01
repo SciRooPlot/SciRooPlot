@@ -168,6 +168,7 @@ class PlotManager
   static void LogWindowKeys();
   std::shared_ptr<TCanvas> SwitchLog(TCanvas* canvas);
   static void CopyToClipboard(TCanvas* canvas);
+  void SaveShown(TCanvas* canvas);
   std::optional<std::string> PositionReport(TObject* selected, TVirtualPad* pad) const;
   void LogReport(const Plot& plot, TCanvas* canvas, const PlotPainter& painter) const;
   void WaitForOpenWindows();
@@ -235,7 +236,8 @@ class PlotManager
   size_t mPdfPages{};
   std::shared_ptr<TCanvas> mPdfLastPage;
   std::map<std::string, std::string> mWrittenFiles;  // output file (lower case) -> group:name of the plot written to it, in the current GeneratePlots call
-  // a file was written in the current GeneratePlots call
+  // the file of a plot written last (key p reports it)
+  std::string mLastWrittenFile;
   bool mFurtherMode{};  // a mode after the first of several given at once (pdf,png): the log lines of the first are not repeated
   // the reports of plots that could not be made, given with the first of several modes
   std::set<std::string> mReportedFailures;
