@@ -283,6 +283,7 @@ class PlotManager
   // the containers ReadData is searching (one inside the other), so a container holding itself is searched once
   std::set<const TObject*> mContainersOnPath;
   std::shared_ptr<Plot::Pad::Data> RefFuncDrawnIn(Plot& plot, uint8_t padID);
+  std::vector<std::shared_ptr<Plot::Pad::Data>> RefFuncsDrawn(Plot& plot);
   std::vector<std::tuple<std::string, std::string, Plot::Pad::Data::data_info_t>> GetNeededData(Plot& plot);
   std::vector<std::tuple<std::string, std::string, Plot::Pad::Data::data_info_t>> GetMissingData(Plot& plot);
   void FillBuffer();

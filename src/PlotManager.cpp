@@ -1980,8 +1980,9 @@ void PlotManager::RequestData(const string& dataSource, const string& name, cons
 //**************************************************************************************************
 void PlotManager::RequestDataOf(Plot& plot)
 {
+  for (const auto& refFunc : RefFuncsDrawn(plot))
+    mDataBuffer[refFunc->GetDataSource()][refFunc->GetName()];
   for (auto& [padID, pad] : plot.GetPads()) {
-    if (auto refFunc = RefFuncDrawnIn(plot, padID)) mDataBuffer[refFunc->GetDataSource()][refFunc->GetName()];
     if (padID == 0) continue;  // data and frame of pad 0 are not drawn (AddPlot warns about the data), so they are not read either
     auto padData = pad.GetData();
     if (pad.GetFrame()) padData.push_back(pad.GetFrame());  // the frame of a pad is read like its data
@@ -2794,8 +2795,7 @@ void PlotManager::ChainTrees(required_data_t& requiredData)
 //**************************************************************************************************
 shared_ptr<Plot::Pad::Data> PlotManager::RefFuncDrawnIn(Plot& plot, uint8_t padID)
 {
-  auto padIt = plot.GetPads().find(padID);
-  if (padID == 0 || padIt == plot.GetPads().end()) return nullptr;
+  if (padID == 0) return nullptr;
   Plot* basePlot = (plot.GetBasePlotName()) ? FindBasePlot(*plot.GetBasePlotName()) : nullptr;
   auto refFuncOf = [](Plot* curPlot, uint8_t curPadID) -> shared_ptr<Plot::Pad::Data> {
     if (!curPlot) return nullptr;
@@ -2811,14 +2811,36 @@ shared_ptr<Plot::Pad::Data> PlotManager::RefFuncDrawnIn(Plot& plot, uint8_t padI
 
 //**************************************************************************************************
 /**
+ * The reference functions of all pads of a plot: its own pads and those only its base plot has (such a pad gets an empty frame, and
+ * with it its reference function, when the ranges of both axes are set for all pads).
+ */
+//**************************************************************************************************
+vector<shared_ptr<Plot::Pad::Data>> PlotManager::RefFuncsDrawn(Plot& plot)
+{
+  vector<shared_ptr<Plot::Pad::Data>> refFuncs;
+  for (auto& [padID, pad] : plot.GetPads()) {
+    if (auto refFunc = RefFuncDrawnIn(plot, padID)) refFuncs.push_back(refFunc);
+  }
+  if (Plot* basePlot = (plot.GetBasePlotName()) ? FindBasePlot(*plot.GetBasePlotName()) : nullptr) {
+    for (auto& [padID, pad] : basePlot->GetPads()) {
+      if (plot.GetPads().count(padID)) continue;
+      if (auto refFunc = RefFuncDrawnIn(plot, padID)) refFuncs.push_back(refFunc);
+    }
+  }
+  return refFuncs;
+}
+
+//**************************************************************************************************
+/**
  * Determine which of a plot's required data entries are missing from the buffer.
  */
 //**************************************************************************************************
 vector<tuple<string, string, Plot::Pad::Data::data_info_t>> PlotManager::GetNeededData(Plot& plot)
 {
   vector<tuple<string, string, Plot::Pad::Data::data_info_t>> needed;
+  for (const auto& refFunc : RefFuncsDrawn(plot))
+    needed.emplace_back(refFunc->GetDataSource(), refFunc->GetName(), refFunc->GetDataInfo());
   for (auto& [padID, pad] : plot.GetPads()) {
-    if (auto refFunc = RefFuncDrawnIn(plot, padID)) needed.emplace_back(refFunc->GetDataSource(), refFunc->GetName(), refFunc->GetDataInfo());
     if (padID != 0 && pad.GetFrame()) {
       needed.emplace_back(pad.GetFrame()->GetDataSource(), pad.GetFrame()->GetName(), pad.GetFrame()->GetDataInfo());
     }
