@@ -1250,7 +1250,7 @@ void PlotManager::AddPlot(Plot plot)
   auto warnUnusedRequest = [&plot](const Plot::Pad::Data::data_info_t& info, const string& name) {
     if (!info.dataDims.empty()) return;
     if (info.filters || info.definitions.keys || info.joins || info.entries.min || info.entries.max) {
-      logger::warning("Plot {}: Filter, Define, Join and Entries of {} have no effect without Project, Profile or Scatter.", Plot::Label(plot), name);
+      logger::warning("Plot {}: Filter, Define, Join and Entries of {} have no effect without Project, Profile, Scatter or Efficiency.", Plot::Label(plot), name);
     }
   };
   for (auto& [padID, pad] : plot.GetPads()) {
@@ -4419,11 +4419,11 @@ void PlotManager::ReadData(TObject* folder, set<string>& dataNames, const string
       if (isOwned) delete tree;
       return;
     }
-    // requests (Project, Profile, Scatter) need a tree or table: otherwise the data would only be reported missing
+    // requests (Project, Profile, Scatter, Efficiency) need a tree or table: otherwise the data would only be reported missing
     if (auto infos = mDataInfoBuffer[dataSource].find(fullName); infos != mDataInfoBuffer[dataSource].end()) {
       for (const auto& info : infos->second) {
         if (info.dataDims.empty()) continue;
-        logger::error("Cannot read {} ({}): it is a {}, Project, Profile and Scatter apply to trees and tables only.", DataLocation(dataSource, fullName), info.GetDescription(), obj->ClassName());
+        logger::error("Cannot read {} ({}): it is a {}, Project, Profile, Scatter and Efficiency apply to trees and tables only.", DataLocation(dataSource, fullName), info.GetDescription(), obj->ClassName());
       }
     }
     if (!dynamic_cast<TNamed*>(obj)) {
@@ -5606,7 +5606,7 @@ void PlotManager::ProcessDataRequests(const string& type, const string& dataSour
     // requests with other joins are processed on another data frame
     if (joins && dataInfo.joins.value_or(vector<Plot::Pad::Data::data_info_t::join_t>{}) != *joins) continue;
     if (dataInfo.dataDims.empty()) {
-      logger::error("Cannot plot {} {} directly, specify what to extract from it (Project, Profile or Scatter).", type, DataLocation(dataSource, name));
+      logger::error("Cannot plot {} {} directly, specify what to extract from it (Project, Profile, Scatter or Efficiency).", type, DataLocation(dataSource, name));
       continue;
     }
     if (dataInfo.joins && !joins) {

@@ -572,7 +572,7 @@ for source, kind in (("tree", "tree"), ("csv", "table"), ("rntuple", "tree"), ("
     invalid(f"{source}: an unknown weight", source, "t", lambda d: d.Project1D(("x", 10, [0.0, 1.0]), "nope"), f"Illegal weight expression nope for {kind} {source}:t")
     invalid(f"{source}: an expression throwing while reading", source, "t", lambda d: d.Project1D(("std::stod(s)", 10, [0.0, 1.0])), f"{source}:t (projection of std::stod(s))")
     invalid(f"{source}: a profile with three binned axes", source, "t", lambda d: d.Profile([("x", 2, [0.0, 1.0]), ("y", 2, [0.0, 1.0]), ("z", 2, [0.0, 1.0])], "w"), f"Too many dimensions specified for profile of {kind} {source}:t")
-    invalid(f"{source}: no request", source, "t", lambda d: d, f"Cannot plot {kind} {source}:t directly")
+    invalid(f"{source}: no request", source, "t", lambda d: d, f"Cannot plot {kind} {source}:t directly, specify what to extract from it (Project, Profile, Scatter or Efficiency).")
 invalid("tree: an alias RDataFrame cannot read", "aliases", "t", lambda d: d.Project1D(("bad", 10, [0.0, 1.0])), "Cannot use alias bad of tree aliases:t: RDataFrame cannot read its expression Sum$(x).")
 invalid("tree: a C-string column as axis", "tree", "t", lambda d: d.Project1D(("cstr", 10, [0.0, 1.0])), "Expression cstr for tree tree:t is not numeric.")
 invalid("tree: an efficiency of a collection", "tree", "t", lambda d: d.Efficiency1D(("vec", 10, [0.0, 1.0]), "y > 0"), "An efficiency needs one value per row")
