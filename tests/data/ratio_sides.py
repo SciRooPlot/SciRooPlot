@@ -260,7 +260,9 @@ for i, case in enumerate(todo):
         expectedErrors += caseErrors + [f"Plot r{i} from group {chunks.groupOf[f'r{i}']} could not be created"]
         check(f"reported as not possible: {what}", obs is None, "the ratio was drawn")
         continue
-    expectedWarnings += once(caseWarnings)  # a failing ratio stops the plot in the frame pass, where warnings are muted
+    # a failing ratio stops the plot in the frame pass, where warnings are muted; a setting ignored is said once per plot (points divided
+    # by themselves are the same data on both sides)
+    expectedWarnings += once([w for k, w in enumerate(caseWarnings) if " is ignored: " not in w[1] or w not in caseWarnings[:k]])
     if isinstance(ref, dict) and not ref["x"]:
         expectedWarnings.append((f"Graph {names[0]} ", "has no points: it is not drawn"))
         check(f"a ratio without points not drawn: {what}", obs is None, "drawn")

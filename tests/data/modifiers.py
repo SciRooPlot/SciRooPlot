@@ -54,6 +54,7 @@ from srptest import (
     holds_nonfinite,
     hist_diff,
     inner_cells,
+    message_name,
     modifier_reference,
     profile_means,
     source_of,
@@ -99,8 +100,8 @@ for i, case in enumerate(todo):
     add_plot(f"mod{i}", case, case["mods"])
 run = chunks.plot(p)
 
-expectedWarnings = [(f" {kind}:{name} has", "NaN or infinite") for (kind, variant, storage), name in bases.items() if holds_nonfinite(kind, variant, storage)]  # (data name, fragment)
-expectedWarnings += [(f"Graph {kind}:{name} ", "has no points: it is not drawn") for (kind, variant, _), name in bases.items() if variant == "empty" and (DATA_KINDS[kind][1] in GRAPHS or drawn_type(kind) == "graph")]
+expectedWarnings = [(f" {message_name(kind, variant, name)} has", "NaN or infinite") for (kind, variant, storage), name in bases.items() if holds_nonfinite(kind, variant, storage)]  # (data name, fragment)
+expectedWarnings += [(f"Graph {message_name(kind, variant, name)} ", "has no points: it is not drawn") for (kind, variant, _), name in bases.items() if variant == "empty" and (DATA_KINDS[kind][1] in GRAPHS or drawn_type(kind) == "graph")]
 expectedWarnings += [w for kind, variant, _ in bases for w in variant_warnings(kind, variant)]
 silent = set()  # data whose warnings are not compared
 for i, case in enumerate(todo):
@@ -108,12 +109,12 @@ for i, case in enumerate(todo):
     kind = case["kind"]
     formulaKind = "formula" in DATA_KINDS[kind][2]
     if holds_nonfinite(kind, case["variant"], case["storage"]):
-        expectedWarnings.append((f" {kind}:mod{i} has", "NaN or infinite"))
+        expectedWarnings.append((f" {message_name(kind, case['variant'], f'mod{i}')} has", "NaN or infinite"))
     expectedWarnings += variant_warnings(kind, case["variant"])
     base, obs = run.drawn(bases[(kind, case["variant"], case["storage"])]), run.drawn(f"mod{i}")
     if not base and not obs and case["variant"] == "empty" and (DATA_KINDS[kind][1] in GRAPHS or drawn_type(kind) == "graph"):
-        expectedWarnings.append((f"Graph {kind}:mod{i} ", "has no points: it is not drawn"))
-        silent.add(f"{kind}:mod{i}")  # what its modifiers report about no points is not compared
+        expectedWarnings.append((f"Graph {message_name(kind, case['variant'], f'mod{i}')} ", "has no points: it is not drawn"))
+        silent.add(message_name(kind, case["variant"], f"mod{i}"))  # what its modifiers report about no points is not compared
         continue  # an empty graph is not drawn (see frames/robust_frames.py), modified or not
     if not base or not obs:
         check(f"plot made: {what}", False, " | ".join(run.errors()[:2]))
