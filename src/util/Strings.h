@@ -136,6 +136,7 @@ std::string vector_to_string(const std::vector<T>& items)
           itemString += c;
         }
         if (&item != &items.back()) itemString += "$";
+        if (items.size() == 1 && item.empty()) itemString = "\\";  // one empty item: an escape of nothing (an empty string is no item)
       } else {
         itemString += number_to_string(item);
         if (&item != &items.back()) itemString += ",";
