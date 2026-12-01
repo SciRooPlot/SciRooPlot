@@ -346,6 +346,23 @@ for name, expected in {"auto": (4, True), "given": ([2.0, 4.0, 10.0], False), "z
         got = (n if name == "auto" else [obs[0].GetContourLevel(i) for i in range(n)], ROOT.SrpTestContourOf.First(obs[0]) == -9999.0)
     check(f"contour levels of a scaled 2d function, {name}", got == expected, f"{got} (levels, computed by ROOT), expected {expected}")
 
+# slices of a 2d histogram whose contents sum up to zero without being empty (after a subtraction) cannot be normalized: left as they are,
+# with a warning; empty slices stay empty without one
+z = Project("zero_slices", bases=("2d",))
+zeroSum = ROOT.TH2D("zeroSum", "", 3, 0.0, 3.0, 2, 0.0, 2.0)
+for (x, y), v in {(1, 1): 3.0, (1, 2): -3.0, (2, 1): 1.0, (2, 2): 3.0}.items():  # column 3 empty
+    zeroSum.SetBinContent(x, y, v)
+z.source("zs", {"zeroSum": zeroSum})
+plot = S.Plot("columns", "slices", "2d")
+plot[1].AddData("zeroSum", "zs").NormalizeColumns()
+z.pm.AddPlot(plot)
+sliceRun = z.plot("slices")
+obs = [o for o in sliceRun.objects("columns", "slices") if o.InheritsFrom("TH2")]
+got = [[round(obs[0].GetBinContent(x, y), 9) for y in (1, 2)] for x in (1, 2, 3)] if obs else None
+check("NormalizeColumns: a column summing up to zero is left as it is, the others sum up to 1, an empty one stays empty", got == [[3.0, -3.0], [0.25, 0.75], [0.0, 0.0]], f"{got}")
+said = [w for w in sliceRun.warnings() if "Cannot normalize 1 column of zeroSum" in w]
+check("NormalizeColumns: the column summing up to zero is said, the empty one not", len(said) == 1 and len(sliceRun.warnings()) == 1, " | ".join(sliceRun.warnings()))
+
 # 2d graphs are painted through a histogram interpolated from their points (ROOT keeps it once made): a scaled graph is painted as the
 # same points scaled beforehand, also one with a stored range (whose reset makes that histogram)
 g = Project("graph2d_painted")

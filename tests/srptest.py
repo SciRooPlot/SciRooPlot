@@ -1443,11 +1443,15 @@ def reference_hist(base, mods, exp):
             continue
         columns = mod == "norm_columns"
         along = h.GetYaxis() if columns else h.GetXaxis()
+        zeroSums = 0  # slices with contents summing up to zero: left as they are, said
         for s in range(1, (h.GetNbinsX() if columns else h.GetNbinsY()) + 1):
             cells = [h.GetBin(s, i) if columns else h.GetBin(i, s) for i in range(1, along.GetNbins() + 1)]
             total = sum_in_order(h.GetBinContent(c) * (along.GetBinWidth(i + 1) if density else 1.0) for i, c in enumerate(cells))
+            zeroSums += total == 0 and any(h.GetBinContent(c) != 0 for c in cells)
             for c in cells if total else ():
                 set_cell(h, c, h.GetBinContent(c) / total, h.GetBinError(c) / abs(total))
+        if zeroSums:
+            exp.warn(f"Cannot normalize {zeroSums} {'column' if columns else 'row'}{'s' if zeroSums > 1 else ''} of {exp.name} ({what})")
     if "cumulative" in mods or "cumulative_backward" in mods:
         if profile and dim == 1:
             exp.warn(f"Cumulative of {exp.name} is ignored: it is not supported for a profile")

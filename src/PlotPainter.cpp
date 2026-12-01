@@ -4967,16 +4967,26 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
         const TAxis* along = (columns) ? ptr->GetYaxis() : ptr->GetXaxis();
         const int32_t nSlices = (columns) ? ptr->GetNbinsX() : ptr->GetNbinsY();
         if (!ptr->GetSumw2N()) ptr->Sumw2();
+        int32_t nZeroSums{};  // slices with contents that sum up to zero (e.g. after a subtraction): left as they are
         for (int32_t slice = 1; slice <= nSlices; ++slice) {
           auto bin = [&](int32_t i) { return (columns) ? ptr->GetBin(slice, i) : ptr->GetBin(i, slice); };
           double_t sum = 0.;
-          for (int32_t i = 1; i <= along->GetNbins(); ++i)
+          bool empty = true;
+          for (int32_t i = 1; i <= along->GetNbins(); ++i) {
             sum += ptr->GetBinContent(bin(i)) * ((isDensity) ? along->GetBinWidth(i) : 1.);
-          if (sum == 0.) continue;  // an empty slice stays empty
+            empty = empty && ptr->GetBinContent(bin(i)) == 0.;
+          }
+          if (sum == 0.) {
+            if (!empty) ++nZeroSums;
+            continue;  // an empty slice stays empty
+          }
           for (int32_t i = 0; i <= along->GetNbins() + 1; ++i) {
             ptr->SetBinContent(bin(i), ptr->GetBinContent(bin(i)) / sum);
             ptr->SetBinError(bin(i), ptr->GetBinError(bin(i)) / std::abs(sum));
           }
+        }
+        if (nZeroSums > 0) {
+          Warn(state, "Cannot normalize {} of {} ({}): the contents sum up to zero there, they are left as they are.", plural(nZeroSums, (columns) ? "column" : "row"), ptr->GetName(), modifier);
         }
       }
     } else {
