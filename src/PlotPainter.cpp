@@ -597,6 +597,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   mFrameHists.clear();
   mScaleHists.clear();
   mContentScales.clear();
+  mLabelTickLengths.clear();
   mMapPalettes.clear();
   mWebBehindShapes.clear();
   // the panels of a z group whose colour scale a ColorScale() cell shows draw none of their own (a panel in no z group: its own scale is shown)
@@ -7584,7 +7585,7 @@ std::pair<double_t, double_t> PlotPainter::PlaceBox(const BoxType& box, coordina
  * gap (distanceToFrame in units of the tick length; 1: the frame without its ticks); the polar grid of polar graphs fills the pad, which has no frame and no ticks at its edges: the pad without a small gap.
  */
 //**************************************************************************************************
-std::array<double_t, 4> PlotPainter::FreeAreaInFrame(TPad* pad, double_t distanceToFrame)
+std::array<double_t, 4> PlotPainter::FreeAreaInFrame(TPad* pad, double_t distanceToFrame) const
 {
   TH1* axisHist{};
   bool polarGrid{};
@@ -7595,8 +7596,15 @@ std::array<double_t, 4> PlotPainter::FreeAreaInFrame(TPad* pad, double_t distanc
       polarGrid = true;
     }
   }
-  const double_t tickLengthX = (axisHist) ? axisHist->GetXaxis()->GetTickLength() : gStyle->GetTickLength("X");  // ticks on the x axis (vertical)
-  const double_t tickLengthY = (axisHist) ? axisHist->GetYaxis()->GetTickLength() : gStyle->GetTickLength("Y");  // ticks on the y axis (horizontal)
+  // the ticks of an axis labelled with SetLabels are those of its pieces
+  auto tickLength = [&](char axisLabel, const TAxis* axis) -> double_t {
+    if (auto chosen = mLabelTickLengths.find({pad, axisLabel}); chosen != mLabelTickLengths.end()) {
+      return chosen->second;
+    }
+    return (axis) ? axis->GetTickLength() : gStyle->GetTickLength(std::string(1, axisLabel).data());
+  };
+  const double_t tickLengthX = tickLength('X', (axisHist) ? axisHist->GetXaxis() : nullptr);  // ticks on the x axis (vertical)
+  const double_t tickLengthY = tickLength('Y', (axisHist) ? axisHist->GetYaxis() : nullptr);  // ticks on the y axis (horizontal)
   const auto [frameX1, frameY1, frameX2, frameY2] = FrameInPad(pad);
   constexpr double_t kDistanceToPadEdge{0.015};  // without ticks: a small gap to the edge of the pad
   const double_t distanceX = (polarGrid) ? kDistanceToPadEdge : distanceToFrame * tickLengthY * (frameX2 - frameX1);
@@ -9974,6 +9982,7 @@ void PlotPainter::DrawAxisLabels(pad_state_t& padState)
       const double_t unit = 1.6 * ((axis->GetTitleFont() % 10 == 3) ? axis->GetTitleSize() * mScale : axis->GetTitleSize() * PadSizePixel(pad_ptr).first);
       if (unit > 0.) axis->SetTitleOffset(static_cast<float_t>((widest + TextHeightPixel(axis->GetTitleFont(), axis->GetTitleSize(), pad_ptr)) / unit));
     }
+    mLabelTickLengths[{pad_ptr, axisLabel}] = axis->GetTickLength();
     axis->SetLabelSize(0.f);
     axis->SetTickLength(0.f);
     if (isX) {

@@ -1,7 +1,8 @@
 """Labels at values of choice (Axis::SetLabels) are painted as ROOT paints the labels of its own divisions:
 - an axis labelled at the values ROOT's divisions fall on, with the numbers ROOT writes there, gives the same picture as ROOT's axis:
   ticks and their length, labels with their font, size, colour and offset, grid lines, the ticks on the opposite side of the frame,
-  labels left out at the edge of the pad (Axis::SetHideClippedLabels) or kept, and the title of the y axis beside the widest label
+  labels left out at the edge of the pad (Axis::SetHideClippedLabels) or kept, the title of the y axis beside the widest label, and a
+  legend placed automatically at its distance from the ticks
 - ticks are at the values chosen and nowhere else, on linear and log axes: values outside the frame and values a log axis cannot show
   are left out, of values given twice the first text is taken, an empty text gives the tick alone; the texts are those given
 - SetLabels() without values gives back ROOT's divisions, also over labels set in pad 0
@@ -50,7 +51,8 @@ for look, apply in LOOKS.items():
     for chosen in (False, True):
         name = f"{'set' if chosen else 'root'}_{len(pairs)}"
         plot = S.Plot(name, "pairs", "1d")
-        plot[1].AddData("h", "s")
+        plot[1].AddData("h", "s", "data")
+        plot[1].AddLegend()  # placed automatically: beside the ticks, wherever they come from
         for axis in "XY":
             settings = apply(plot[1][axis].SetRange(0.0, 4.0))
             if chosen:

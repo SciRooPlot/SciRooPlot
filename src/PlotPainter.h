@@ -588,7 +588,7 @@ class PlotPainter
   struct occupancy_marker_t;  // the grid of OccupiedCells and how it is marked (PlotPainter.cpp)
   occupancy_t OccupiedCells(TPad* pad);
   bool CoversData(TPad* pad, double_t lowerLeftX, double_t lowerLeftY, double_t width, double_t height, bool touching = false);
-  static std::array<double_t, 4> FreeAreaInFrame(TPad* pad, double_t distanceToFrame = 1.9);
+  std::array<double_t, 4> FreeAreaInFrame(TPad* pad, double_t distanceToFrame = 1.9) const;
   bool FindFreeSpace(TPad* pad, const std::array<double_t, 4>& freeArea, double_t width, double_t height, box_placement_t placement, double_t& lowerLeftX, double_t& lowerLeftY, bool& coversData);
   void FindBoxPosition(TPad* pad, double_t width, double_t height, box_placement_t placement, const std::string& boxType, double_t& lowerLeftX, double_t& lowerLeftY);
   static std::pair<double_t, double_t> SizeUnit(coordinates_t coordinates, const TVirtualPad* pad);  // the NDC of a size of 1 set for a box
@@ -632,6 +632,8 @@ class PlotPainter
   std::map<uint8_t, TH1*> mScaleHists;  // the frame histograms with a z axis, also in 3D views (owned by their pads)
   std::set<uint8_t> mContentScales;     // the pads whose colour scale shows the contents of a 3d histogram (the C axis)
   std::set<uint8_t> mScalesInCells;     // pads whose colour scale a ColorScale() cell shows instead of the pad
+  // axes labelled with SetLabels: the tick length of their pieces (the frame axis has none), for the placement of boxes
+  std::map<std::pair<const TVirtualPad*, char>, double_t> mLabelTickLengths;
   // the pads drawing a map: the command setting their palette
   std::map<uint8_t, std::string> mMapPalettes;
   // per pad, the shapes behind the data that the web canvas moves into the layer of the data (their drawn IDs)
