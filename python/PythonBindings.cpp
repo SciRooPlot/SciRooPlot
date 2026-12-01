@@ -601,7 +601,8 @@ void export_plot(py::module_& m)
   // out instead of overwritten and kept as long as the plot (such references stay valid, they no longer belong to the plot)
   auto assignPad = [](py::object selfObject, uint8_t padID, const Pad& pad) {
     Plot& self = selfObject.cast<Plot&>();
-    Pad replacement = pad;  // copied first: pad may be this very pad (p[2] += p[1] assigns p[2] to itself)
+    if (&pad == &self[padID]) return;  // p[2] += p[1] assigns p[2] to itself: what Python holds of it stays part of the plot
+    Pad replacement = pad;
     auto* old = new Pad(std::move(self[padID]));
     self[padID] = std::move(replacement);
     py::detail::keep_alive_impl(selfObject, py::capsule(old, [](void* kept) { delete static_cast<Pad*>(kept); }));
