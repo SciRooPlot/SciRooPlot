@@ -19,6 +19,12 @@ Describes SciRooPlot 4.1.0 (ROOT >= 6.36.04). Repository: https://github.com/Sci
 3. Every plot belongs to a group (subgroups with `/`), builds on a *base plot* (layout, fonts, colours) and consists of pads `plot[1]`, `plot[2]`, …; `plot[0]` holds defaults for all pads. Everything is a fluent setter chain returning the modified object.
 4. `plot` and `srp` act on the **currently selected project** (`srp select <project>`), not on the directory you are in.
 
+**Looks right by default.** The base plots are made for their proportions; a plot that keeps them needs no sizes:
+- Proportions come from the base plot only: its name (`1d_wide_ratio`, `1d_tall`, …) or a `BasePlotShape`. No `SetDimensions` on a shipped base plot: other proportions squeeze its margins, ticks and texts (a warning says so).
+- Text sizes come from the layout (`PanelLayout().SetTextSize(…)` in `MakeBasePlot`), not from each box: no `SetTextFont(43).SetTextSize(…)` on texts and legends.
+- Boxes are placed by name (`AddText(top_left, …)`, `AddLegend(bottom_right)`) or left to the automatic placement.
+- Look at the png at its normal size before calling a plot done.
+
 ## Install and project setup
 
 ```bash
@@ -92,7 +98,7 @@ Scripts can make plots without the `plot` app: `pm.SetOutputDirectory("/path/out
 
 ```cpp
 Plot plot("name", "group/sub", "basePlot");  Plot copy(plot, "name2", "group2");   // copy keeps everything
-plot.SetDimensions(710, 710[, fixAspect]).SetTransparent().AppendGroup("QA");
+plot.SetTransparent().AppendGroup("QA");   // size and proportions from the base plot; SetDimensions(w, h) only on a base plot of your own layout
 plot.SetDescription("pT spectra of the three centrality classes with their ratio to pp");   // one sentence, shown below the plot's line by `plot <group> <name> list`
 plot[0]...        // defaults for all pads (text font/size, margins, colour lists, ref function); a pad's own value wins
 plot[1].SetPosition(x1,y1,x2,y2).SetMargins(t,b,l,r).SetFrameFill(1001, 10).SetPalette(kBird).SetView(theta, phi)   // 3D view in degrees (ROOT: 30, 30)
@@ -227,7 +233,7 @@ plot[1].GetLegend(1).AddEntry("custom").SetSymbolElements("L").SetLine(kSolid, 2
 plot[1].AddData("line", "src", "model").GetLegendEntry().AddSymbolOf(1);   // the row also shows the symbol of data 1 (e.g. its band) in that data's look; AddSymbolOf({1, 4}) for several
 plot[1].GetLegend(1).AddEntry("#bf{group}").BeforeData(4);   // placed relative to data n of the pad (as in plot[1](n)): AtTop(), BeforeData(n), AfterData(n); default: at the end
 plot[1](1).SetLegendEntry(LegendEntry().AfterData(2));       // the row of a data item placed the same way (a model drawn under the data, listed after it)
-plot[1].AddText({"line one", "line two"});  AddText(top_left, "text");  AddText(0.2, 0.9, "text").SetTextFont(43).SetTextSize(20).SetTextAlign(13);   // font 43: size in pixels
+plot[1].AddText({"line one", "line two"});  AddText(top_left, "text");  AddText(0.2, 0.9, "text").SetTextAlign(13);   // sizes from the layout
 plot[1].AddImage(0.2, 0.7, "/path/logo.png").SetWidth(0.3);  AddImage(top_right, "logo.png");   // default width 0.2 of the frame, height from the image; in pdf files only with ROOT >= 6.42
 ```
 Positions are the upper left corner as fractions of the frame ((0, 0) its lower left, (1, 1) its upper right corner; negative or above 1: outside of it; in a 3d view the pad within its margins, in an empty layout cell and a pad with a polar graph the whole pad), the same place in every panel of a multi-panel layout (also `SetSize`); `.SetPadCoordinates()` switches to fractions of the pad, `.SetUserCoordinates()` to axis units; for all boxes of a plot: `plot[0].SetDefaultBoxCoordinates(pad_coordinates)` (shapes: `SetDefaultShapeCoordinates`). Box geometry (legends, texts, stats boxes): `.SetSize(w, h)` instead of the measured size, `.SetMargin(m)`, `.SetLineSpacing(s)` (in text heights), `.SetBorder(style, width, color)`; `GetLegend(1).SetSymbolColScale(f)` widens or narrows the symbol column. Legend symbols are derived from what is actually drawn; override with `SetSymbolElements`/`SetDefaultSymbolElements`.
@@ -287,6 +293,7 @@ Identical names and chains. Differences:
 - Ranges, minimum and maximum stored with an input histogram or graph are ignored: set them in the plot definition. Exception: data marked `.SetDefinesFrame()` and the frame set with `SetFrame` keep them for the frame they draw (e.g. an empty dummy histogram with the y range stored); an explicit `plot[i]['Y'].SetRange` still wins. A projection or profile never applies stored ranges and warns when one sits on an axis it integrates out. Functions from inputs are drawn where they are defined, functions from `AddFunction` span the frame; `SetRangeX` overrides both (a function written from C++ code only has values within its own range).
 - Fill colours are drawn for `hist`/`area`/`band`/`bars`; histograms drawn with `line`/`curve` are not filled even if a fill colour is set by the pad defaults.
 - Line widths are whole pixels: ROOT stores them as integers, so a fractional width (`SetLine(s, 3.5, c)`, `SetLineWidth(2.5)`, `SetBorder(s, 1.5, c)`, `SetDefaultLineWidth`, `PanelLayout::SetLineWidth`) is rounded to the nearest integer, with a warning. Write whole numbers (`3.`); marker sizes, text sizes and alpha may be fractional. Exclusion contours: a graph drawn `line`/`curve` with width 100 × zone + width (`SetLine(kSolid, 1503., kBlack).SetFill(3354, kBlack)`) hatches a zone of width 15 on one side in its fill, as in ROOT (negative width: the other side).
+- Squeezed labels and titles: `SetDimensions` (or `SetWidth`/`SetHeight`) on a plot of a shipped base plot changes its proportions, and the margins, tick lengths and text sizes made for them no longer fit (warned). Take the base plot of the wanted shape (`1d_wide_ratio`, `1d_tall`, or `MakeBasePlot(name, PanelLayout(), BasePlotShape().SetAspectRatio(r))`); for a larger picture keep the ratio, or raise `srp bitmapscale <factor>` for larger png files.
 - Rebin/Scale/Normalize on a ratio act on the result — use `.Both().Normalize()` etc. to act on the inputs.
 - In C++ `AddData({"h", "src"}, "label")` is ambiguous (the brace list also converts to a `std::string`): write `AddData("h", "src", "label")` or `AddData(Data("h", "src"), "label")`. Without a label, `AddData({"h", "src"})` is fine.
 - A relative input path is taken relative to the current directory (as the output directory) and stored as an absolute path; for paths that stay valid wherever the program runs, build them from the program's folder (`SRC_DIR`) or start them with an environment variable such as `${HOME}`.
