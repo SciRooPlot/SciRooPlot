@@ -62,7 +62,7 @@ for seed in seeds:
             check(f"seed {seed}, mode {mode}: every plot made", made == nPlots, f"{made} of {nPlots}; {' | '.join(ran.errors()[:3])}")
         if mode in S.JOINED_MODES:  # one file of all plots, named in the last line
             joined = S.saved_file(ran.text, "." + mode.rstrip("+"))
-            check(f"seed {seed}, mode {mode}: the joined file is written and named", joined is not None and os.path.isfile(joined), ran.tail(300))
+            check(f"seed {seed}, mode {mode}: the joined file is written and named", joined is not None and os.path.isfile(os.path.join(work, "out", joined)), ran.tail(300))
         errors = [line for line in ran.text.splitlines() if line.startswith("[ ERR") or "Error in <" in line or "Fatal in <" in line or "*** Break" in line or any(s in line for s in SANITIZERS)]
         check(f"seed {seed}, mode {mode}: the plot program ends normally without errors", ran.rc == 0 and not errors, f"exit status {ran.rc}: {' | '.join(errors[:5])}"[:1500])
 finish()
