@@ -2,7 +2,8 @@
 after the deepest group all its plots are in and lies next to the folder of that group, plots without a common group make
 <project>.<ending> in the output directory; the run ends with the line "Saved <n> plots to <file>." naming it by its path within the output directory, and
 writes no other file. The ROOT file of root+ holds the canvases in the folders of their groups, whatever its name.
-The modes writing a file per plot add no such line.
+The modes writing a file per plot add no such line. A joined file at the path of the file of a plot is said; the file of mode data is never
+replaced (a group named like it in other case gets its own file).
 Cases: the three modes × plots of one group, of nested groups, of groups with a common parent, of unrelated groups, a single plot."""
 
 import os
@@ -44,4 +45,21 @@ for mode, ending in (("pdf+", ".pdf"), ("gif+", ".gif"), ("root+", ".root")):
 for mode in ("png", "png,pdf"):
     run = p.plot("docs/rot", "deep[0-9]", mode)
     check(f"{mode}: no line on where the files went", "Saved " not in run.log and "The files are in" not in run.log and not run.errors(), run.log[-300:])
+# a joined file at the path of the file of a plot is said: a plot named like the common group in its parent group; the file of mode data (Data.root) is
+# never replaced, also not by a group named like it in other case (the same file on a case-insensitive file system)
+c = Project("joined_clashes")
+c.inputs()
+for name, group in (("sub", "g"), ("a", "g/sub"), ("b", "g/sub"), ("c", "joined_clashes"), ("d", "other"), ("e", "data")):
+    plot = S.Plot(name, group, "1d")
+    add_data(plot[1], "hist")
+    c.pm.AddPlot(plot)
+for group, name, mode, said in (
+    ("g/sub", "a|b", "pdf+", "g/sub.pdf is also the file of plot sub from group g in mode pdf"),
+    ("joined_clashes|other", "c|d", "pdf+", None),  # other plots joined into one file under the same name: as a run of another selection
+    ("other", "d", "pdf+", None),
+    ("data", "e", "root+", "The plots are saved to data_plots.root: Data.root is the file of mode data"),
+):
+    run = c.plot(group, name, mode)
+    clashes = [line for line in run.warnings() if "is also the file of" in line or "is the file of mode data" in line]
+    check(f"{mode} of {group}: {'said: ' + said if said else 'no clash said'}", (len(clashes) == 1 and said in clashes[0]) if said else not clashes, " | ".join(run.warnings()))
 finish()

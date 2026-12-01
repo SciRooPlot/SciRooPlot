@@ -283,7 +283,12 @@ bool PlotManager::SavePlotsToRootFile()
     }
     string filePath = JoinedFile(groups, ".root");
     // plots of a group named as the file of mode data would replace that file
-    if (std::filesystem::path(filePath) == std::filesystem::path(OutputFolder() + "/" + mDataRootFile)) {
+    // compared as on a case-insensitive file system (macOS): data.root is the file Data.root there
+    auto lower = [](string text) {
+      std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+      return text;
+    };
+    if (lower(std::filesystem::path(filePath).lexically_normal().string()) == lower(std::filesystem::path(OutputFolder() + "/" + mDataRootFile).lexically_normal().string())) {
       filePath.insert(filePath.size() - 5, "_plots");
       logger::warning("The plots are saved to {}: {} is the file of mode data.", InOutputFolder(filePath), mDataRootFile);
     }
@@ -2085,7 +2090,33 @@ string PlotManager::JoinedFile(const vector<string>& groups, const string& endin
   for (size_t i = 0; i + 1 < common->size(); ++i)
     folder += "/" + (*common)[i];
   if (commonGroup) *commonGroup = join_strings(*common, "/");
-  return folder + "/" + (common->empty() ? (mProjectName.empty() ? string("plots") : mProjectName) : common->back()) + ending;
+  const string base = common->empty() ? (mProjectName.empty() ? string("plots") : mProjectName) : common->back();
+  const string file = folder + "/" + base + ending;
+  // another output at that path (compared as on a case-insensitive file system): the file of a plot named like the common group in its
+  // parent group (plot sub of group g: g/sub.pdf) in the mode writing a file per plot
+  auto lower = [](string text) {
+    std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return text;
+  };
+  // the plots of the project (plot loads only those selected: the others from the list of the tab completion) and those defined here
+  set<std::pair<string, string>> plots;
+  for (const auto& plot : mPlots)
+    plots.emplace(plot.GetName(), plot.GetGroup());
+  if (!mProjectName.empty()) {
+    std::ifstream tabComp(Config::Get().ProjectPath(mProjectName) / "tabcomp.csv");
+    for (string line; std::getline(tabComp, line);) {
+      if (const size_t comma = line.find(','); comma != string::npos) {
+        plots.emplace(line.substr(0, comma), line.substr(comma + 1));
+      }
+    }
+  }
+  for (const auto& [name, group] : plots) {
+    if (lower(OutputFolder() + "/" + group + "/" + name + ending) == lower(file)) {
+      logger::warning("{} is also the file of plot {} in mode {}: the later run replaces the other.", InOutputFolder(file), Plot::Label(name, group), ending.substr(1));
+      break;
+    }
+  }
+  return file;
 }
 
 //**************************************************************************************************
