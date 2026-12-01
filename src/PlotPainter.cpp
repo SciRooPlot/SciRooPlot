@@ -3631,12 +3631,18 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
     const int32_t firstBin = widenedAxis->GetFirst(), lastBin = widenedAxis->GetLast();
     const auto [firstShown, lastShown] = BinRange(widenedAxis, (userMin) ? std::nullopt : rangeMin, (userMax) ? std::nullopt : rangeMax);
     const bool hidesBins = (automaticMin || automaticMax) && firstShown <= lastShown && (firstShown > firstBin || lastShown < lastBin);
-    if (hidesBins) {
-      widenedAxis->SetRange(firstShown, lastShown);
-      if (frameDim == 1) {
-        pad_ptr->Modified();
-        pad_ptr->Update();
-      }
+    if (hidesBins) widenedAxis->SetRange(firstShown, lastShown);
+    // an end of the contents axis set by the user takes part in ROOT's margin of the other end, as for a frame that is not widened
+    // (one extra paint of a 1d frame, only where it hides bins or such an end is set)
+    const optional<double_t> valueMin = (frameDim == 1 && automaticMin) ? MinRange(pad, padDefaults, valueLabel) : std::nullopt;
+    const optional<double_t> valueMax = (frameDim == 1 && automaticMax) ? MaxRange(pad, padDefaults, valueLabel) : std::nullopt;
+    if (frameDim == 1 && (hidesBins || valueMin || valueMax)) {
+      if (valueMin) axisHist_ptr->SetMinimum(*valueMin);
+      if (valueMax) axisHist_ptr->SetMaximum(*valueMax);
+      pad_ptr->Modified();
+      pad_ptr->Update();
+      if (valueMin) axisHist_ptr->SetMinimum();
+      if (valueMax) axisHist_ptr->SetMaximum();
     }
     double_t keptMin = axisHist_ptr->GetMinimum(), keptMax = axisHist_ptr->GetMaximum();
     if (frameDim == 1) {
