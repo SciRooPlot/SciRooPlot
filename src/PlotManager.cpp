@@ -487,7 +487,11 @@ bool PlotManager::ReplaceOutputFile(const string& tmpPath, const string& filePat
 bool PlotManager::CreateOutputDirectory() const
 {
   if (Config::Get().OutputDirOverride() && OutputFolder().empty()) {
-    logger::error("No files are written: SCIROOPLOT_OUTDIR ({}) uses the variable {}, which is not set.", gSystem->Getenv("SCIROOPLOT_OUTDIR"), Config::Get().OutputDirUnsetVariable());
+    if (const string& unset = Config::Get().OutputDirUnsetVariable(); unset.empty()) {
+      logger::error("No files are written: SCIROOPLOT_OUTDIR is set, but empty.");
+    } else {
+      logger::error("No files are written: SCIROOPLOT_OUTDIR ({}) uses the variable {}, which is not set.", gSystem->Getenv("SCIROOPLOT_OUTDIR"), unset);
+    }
     return false;
   }
   if (OutputFolder().empty()) {

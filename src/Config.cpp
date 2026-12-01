@@ -166,11 +166,12 @@ Config::Config()
     if (mCurrentOverride->empty()) std::cerr << "SCIROOPLOT_PROJECT names project '" << project << "', which is not registered (srp projects lists them): no project is current." << std::endl;
   }
   // the folder this process writes its files to (e.g. a check that must not overwrite the user's output), the stored ones untouched
-  if (const char* outdir = gSystem->Getenv("SCIROOPLOT_OUTDIR"); outdir && *outdir) {
-    if (auto expanded = expand_path(outdir, &mOutputDirUnsetVariable); !expanded) {
-      // no fallback to the stored folders: the files the variable keeps from being overwritten would be (said where files are written)
+  if (const char* outdir = gSystem->Getenv("SCIROOPLOT_OUTDIR")) {
+    if (auto expanded = expand_path(outdir, &mOutputDirUnsetVariable); !expanded || expanded->empty()) {
+      // an unset variable in it, or an empty one (a shell expanding an unset variable gives that): no fallback to the stored folders,
+      // the files the variable keeps from being overwritten would be (said where files are written)
       mOutputDirOverride = "";
-    } else if (!expanded->empty()) {
+    } else {
       mOutputDirOverride = std::filesystem::absolute(*expanded).lexically_normal().string();
     }
   }
