@@ -584,8 +584,8 @@ void PlotManager::AddDataSource(const string& dataSource, const vector<string>& 
   for (const auto& input : inputs) {
     const auto expandedInput = expand_path(input);
     if (!expandedInput) continue;
-    if (input.empty()) {
-      logger::warning("Skipping input '' (data source {}): the path is empty.", dataSource);
+    if (expandedInput->empty()) {
+      logger::warning("Skipping input '{}' (data source {}): the path is empty.", input, dataSource);
       continue;
     }
     // a relative path is taken relative to the current directory (as the output directory), so that it can be stored with the project
