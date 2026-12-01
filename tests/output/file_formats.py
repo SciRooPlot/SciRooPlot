@@ -19,7 +19,7 @@ nothing.
 A json file holds one palette, with which JSROOT colours every map: that of the first pad drawing a map (its own or that of pad 0, a ROOT
 palette or a gradient); maps of other pads with another palette are named in one warning per plot.
 Several of these modes given at once, separated by commas (pdf,png), write the files of each mode alone (png and gif byte for byte; the vector formats
-hold the time they were written), and report everything once; a list naming a mode twice or one that writes no file per plot is refused with an
+hold the time they were written), and report everything once (also plots that cannot be made); a list naming a mode twice or one that writes no file per plot is refused with an
 error before anything is written.
 Covers: multi-panel plots (maps, legend strip, grid, 3d views), texts beyond ASCII in bitmaps, mode html with an older ROOT."""
 
@@ -340,6 +340,20 @@ check("png,svg,pdf,gif: the png and gif files as written by the mode alone", len
 created = [line for line in run.lines("LOG") if "Created plot" in line]
 warned = [line for line in run.warnings() if "characters beyond ASCII" in line]
 check("png,svg,pdf,gif: plots and warnings reported once, no line on where the files went", len(created) == 2 and len(warned) == 2 and "Saved " not in run.log and not run.errors(), f"{len(created)} {len(warned)} {run.errors()[:2]}")
+# plots that cannot be made: said once, not again for every mode
+f = Project("failing_modes", bases=("1d",))
+present = ROOT.TH1D("present", "", 10, 0.0, 10.0)
+present.Fill(3.0)
+f.source("fs", {"present": present})
+for name, base, data in (("ok", "1d", "present"), ("missing", "1d", "absent"), ("nobase", "unknown", "present")):
+    plot = S.Plot(name, "failing", base)
+    plot[1].AddData(data, "fs")
+    f.pm.AddPlot(plot)
+run = f.plot("failing", ".+", "png,svg,pdf")
+written = sorted(files(f.path("out", "failing")))
+check("png,svg,pdf with plots that cannot be made: the files of the others", written == ["ok.pdf", "ok.png", "ok.svg"], f"{written}")
+for text in ("1 of 3 plots cannot be created", "Plot missing from group failing could not be created", "Plot nobase from group failing could not be created"):
+    check(f"png,svg,pdf: said once: {text}", sum(text in line for line in run.errors()) == 1, " | ".join(run.errors()))
 for modes in ("pdf,pdf", "pdf,show", "pdf,root+", "png,", ",png", "pdf,gif+", "pdf,pdf+"):
     run = q.plot("texts", ".+", modes)
     refused = [line for line in run.errors() if f"Invalid plot modes '{modes}'" in line and "one file per plot" in line]

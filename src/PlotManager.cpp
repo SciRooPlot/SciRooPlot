@@ -1686,6 +1686,7 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
   // what the first one reports is not repeated
   if (const auto modes = combined_plot_modes(mode); !modes.empty()) {
     bool allCreated = true;
+    mReportedFailures.clear();
     auto restore = make_scope_guard([this, wasMuted = logger::muted()]() {
       logger::muted() = wasMuted;
       mFurtherMode = false;
@@ -2034,6 +2035,7 @@ size_t PlotManager::ExpandInputsToRead(const set<string>& sourcesToRead)
 //**************************************************************************************************
 void PlotManager::ReportMissingData(const vector<Plot*>& selectedPlots)
 {
+  if (mFurtherMode) return;  // several modes at once: the data is read once, its report given with the first mode
   uint32_t nAffectedPlots{};
   set<std::pair<string, string>> missingItems;  // (dataSource, name+suffix)
   for (auto plot : selectedPlots) {
@@ -2159,6 +2161,9 @@ void PlotManager::ReportFailedPlot(Plot& plot)
       message += " (not found in the inputs of " + dataSource + suggestion + ")";
     }
   }
+  // several modes at once: a plot that could not be made for an earlier mode is not reported again
+  if (mFurtherMode && mReportedFailures.count(message)) return;
+  mReportedFailures.insert(message);
   logger::error("{}", message);
 }
 
