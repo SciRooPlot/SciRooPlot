@@ -660,10 +660,10 @@ class PlotPainter
   std::unordered_map<const TObject*, std::string> mDataLabels;
   // axis titles of the input a projection was made from, keyed by the projection: <projection> and <selection> name the axes by them
   std::unordered_map<const TObject*, std::vector<std::string>> mProjectionAxisTitles;
-  // x range of the frame a graph is drawn in: its <maximum> and <minimum> take the points inside, as those of histograms the bins in the frame
-  std::unordered_map<const TObject*, std::pair<double_t, double_t>> mGraphFrameRangeX;
-  // x and y range of the flat frame a 2d graph is drawn in: its <maximum> and <minimum> take the z of the points inside
-  std::unordered_map<const TObject*, std::array<double_t, 4>> mGraph2DFrameRange;
+  // the pad with the flat frame a graph or 2d graph is drawn in: <maximum> and <minimum> take the points inside the frame as painted (room
+  // added to an axis widens it after the graph is drawn, horizontal bars show the contents along x), as those of histograms the bins in it
+  // (a polar graph by the bins of its frame histogram: the pad of a polar frame has no such axes)
+  std::unordered_map<const TObject*, std::pair<TPad*, const TH1*>> mGraphFrames;
   struct style_sizes_t {
     Width_t lineWidth;
     int32_t hatchesLineWidth;

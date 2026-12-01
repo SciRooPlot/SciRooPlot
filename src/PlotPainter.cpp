@@ -566,8 +566,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
     mDataDefinitions.clear();
     mBoxesAtSetPosition.clear();
     mProjectionAxisTitles.clear();
-    mGraphFrameRangeX.clear();
-    mGraph2DFrameRange.clear();
+    mGraphFrames.clear();
     mUndrawn.clear();
     mNotPainted.clear();
   });
@@ -2927,10 +2926,7 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
         !RemoveGraphPointsOutside(static_cast<TGraph*>(data_ptr), data->GetMinRangeX(), data->GetMaxRangeX(), data->GetMinRangeY(), data->GetMaxRangeY(), true)) {
       logger::warning("The range of {} contains none of its points: all points are drawn.", DataName(*data));
     }
-    if (axisHist_ptr && dataIndex != 0 && !pad_ptr->GetView()) {
-      const TAxis* frameX = axisHist_ptr->GetXaxis();
-      mGraphFrameRangeX[data_ptr] = {frameX->GetBinLowEdge(frameX->GetFirst()), frameX->GetBinUpEdge(frameX->GetLast())};
-    }
+    if (axisHist_ptr && dataIndex != 0 && !pad_ptr->GetView()) mGraphFrames[data_ptr] = {pad_ptr, axisHist_ptr};
   } else {
     if (projected) {
       TString upper(drawOption);
@@ -2940,9 +2936,7 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
     }
     if constexpr (is_graph_2d<data_type>()) {
       if (!pad_ptr->GetView()) {
-        const TAxis* frameX = axisHist_ptr->GetXaxis();
-        const TAxis* frameY = axisHist_ptr->GetYaxis();
-        mGraph2DFrameRange[data_ptr] = {frameX->GetBinLowEdge(frameX->GetFirst()), frameX->GetBinUpEdge(frameX->GetLast()), frameY->GetBinLowEdge(frameY->GetFirst()), frameY->GetBinUpEdge(frameY->GetLast())};
+        mGraphFrames[data_ptr] = {pad_ptr, axisHist_ptr};
         // the points inside the data range: ROOT paints a 2d graph through a histogram it makes when painting and does not store, so a
         // range on that one would be lost in the saved canvas
         if (hasRangeX || hasRangeY) {
@@ -11922,13 +11916,23 @@ void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::f
         value = graph->GetN();
       } else {
         const bool isMax = word == "maximum";
-        const auto range = mGraphFrameRangeX.find(graph);
+        // the horizontal range of the painted frame
+        std::pair<double_t, double_t> frameRange{-std::numeric_limits<double_t>::infinity(), std::numeric_limits<double_t>::infinity()};
+        if (const auto frame = mGraphFrames.find(graph); frame != mGraphFrames.end()) {
+          const auto [framePad, frameHist] = frame->second;
+          if (graph->InheritsFrom(TGraphPolar::Class())) {
+            const TAxis* frameX = frameHist->GetXaxis();
+            frameRange = {frameX->GetBinLowEdge(frameX->GetFirst()), frameX->GetBinUpEdge(frameX->GetLast())};
+          } else {
+            frameRange = {FromPad(framePad->GetUxmin(), framePad->GetLogx()), FromPad(framePad->GetUxmax(), framePad->GetLogx())};
+          }
+        }
         double_t extreme = (isMax) ? -std::numeric_limits<double_t>::infinity() : std::numeric_limits<double_t>::infinity();
         for (int32_t i = 0; i < graph->GetN(); ++i) {
           const double_t x = graph->GetX()[i];
           if (hasRange) {
             if ((rangeMin && x < *rangeMin) || (rangeMax && x > *rangeMax)) continue;
-          } else if (range != mGraphFrameRangeX.end() && (x < range->second.first || x > range->second.second)) {
+          } else if (x < frameRange.first || x > frameRange.second) {
             continue;
           }
           extreme = (isMax) ? std::max(extreme, graph->GetY()[i]) : std::min(extreme, graph->GetY()[i]);
@@ -11945,14 +11949,19 @@ void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::f
         value = graph2d->GetN();
       } else {
         const bool isMax = word == "maximum";
-        const auto range = mGraph2DFrameRange.find(graph2d);
+        const auto frame = mGraphFrames.find(graph2d);
+        TPad* framePad = (frame != mGraphFrames.end()) ? frame->second.first : nullptr;
+        auto outsideFrame = [framePad](double_t x, double_t y) {
+          return x < FromPad(framePad->GetUxmin(), framePad->GetLogx()) || x > FromPad(framePad->GetUxmax(), framePad->GetLogx()) || y < FromPad(framePad->GetUymin(), framePad->GetLogy()) ||
+                 y > FromPad(framePad->GetUymax(), framePad->GetLogy());
+        };
         double_t extreme = (isMax) ? -std::numeric_limits<double_t>::infinity() : std::numeric_limits<double_t>::infinity();
         for (int32_t i = 0; i < graph2d->GetN(); ++i) {
           const double_t x = graph2d->GetX()[i];
           const double_t y = graph2d->GetY()[i];
           if (hasRange) {
             if ((rangeMin && x < *rangeMin) || (rangeMax && x > *rangeMax)) continue;
-          } else if (range != mGraph2DFrameRange.end() && (x < range->second[0] || x > range->second[1] || y < range->second[2] || y > range->second[3])) {
+          } else if (framePad && outsideFrame(x, y)) {
             continue;
           }
           extreme = (isMax) ? std::max(extreme, graph2d->GetZ()[i]) : std::min(extreme, graph2d->GetZ()[i]);
