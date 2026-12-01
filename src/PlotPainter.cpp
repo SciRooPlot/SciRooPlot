@@ -4942,8 +4942,33 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
   [[maybe_unused]] TH2Poly* poly = (is_hist_2d<ptr_type>()) ? dynamic_cast<TH2Poly*>(ptr) : nullptr;
   // Normalize and NormalizeToMaximum within a range in x: the bins reaching into it, as for the drawn range
   // (the axis range is set for the computation only; nullopt if the range contains no bins)
+  // the integral or the maximum of the contents themselves: a range, minimum or maximum stored with the input (kept by the copy of
+  // data marked SetDefinesFrame that draws the frame) must not enter, or the frame and the data drawn into it get different factors
+  auto ofContents = [&](auto compute, bool inRangeOfX = false) -> double_t {
+    struct stored_range_t {
+      TAxis* axis;
+      int32_t first;
+      int32_t last;
+    };
+    std::vector<stored_range_t> storedRanges;
+    for (TAxis* axis : {ptr->GetXaxis(), ptr->GetYaxis(), ptr->GetZaxis()}) {
+      if ((axis == ptr->GetXaxis() && inRangeOfX) || !axis->TestBit(TAxis::kAxisRange)) continue;
+      storedRanges.push_back({axis, axis->GetFirst(), axis->GetLast()});
+      axis->SetRange();
+    }
+    const double_t storedMinimum = ptr->GetMinimumStored();
+    const double_t storedMaximum = ptr->GetMaximumStored();
+    ptr->SetMinimum();
+    ptr->SetMaximum();
+    const double_t result = compute();
+    ptr->SetMinimum(storedMinimum);
+    ptr->SetMaximum(storedMaximum);
+    for (const stored_range_t& stored : storedRanges)
+      stored.axis->SetRange(stored.first, stored.last);
+    return result;
+  };
   auto inRangeX = [&](const optional<double_t>& min, const optional<double_t>& max, const char* modifier, auto compute) -> optional<double_t> {
-    if (!min && !max) return compute();
+    if (!min && !max) return ofContents(compute);
     if constexpr (is_hist_2d<ptr_type>()) {
       if (poly) {
         // a TH2Poly ignores the ranges of its axes: the sum or largest content of the polygons reaching into the range
@@ -4971,7 +4996,7 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
     const int32_t oldLast = axis->GetLast();
     const bool hadRange = axis->TestBit(TAxis::kAxisRange);
     axis->SetRange(first, last);
-    const double_t result = compute();
+    const double_t result = ofContents(compute, true);
     axis->SetRange(oldFirst, oldLast);
     axis->SetBit(TAxis::kAxisRange, hadRange);
     return result;
@@ -5043,7 +5068,14 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
             ptr->SetBinError(i, ptr->GetBinError(i) * width);
           }
         }
+        // summed over the whole axis also for the copy that draws a frame (ROOT sums within a range stored with the input)
+        TAxis* summedAxis = ptr->GetXaxis();
+        const bool hadRange = summedAxis->TestBit(TAxis::kAxisRange);
+        const int32_t storedFirst = summedAxis->GetFirst();
+        const int32_t storedLast = summedAxis->GetLast();
+        summedAxis->SetRange();
         TH1* cumulativeHist = ptr->GetCumulative(*m.cumulative, "");  // under the name of the data (ROOT appends _cumulative)
+        if (hadRange) cumulativeHist->GetXaxis()->SetRange(storedFirst, storedLast);
         cumulativeHist->SetDirectory(nullptr);
         cumulativeHist->SetBit(kCanDelete);
         MoveRecords(ptr, cumulativeHist);
