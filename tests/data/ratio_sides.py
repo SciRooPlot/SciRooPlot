@@ -195,6 +195,12 @@ def input_warnings(kind, variant, source, drawnAlone):
     return found
 
 
+def once(warnings):
+    """the warnings of one plot: a NaN value said once per text (data given twice as points of the plot definition has one name)"""
+    seen = set()
+    return [w for w in warnings if w[1] != "NaN or infinite" or not (w in seen or seen.add(w))]
+
+
 expectedWarnings, expectedErrors = [], []
 for (kind, variant), name in bases.items():
     expectedWarnings += input_warnings(kind, variant, name, True)
@@ -205,7 +211,7 @@ for (pair, variant), name in plain.items():  # the plain ratios themselves
     names = (name_of(pair[0], variant, f"n{name}"), name_of(pair[1], variant, f"d{name}"))
     ref, warns = division((pair[0], numObj), (pair[1], denObj), numFunc, denFunc, names, (), variant, [], expectedErrors)
     if ref is not None:
-        expectedWarnings += warns + input_warnings(pair[0], variant, f"n{name}", False) + input_warnings(pair[1], variant, f"d{name}", False)
+        expectedWarnings += once(warns + input_warnings(pair[0], variant, f"n{name}", False) + input_warnings(pair[1], variant, f"d{name}", False))
     if isinstance(ref, dict) and not ref["x"]:
         expectedWarnings.append((f"Graph {names[0]} ", "has no points: it is not drawn"))
     if ref is None:
@@ -254,7 +260,7 @@ for i, case in enumerate(todo):
         expectedErrors += caseErrors + [f"Plot r{i} from group {chunks.groupOf[f'r{i}']} could not be created"]
         check(f"reported as not possible: {what}", obs is None, "the ratio was drawn")
         continue
-    expectedWarnings += caseWarnings  # a failing ratio stops the plot in the frame pass, where warnings are muted
+    expectedWarnings += once(caseWarnings)  # a failing ratio stops the plot in the frame pass, where warnings are muted
     if isinstance(ref, dict) and not ref["x"]:
         expectedWarnings.append((f"Graph {names[0]} ", "has no points: it is not drawn"))
         check(f"a ratio without points not drawn: {what}", obs is None, "drawn")

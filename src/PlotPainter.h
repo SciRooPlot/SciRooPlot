@@ -643,6 +643,7 @@ class PlotPainter
   std::set<std::pair<const TObject*, size_t>> mReportedStoredRanges;  // input axes whose stored range a projection of this plot does not apply (reported once)
   std::set<std::string> mReportedTexts;                               // texts whose empty groups were dropped (reported once)
   std::set<std::string> mReportedIgnored;                             // settings without meaning where they are set (reported once)
+  std::set<std::string> mReportedInvalid;                             // NaN, infinite and too large values of data (reported once per plot)
   // histograms drawn as graphs (by an alias only graphs have), with the graph they are drawn as: their statistics box and placeholders refer to the histogram
   std::unordered_map<const TObject*, std::unique_ptr<TH1>> mSourceHists;
   // under- and overflow of the 1d histograms whose flow bins are cleared for drawing: for <underflow> and <overflow>

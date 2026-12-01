@@ -5225,6 +5225,11 @@ template <typename ObjT>
 void PlotPainter::RemoveInvalid(item_state_t& state, ObjT* ptr, const string& name, bool checkFloatRange)
 {
   using ptr_type = decltype(ptr);
+  // once per plot: data used several times (drawn and divided by in a ratio) is checked at every use
+  auto warnOnce = [&](const string& text) {
+    if (state.padState.dataIndex == 0 || state.repeated || !mReportedInvalid.insert(text).second) return;
+    logger::warning("{}", text);
+  };
   if constexpr (is_hist<ptr_type>()) {
     // a profile keeps sums per bin: they are cleared, so the bin is empty (a TProfile3D is held as a TH3)
     auto clearProfileBin = [](auto* profile, int32_t bin) {
@@ -5259,11 +5264,10 @@ void PlotPainter::RemoveInvalid(item_state_t& state, ObjT* ptr, const string& na
       // the statistics summed up while filling (a profile: x of every fill) still hold the cleared bins: ROOT takes them from the bins when the sum is 0
       std::array<double_t, TH1::kNstat> noStats{};
       ptr->PutStats(noStats.data());
-      Warn(state, "{} has {} with NaN or infinite values, which are drawn as zero.", name, plural(nInvalid, "bin"));
+      warnOnce(fmt::format("{} has {} with NaN or infinite values, which are drawn as zero.", name, plural(nInvalid, "bin")));
     }
     if (nBeyondFloat) {
-      Warn(state, "{} has {} with contents beyond the largest float (3.4e38): ROOT finds axis ranges only below it, so they are wrong (a log scale fails).", name,
-           plural(nBeyondFloat, "bin"));
+      warnOnce(fmt::format("{} has {} with contents beyond the largest float (3.4e38): ROOT finds axis ranges only below it, so they are wrong (a log scale fails).", name, plural(nBeyondFloat, "bin")));
     }
   } else if constexpr (is_graph_1d<ptr_type>()) {
     int32_t nInvalid{};
@@ -5273,7 +5277,7 @@ void PlotPainter::RemoveInvalid(item_state_t& state, ObjT* ptr, const string& na
       nInvalid += invalid;
       return invalid;
     });
-    if (nInvalid) Warn(state, "{} has {} with NaN or infinite values, which are not drawn.", name, plural(nInvalid, "point"));
+    if (nInvalid) warnOnce(fmt::format("{} has {} with NaN or infinite values, which are not drawn.", name, plural(nInvalid, "point")));
   } else if constexpr (is_graph_2d<ptr_type>()) {
     // point by point: TGraph2D::RemovePoint also drops the triangulation and histogram made from the points
     int32_t nInvalid{};
@@ -5285,7 +5289,7 @@ void PlotPainter::RemoveInvalid(item_state_t& state, ObjT* ptr, const string& na
         ++nInvalid;
       }
     }
-    if (nInvalid) Warn(state, "{} has {} with NaN or infinite values, which are not drawn.", name, plural(nInvalid, "point"));
+    if (nInvalid) warnOnce(fmt::format("{} has {} with NaN or infinite values, which are not drawn.", name, plural(nInvalid, "point")));
   }
 }
 

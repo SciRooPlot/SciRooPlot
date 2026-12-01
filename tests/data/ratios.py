@@ -16,7 +16,8 @@ divided without reading past its bins; NaN in a denominator removed before the d
 formulas without a range reported once; a TGraphMultiErrors denominator sorted with its errors; a ratio by a function at its zeros reported; a function numerator without values where the denominator has them
 reported as such; two formulas giving the frame divided over the pad range; graphs at the same
 x values divided point by point whatever their kinds of errors; empty denominator bins (also NaN) no
-knots of the interpolation (the ratio swung around them); an empty denominator of other binning reported once.
+knots of the interpolation (the ratio swung around them); an empty denominator of other binning reported once; NaN values of data drawn
+and divided by in one plot said once.
 """
 
 import math
@@ -269,4 +270,18 @@ check("every expected warning given", not unmatched, first_five(unmatched))
 unmatched, unexpected = match_messages(run.errors(), expectedErrors, False)
 check("every error expected", not unexpected, first_five(unexpected))
 check("every expected error given", not unmatched, first_five(unmatched))
+
+# data drawn and divided by in the same plot (and divided by itself): its NaN values are said once
+n = Project("nan_once", bases=("1d_ratio",))
+withNan = ROOT.TH1D("withNan", "", 4, 0.0, 4.0)
+for b, v in enumerate((1.0, math.nan, 2.0, 3.0), 1):
+    withNan.SetBinContent(b, v)
+n.source("ns", {"withNan": withNan})
+plot = S.Plot("drawn_and_divided", "nan", "1d_ratio")
+plot[1].AddData("withNan", "ns")
+plot[2].AddRatio(["withNan", "ns"], ["withNan", "ns"])
+n.pm.AddPlot(plot)
+nanRun = n.plot("nan")
+said = [w for w in nanRun.warnings() if "withNan:ns has 1 bin with NaN or infinite values" in w]
+check("data drawn and divided by itself: its NaN values said once", len(said) == 1, " | ".join(nanRun.warnings()))
 finish()
