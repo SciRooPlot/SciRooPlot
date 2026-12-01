@@ -5742,6 +5742,19 @@ bool PlotPainter::IsHBarFrame(TPad* pad, const TH1* frame)
 
 //**************************************************************************************************
 /**
+ * The axis of a pad, as set in the code (X horizontal, Y vertical), that an axis of a histogram drawn in the pad shows: its own letter,
+ * but for a histogram drawn with HBAR the other one of X and Y (the pointer on an axis in a window selects the axis of the histogram).
+ */
+//**************************************************************************************************
+char PlotPainter::PadAxis(TVirtualPad* pad, const TAxis* axis)
+{
+  const auto* hist = dynamic_cast<const TH1*>(axis->GetParent());
+  const auto axisLabel = static_cast<char>(std::toupper(axis->GetName()[0]));
+  return HBarAxis(axisLabel, hist && IsHBarFrame(static_cast<TPad*>(pad), hist));
+}
+
+//**************************************************************************************************
+/**
  * Whether ROOT paints the axes of a frame histogram in a 3D view (THistPainter::PaintLegoAxis: 3d histograms, LEGO, SURF, TRI).
  */
 //**************************************************************************************************

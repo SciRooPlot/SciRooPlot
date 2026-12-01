@@ -230,6 +230,7 @@ class PlotPainter
   using data_buffer_t = std::unordered_map<std::string, std::unordered_map<std::string, std::unique_ptr<TObject>>>;
   std::unique_ptr<TCanvas> GeneratePlot(Plot& plot, const data_buffer_t& dataBuffer);
   static bool IsContentScale(const Plot::Pad& pad, const data_buffer_t& dataBuffer);  // the colour axis of the pad is the contents of a 3d histogram (C)
+  static char PadAxis(TVirtualPad* pad, const TAxis* axis);                           // the axis of the pad (X horizontal, Y vertical) an axis of a histogram drawn in it shows
   // the colours the n-th data item of a pad takes when neither the data nor its pad nor pad 0 sets one
   static const std::vector<color_t>& DefaultColors();
   static void RestoreStyle();  // undo the scale of the last plot in gStyle (sUnscaledStyle)

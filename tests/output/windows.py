@@ -4,7 +4,7 @@ window going on with the next plot), q closing one window, x all, the window man
 in the terminal, c copying the plot to the clipboard and l switching the log scale of the axis under the pointer (the plot copied is
 compared with the pictures mode png writes of the plot with and without the log scale), p saving the plot shown as pdf or in the
 modes of srp plotmode (with the log scale switched; the window keeps the dashes of its lines), a double-click on an axis or a colour
-scale printing the range shown (also after l and after zooming by hand). Prints PASS/FAIL per step; screenshots of the screen after some steps are in the work folder (ImageMagick's import).
+scale printing the range shown (also after l and after zooming by hand), both naming the axes of horizontal bars as the code sets them. Prints PASS/FAIL per step; screenshots of the screen after some steps are in the work folder (ImageMagick's import).
 Timing-dependent: the pause after each action is SRP_WINDOWS_WAIT seconds (default 1; the weekly run takes 2) or --wait.
 Needs: Xvfb, openbox, xdotool, wmctrl, xwininfo, xclip (apt-get install xvfb openbox xdotool wmctrl imagemagick x11-utils xclip); skipped without them.
 Also: show after a plot that could not be made opens one window, for the plot made after it.
@@ -80,10 +80,15 @@ for name, isLog in (("p1", False), ("p1_log", True)):
 plot = S.S.Plot("m", "map", "2d")
 plot[1].AddData("hist2d", "inputs")
 p.pm.AddPlot(plot)
+# horizontal bars: ROOT draws the x axis of the histogram vertically, the code sets the vertical axis as Y
+plot = S.S.Plot("hb", "bars", "1d")
+plot[1].AddData("hist", "inputs", "p1").SetDrawOption(S.S.hbars)
+p.pm.AddPlot(plot)
 first = p.plot()  # saves and selects the project
 # the ranges a double-click on an axis reports: the frames of the plots, the ends of the colour scale; where the colour scale is in its
 # window (in thousandths of the window, the middle of the bar)
 FRAMES = {name: first.frame(name, "ref") for name in ("p1", "p1_log")}
+BARS_FRAME = first.frame("hb", "bars")
 mapFrame = first.frame_hist("m", "map")
 SCALE_RANGE = (mapFrame.GetMinimum(), mapFrame.GetMaximum())
 scale, mapPad = mapFrame.GetListOfFunctions().FindObject("palette"), first.pad("m", "map")
@@ -383,6 +388,23 @@ check("show ends normally after a double-click on a colour scale", ended(proc) =
 log.close()
 zRanges = ranges(re.sub(r"\x1b\[\d+m", "", open(p.path("show.log")).read()), "Z")
 same_range("double-click on a colour scale: its range", zRanges[0] if zRanges else None, SCALE_RANGE)
+
+# horizontal bars: the vertical axis is Y and the horizontal one X, for the range printed and for the axis l switches
+proc, log = start("show", "bars")
+double_click("hb:bars", Y_AXIS, log.name)
+double_click("hb:bars", X_AXIS, log.name)
+key("hb:bars", "l", at=X_AXIS)
+key("hb:bars", "x")
+check("show ends normally after double-clicks and l on the axes of horizontal bars", ended(proc) == 0, f"exit status {proc.returncode}")
+log.close()
+text = re.sub(r"\x1b\[\d+m", "", open(p.path("show.log")).read())
+yRanges, xRanges = ranges(text, "Y"), ranges(text, "X")
+check("horizontal bars: the ranges of the frame differ (else the axes could not be told apart)", BARS_FRAME is not None and BARS_FRAME["X"] != BARS_FRAME["Y"], f"{BARS_FRAME}")
+same_range("horizontal bars, double-click on the vertical axis: the range of Y", yRanges[0] if yRanges else None, BARS_FRAME["Y"] if BARS_FRAME else (0, 0))
+# ROOT zooms the contents axis of horizontal bars at a click on it: the range printed is the one shown then, within the frame's
+shown, full = xRanges[0] if xRanges else None, BARS_FRAME["X"] if BARS_FRAME else (0, 0)
+check("horizontal bars, double-click on the horizontal axis: a range of X", shown is not None and full[0] <= shown[0] < shown[1] <= full[1] * (1 + 1e-3), f"printed {shown}, frame {full}")
+check("horizontal bars, l with the pointer on the horizontal axis: the log scale of X", "Pad 1, x axis: plot[1]['X'].SetLog()" in text and "['Y'].SetLog(" not in text, text[-600:])
 
 # spread: every plot in a window, closed by the window manager, by q, minimized, by x
 proc, log = start("spread")

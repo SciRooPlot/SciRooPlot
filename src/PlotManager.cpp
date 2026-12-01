@@ -4068,7 +4068,8 @@ optional<string> PlotManager::ClickReport(TCanvas* canvas)
   auto plot = std::find_if(mPlots.begin(), mPlots.end(), [&](const Plot& candidate) { return candidate.GetUniqueName() == uniqueName; });
   auto fullPlot = (plot != mPlots.end()) ? FullPlot(*plot) : nullopt;
   if (!fullPlot) return nullopt;
-  char axisLabel = (isScale) ? 'Z' : static_cast<char>(std::toupper(axisName[0]));
+  // the axis as the pad shows it and the code sets it: with hbars the x axis of the histogram is the vertical one (Y)
+  char axisLabel = (isScale) ? 'Z' : PlotPainter::PadAxis(pad, axis);
   double_t min{}, max{};
   if (isScale) {
     // the ends of the scale as TPaletteAxis::Paint takes them, with its floor of a log scale
@@ -4184,8 +4185,8 @@ shared_ptr<TCanvas> PlotManager::SwitchLog(TCanvas* canvas)
   const auto* axisObject = dynamic_cast<TAxis*>(selected);
   const string axisName = (axisObject) ? axisObject->GetName() : "";
   char axisLabel{};
-  if (axisName == "xaxis" || axisName == "yaxis" || axisName == "zaxis") {
-    axisLabel = static_cast<char>(std::toupper(axisName[0]));
+  if (selectedPad && (axisName == "xaxis" || axisName == "yaxis" || axisName == "zaxis")) {
+    axisLabel = PlotPainter::PadAxis(selectedPad, axisObject);  // as the pad shows it: with hbars the x axis of the histogram is Y
   } else if (selected && selected->InheritsFrom("TPaletteAxis")) {
     axisLabel = 'Z';
   }
@@ -4246,8 +4247,8 @@ shared_ptr<TCanvas> PlotManager::SwitchLog(TCanvas* canvas)
       if (!axisObject) {
         onAxis = hist->GetListOfFunctions()->FindObject("palette");
       } else if (parent && string(parent->GetName()) == hist->GetName()) {
-        onAxis = (axisLabel == 'X') ? hist->GetXaxis() : (axisLabel == 'Y') ? hist->GetYaxis()
-                                                                            : hist->GetZaxis();
+        onAxis = (axisName == "xaxis") ? hist->GetXaxis() : (axisName == "yaxis") ? hist->GetYaxis()
+                                                                                  : hist->GetZaxis();
       }
     }
     if (onAxis) {
