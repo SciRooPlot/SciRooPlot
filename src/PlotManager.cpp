@@ -186,6 +186,7 @@ PlotManager::PlotManager(const string& projectName)
 {
   // the name is a folder of the config path, as for srp add
   if (auto illegal = find_illegal_name_char(projectName)) logger::throw_invalid_argument("Project name '{}' contains illegal character '{}'.", projectName, *illegal);
+  if (projectName == "cache") logger::throw_invalid_argument("Project name 'cache' is taken: the config folder keeps the local copies of remote files under it.");
   if (!gApplication) {
     new TApplication("MainApp", 0, nullptr);
   }
