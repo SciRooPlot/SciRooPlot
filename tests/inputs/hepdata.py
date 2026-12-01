@@ -574,5 +574,8 @@ check(
     unknown.returncode == 0 and len(warned) == 1 and "ins12345v4.root (version 4)" in warned[0] and not [r for r in requests if "format=root" in r],
     unknown.stdout + unknown.stderr,
 )
+beyond = p.srp("print", "hepdata:ins12345v99999999999:Table 1")
+said = beyond.stdout + beyond.stderr
+check("a version beyond any number of versions is reported as a record that cannot be read", "stoi" not in said and "xception" not in said and "ins12345v99999999999" in said, said)
 server.shutdown()
 finish()

@@ -97,7 +97,8 @@ SETTINGS = {  # name: (base plot, kinds of pads 1, 2, ..., setup)
     "time format in one pad": ("1d_1x2", ("hist", "hist"), lambda pl: pl[1]["X"].SetTimeFormat("%d.%m")),
     "undone": ("1d_3x1", THREE, lambda pl: pl.ShareAxis("Y", [])),
     "regrouped": ("1d_3x1", THREE, lambda pl: pl.ShareAxis("Y", [3])),
-    "listed twice": ("1d_2x1_gap", ("hist", "graph_errors"), lambda pl: (pl.ShareAxis("Y", [1, 2]), pl.ShareAxis("Y", [2, 1]))),
+    "listed twice": ("1d_3x1", THREE, lambda pl: (pl.ShareAxis("X", [1, 2]), pl.ShareAxis("X", [2, 3]))),
+    "given twice": ("1d_2x1_gap", ("hist", "graph_errors"), lambda pl: (pl.ShareAxis("Y", [1, 2]), pl.ShareAxis("Y", [2, 1]))),
     "left explicit group": ("1d_2x1_gap", ("hist", "graph_errors"), lambda pl: (pl.ShareAxis("Y", [1, 2]), pl.ShareAxis("Y", [2]))),
     "missing pad": ("1d_2x1_gap", ("hist", "graph_errors"), lambda pl: pl.ShareAxis("Y", [1, 7, 2])),
     "pad drawing nothing": ("1d_3x1", ("hist", "graph_errors"), lambda pl: (pl[3].AddText(0.5, 0.5, "text"), pl.ShareAxis("X", [1, 3]))),
@@ -317,9 +318,11 @@ check("undoing the axes of touching panels warns that the layout shows the axis 
 regrouped = ranges("regrouped")
 check("a single pad leaves its group, the others keep sharing", same(regrouped[0], regrouped[1]) and not same(regrouped[2], regrouped[0]), str(regrouped))
 check("regrouping touching panels warns that the layout shows the axis once", len(warned("regrouped", "the layout shows the Y axis of pads 1, 2, 3 once")) == 1, str(run.warnings("layout shows")))
-twice = ranges("listed twice", pads=(1, 2))
+twice = [axis_range(names["listed twice"], pad, "X") for pad in (2, 3)]
 check("a pad listed in two groups: the later group holds", same(twice[0], twice[1]), str(twice))
 check("a pad listed in two groups is warned about", len(warned("listed twice", "pad 2 is listed in two groups")) == 1, str(run.warnings("listed")))
+again = ranges("given twice", pads=(1, 2))
+check("the same group given twice shares, without a warning", same(again[0], again[1]) and not warned("given twice", "listed in two groups"), f"{again} {run.warnings('listed')}")
 left = ranges("left explicit group", pads=(1, 2))
 check("a single pad leaves a group of ShareAxis", not same(left[0], left[1]), str(left))
 check("a single pad leaving a group of ShareAxis is not warned about", not warned("left explicit group", "listed in two groups"), str(run.warnings("listed")))

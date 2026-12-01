@@ -7,7 +7,7 @@ Covers: stored ranges kept by frames, discarded by data, projection warnings; ra
 """
 
 import numpy as np
-from srptest import DATA_1D, DATA_2D, DATA_3D, DATA_KINDS, Project, ROOT, S, base_of, cases, check, close, data_objects, describe, finish
+from srptest import DATA_1D, DATA_2D, DATA_3D, DATA_KINDS, Project, ROOT, S, base_of, cases, check, close, data_objects, describe, finish, inner_cells
 
 STORED = {"x": "x axis range", "y": "minimum and maximum", "yaxis": "y axis range", "z": "minimum and maximum (2d)"}
 # every kind drawn as the input object it is that can store a range: a TEfficiency stores none of its own (its histograms are not
@@ -145,6 +145,36 @@ for name in widened:
             plot[1]["X"].SetRange(-5.0, 15.0)
         p.pm.AddPlot(plot)
 
+# modifiers computed from the contents (Normalize, NormalizeToMaximum, Cumulative) give the frame of data marked SetDefinesFrame() what
+# they give the data drawn into it: a maximum or an axis range stored with the input must not enter the factor or the sum
+modified = {}
+for name, store in (("mod_max", lambda h: h.SetMaximum(20.0)), ("mod_x", lambda h: h.GetXaxis().SetRange(4, 5))):
+    h = ROOT.TH1D(name, "", 5, 0.0, 5.0)
+    for b in range(1, 6):
+        h.SetBinContent(b, b)
+    store(h)
+    modified[name] = h
+h = ROOT.TH2D("mod_map", "", 3, 0.0, 3.0, 3, 0.0, 3.0)
+for a in range(1, 4):
+    for b in range(1, 4):
+        h.SetBinContent(a, b, a + b)
+h.SetMaximum(40.0)
+h.GetYaxis().SetRange(2, 3)
+modified["mod_map"] = h
+p.source("modified", modified)
+MODIFIERS = {
+    "normalize": lambda data: data.Normalize(),
+    "normalize_in_range": lambda data: data.Normalize(False, 1.0, 3.0),
+    "to_maximum": lambda data: data.NormalizeToMaximum(),
+    "cumulative": lambda data: data.Cumulative(),
+    "cumulative_backward": lambda data: data.Cumulative(False),
+}
+MODIFIED = [(name, modifier) for name in modified for modifier in MODIFIERS if not (name == "mod_map" and modifier.startswith("cumulative"))]
+for name, modifier in MODIFIED:
+    plot = S.Plot(f"{name}_{modifier}", "modified", "2d" if name == "mod_map" else "1d")
+    MODIFIERS[modifier](plot[1].AddData(name, "modified").SetDefinesFrame())
+    p.pm.AddPlot(plot)
+
 run = p.plot("stored")
 
 
@@ -186,6 +216,22 @@ for name in widened:
         own, wide = ({"Z": (h.GetMinimum(), h.GetMaximum())} if h else None for h in (run.frame_hist(f"{name}_{w}", "widened") for w in ("own", "wide")))
     same = own is not None and wide is not None and all(close(own[axis][e], wide[axis][e], 1e-6) for e in (0, 1))
     check(f"a frame widened along x keeps its {axis} range with one end stored: {name}", same, f"widened {wide and wide[axis]}, own {own and own[axis]}")
+
+run = p.plot("modified")
+for name, modifier in MODIFIED:
+    frameHist = run.frame_hist(f"{name}_{modifier}", "modified")
+    drawn = [o for o in run.objects(f"{name}_{modifier}", "modified") if o.InheritsFrom("TH1")]
+    if not frameHist or not drawn:
+        check(f"plot made: {name} {modifier}", False, " | ".join(run.errors()[:2]))
+        continue
+    contents = [drawn[0].GetBinContent(c) for c in inner_cells(drawn[0])]
+    if name == "mod_map":  # the frame of a map is empty: its z range ends at the largest content of the data
+        same, detail = close(frameHist.GetMaximum(), max(contents), 1e-6), f"frame up to {frameHist.GetMaximum():.6g}, data up to {max(contents):.6g}"
+    else:
+        framed = [frameHist.GetBinContent(c) for c in inner_cells(frameHist)]
+        same, detail = all(close(a, b, 1e-6) for a, b in zip(framed, contents)), f"frame {framed}, data {contents}"
+    check(f"the frame is modified like the data drawn into it: {name} {modifier}", same, detail)
+check("no warnings or errors for modified frames", not run.warnings() and not run.errors(), " | ".join((run.warnings() + run.errors())[:3]))
 
 run = p.plot("proj")
 warnings = run.warnings("is not applied to its")

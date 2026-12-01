@@ -4,7 +4,8 @@
   labels left out at the edge of the pad (Axis::SetHideClippedLabels) or kept, the title of the y axis beside the widest label, and a
   legend placed automatically at its distance from the ticks
 - ticks are at the values chosen and nowhere else, on linear and log axes: values outside the frame and values a log axis cannot show
-  are left out, of values given twice the first text is taken, an empty text gives the tick alone; the texts are those given
+  are left out, of values given twice the first text is taken, an empty text gives the tick alone (also as the only value given); the
+  texts are those given
 - SetLabels() without values gives back ROOT's divisions, also over labels set in pad 0
 - labels that cannot be drawn are said: on a Z axis, a value that is not finite (where they are set), none of them within the frame,
   an axis with bin labels, the axes of horizontal bars and of a 3d view
@@ -70,6 +71,10 @@ plot[1].AddData("h", "s")
 plot[1]["X"].SetLabels(PI)
 plot[1]["Y"].SetRange(0.0, 4.0).SetLabels([(1.0, "low"), (3.0, "high")])
 p.pm.AddPlot(plot)
+plot = S.Plot("tick_alone", "ticks", "1d")
+plot[1].AddData("h", "s")
+plot[1]["X"].SetLabels([(2.5, "")])
+p.pm.AddPlot(plot)
 plot = S.Plot("log", "ticks", "1d")
 plot[1].AddData("wide", "s")
 plot[1]["X"].SetLog().SetLabels(ENERGIES)
@@ -122,6 +127,7 @@ with run.held():
     for name, axis, low, high, want in (
         ("linear", "X", 0.0, 4.0, [math.pi / 2, 2.5, math.pi]),  # (the label at 0 is at the end of the frame)
         ("linear", "Y", 0.0, 4.0, [1.0, 3.0]),
+        ("tick_alone", "X", 0.0, 4.0, [2.5]),
         ("log", "X", 1.0, 1000.0, [13.6, 100.0, 511.0]),
     ):
         got = ticks(name, axis, low, high)

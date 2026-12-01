@@ -45,7 +45,7 @@ for i, case in enumerate(todo):
     other = config_folder(f"cwd{i}_other")
     os.makedirs(os.path.join(other, "taken"))
     before = config_files(config)
-    for args, reason in ((("proj",), "already exists"), (("taken",), "already exists"), (("@current",), "@current"), (("a/b",), "illegal character"), ((), "No project name")):
+    for args, reason in ((("proj",), "already exists"), (("taken",), "already exists"), (("@current",), "@current"), (("a/b",), "illegal character"), (("cache",), "is taken"), ((), "No project name")):
         out = shell(f"srp {case['kind']} {' '.join(args)}; echo status $?", case["shell"], config=config, cwd=other)
         created = sorted(set(os.listdir(other)) - {"taken"})
         check(f"refuses {args[0] if args else 'no name'} ({reason}): {what}", "status 0" not in out.stdout and reason in out.stderr and config_files(config) == before and not created, f"created {created}: {out.tail()}")

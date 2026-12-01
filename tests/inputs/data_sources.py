@@ -276,6 +276,9 @@ pm.AddDataSource("bad/name", {a!r})
 pm.AddDataSource("unset", ["${{SRP_TESTS_NOT_SET_ANYWHERE}}/a.root", {b!r}])
 pm.AddDataSource("relative", ["in/a.root", {b!r}])
 pm.AddDataSource("empty", "")
+import os
+os.environ["SRP_TESTS_SET_EMPTY"] = ""
+pm.AddDataSource("emptied", "$SRP_TESTS_SET_EMPTY")
 pm.AddBasePlot(S.PlotManager.MakeBasePlot("1d"))
 pm.AddDataSource("s", {a!r})
 pm.AddDataSource("r", {a!r})
@@ -311,6 +314,7 @@ check("a data source with an illegal character is refused", "Data source 'bad/na
 check("an unset environment variable is reported by name", "Environment variable SRP_TESTS_NOT_SET_ANYWHERE used in path ${SRP_TESTS_NOT_SET_ANYWHERE}/a.root is not set." in out.text, out.tail())
 check("a relative path is taken relative to the current directory, without a message", "in/a.root" not in out.text and "relative" not in out.text, out.tail())
 check("an empty path is reported as such, naming the data source", "Skipping input '' (data source empty): the path is empty." in out.text, out.tail())
+check("a path that is a variable set to nothing is reported as empty", "Skipping input '$SRP_TESTS_SET_EMPTY' (data source emptied): the path is empty." in out.text, out.tail())
 check("the first GeneratePlots", values.get(("first", "t")) == "10.0" and values.get(("first", "h")) == "1.0" and values.get(("first", "b")) == "None", str(values))
 check("a second GeneratePlots without changes gives the same", all(values.get(("unchanged", n)) == values.get(("first", n)) for n in "thb"), str(values))
 check("a file appended: the tree chained over both by the next GeneratePlots", values.get(("added", "t")) == "20.0", str(values))
