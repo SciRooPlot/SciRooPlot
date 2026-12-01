@@ -563,7 +563,7 @@ std::optional<string> hepdata_file(const string& recordId, const std::filesystem
   // a record with a version (ins1419244v2) reads that version; without one the latest, as hepdata.net says it is (asked once per run), and
   // when that cannot be found out the newest copy there is; the copies are named after their version (<record>v<n>.root, a download
   // from a server that tells no version <record>.root) and kept, a version never changes
-  static const std::regex versioned(R"(^(.*\d)v(\d+)$)");
+  static const std::regex versioned(R"(^(.*\d)v(\d{1,9})$)");  // a version that fits an int
   std::smatch match;
   const bool pinned = std::regex_match(recordId, match, versioned);
   const string record = (pinned) ? match[1].str() : recordId;
@@ -603,7 +603,7 @@ std::optional<string> hepdata_file(const string& recordId, const std::filesystem
       // the newest copy there is
       std::error_code ec;
       std::map<int32_t, string> copies;  // by version (0: not known)
-      const std::regex copyName("^" + record + R"((?:v(\d+))?\.root$)");
+      const std::regex copyName("^" + record + R"((?:v(\d{1,9}))?\.root$)");
       for (const auto& file : std::filesystem::directory_iterator(folder / "hepdata", ec)) {
         const string name = file.path().filename().string();
         if (std::regex_match(name, match, copyName)) copies[(match[1].matched) ? std::stoi(match[1].str()) : 0] = file.path().string();
