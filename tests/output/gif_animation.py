@@ -9,7 +9,8 @@ Covers: the gif named after the deepest common group, frames of other canvas siz
 
 import os
 
-from srptest import DATA_KINDS, Project, S, add_data, base_of, check, data_name, finish, gif_info
+from srptest import DATA_KINDS, PLOT, Project, S, add_data, base_of, check, data_name, finish, gif_info
+from srptest import run as run_command
 
 p = Project("gif_animation")
 p.inputs()
@@ -98,6 +99,11 @@ for selection, what in (("frame.*", "plots that can all be made"), ("frame.*|las
         check(f"{mode}, {what}: 3 frames of {delay} cs, {'played once' if loops is None else ('looping' if loops == 0 else f'repeated {loops} times')}", good, detail)
 run = p.plot("failing", "alone", "gif+")
 check("a single frame that fails while painted: no gif, none reported as saved", not gifs() and "Saved " not in run.log, f"{sorted(gifs())}")
+# a gif of an earlier run is replaced when the first frame is there, so it stays when no plot can be made (run without clearing the output)
+p.plot("modes", "frame.*", "gif+")
+earlier = gifs().get("modes.gif")
+again = run_command(PLOT, "modes", "lastPaintFails", "gif+")
+check("no frame can be painted: the gif of an earlier run stays, none reported as saved", earlier is not None and gifs().get("modes.gif") == earlier and "Saved " not in again.text, f"{sorted(gifs())}: {again.tail(300)}")
 run = p.plot("modes", "frame.*", "gif")
 single = {path: len(info["frames"]) for path, info in gifs().items()}
 check("mode gif (without +): a gif of one picture per plot, as the other picture modes", single == {f"modes/frame{i}.gif": 1 for i in range(3)} and not run.errors(), f"{single}")

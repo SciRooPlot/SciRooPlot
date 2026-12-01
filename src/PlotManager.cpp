@@ -2170,7 +2170,6 @@ void PlotManager::SetUpJoinedFile(const string& mode, const vector<Plot*>& selec
   mGifFrameSuffix = "+" + delay;
   mGifLastFrameSuffix = (loopPos == string::npos) ? mGifFrameSuffix : (repeats.empty() ? "++" + delay + "++" : "+" + delay + "++" + repeats);
   mGifName = JoinedFile(groups, ".gif");
-  gSystem->Unlink(mGifName.data());  // the frames are appended to the file
 }
 
 //**************************************************************************************************
@@ -3194,6 +3193,8 @@ bool PlotManager::WriteOutput(Plot& fullPlot, const string& mode, const shared_p
         logger::error("Could not create output directory {}: {}.", folderName, ec.message());
         return false;
       }
+      // the frames are appended to the file: a gif of an earlier run goes now that there is a first frame (it stays if no plot can be made)
+      gSystem->Unlink(mGifName.data());
       mGifSize = size;
     } else if (size != *mGifSize && !mGifSizeReported) {
       logger::warning("The frames of {} differ in size: plot {} is {}x{}, the first frame {}x{}. Viewers show every frame in the size of the first.", mGifName, Plot::Label(fullPlot), size.first, size.second, mGifSize->first, mGifSize->second);
