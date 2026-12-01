@@ -5,7 +5,7 @@ rows with the same label, showing an object name, all repeating the same words o
 longer than its room, a log axis with one label, values cut off (with how far they reach), points over decades on a linear axis, a few
 values far out setting the range beside a reference line; marker styles ROOT draws at unequal sizes, markers merging into a band, the
 one-pixel dot marker, a colour that hardly stands out from the frame, colours close to each other; an input drawn with another look in
-the ratio pad, and a reference line not in the colour of the data the ratios divide by.
+the ratio pad, and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour).
 Cases: one pair of plots per hint, differing in the one setting the hint is about; as files of the plot and as pictures at bitmapscale 2.
 Reference: the pair itself (the hint for the first plot, none of that kind for the second).
 """
@@ -42,6 +42,14 @@ def ratio(plot, same_look, line):
         data.SetColor(S.kGreen + 2).SetMarkerStyle(S.kFullSquare)
     else:
         data.SetColor(S.kMagenta + 1).SetMarkerStyle(S.kFullCircle)
+    plot[2].SetRefFunc("1").SetLine(S.kDashed, 2.0, line)
+
+
+def ratio_with_copy(plot, first, line):
+    """a histogram in this colour and a scaled copy of it in blue above the ratio of the histogram to itself, the reference line in this colour"""
+    add_data(plot[1], "hist").SetColor(first)
+    add_data(plot[1], "hist").SetColor(S.kBlue + 1).Scale(1.1)
+    plot[2].AddRatio(["hist", "inputs"], ["hist", "inputs"])
     plot[2].SetRefFunc("1").SetLine(S.kDashed, 2.0, line)
 
 
@@ -124,6 +132,7 @@ PAIRS = {
     "close_colours": ("colours hard to tell apart", "1d", lambda p: labelled(p, ["low", "high"], (S.kRed + 1, S.kRed + 2)), lambda p: labelled(p, ["low", "high"], (S.kRed + 1, S.kBlue + 1))),
     "ratio_look": ("show the same input", "1d_ratio", lambda p: ratio(p, False, S.kGreen + 2), lambda p: ratio(p, True, S.kGreen + 2)),
     "reference_line": ("the reference line of pad 2 is not in the colour", "1d_ratio", lambda p: ratio(p, True, S.kGray + 2), lambda p: ratio(p, True, S.kGreen + 2)),
+    "reference_line_black": ("the reference line of pad 2 is not in the colour", "1d_ratio", lambda p: ratio_with_copy(p, S.kGreen + 2, S.kGray + 2), lambda p: ratio_with_copy(p, S.kBlack, S.kBlack)),
 }
 
 p = Project("style_hints", bases=("1d", "1d_ratio"))

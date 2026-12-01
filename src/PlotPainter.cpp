@@ -11539,6 +11539,10 @@ void PlotPainter::HintLooksAcrossPads(TCanvas* canvas) const
     if (!reference.lineColor || reference.denominators.size() != 1) continue;
     const auto shown = looks.find(*reference.denominators.begin());
     if (shown == looks.end()) continue;
+    // the input is shown in several looks (also modified, e.g. scaled): a line in the colour of one of them reads as that one
+    const auto& lineColor = *reference.lineColor;
+    const bool lineLooksAsData = std::any_of(shown->second.begin(), shown->second.end(), [&, ratioPad = padID](const look_t& look) { return look.pad != ratioPad && alike(look.color, lineColor); });
+    if (lineLooksAsData) continue;
     for (const look_t& look : shown->second) {
       const auto [low, high] = std::minmax({look.color[0], look.color[1], look.color[2]});
       if (look.pad == padID || high - low < 0.25f) continue;
