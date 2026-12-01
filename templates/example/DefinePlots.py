@@ -789,7 +789,7 @@ def DefineQCDPlots(pm: PlotManager):
         plot[mainPad].AddText(0.91, 0.94, label + " #rightarrow h^{#pm}").SetTextAlign(32)
         plot[mainPad]['Y'].SetLog().SetRange(4e-3, 2.0).SetTitle("#it{z} #it{D}(#it{z})")
         plot[toLO]['Y'].SetRange(0.65, 1.35).SetNumDivisions(305).SetTitle("/ LO").SetTitleCenter()
-        plot[toNLO]['Y'].SetRange(0.8, 1.3).SetNumDivisions(305).SetTitle("/ NLO").SetTitleCenter()
+        plot[toNLO]['Y'].SetRange(0.75, 1.3).SetNumDivisions(305).SetTitle("/ NLO").SetTitleCenter()
         for pad in [mainPad, toLO, toNLO]:
             plot[pad]['X'].SetGrid()  # a grid in x only, through the panel and its ratios
         plot[toLO].SetRefFunc("1").SetLine(kDashed, 2.0, kGray + 2)
@@ -1461,8 +1461,8 @@ def DefineSearchPlots(pm: PlotManager):
     for variation in ["observed_theoryUp", "observed_theoryDown"]:
         plot[1].AddData(f"stop/{variation}", "searches").SetDrawOption(line).SetLine(kSolid, 1.0, kBlack)
     plot[1].AddPoints([200.0, 993.0], [7.0, 800.0], "#it{m}(#tilde{t}) = #it{m}(t) + #it{m}(#tilde{#chi}^{0}_{1})").SetDrawOption(line).SetLine(kDotted, 3.0, kGray + 2)
-    plot[1].AddText(0.09, 0.99, "#tilde{t} #tilde{t}*, #tilde{t} #rightarrow t #tilde{#chi}^{0}_{1}")
-    plot[1].AddLegend(0.09, 0.91).SetNumColumns(2)
+    plot[1].AddText(0.06, 0.99, "#tilde{t} #tilde{t}*, #tilde{t} #rightarrow t #tilde{#chi}^{0}_{1}")
+    plot[1].AddLegend(0.06, 0.91).SetNumColumns(2).SetColumnSpacing(0.3)
     plot[1]['Y'].SetRoomAboveMax(0.25).SetNoExponent().SetTitleOffset(1.2)  # a quarter of the frame free above the data, for the legend; labels with four digits
     plot[1]['Z'].SetTitle("95% CL upper limit on #sigma (pb)").SetRange(3.0e-3, 0.1)
     pm.AddPlot(plot)
@@ -1671,7 +1671,7 @@ def DefineElectronicsPlots(pm: PlotManager):
         plot[2].AddData(f"frontEnd/phaseModel_{peaking}ns", "electronics").SetDrawOption(line).SetLine(kSolid, 3.0, color)
     plot[1].AddHorizontalLine(-3.0).SetLine(kDashed, 1.0, kGray + 2).SetBehindData()
     plot[1].AddLegend(0.26, 0.35, "points: measured, lines: ideal CR-RC^{2}")
-    plot[1]['Y'].SetRange(-95.0, 10.0).SetTitle("gain (dB)")
+    plot[1]['Y'].SetRange(-110.0, 10.0).SetTitle("gain (dB)")
     plot[2]['Y'].SetRange(-290.0, 120.0).SetNumDivisions(505).SetTitle("phase (deg)")
     plot[0]['X'].SetLog().SetRange(0.01, 1000.0).SetTitle("frequency (MHz)")
     pm.AddPlot(plot)
