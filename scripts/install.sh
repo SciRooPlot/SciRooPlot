@@ -1,6 +1,11 @@
 #!/bin/bash
 
-(return 0 2>/dev/null) && {
+# sourced? (in a zsh script run on its own a return at the top level succeeds too: there the evaluation context tells)
+if [[ -n "${ZSH_VERSION:-}" ]]; then
+  [[ "${ZSH_EVAL_CONTEXT:-}" == *:file* ]]
+else
+  (return 0 2>/dev/null)
+fi && {
   echo "The SciRooPlot installer must not be sourced."
   return 1
 }
