@@ -1929,7 +1929,13 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
     if (mGifPendingFrame) {
       mGifPendingFrame->SaveAs((mGifName + mGifLastFrameSuffix).data());
       mGifPendingFrame.reset();
-      logger::log("Saved {} to {}.", plural(mGifFrames, "plot"), InOutputFolder(mGifName));
+      std::error_code gifError;
+      closed = std::filesystem::is_regular_file(mGifName, gifError);
+      if (closed) {
+        logger::log("Saved {} to {}.", plural(mGifFrames, "plot"), InOutputFolder(mGifName));
+      } else {
+        logger::error("Could not write {}.", mGifName);
+      }
     } else if (mPdfLastPage) {
       mPdfLastPage->Print((mPdfName + "]").data());  // closes the file without another page
       mPdfLastPage.reset();

@@ -2,7 +2,7 @@
 after the deepest group all its plots are in and lies next to the folder of that group, plots without a common group make
 <project>.<ending> in the output directory; the run ends with the line "Saved <n> plots to <file>." naming it by its path within the output directory, and
 writes no other file. The ROOT file of root+ holds the canvases in the folders of their groups, whatever its name.
-The modes writing a file per plot add no such line. A joined file at the path of the file of a plot is said; the file of mode data is never
+The modes writing a file per plot add no such line. A joined file that cannot be written is an error and the run fails. A joined file at the path of the file of a plot is said; the file of mode data is never
 replaced (a group named like it in other case gets its own file).
 Cases: the three modes × plots of one group, of nested groups, of groups with a common parent, of unrelated groups, a single plot."""
 
@@ -62,4 +62,10 @@ for group, name, mode, said in (
     run = c.plot(group, name, mode)
     clashes = [line for line in run.warnings() if "is also the file of" in line or "is the file of mode data" in line]
     check(f"{mode} of {group}: {'said: ' + said if said else 'no clash said'}", (len(clashes) == 1 and said in clashes[0]) if said else not clashes, " | ".join(run.warnings()))
+# a joined file that cannot be written (a folder at its path): an error naming it, no line saying it was saved, the run fails
+blocked = c.path("blocked")
+for ending in ("pdf", "gif"):
+    os.makedirs(os.path.join(blocked, f"other.{ending}", "kept"))
+    run = c.plot("other", "d", ending + "+", env={"SCIROOPLOT_OUTDIR": blocked})
+    check(f"{ending}+ whose file cannot be written: an error naming it, nothing said to be saved, the run fails", run.rc != 0 and any(f"Could not write {os.path.join(blocked, 'other.' + ending)}" in line for line in run.errors()) and "Saved " not in run.log, run.log[-400:])
 finish()
