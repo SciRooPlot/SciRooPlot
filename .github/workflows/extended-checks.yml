@@ -159,12 +159,14 @@ jobs:
           sudo apt-get install -y --no-install-recommends zsh imagemagick openbox xdotool wmctrl x11-utils xclip xrootd-server locales
           sudo locale-gen de_DE.UTF-8
 
-      - name: Install ROOT
+      # pandas for the DataFrame part of the test of the Python helpers (left out without it)
+      - name: Install ROOT and pandas
         uses: mamba-org/setup-micromamba@v3
         with:
           environment-name: build
           create-args: >-
             root_base
+            pandas
             -c conda-forge
           cache-environment: true
 
