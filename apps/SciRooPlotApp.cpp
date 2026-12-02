@@ -602,7 +602,7 @@ int command_compare(const vector<string>& words)
     };
     walk_contents(side.root, "", listHistogram, false);
   }
-  // contents and errors of every cell (the under- and overflow too) and the binning
+  // contents and errors of every cell (the under- and overflow too), the binning and the labels of the bins
   auto differ = [](const TH1* first, const TH1* second) {
     if (first->GetDimension() != second->GetDimension() || first->GetNcells() != second->GetNcells()) return true;
     auto same = [](double_t a, double_t b) { return a == b || (std::isnan(a) && std::isnan(b)); };
@@ -611,6 +611,10 @@ int command_compare(const vector<string>& words)
       if (axes[0][dim]->GetNbins() != axes[1][dim]->GetNbins()) return true;
       for (int32_t bin = 1; bin <= axes[0][dim]->GetNbins() + 1; ++bin) {
         if (!same(axes[0][dim]->GetBinLowEdge(bin), axes[1][dim]->GetBinLowEdge(bin))) return true;
+      }
+      if (!axes[0][dim]->GetLabels() && !axes[1][dim]->GetLabels()) continue;
+      for (int32_t bin = 1; bin <= axes[0][dim]->GetNbins(); ++bin) {
+        if (std::strcmp(axes[0][dim]->GetBinLabel(bin), axes[1][dim]->GetBinLabel(bin)) != 0) return true;
       }
     }
     for (int32_t cell = 0; cell < first->GetNcells(); ++cell) {
