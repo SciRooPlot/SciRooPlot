@@ -94,11 +94,12 @@ constexpr const char* kSettings[] = {"verbosity", "color", "plotmode", "matchmod
 
 int run_command(const string& command, const string& project, const string& property, const string& setting, const vector<string>& words);
 string setting_value(const string& setting);
-bool print_root_file_contents(const string& inputPath);
+bool print_root_file_contents(const string& inputPath, const string& shownPath = "");
 bool print_table_contents(const string& fileName);
 bool print_data_source(const string& dataSource, const string& path);
 bool is_data_source_of(const string& project, const string& dataSource);
 TObject* find_in_file(TObject* root, const string& path);
+bool is_ntuple_in_file(TObject* root, const string& path);
 void walk_contents(TObject* object, const string& path, const std::function<void(const string&, const string&, TObject*)>& onObject, bool readData = true);
 std::unique_ptr<TApplication> open_window_application(const string& command);
 vector<string> distinguishing_labels(const vector<string>& inputs);
@@ -392,13 +393,13 @@ int command_plot(const vector<string>& words)
     }
   }
   // what the reader takes apart (folders, stacks) or reads through projections (trees, n-dimensional histograms) cannot be shown as is
-  auto isShown = [](TObject* object, const string& name, const string& printLine, const string& browseLine) {
+  auto isShown = [](TObject* object, bool isNtuple, const string& name, const string& printLine, const string& browseLine) {
     if (object && util::is_container(object->IsA())) {
       logger::error("{} holds other objects ({}): {} lists them, {} shows them one by one.", name, object->ClassName(), printLine, browseLine);
       return false;
     }
-    if (object && (object->InheritsFrom(TTree::Class()) || object->InheritsFrom(THnBase::Class()) || string(object->ClassName()) == "ROOT::RNTuple")) {
-      logger::error("{} is a {}: srp plot shows histograms, graphs and functions; {} lists its {}, and a plotting program projects it (Project1D, ...).", name, object->ClassName(), printLine, (object->InheritsFrom(THnBase::Class())) ? "axes" : "columns");
+    if (isNtuple || (object && (object->InheritsFrom(TTree::Class()) || object->InheritsFrom(THnBase::Class())))) {
+      logger::error("{} is {}: srp plot shows histograms, graphs and functions; {} lists its {}, and a plotting program projects it (Project1D, ...).", name, (isNtuple) ? string("an RNTuple") : fmt::format("a {}", object->ClassName()), printLine, (!isNtuple && object->InheritsFrom(THnBase::Class())) ? "axes" : "columns");
       return false;
     }
     return true;
@@ -446,7 +447,7 @@ int command_plot(const vector<string>& words)
       const auto file = openFile(fileName);
       if (!file) return 1;
       TObject* object = find_in_file(file.get(), path);
-      if (!isShown(object, words[i], fmt::format("srp print {}", words[i]), fmt::format("srp plot {} '.+'", words[i]))) return 1;
+      if (!isShown(object, is_ntuple_in_file(file.get(), path), words[i], fmt::format("srp print {}", words[i]), fmt::format("srp plot {} '.+'", words[i]))) return 1;
       if (object && is2d(object->IsA(), file.get(), path)) ++n2d;
     }
     if (inputs.size() > 1 && n2d) {
@@ -498,7 +499,7 @@ int command_plot(const vector<string>& words)
       return 1;
     }
     TObject* object = (root) ? find_in_file(root, property) : nullptr;
-    if (!isShown(object, property, fmt::format("srp print {}{}{}", project, inputs[0].path.empty() ? ":" : "/", property), fmt::format("srp plot {} '{}/.+'", project, property))) return 1;
+    if (!isShown(object, root && is_ntuple_in_file(root, property), property, fmt::format("srp print {}{}{}", project, inputs[0].path.empty() ? ":" : "/", property), fmt::format("srp plot {} '{}/.+'", project, property))) return 1;
     const util::RegexMatcher pattern(property, Config::Get().MatchContains(), Config::Get().MatchCaseInsensitive());
     if (root && util::is_container(root->IsA()) && pattern.IsValid()) {
       // by the keys of the file: only what is shown is read
@@ -1125,6 +1126,19 @@ TObject* find_in_file(TObject* root, const string& path)
 
 //**************************************************************************************************
 /**
+ * Whether a path below a file or directory names an RNTuple: it is no TObject, so find_in_file has nothing to return for it.
+ */
+//**************************************************************************************************
+bool is_ntuple_in_file(TObject* root, const string& path)
+{
+  const auto [folder, name] = util::split_path(path);
+  auto* directory = dynamic_cast<TDirectory*>(find_in_file(root, folder));
+  TKey* key = (directory) ? directory->GetKey(name.data()) : nullptr;
+  return key && std::string_view(key->GetClassName()) == "ROOT::RNTuple";
+}
+
+//**************************************************************************************************
+/**
  * The objects below a file, directory or collection as the reader sees them: each object that is no container with its path (as stored,
  * the name to access it with) and class, the objects of a level before the contents of its containers; of a directory the latest cycle of
  * a name. The object is null for a key of a class that is no TObject (an RNTuple, a std::vector) and, without readData, for every key
@@ -1226,7 +1240,8 @@ bool print_data_source(const string& dataSource, const string& path)
     const string expanded = util::expand_path(input).value_or(input);  // what the details below open again
     const auto fileAndFolder = util::split_input_path(expanded);
     if (util::str_ends_with(fileAndFolder[0], util::kTableFileEndings)) {
-      if (path.empty()) record(std::filesystem::path(fileAndFolder[0]).stem().string(), "table", expanded);
+      const string tableName = std::filesystem::path(fileAndFolder[0]).stem().string();
+      if (path.empty() || path == tableName) record(tableName, "table", expanded);
       continue;
     }
     ++nRootInputs;
@@ -1242,7 +1257,10 @@ bool print_data_source(const string& dataSource, const string& path)
     const string folder = (fileAndFolder.size() > 1) ? fileAndFolder[1] : "";
     TObject* root = find_in_file(file.get(), folder);
     TObject* start = (root && !path.empty()) ? find_in_file(root, path) : root;
-    if (!start) continue;
+    if (!start) {
+      if (root && is_ntuple_in_file(root, path)) record(path, "ROOT::RNTuple", expanded);
+      continue;
+    }
     if (!util::is_container(start->IsA())) {
       record(path, start->ClassName(), expanded);
     } else {
@@ -1265,9 +1283,10 @@ bool print_data_source(const string& dataSource, const string& path)
   // one object: its details as for one file, then where it is
   if (order.size() == 1 && order[0] == path && !path.empty()) {
     const found_t& object = found[path];
+    if (object.className == "table") return print_table_contents(object.inputs.front());
     const auto fileAndFolder = util::split_input_path(object.inputs.front());
     const string first = fileAndFolder[0] + ":" + ((fileAndFolder.size() > 1) ? fileAndFolder[1] + "/" : "") + path;
-    if (!print_root_file_contents(first)) return false;
+    if (!print_root_file_contents(first, path)) return false;
     if (isChained(object.className) && object.inputs.size() > 1 && object.className != "ROOT::RNTuple") {
       TChain chain(path.substr(path.rfind('/') + 1).data());
       for (const auto& input : object.inputs) {
@@ -1297,7 +1316,7 @@ bool print_data_source(const string& dataSource, const string& path)
  * srp print <file>[:<path>]: the contents of a ROOT file (false with an error).
  */
 //**************************************************************************************************
-bool print_root_file_contents(const string& inputPath)
+bool print_root_file_contents(const string& inputPath, const string& shownPath)
 {
   // split after the .root ending, as the inputs of data sources
   const auto fileAndPath = util::split_input_path(inputPath);
@@ -1324,9 +1343,26 @@ bool print_root_file_contents(const string& inputPath)
     return false;
   }
 
+  // the columns of an RNTuple, which RDataFrame reads from its file (it is no TObject)
+  auto printColumns = [&](const string& path, bool withEntries) {
+    try {
+      ROOT::RDataFrame ntuple(path, inputFile->GetName());
+      if (withEntries) logger::print("  entries {}", *ntuple.Count());
+      for (const auto& column : ntuple.GetColumnNames())
+        logger::print("  -> {} ({})", column, ntuple.GetColumnType(column));
+    } catch (const std::exception& error) {
+      logger::warning("Cannot read the columns of RNTuple {}: {}", path, error.what());
+    }
+  };
+
   TObject* root = inputFile.get();
   if (!startPath.empty()) {
     root = find_in_file(root, startPath);
+    if (!root && is_ntuple_in_file(inputFile.get(), startPath)) {
+      logger::print("- [ROOT::RNTuple] {}", (shownPath.empty()) ? startPath : shownPath);
+      printColumns(startPath, true);
+      return true;
+    }
     if (!root) {
       logger::error("Path not found: {}.", startPath);
       return false;
@@ -1449,9 +1485,10 @@ bool print_root_file_contents(const string& inputPath)
     printedFolder = folder;
     logger::print("- [{}] {}", className, name);
     if (object) printBranches(object);
+    if (className == "ROOT::RNTuple") printColumns(path, false);
   };
   if (!util::is_container(root->IsA())) {
-    printDetails(root, startPath);
+    printDetails(root, (shownPath.empty()) ? startPath : shownPath);
   } else {
     walk_contents(root, startPath, listObject);
   }
