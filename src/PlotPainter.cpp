@@ -483,6 +483,7 @@ struct PlotPainter::pad_state_t {
   uint16_t dataIndex{};
   bool mapDrawn{};                       // a 2d or 3d histogram of the pad is drawn (the first one gives the frame its colour levels)
   std::pair<bool, bool> storedRangeZ{};  // minimum, maximum stored with the 2d data defining the frame: kept like a range set by the user
+  std::pair<bool, bool> keptRangeZ{};    // minimum, maximum a widened 2d frame keeps from its contents: not stored with the data
   // the range a function giving the frame is sampled over for it (x and y): it is drawn with the same samples
   optional<array<double_t, 4>> frameFuncRange;
   used_defaults_t usedDefaults{};  // entries of the pad's default lists taken so far
@@ -3675,6 +3676,10 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
     TH1* extended = ExtendFrameAxis(axisHist_ptr, axisLabel, userMin, userMax, rangeMin, rangeMax);
     if (automaticMin) extended->SetMinimum(keptMin);
     if (automaticMax) extended->SetMaximum(keptMax);
+    if (frameDim != 1) {
+      if (automaticMin) padState.keptRangeZ.first = true;
+      if (automaticMax) padState.keptRangeZ.second = true;
+    }
     TList* primitives = pad_ptr->GetListOfPrimitives();
     while (primitives->Remove(axisHist_ptr)) {
     }
@@ -3807,7 +3812,10 @@ void PlotPainter::EmptyMapFrame(item_state_t& state, const std::pair<double_t, d
   // reset the axis histogram which owns the z axis, while keeping default range defined by the data
   double_t min = axisHist_ptr->GetMinimum();
   double_t max = axisHist_ptr->GetMaximum();
-  if constexpr (is_hist_2d<data_type>() || is_func_2d<data_type>()) storedRangeZ = {axisHist_ptr->GetMinimumStored() != -1111, axisHist_ptr->GetMaximumStored() != -1111};
+  if constexpr (is_hist_2d<data_type>() || is_func_2d<data_type>()) {
+    storedRangeZ = {axisHist_ptr->GetMinimumStored() != -1111 && !padState.keptRangeZ.first,
+                    axisHist_ptr->GetMaximumStored() != -1111 && !padState.keptRangeZ.second};
+  }
   // ROOT draws a log z axis of a histogram without a positive minimum from min(1, 0.001 * maximum) (THistPainter::PaintInit),
   // but for data drawn SAME on a frame with a stored minimum of zero it leaves out the bins of the lowest contents.
   // This floor is ROOT's default on purpose, not a choice of SciRooPlot: the smallest positive content could be used instead, but it
