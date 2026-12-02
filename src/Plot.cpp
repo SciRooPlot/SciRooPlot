@@ -990,7 +990,9 @@ auto Plot::SetBasePlot(const string& basePlot) -> decltype(*this)
 auto Plot::SetDimensions(int32_t width, int32_t height, bool fixAspectRatio) -> decltype(*this)
 {
   // nothing is set if one of the sizes is invalid, as for the other setters of several values
-  if (!CheckPixels(width, "width of plot " + Label(*this)) || !CheckPixels(height, "height of plot " + Label(*this))) return *this;
+  bool valid = CheckPixels(width, "width of plot " + Label(*this));
+  valid = CheckPixels(height, "height of plot " + Label(*this)) && valid;
+  if (!valid) return *this;
   mPlotDimensions.width = width;
   mPlotDimensions.height = height;
   mPlotDimensions.fixAspectRatio = fixAspectRatio;
@@ -1364,9 +1366,11 @@ auto Plot::Pad::SetDefaultColors(const vector<pair<color_t, float_t>>& gradient,
 //**************************************************************************************************
 auto Plot::Pad::SetDefaultMarkerStyles(const vector<int16_t>& styles) -> decltype(*this)
 {
+  bool valid = true;
   for (int16_t style : styles) {
-    if (!CheckMarkerStyle(style, "default marker style")) return *this;
+    valid = CheckMarkerStyle(style, "default marker style") && valid;
   }
+  if (!valid) return *this;
   mMarkerDefaults.styles = styles;
   return *this;
 }
