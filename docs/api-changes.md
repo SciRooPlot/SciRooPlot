@@ -117,6 +117,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A plot had a name and a group only | `Plot::SetDescription(description)`: what it shows, in a sentence; `plot <group> <name> list` prints it in a line below the plot, mode `print` with the definition | behaviour | Nothing. |
 | `ScaleX`/`ScaleY`/`ScaleZ` of a histogram whose contents sum up to zero (negative and positive bins) followed by `Scale` or `NormalizeToMaximum` set every error to zero | The errors are scaled as without the axis scaling | behaviour | Nothing. |
 | Room on one side only (`SetRoomAboveMax` or `SetRoomBelowMin`) of the z axis of a 2d function cut off part of the function at the other side | The other side reaches all values of the function | behaviour | Nothing. |
+| A histogram with Poisson errors without filled bins drawn as `band` or `band_smooth` made ROOT report "illegal number of points (0)" at every paint | Drawn with `E`, which paints nothing as well, without the error | behaviour | Nothing. |
 
 ### Input validation
 

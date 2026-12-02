@@ -2660,6 +2660,18 @@ bool PlotPainter::PaintData(item_state_t& state, T data_ptr, optional<draw_optio
       data_ptr->Draw(drawOption.data());
     }
   } else {
+    if constexpr (is_hist_1d<data_type>()) {
+      // the bands that leave out empty bins (E5, E6) report an error at every paint when no bin in the range is filled but some have
+      // errors (Poisson errors of empty bins): they paint nothing then, drawn with E, which leaves the empty bins out as well
+      const TAxis* axis = data_ptr->GetXaxis();
+      bool filled{}, withErrors{};
+      for (int32_t bin = axis->GetFirst(); bin <= axis->GetLast() && !filled; ++bin) {
+        filled = (data_ptr->GetBinContent(bin) != 0.);
+        withErrors = withErrors || data_ptr->GetBinErrorUp(bin) != 0. || data_ptr->GetBinErrorLow(bin) != 0.;
+      }
+      static const std::regex emptyBinsBand(R"(E[56])", std::regex::icase);
+      if (!filled && withErrors) drawOption = std::regex_replace(drawOption, emptyBinsBand, "E");
+    }
     data_ptr->Draw(drawOption.data());
   }
   return true;

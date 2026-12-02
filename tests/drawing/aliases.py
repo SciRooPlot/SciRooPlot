@@ -89,6 +89,8 @@ def expected(kind, alias, variant="normal"):
         data += " E"
     if alias in ("points", "points_col", "points_colz") and DATA_KINDS[kind][1] in ("TGraph2DErrors", "TGraph2DAsymmErrors"):
         data += " ERR"
+    if kind == "hist_poisson" and variant in ("empty", "zeros") and data in ("E5", "E6"):
+        data = "E"  # bands without filled bins but with errors (Poisson errors of empty bins) fail in ROOT: drawn with E, also painting nothing
     return drawnType, data, opt != no_scale(opt), warnings
 
 
