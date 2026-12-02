@@ -9673,7 +9673,11 @@ void PlotPainter::ScaleAxis(TH1* hist, int16_t axisIndex, double_t scaleFactor)
     // fixed bin width
     axis->Set(axis->GetNbins(), axis->GetXmin() * scaleFactor, axis->GetXmax() * scaleFactor);
   }
+  // the statistics follow the new axis; the entries stay (ResetStats takes the sum of the contents, which may be zero: TH1::Sumw2 of a
+  // later Scale then sets every error to zero)
+  const double_t entries = hist->GetEntries();
   hist->ResetStats();
+  hist->SetEntries(entries);
 }
 
 //**************************************************************************************************

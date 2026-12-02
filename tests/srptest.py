@@ -1209,6 +1209,8 @@ def func_diff(ref, obs, rel=1e-9):
 # references of the data area: modifiers and divisions done with plain ROOT on data as drawn without them
 # ---------------------------------------------------------------------------------------------
 RANGE = (3.0, 7.0)  # range in x of Normalize and NormalizeToMaximum: bin edges of the inputs
+FLOAT_MAX = 3.4028234663852886e38  # the largest float
+
 FACTOR = 3.7  # Scale
 AXIS_FACTOR = 2.0  # ScaleX/Y/Z
 GROUP = 3  # Rebin: 18 and 9 bins are multiples, the 10 of hist_var are not
@@ -1478,6 +1480,10 @@ def reference_hist(base, mods, exp):
         factor = (factor or 1.0) * content
     if factor:
         h.Scale(factor)
+    # contents brought beyond the largest float (rebinning bins near it): ROOT finds axis ranges only below it, said
+    beyond = sum(math.isfinite(h.GetBinContent(c)) and abs(h.GetBinContent(c)) > FLOAT_MAX for c in range(h.GetNcells()))
+    if beyond:
+        exp.warn(f"{exp.name} has {beyond} bin{'s' if beyond > 1 else ''} with contents beyond the largest float")
     if not poly:
         h.ClearUnderflowAndOverflow()  # not drawn (the drawn histogram has them cleared)
     return profile_means(h) if family(h) == "profile" else h
