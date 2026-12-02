@@ -1738,6 +1738,7 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
   const string numericLocale = std::setlocale(LC_NUMERIC, nullptr);
   std::setlocale(LC_NUMERIC, "C");
   auto localeGuard = make_scope_guard([&numericLocale]() { std::setlocale(LC_NUMERIC, numericLocale.data()); });
+  if (!mFurtherMode) mMissingBasePlots.clear();  // a missing base plot is reported once per call
   const bool isInteractiveMode = (mode == "show" || mode == "spread");
   const bool needsDisplay = isInteractiveMode || mode == "macro";
   // said once for all plots (a program plotting in memory has no project directory unless it sets one); print writes nothing
