@@ -3,7 +3,8 @@ Pad::SetFrame or marked SetDefinesFrame(), for every data kind and every stored 
 one. Drawn data that does not define the frame discards them silently: its frame is the one of the same data without stored ranges.
 Projections and profiles do not apply stored ranges either and warn once for an axis that is integrated out (invisible in the result);
 the input keeps its stored ranges for other plots.
-Covers: stored ranges kept by frames, discarded by data, projection warnings; ratio pads framed by stored dummies.
+Covers: stored ranges kept by frames, discarded by data, projection warnings; ratio pads framed by stored dummies; a stored minimum
+below zero of data above zero; a histogram defining the frame drawn as a graph.
 """
 
 import numpy as np
@@ -95,6 +96,23 @@ for i, case in enumerate(todo):
 for kind in KINDS:
     plot = S.Plot(f"ref_{kind}", "stored", base_of(kind))
     plot[1].AddData(kind, "inputs")
+    p.pm.AddPlot(plot)
+
+# a minimum below zero stored with data above zero (ROOT's own frame of a graph would start at 0.9 times its lowest point), and a
+# histogram defining the frame while drawn as a graph
+BELOW = (-20.0, 100.0)
+below = {}
+for kind in ("hist", "graph"):
+    below[kind] = plain[kind].Clone()
+    below[kind].SetMinimum(BELOW[0])
+    below[kind].SetMaximum(BELOW[1])
+p.source("below", below)
+BELOW_CASES = [("graph", None), ("hist", None)] + [("hist", alias) for alias in ("points_line", "points_arrows", "bars", "brackets")]
+for kind, alias in BELOW_CASES:
+    plot = S.Plot(f"{kind}_{alias}", "below", "1d")
+    data = plot[1].AddData(kind, "below").SetDefinesFrame()
+    if alias:
+        data.SetDrawOption(getattr(S, alias))
     p.pm.AddPlot(plot)
 
 # projections: a stored y range of a 2d histogram (integrated by ProjectX, the axis kept by ProjectY) and of a THnSparse axis
@@ -253,4 +271,10 @@ for source, axis, n in (("p2", "axis 1", 2), ("sparse", "axis 2", 1)):  # once p
 check("no warning for an axis kept or a range from the definition", len(warnings) == 3, " | ".join(warnings))
 frame = run.frame("input_after", "proj")
 check("the input keeps its stored range after projections", frame is not None and close(frame["Y"][0], 0.0) and close(frame["Y"][1], 3.0), str(frame))
+
+run = p.plot("below")
+for kind, alias in BELOW_CASES:
+    frame = run.frame(f"{kind}_{alias}", "below")
+    what = f"{kind} drawn as {alias}" if alias else kind
+    check(f"a stored minimum below zero and maximum kept by the frame: {what}", frame is not None and close(frame["Y"][0], BELOW[0]) and close(frame["Y"][1], BELOW[1]), str(frame))
 finish()

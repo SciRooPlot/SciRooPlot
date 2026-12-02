@@ -271,15 +271,15 @@ TGraph* PlotPainter::ToGraph(const TH1* hist)
   graph->SetTitle(hist->GetTitle());
   CopyStyle(*hist, *graph);
   // the axis frame of the graph is the one the histogram would have had (same x range and bin labels),
-  // with the y range ROOT determined for the points
+  // with the y range ROOT determined for the points, or the one stored with the histogram
   const TAxis* xAxis = hist->GetXaxis();
   TH1F* frame = (xAxis->IsVariableBinSize()) ? new TH1F("", "", xAxis->GetNbins(), xAxis->GetXbins()->GetArray())
                                              : new TH1F("", "", xAxis->GetNbins(), xAxis->GetXmin(), xAxis->GetXmax());
   frame->SetDirectory(nullptr);
   xAxis->Copy(*frame->GetXaxis());
   hist->GetYaxis()->Copy(*frame->GetYaxis());
-  frame->SetMinimum(graph->GetHistogram()->GetMinimum());
-  frame->SetMaximum(graph->GetHistogram()->GetMaximum());
+  frame->SetMinimum((hist->GetMinimumStored() != -1111) ? hist->GetMinimumStored() : graph->GetHistogram()->GetMinimum());
+  frame->SetMaximum((hist->GetMaximumStored() != -1111) ? hist->GetMaximumStored() : graph->GetHistogram()->GetMaximum());
   graph->SetHistogram(frame);  // deletes the automatic one
   graph->SetBit(kCanDelete);
   return graph;
@@ -3526,7 +3526,13 @@ void PlotPainter::TakeFrameHistogram(item_state_t& state, T data_ptr)
     axisHist_ptr = static_cast<TH1*>(data_ptr->GetHistogram()->Clone());
     axisHist_ptr->SetDirectory(nullptr);
     axisHist_ptr->SetBit(kCanDelete);
-    if constexpr (is_graph_1d<data_type>()) RangeOfShownPoints(state, data_ptr);
+    if constexpr (is_graph_1d<data_type>()) {
+      RangeOfShownPoints(state, data_ptr);
+      // a range stored with the graph is the one ROOT paints it with: TGraph::GetHistogram replaces a stored minimum below zero
+      // by 0.9 times the lowest point when no point is below zero
+      if (data_ptr->GetMinimum() != -1111) axisHist_ptr->SetMinimum(data_ptr->GetMinimum());
+      if (data_ptr->GetMaximum() != -1111) axisHist_ptr->SetMaximum(data_ptr->GetMaximum());
+    }
     if constexpr (is_graph_2d<data_type>()) {
       // the histogram of a 2d graph holds its Delaunay triangulation, which the frame does not use (see FrameOption) and which a
       // macro cannot save (the line ROOT writes for it does not compile)
