@@ -1751,7 +1751,7 @@ void DefineSearchPlots(PlotManager& pm)
     for (const string variation : {"observed_theoryUp", "observed_theoryDown"}) {
       plot[1].AddData("stop/" + variation, "searches").SetDrawOption(line).SetLine(kSolid, 1.0, kBlack);
     }
-    plot[1].AddPoints({200.0, 993.0}, {7.0, 800.0}, "#it{m}(#tilde{t}) = #it{m}(t) + #it{m}(#tilde{#chi}^{0}_{1})").SetDrawOption(line).SetLine(kDotted, 3.0, kGray + 2);
+    plot[1].AddPoints({200.0, 973.0}, {27.0, 800.0}, "#it{m}(#tilde{t}) = #it{m}(t) + #it{m}(#tilde{#chi}^{0}_{1})").SetDrawOption(line).SetLine(kDotted, 3.0, kGray + 2);
     plot[1].AddText(0.06, 0.99, "#tilde{t} #tilde{t}*, #tilde{t} #rightarrow t #tilde{#chi}^{0}_{1}");
     plot[1].AddLegend(0.06, 0.91).SetNumColumns(2).SetColumnSpacing(0.3);
     plot[1]['Y'].SetRoomAboveMax(0.25).SetNoExponent().SetTitleOffset(1.2);  // a quarter of the frame free above the data, for the legend; labels with four digits

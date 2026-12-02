@@ -93,7 +93,7 @@
 //                  gainModel_..., phaseModel_... (TGraph: ideal CR-RC^2 shaper)
 //     link/        eye_{1..10}m (TH2F: eye diagrams of a 2.56 Gb/s link after 1 to 10 m of cable)
 //     antenna/     broadside, steered30 (TGraphPolar: radiation patterns of a patch array), ..._model (TGraphPolar)
-//   climate.root                      warmingMap (TH2: warming 2015-2024 vs. 1951-1980), landFraction (TH2), lightningEurope (TH2Poly)
+//   climate.root                      warmingMap (TH2: warming 2015-2024 vs. 1951-1980), lightningEurope (TH2Poly)
 //   detector.root                     calo/cellStatus (TH2: good, dead and bad cells), conversions/vertexXY (TH2: photon conversion
 //                                     vertices), v0/{cowboy,sailor}_{pos,neg} (TGraph: the daughter tracks of a V0 decay),
 //                                     pid/{tracked,matched,identified} (TGraphAsymmErrors: pion efficiencies vs. pT)
