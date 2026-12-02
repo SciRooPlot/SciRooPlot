@@ -3635,8 +3635,8 @@ std::unique_ptr<TCanvas> PlotManager::ApplySharedAxes(PlotPainter& painter, Plot
   painter.SetSharedAxes(groups, commonRanges);
   auto quiet = ignore_root_messages_below(kError);
   firstErrors.muteRecorded = true;
+  auto unmute = make_scope_guard([wasMuted = logger::muted()]() { logger::muted() = wasMuted; });
   logger::muted() = true;
-  auto unmute = make_scope_guard([]() { logger::muted() = false; });
   return Paint(painter, fullPlot);
 }
 
