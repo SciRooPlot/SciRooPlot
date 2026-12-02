@@ -277,7 +277,14 @@ class PlotPainter
   }
   // the pads with flat frames, from an earlier paint of the plot (see GetFlatPads): the labels and titles a layout hides towards touching panels
   // stay in the others, 3D views and polar drawings (unknown: hidden everywhere)
-  void SetFlatPads(std::set<uint8_t> flatPads) { mFlatPads = std::move(flatPads); }
+  // and the axes of flat frames left out of their groups (bin labels narrower than the common range), which show them as well
+  void SetFlatPads(std::set<uint8_t> flatPads, std::set<std::pair<uint8_t, char>> unsharedAxes = {})
+  {
+    mFlatPads = std::move(flatPads);
+    mUnsharedAxes = std::move(unsharedAxes);
+  }
+  // the axes of flat frames with bin labels (pad, axis of the pad): they cannot be widened, they share only a range they already show
+  const std::set<std::pair<uint8_t, char>>& GetLabelledAxes() const { return mLabelledAxes; }
   std::set<uint8_t> GetFlatPads() const
   {
     std::set<uint8_t> pads;
@@ -631,10 +638,12 @@ class PlotPainter
   std::set<std::pair<uint8_t, char>> mCommonRanges;
   std::map<std::pair<uint8_t, char>, std::pair<double_t, double_t>> mFrameRanges;
   std::optional<std::set<uint8_t>> mFlatPads;
-  std::map<uint8_t, TH1*> mFrameHists;  // the frame histograms of the flat frames (owned by their pads)
-  std::map<uint8_t, TH1*> mScaleHists;  // the frame histograms with a z axis, also in 3D views (owned by their pads)
-  std::set<uint8_t> mContentScales;     // the pads whose colour scale shows the contents of a 3d histogram (the C axis)
-  std::set<uint8_t> mScalesInCells;     // pads whose colour scale a ColorScale() cell shows instead of the pad
+  std::map<uint8_t, TH1*> mFrameHists;               // the frame histograms of the flat frames (owned by their pads)
+  std::set<std::pair<uint8_t, char>> mLabelledAxes;  // the axes with bin labels of the flat frames of this paint
+  std::set<std::pair<uint8_t, char>> mUnsharedAxes;  // those left out of their groups (SetFlatPads): they show the labels a layout hides
+  std::map<uint8_t, TH1*> mScaleHists;               // the frame histograms with a z axis, also in 3D views (owned by their pads)
+  std::set<uint8_t> mContentScales;                  // the pads whose colour scale shows the contents of a 3d histogram (the C axis)
+  std::set<uint8_t> mScalesInCells;                  // pads whose colour scale a ColorScale() cell shows instead of the pad
   // axes labelled with SetLabels: the tick length of their pieces (the frame axis has none), for the placement of boxes
   std::map<std::pair<const TVirtualPad*, char>, double_t> mLabelTickLengths;
   // the pads drawing a map: the command setting their palette

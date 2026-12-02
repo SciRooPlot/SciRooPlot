@@ -5,7 +5,7 @@ panels show no scale of their own. The colour axis of a z group is z, for a 3d h
 scale of the group does not reach it, with a warning); a TF3 has no colour scale.
 A range, log scale or time format set in one pad of the group or in pad 0 holds for all of them (a 3d histogram first in a group with
 a log map: the cell shows the log scale of the map, a warning names the 3d histogram) (differing ranges: the first pad's,
-with a warning). 3D views and polar drawings share no x and y axes: they and the flat pads beside them keep their own ranges (an explicit
+with a warning). 3D views and polar drawings share no x and y axes, nor axes with bin labels narrower than the union (they cannot be widened): they and the flat pads beside them keep their own ranges (an explicit
 group warns that it leaves them out; a flat panel right of one hints that its hidden y axis is not shared). ShareAxis regroups: an empty list undoes the groups of the axis (the layout's too, with a warning
 that the layout shows the axis once), a single pad leaves its group (no warning for a group of ShareAxis), a pad listed twice or a pad the plot does not have is warned about,
 an unknown axis and pad 0 are refused when defined. Panels spanning other columns share no x with the narrow ones, panels apart by a
@@ -16,7 +16,7 @@ colour-scale cell naming its panel, 3d histograms in z groups, flat panels
 beside 3d views keeping their labels hidden; a plot painted again for the union of the ranges gives the errors of its first paint once.
 """
 
-from srptest import ROOT, Chunks, DATA_1D, DATA_2D, DATA_3D, DATA_POLAR, Project, S, add_data, cases, check, close, data_objects, describe, finish, has_variant, hist_diff, python, source_of
+from srptest import ROOT, Chunks, DATA_1D, DATA_KINDS, DATA_2D, DATA_3D, DATA_POLAR, Project, S, add_data, cases, check, close, data_objects, describe, finish, has_variant, hist_diff, python, source_of
 
 FLAT_2D = tuple(k for k in DATA_2D)  # drawn as flat maps (colz) by default
 VARIANTS = ("normal", "negative", "single", "huge")
@@ -230,6 +230,26 @@ def compare_pair(prefix, i, c, axis):
     shared = [axis_range(f"{prefix}{i}_True", pad, axis) for pad in (1, 2)]
     if None in alone + shared:
         check(f"plots made: {what}", False, " | ".join(line for line in run.errors() if f"{prefix}{i}_" in line)[:300])
+        return
+    # an axis with bin labels cannot be widened: one narrower than the union is left out (with two pads: nothing is shared, both keep their
+    # own ranges), it shows its labels where the layout hides them, and an explicit group says that it leaves it out
+    members = [1, 2]
+    while True:
+        u = alone[members[0] - 1]
+        for pad in members[1:]:
+            u = union(u, alone[pad - 1])
+        out = [pad for pad in members if prefix == "p" and axis == "X" and "labels" in DATA_KINDS[(c["first"], c["second"])[pad - 1]][2] and not same(alone[pad - 1], u)]
+        if not out:
+            break
+        members.remove(out[0])
+    labelled = [pad for pad in (1, 2) if pad not in members]
+    if labelled:
+        check(f"an axis with bin labels shares nothing: both pads keep their own {axis} ranges: {what}", all(same(a, b) for a, b in zip(shared, alone)), f"{shared}, alone {alone}")
+        sizes = [run.frame_hist(f"{prefix}{i}_True", pad).GetXaxis().GetLabelSize() for pad in labelled]
+        check(f"an axis with bin labels shows them: {what}", all(size > 0 for size in sizes), str(sizes))
+        if c["group"] == "explicit":
+            said = [w for w in run.warnings("its axis has bin labels, which cannot be widened to a common range") if f"Plot {prefix}{i}_True from group " in w]
+            check(f"an explicit group says that it leaves the axis with bin labels out: {what}", len(said) == len(labelled), str(said))
         return
     want = union(*alone)
     check(f"both pads show the union of their own {axis} ranges: {what}", same(shared[0], want) and same(shared[1], want), f"{shared}, alone {alone}")

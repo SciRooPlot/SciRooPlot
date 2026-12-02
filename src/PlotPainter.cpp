@@ -623,6 +623,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   };
   mFrameRanges.clear();
   mFrameHists.clear();
+  mLabelledAxes.clear();
   mScaleHists.clear();
   mContentScales.clear();
   mLabelTickLengths.clear();
@@ -1348,7 +1349,11 @@ void PlotPainter::FinishPad(pad_state_t& padState)
     pad_ptr->Modified();
   }
   if (flatFrame) {
-    // the ranges as drawn, for the axes shared with other pads (pad coordinates of a log axis are decades)
+    // the ranges as drawn, for the axes shared with other pads (pad coordinates of a log axis are decades); an axis with bin labels
+    // cannot be widened to a common range (see GetLabelledAxes)
+    const bool hbar = IsHBarFrame(pad_ptr, axisHist_ptr);
+    if (axisHist_ptr->GetXaxis()->GetLabels()) mLabelledAxes.insert({padID, HBarAxis('X', hbar)});
+    if (axisHist_ptr->GetDimension() > 1 && axisHist_ptr->GetYaxis()->GetLabels()) mLabelledAxes.insert({padID, 'Y'});
     mFrameRanges[{padID, 'X'}] = {FromPad(pad_ptr->GetUxmin(), pad_ptr->GetLogx()), FromPad(pad_ptr->GetUxmax(), pad_ptr->GetLogx())};
     mFrameRanges[{padID, 'Y'}] = {FromPad(pad_ptr->GetUymin(), pad_ptr->GetLogy()), FromPad(pad_ptr->GetUymax(), pad_ptr->GetLogy())};
     mFrameHists[padID] = axisHist_ptr;
@@ -3956,9 +3961,9 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
   }
 
   // labels and title a layout hides towards touching panels (see PanelLayout::ApplyTo): in a flat frame (known from an earlier paint, see
-  // SetFlatPads; a 3D view or a polar drawing keeps its own, it shares no axis), unless the pad sets their size itself
+  // SetFlatPads; a 3D view or a polar drawing keeps its own, it shares no axis, as an axis with bin labels), unless the pad sets their size itself
   if (pad.GetHiddenNextTo().count(axisLabel)) {
-    const bool hide = !mFlatPads || mFlatPads->count(padID);
+    const bool hide = !mFlatPads || (mFlatPads->count(padID) && !mUnsharedAxes.count({padID, axisLabel}));
     const auto own = pad.GetAxes().find(axisLabel);
     const bool ownTitleSize = own != pad.GetAxes().end() && own->second.GetTitleSize();
     const bool ownLabelSize = own != pad.GetAxes().end() && own->second.GetLabelSize();

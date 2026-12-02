@@ -3575,6 +3575,7 @@ std::unique_ptr<TCanvas> PlotManager::ApplySharedAxes(PlotPainter& painter, Plot
   if (!firstCanvas) return nullptr;
   const auto ranges = painter.GetFrameRanges();
   set<std::pair<uint8_t, char>> commonRanges;
+  set<std::pair<uint8_t, char>> unsharedAxes;  // axes with bin labels left out of their groups
   bool paintAgain{};
   for (const auto& [axisLabel, axisGroups] : sharedAxes) {
     for (const auto& group : axisGroups) {
@@ -3593,9 +3594,31 @@ std::unique_ptr<TCanvas> PlotManager::ApplySharedAxes(PlotPainter& painter, Plot
           continue;
         }
         members.push_back(padID);
-        min = std::min(min, range->second.first);
-        max = std::max(max, range->second.second);
       }
+      // an axis with bin labels cannot be widened: it shares the range of the group only if it shows it already, else it keeps its own
+      // (and its labels); the others share the union of theirs
+      auto unionOf = [&ranges](const vector<uint8_t>& pads, char axis) {
+        std::pair<double_t, double_t> u{std::numeric_limits<double_t>::infinity(), -std::numeric_limits<double_t>::infinity()};
+        for (uint8_t padID : pads) {
+          const auto& [padMin, padMax] = ranges.at({padID, axis});
+          u = {std::min(u.first, padMin), std::max(u.second, padMax)};
+        }
+        return u;
+      };
+      for (bool changed = true; changed;) {
+        changed = false;
+        const auto [unionMin, unionMax] = unionOf(members, axisLabel);
+        for (auto it = members.begin(); it != members.end(); ++it) {
+          const auto& [padMin, padMax] = ranges.at({*it, axisLabel});
+          if (!painter.GetLabelledAxes().count({*it, axisLabel}) || (TMath::AreEqualRel(padMin, unionMin, 1e-9) && TMath::AreEqualRel(padMax, unionMax, 1e-9))) continue;
+          if (!group.fromLayout) logger::warning("Plot {}: pad {} is left out of the pads sharing the {} axis: its axis has bin labels, which cannot be widened to a common range.", Plot::Label(fullPlot), *it, axisLabel);
+          unsharedAxes.insert({*it, axisLabel});
+          members.erase(it);
+          changed = true;
+          break;
+        }
+      }
+      std::tie(min, max) = unionOf(members, axisLabel);
       if (members.size() < 2) continue;
       for (uint8_t padID : members) {
         const auto& [padMin, padMax] = ranges.at({padID, axisLabel});
@@ -3624,7 +3647,7 @@ std::unique_ptr<TCanvas> PlotManager::ApplySharedAxes(PlotPainter& painter, Plot
   auto isFlat = [&](uint8_t padID) { return flatPads.count(padID) > 0; };
   for (const auto& [padID, pad] : pads) {
     for (const auto& [axisLabel, touching] : pad.GetHiddenNextTo()) {
-      if (!isFlat(padID)) {
+      if (!isFlat(padID) || unsharedAxes.count({padID, axisLabel})) {  // (an axis left out of its group shows them)
         paintAgain = true;
         continue;
       }
@@ -3645,7 +3668,7 @@ std::unique_ptr<TCanvas> PlotManager::ApplySharedAxes(PlotPainter& painter, Plot
   if (!paintAgain) return firstCanvas;
   // the messages of the first paint are not repeated
   firstCanvas.reset();
-  painter.SetFlatPads(flatPads);
+  painter.SetFlatPads(flatPads, unsharedAxes);
   painter.SetSharedAxes(groups, commonRanges);
   auto quiet = ignore_root_messages_below(kError);
   firstErrors.muteRecorded = true;
