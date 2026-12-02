@@ -1551,7 +1551,7 @@ let cur = 0;
 function renderSteps() {
   const nav = document.getElementById("steps");
   nav.innerHTML = STEPS.map((s, i) => `<button role="listitem" data-step="${i}"${i === cur ? ' aria-current="step"' : ""} class="${i < cur ? "done" : ""}">${s.title}</button>`).join("");
-  nav.querySelectorAll("button").forEach(b => b.onclick = () => { cur = +b.dataset.step; renderSteps(); document.getElementById("v-tour").scrollIntoView({ block: "start" }) });
+  nav.querySelectorAll("button").forEach(b => b.onclick = () => location.hash = "tour-" + (+b.dataset.step + 1));
   const s = STEPS[cur];
   document.getElementById("stepbody").innerHTML = `<div class="step">
     <div class="text"><h3 style="font-size:1.3rem">${cur + 1}. ${s.title}</h3>${s.text}
@@ -1560,7 +1560,7 @@ function renderSteps() {
     ${s.img ? `<div class="side"><figure class="plot" style="margin:0"><img src="${s.img}" alt="${s.alt}" width="640" height="${s.img.includes("ratio") ? 832 : 640}"></figure><p class="cap">plot tour ${s.img.split("/").pop().replace(".png", "")}</p></div>` : ""}</div>`;
   if (s[lang]) fill(document.getElementById("stepcode"), s[lang], lang);
   document.querySelectorAll("#stepbody [data-py]").forEach(c => c.textContent = c.dataset[lang]);  // the steps are drawn after renderCode set them
-  document.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => { cur += +b.dataset.mv; renderSteps(); document.getElementById("v-tour").scrollIntoView({ block: "start" }) });
+  document.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => location.hash = "tour-" + (cur + +b.dataset.mv + 1));
   glueTerms() }
 
 /* ---------------- style lab */
@@ -1774,9 +1774,10 @@ function renderExamples() {
   document.getElementById("showcase").innerHTML = picks.map(k => {
     const parts = k.split("/"), name = parts.pop();
     return `<button class="card" data-exopen="${k}"><span class="plot"><img loading="lazy" src="${exImage(k)}" alt="${name}"></span><b>${name}</b><small>${parts[0] === "animations" ? "animation" : groupLabel(parts[0]) + (EXAMPLES[k].gif ? " · animation" : "")}</small></button>` }).join("");
-  document.querySelectorAll("#showcase [data-exopen]").forEach(b => b.onclick = () => { location.hash = "examples"; setTimeout(() => openExample(b.dataset.exopen), 60) }) })();
-let exOpen = null;
-function openExample(k) { exOpen = k; const parts = k.split("/"), name = parts.pop(), grp = parts.join("/");
+  document.querySelectorAll("#showcase [data-exopen]").forEach(b => b.onclick = () => openExample(b.dataset.exopen)) })();
+let exOpen = null, exLeft = false;  // exLeft: the dialog was closed by the reader, the list stays where it is
+function openExample(k) { if (location.hash === "#ex/" + k) route(); else location.hash = "ex/" + k }  // every example has its address: route shows it
+function showExample(k) { exOpen = k; const parts = k.split("/"), name = parts.pop(), grp = parts.join("/");
   document.getElementById("exttl").textContent = name; document.getElementById("eximg").src = exImage(k); document.getElementById("eximg").alt = name;
   document.getElementById("excmd").innerHTML = `<span class="p">$ </span>` + (EXAMPLES[k].gif ? `plot ${k} .+ ${EXAMPLES[k].gif}` : `plot ${grp} ${name}`);
   const ins = []; EXDATA.files.forEach(f => { const visit = ns => ns.forEach(x => { if (x.use && x.use.some(u => u.plots.includes(k))) ins.push([f.f, x.p, x.n]); if (x.ch) visit(x.ch) });
@@ -1789,7 +1790,7 @@ function openExample(k) { exOpen = k; const parts = k.split("/"), name = parts.p
   const d = document.getElementById("exdlg"); if (!d.open) d.showModal() }
 document.getElementById("exclose").onclick = () => document.getElementById("exdlg").close();
 document.getElementById("exdlg").addEventListener("click", e => { if (e.target.id === "exdlg") e.target.close() });
-document.getElementById("exdlg").addEventListener("close", () => { pop.hidden = true; popFor = null });
+document.getElementById("exdlg").addEventListener("close", () => { pop.hidden = true; popFor = null; if (location.hash.startsWith("#ex/")) { exLeft = true; location.hash = "examples" } });
 
 /* ---------------- reference: topics (the content of the skill, by task) and every method (generated from api.md) */
 const REF_GROUPS = [["basics", "Getting around"], ["data", "Data"], ["layout", "Layout"], ["help", "Help"]];
@@ -2447,7 +2448,7 @@ function runSearch(q) {
   out.hidden = false }
 function openHit(it) {
   document.getElementById("sres").hidden = true; document.getElementById("sq").value = "";
-  if (it.example) { location.hash = "examples"; setTimeout(() => openExample(it.example), 50); return }
+  if (it.example) { openExample(it.example); return }
   if (it.term) { setTimeout(() => showPop(document.getElementById("sq"), it.term), 0); return }
   if (it.color) { location.hash = "styles"; setTimeout(() => labPick(it.color), 50); return }
   if (it.step !== undefined) { cur = it.step; location.hash = "tour"; renderSteps(); return }
@@ -2831,7 +2832,7 @@ function cmpRender(focus) {
   const paint = (lines, cats, l) => lines.map((line, i) => { const c = cats[i], k = c ? CATS.findIndex(x => x[0] === c) + 1 : 0;
     return `<span class="ln${cmpFocus && c === cmpFocus ? " on" : ""}${isFrame(line) ? " frame" : ""}"${c ? ` style="border-left-color:var(--cat-${k})"` : ""}>${hl(line, l) || " "}</span>` }).join("");
   document.getElementById("cmptabs").innerHTML = CMP.map((c, i) => `<button class="chip" data-cmp="${i}" aria-pressed="${i === cmpCur}">${c.tab}</button>`).join("");
-  document.querySelectorAll("[data-cmp]").forEach(b => b.onclick = () => { cmpCur = +b.dataset.cmp; cmpRender(null) });
+  document.querySelectorAll("[data-cmp]").forEach(b => b.onclick = () => location.hash = "cmp-" + CMP[+b.dataset.cmp].id);
   document.getElementById("cmptitle").textContent = C.title;
   document.getElementById("cmpblurb").textContent = C.blurb;
   document.getElementById("rootcode").innerHTML = paint(rootLines, rc, "root");
@@ -3526,7 +3527,7 @@ function renderCode() {
   document.querySelectorAll("pre[data-plain-code]").forEach(p => { if (!p.dataset.plain) { p.dataset.plain = p.textContent; fillCopy(p) } });
   document.querySelectorAll("[data-py]").forEach(c => c.textContent = c.dataset[lang]);
   renderSteps(); labRender(); cmpRender(); renderLayout(); palRender(); if (dataSel) showData(...dataSel);
-  if (exOpen && document.getElementById("exdlg").open) openExample(exOpen) }
+  if (exOpen && document.getElementById("exdlg").open) showExample(exOpen) }
 
 /* ---------------- the example input files */
 let dataSel = null, jsroot = null;
@@ -3570,7 +3571,7 @@ async function showData(fi, path) {
     (plots.length ? `<h4>Used in</h4><div class="dused">${plots.map(p => `<button class="chip" data-exopen="${p}">${p}</button>`).join("")}</div>` : `<p class="small muted">No example plot uses it.</p>`));
   if (n && n.ch) return;
   fill(document.getElementById("dcode"), dataCode(f, n), lang);
-  view.querySelectorAll("[data-exopen]").forEach(b => b.onclick = () => { location.hash = "examples"; setTimeout(() => openExample(b.dataset.exopen), 60) });
+  view.querySelectorAll("[data-exopen]").forEach(b => b.onclick = () => openExample(b.dataset.exopen));
   const box = document.getElementById("dplot");
   if (f.k === "table") { box.innerHTML = `<div class="tablewrap dtable"><table><thead><tr>${f.head.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${f.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${f.n > f.rows.length ? `<p class="small muted">first ${f.rows.length} of ${f.n} rows</p>` : ""}`; return }
   try {
@@ -3726,8 +3727,15 @@ const VIEWS = ["start", "tour", "from-root", "numpy", "layouts", "options", "sty
 function route() {
   const h = location.hash.slice(1);
   const sub = /^(ref|api)-/.test(h) ? h : null;                    // a topic or a class of the reference
-  const v = sub ? "reference" : VIEWS.includes(h) ? h : "start";
+  const ex = h.startsWith("ex/") && EXAMPLES[h.slice(3)] ? h.slice(3) : null;   // an example, a step of the tour, a comparison with ROOT
+  const step = /^tour-\d+$/.test(h) && STEPS[h.slice(5) - 1] ? h.slice(5) - 1 : -1, cmp = h.startsWith("cmp-") ? CMP.findIndex(c => c.id === h.slice(4)) : -1;
+  const v = sub ? "reference" : ex ? "examples" : step >= 0 ? "tour" : cmp >= 0 ? "from-root" : VIEWS.includes(h) ? h : "start";
+  const same = !document.getElementById("v-" + v).hidden;  // an example or a comparison picked in its own view leaves the page where it is
   VIEWS.forEach(x => document.getElementById("v-" + x).hidden = x !== v);
+  const keep = same && (ex || cmp >= 0 || exLeft); exLeft = false;
+  if (ex) showExample(ex); else if (document.getElementById("exdlg").open) document.getElementById("exdlg").close();
+  if (step >= 0 && step !== cur) { cur = step; renderSteps() }
+  if (cmp >= 0 && cmp !== cmpCur) { cmpCur = cmp; cmpRender(null) }
   const navV = v === "data" ? "examples" : v;
   document.querySelectorAll("nav.views a").forEach(a => { if (a.getAttribute("href") === "#" + navV) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current") });
   document.querySelectorAll("[data-seg]").forEach(a => a.setAttribute("aria-current", a.dataset.seg === v ? "page" : "false"));
@@ -3740,7 +3748,7 @@ function route() {
   document.title = [topic && [...topic.childNodes].filter(n => n.nodeName !== "SMALL").map(n => n.textContent).join("").trim(), viewName, "SciRooPlot"].filter(Boolean).join(" · ");  // tabs, bookmarks and the history tell the views apart
   if (sub) { if (/^api-/.test(h)) { document.getElementById("apiq").value = ""; renderAPI("") }
     const el = document.getElementById(sub); if (el) setTimeout(() => { el.scrollIntoView({ block: "start" }); focusMethod() }, 0) }
-  else window.scrollTo(0, 0) }
+  else if (!keep) window.scrollTo(0, 0) }
 window.addEventListener("hashchange", route);
 document.addEventListener("click", e => { const a = e.target.closest("a.anchor"); if (!a || !navigator.clipboard) return;
   navigator.clipboard.writeText(a.href).then(() => { a.classList.add("done"); setTimeout(() => a.classList.remove("done"), 1200) }).catch(() => {}) });
