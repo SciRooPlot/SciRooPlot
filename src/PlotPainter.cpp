@@ -1315,6 +1315,15 @@ void PlotPainter::FinishPad(pad_state_t& padState)
 
   const bool flatFrame = axisHist_ptr && !pad_ptr->GetView() && !polarFrame && !polargram;
   if (flatFrame) AddAxisRoom(pad, padDefaults, padID, pad_ptr, axisHist_ptr, (hasRefFunc) ? drawData[1].get() : nullptr, padSetup);
+  if (axisHist_ptr && !flatFrame) {
+    for (char axisLabel : {'X', 'Y', 'Z'}) {
+      for (const auto* axis : AxisSettings(pad, padDefaults, axisLabel)) {
+        if (!axis->GetRoomBelowMin() && !axis->GetRoomAboveMax()) continue;
+        ReportIgnored(fmt::format("The room on the {} axis of pad {}", axisLabel, padID), "a 3d view or polar frame keeps the range of its data");
+        break;
+      }
+    }
+  }
   if (mScalesInCells.count(padID)) {
     // the colour scale of the pad is shown by a ColorScale() cell: the drawing options lose their Z (ROOT then removes the scale it made)
     static const std::regex withScale("(COL|BOX[0-9]?|CONT[0-9]?|LEGO[0-9]?|SURF[0-9]?|TRI[0-9]?)Z", std::regex::icase);
