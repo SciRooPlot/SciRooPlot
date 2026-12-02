@@ -583,8 +583,12 @@ void PlotManager::AddDataSource(const string& dataSource, const vector<string>& 
   // data read before is read again from the changed inputs (a tree is then chained over the added file too)
   if (replace || !inputs.empty()) ForgetBufferedData(dataSource);
   for (const auto& input : inputs) {
-    const auto expandedInput = expand_path(input);
-    if (!expandedInput) continue;
+    string unsetVariable;
+    const auto expandedInput = expand_path(input, &unsetVariable);
+    if (!expandedInput) {
+      logger::error("Skipping input '{}' (data source {}): the environment variable {} is not set.", input, dataSource, unsetVariable);
+      continue;
+    }
     if (expandedInput->empty()) {
       logger::warning("Skipping input '{}' (data source {}): the path is empty.", input, dataSource);
       continue;
@@ -1193,6 +1197,11 @@ vector<string> PlotManager::ExpandInputs(const string& dataSource) const
     }
   };
   for (const auto& entry : inputsIt->second) {
+    // a variable set when the input was added and no longer: said once, here, not by everything that would open the input
+    if (string unsetVariable; !expand_path(entry, &unsetVariable)) {
+      logger::error("Skipping input '{}' (data source {}): the environment variable {} is not set.", entry, dataSource, unsetVariable);
+      continue;
+    }
     addEntry(entry, false);
   }
   return inputs;
@@ -2005,7 +2014,10 @@ bool PlotManager::ReadsRemoteInputs(const set<string>& sourcesToRead) const
 {
   auto isRemoteSource = [this](const string& dataSource) {
     auto inputs = mInputs.find(dataSource.substr(0, dataSource.find(':')));
-    return inputs != mInputs.end() && std::any_of(inputs->second.begin(), inputs->second.end(), [](const string& input) { return is_remote(expand_path(input).value_or(input)); });
+    return inputs != mInputs.end() && std::any_of(inputs->second.begin(), inputs->second.end(), [](const string& input) {
+             string unsetVariable;  // reported where the inputs are expanded
+             return is_remote(expand_path(input, &unsetVariable).value_or(input));
+           });
   };
   bool readsRemote = std::any_of(sourcesToRead.begin(), sourcesToRead.end(), isRemoteSource);
   for (const auto& source : sourcesToRead) {  // and the data sources of joined trees
