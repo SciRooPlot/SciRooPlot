@@ -85,6 +85,10 @@ def compared(case):
         return False
     if option == "points_arrows" and "lw0" in style:  # ROOT draws the arrow heads without the bars: TLegend draws them only with a bar
         return False
+    if option == "points_arrows" and "ms0" in style:  # ROOT writes arrow heads of size 0 (sized by the markers): the legend shows plain bars
+        return False
+    if option == "points_arrows" and "dashed" in style:  # ROOT draws the arrow heads solid, TLegend in the style of the bar
+        return False
     if what == "hist1d" and option in ("*H", "B", "BAR"):
         return False
     if option in VIEWS_3D.get(what, ()) or option in ("candle", "violin"):
@@ -227,8 +231,8 @@ def is_frame(obj):
 
 
 def ends(found):
-    """how the error bars end: end caps (a short horizontal stroke centred at an end of a vertical bar), arrow heads (two strokes from one
-    point, filled or not) or plain"""
+    """how the error bars end: end caps (a short horizontal stroke centred at an end of a vertical bar, or of a slanted one: the bars of
+    TGraphBentErrors), arrow heads (two strokes from one point, filled or not) or plain"""
     bars, ticks, arrows = [], [], False
     for key in found:
         d = re.search(r'(?:^|\s)d="([^"]*)"', key[1])
@@ -236,13 +240,16 @@ def ends(found):
             sub = sub.replace(" ", "")
             if m := re.fullmatch(r"M(-?[\d.]+),(-?[\d.]+)v(-?[\d.]+)", sub):
                 x, y, dy = map(float, m.groups())
-                bars.append((x, y, y + dy))
+                bars += [(x, y), (x, y + dy)]
+            elif m := re.fullmatch(r"M(-?[\d.]+),(-?[\d.]+)l(-?[\d.]+),(-?[\d.]+)", sub):
+                x, y, dx, dy = map(float, m.groups())
+                bars += [(x, y), (x + dx, y + dy)]
             elif m := re.fullmatch(r"M(-?[\d.]+),(-?[\d.]+)h(-?[\d.]+)", sub):
                 x, y, dx = map(float, m.groups())
                 if abs(dx) < 7:
                     ticks.append((x + dx / 2, y))
             arrows |= bool(re.fullmatch(r"M[-\d.]+,[-\d.]+l-?[\d.]+,-?[\d.]+l-?[\d.]+,-?[\d.]+z?", sub))
-    caps = any(abs(tx - x) < 0.6 and min(abs(ty - y1), abs(ty - y2)) < 0.6 for tx, ty in ticks for x, y1, y2 in bars)
+    caps = any(abs(tx - x) < 0.6 and abs(ty - y) < 0.6 for tx, ty in ticks for x, y in bars)  # the ends of the bars
     return "arrow heads" if arrows else ("end caps" if caps else "plain ends")
 
 
@@ -280,7 +287,7 @@ def legend_check(i, case):
         onlyPlot = set()  # coloured by the palette: the entry has no symbol
     if drawn_type(case["kind"]) in ("hist1d", "graph") and "e" in option and ends(dataElements) != ends(legendElements):
         problem = f"the plot draws error bars with {ends(dataElements)}, the legend with {ends(legendElements)}"
-    if case["kind"] == "hist2poly" and "L" in case["option"]:  # the hairline under the outline of polygon bins (a hollow fill area)
+    if case["kind"] == "hist2poly":  # the hairline under the outline of polygon bins (a hollow fill area)
         onlyPlot = {s for s in onlyPlot if not (dict(s[1:]).get("fill") == "none" and "stroke-width" not in dict(s[1:]))}
     detail = "; ".join([*(f"only in the plot: {show(s)}" for s in sorted(onlyPlot)), *(f"only in the legend: {show(s)}" for s in sorted(onlyLegend)), *([problem] if problem else [])])
     return f"legend symbol shows the drawn data: {what}", not detail, detail

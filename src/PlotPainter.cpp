@@ -6671,7 +6671,9 @@ PlotPainter::legend_symbol_t PlotPainter::GetLegendSymbol(TObject* obj, string o
   if (isGraph2D || isFunction2D || obj->InheritsFrom(TH2::Class()) || obj->InheritsFrom(TH3::Class())) {
     takeToken("POL");  // polar coordinates, not a symbol
     // the contents as numbers and nothing else (TEXT, TEXT45; with an E ROOT writes the errors below them, TEXTE): no symbol
-    if (hasText && obj->InheritsFrom(TH2::Class()) && option.find_first_not_of(" 0123456789E") == string::npos) return {};
+    // (a TH2Poly is painted with the outlines of its bins as well: its line)
+    const bool poly = obj->InheritsFrom(TH2Poly::Class());
+    if (hasText && obj->InheritsFrom(TH2::Class()) && option.find_first_not_of(" 0123456789E") == string::npos) return (poly) ? legend_symbol_t{L} : legend_symbol_t{};
     // coloured by the palette (also LEGO2, SURF1-4, the filled contours, the boxes of 3d histograms coloured by the content and the
     // coloured triangles of 2d graphs)
     if (IsFilledContour(option)) return {};
@@ -6802,9 +6804,10 @@ PlotPainter::legend_symbol_t PlotPainter::GetLegendSymbol(TObject* obj, string o
     if (errorsAsked && nonZeroErrors) {  // markers with the errors (no line, also with L or C), markers of size 0 are skipped
       const string P = (marker && marker->GetMarkerSize() > 0) ? "P" : "";
       legend_symbol_t symbol{E + P};
-      if (errorType >= '3' && errorType <= '6') symbol = join(area(outline_t::none), P);                  // fill areas
-      if (errorType == '2') symbol = join(box(), P);                                                      // boxes
-      if (noErrors) symbol = (hasFill) ? join(area(outline_t::line), symbol.elements) : join(symbol, L);  // the steps are painted over the errors
+      if (errorType >= '3' && errorType <= '6') symbol = join(area(outline_t::none), P);  // fill areas
+      if (errorType == '2') symbol = join(box(), P);                                      // boxes
+      // the steps are painted over the errors (TLegend draws the error bar of a filled row only with its line: L)
+      if (noErrors) symbol = (hasFill) ? join(area(outline_t::line), L + symbol.elements) : join(symbol, L);
       return symbol;
     }
     const bool drawnAsSteps = errorsAsked && !markers && !lineDrawn;
@@ -7192,16 +7195,24 @@ void PlotPainter::AddLegendRows(TLegend* legend, const Plot::Pad::LegendBox& box
     auto symbolPart = [](uint16_t dataID, TObject* data_ptr, const string& drawnWith, const string& elements) {
       const legend_symbol_t drawn = GetLegendSymbol(data_ptr, drawnWith);
       symbol_part_t part{dataID, str_upper((elements.empty()) ? drawn.elements : elements), {}, {}, {}, data_ptr, {}};
-      // end caps of 1d histograms with E1, of graphs drawn with bars unless Z; arrows of graphs with > or |>
+      // end caps of 1d histograms with E1 and markers of a size (THistPainter draws them only then), of graphs drawn with bars unless Z;
+      // arrows of graphs with > or |> and markers of a size (TGraphPainter sizes the arrow heads by the markers: none for size 0)
       const string option = str_upper(drawnWith);
+      const auto* markerOf = dynamic_cast<TAttMarker*>(data_ptr);
+      const bool sizedMarkers = markerOf && markerOf->GetMarkerSize() > 0;
       if (auto hist = dynamic_cast<TH1*>(data_ptr); hist && hist->GetDimension() == 1 && str_contains(option, "E1")) {
-        part.ends = "caps";
+        if (sizedMarkers) part.ends = "caps";
       } else if (data_ptr->InheritsFrom(TGraph::Class())) {
-        if (str_contains(option, "|>"))
-          part.ends = "|>";
-        else if (str_contains(option, ">"))
-          part.ends = ">";
-        else if (!str_contains(option, "Z") && !str_contains(option, "[]") && !str_contains(option, "||"))
+        // a TGraphMultiErrors ends its y errors as the part of the option for its first set of them says (after ';'; without, as
+        // plain bars with end caps: Z, [], || and arrows before ';' are those of its x errors, see TGraphPainter::PaintGraphMultiErrors)
+        string ends = option;
+        if (data_ptr->InheritsFrom(TGraphMultiErrors::Class())) {
+          const size_t first = option.find(';');
+          ends = (first == string::npos) ? "" : option.substr(first + 1, option.find(';', first + 1) - first - 1);
+        }
+        if (str_contains(ends, ">"))
+          part.ends = (!sizedMarkers) ? "" : ((str_contains(ends, "|>")) ? "|>" : ">");
+        else if (!str_contains(ends, "Z") && !str_contains(ends, "[]") && !str_contains(ends, "||"))
           part.ends = "caps";
       }
       if (auto ptr = dynamic_cast<TAttMarker*>(data_ptr)) ptr->Copy(part.marker);
