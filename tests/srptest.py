@@ -757,8 +757,10 @@ def source_of(variant, storage="double"):
 
 
 # The contents of histograms in other storage types than double (TH1F, TH1I, TH1C, ...): float precision and range, integers truncated
-# and saturating at the ends of their range (ROOT's SetBinContent). A dimension of the tests where storage matters, not data kinds.
+# and saturating at the ends of their range, NaN as 0 (ROOT's SetBinContent casts: beyond the range of the type the result depends on
+# the machine, so the values are brought into it first). A dimension of the tests where storage matters, not data kinds.
 STORAGES = {"double": "D", "float": "F", "int": "I", "char": "C"}
+INTEGER_RANGES = {"int": (-(2**31), 2**31 - 1), "char": (-128, 127)}
 STORED_KINDS = ("hist", "hist_var", "hist2d")  # the kinds the storage types are made of (TH1D, TH2D)
 
 
@@ -772,8 +774,10 @@ def stored(obj, storage):
     copy = cls(obj.GetName(), obj.GetTitle(), *binning)
     if obj.GetSumw2N():
         copy.Sumw2()
+    low, high = INTEGER_RANGES.get(storage, (-math.inf, math.inf))
     for cell in range(obj.GetNcells()):
-        copy.SetBinContent(cell, obj.GetBinContent(cell))
+        value = obj.GetBinContent(cell)
+        copy.SetBinContent(cell, 0.0 if math.isnan(value) and storage in INTEGER_RANGES else min(max(value, low), high))
         if obj.GetSumw2N():
             copy.SetBinError(cell, obj.GetBinError(cell))
     copy.SetEntries(obj.GetEntries())
