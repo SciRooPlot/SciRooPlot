@@ -1790,6 +1790,9 @@ function showExample(k) { exOpen = k; const parts = k.split("/"), name = parts.p
   const d = document.getElementById("exdlg"); if (!d.open) d.showModal() }
 document.getElementById("exclose").onclick = () => document.getElementById("exdlg").close();
 document.getElementById("exdlg").addEventListener("click", e => { if (e.target.id === "exdlg") e.target.close() });
+document.getElementById("exdlg").addEventListener("keydown", e => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" || e.target.closest("pre, input")) return;  // the next or the previous example of the list
+  const shown = [...document.querySelectorAll("#exgrid [data-ex]")].map(b => b.dataset.ex), k = shown[shown.indexOf(exOpen) + (e.key === "ArrowRight" ? 1 : -1)];
+  if (k && shown.includes(exOpen)) { e.preventDefault(); openExample(k) } });
 document.getElementById("exdlg").addEventListener("close", () => { pop.hidden = true; popFor = null; if (location.hash.startsWith("#ex/")) { exLeft = true; location.hash = "examples" } });
 
 /* ---------------- reference: topics (the content of the skill, by task) and every method (generated from api.md) */
