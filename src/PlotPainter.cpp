@@ -8058,7 +8058,7 @@ struct PlotPainter::occupancy_marker_t {
     for (int32_t k = 0; k < nLevels; ++k)
       levels[k] = levelsFrom->GetContourLevel(k);
     std::sort(levels.begin(), levels.end());
-    // the values on the corners of half cells, from which each widened cell takes its 4 x 4 corners
+    // the values on the corners of half cells, from which each widened cell takes its 5 x 5 corners
     const int32_t nCornersX = 2 * (i2 - i1 + 1) + 3;
     const int32_t nCornersY = 2 * (j2 - j1 + 1) + 3;
     vector<double_t> corners(static_cast<size_t>(nCornersX) * nCornersY);
@@ -8073,8 +8073,8 @@ struct PlotPainter::occupancy_marker_t {
       for (int32_t j = j1; j <= j2; ++j) {
         double_t low = std::numeric_limits<double_t>::infinity();
         double_t high = -low;
-        for (int32_t a = 2 * (i - i1); a <= 2 * (i - i1) + 3; ++a) {
-          for (int32_t b = 2 * (j - j1); b <= 2 * (j - j1) + 3; ++b) {
+        for (int32_t a = 2 * (i - i1); a <= 2 * (i - i1) + 4; ++a) {
+          for (int32_t b = 2 * (j - j1); b <= 2 * (j - j1) + 4; ++b) {
             const double_t value = corners[a + static_cast<size_t>(b) * nCornersX];
             if (!std::isfinite(value)) continue;
             low = std::min(low, value);
