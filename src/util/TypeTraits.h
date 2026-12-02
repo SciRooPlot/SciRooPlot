@@ -88,11 +88,6 @@ constexpr bool is_graph_2d()
   return is_one_of_v<T, TGraph2D*>();
 }
 template <typename T>
-constexpr bool is_graph()
-{
-  return is_graph_1d<T>() || is_graph_2d<T>();
-}
-template <typename T>
 constexpr bool is_func_1d()
 {
   return is_one_of_v<T, TF1*>();
