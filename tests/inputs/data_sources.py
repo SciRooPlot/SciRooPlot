@@ -4,7 +4,7 @@ also with wildcards: every matching folder), a directory (every ROOT and table f
 directories. Within a data source the first input holding a name wins, and trees found in several inputs are chained; the same file
 reached by several paths (a symlink, a hard link, ./ in the path) is read once, with a warning naming the skipped spelling. An input that
 cannot be read (a broken symlink, a corrupt file, an unset environment variable, an empty path, no file or folder matching a wildcard)
-is reported and the other inputs are still read (a variable unset only when the plots are made: once, with the input and its data source); a symlinked directory inside a directory input is skipped with a warning. Of several
+is reported and the other inputs are still read (a variable unset only when the plots are made: once, with the input and its data source); a symlinked directory inside a directory input is skipped with a warning, hidden files and directories without one. Of several
 cycles of a key the latest counts; a directory hidden by a newer key of its name is still reached by a path, the search and wildcards. Tables of a directory are read only when they are requested, and a restricted data source
 (src:folder) leaves tables out. A name starting with '/' is read from the top of its data source, with a warning where the data is
 added. Data of an unknown data source is reported missing with the reason, and a data source with an
@@ -85,6 +85,8 @@ linkdir = p.path("linkdir")
 os.makedirs(linkdir)
 os.symlink(p.path("in"), os.path.join(linkdir, "sub"))  # a symlinked directory inside a directory input
 os.symlink("run2.root", os.path.join(runs, "z_latest.root"))  # a symlink beside the file it points to
+write(os.path.join(runs, ".run0.root"), {"h": 999}, {"t": 10})  # hidden files and directories of a directory input are left out
+write(os.path.join(runs, ".checkpoints", "run0.root"), {"h": 998}, {"t": 10})
 fileLinks = p.path("filelinks")  # a directory of symlinks to files elsewhere
 os.makedirs(fileLinks)
 for target in (a, b, os.path.join(runs, "run2.root")):
@@ -169,8 +171,8 @@ case("a file", [("h", "file", 1)])
 case("two files: the first holding a name wins", [("h", "two", 1), ("only_b", "two", 12)])
 case("two files in the other order", [("h", "reversed", 2), ("only_a", "reversed", 11)])
 case("two files: a tree chained over both", [("t", "two", 20)], "entries")
-case("a directory: its files alphabetically, the first holding a name wins", [("h", "dir", 110)])
-case("a directory: a tree chained over its files, a symlink beside its file read once", [("t", "dir", 20)], "entries")
+case("a directory: its files alphabetically without the hidden ones, the first holding a name wins", [("h", "dir", 110)])
+case("a directory: a tree chained over its files, a symlink beside its file read once, hidden files left out", [("t", "dir", 20)], "entries")
 case("wildcards in file names: alphabetically", [("h", "wildcard", 110)])
 case("wildcards in file names: a tree chained over the matches", [("t", "wildcard", 20)], "entries")
 case("a wildcard for one character", [("h", "wildcard_one", 102)])

@@ -1171,6 +1171,11 @@ vector<string> PlotManager::ExpandInputs(const string& dataSource) const
     std::error_code error;
     std::filesystem::recursive_directory_iterator file(path, std::filesystem::directory_options::skip_permission_denied, error);
     for (; !error && file != std::filesystem::recursive_directory_iterator(); file.increment(error)) {
+      // hidden files and directories are left out, as a wildcard leaves them out (.ipynb_checkpoints, the ._<name> files of macOS)
+      if (file->path().filename().string().front() == '.') {
+        if (file->is_directory()) file.disable_recursion_pending();
+        continue;
+      }
       // linked directories are not followed (they could form cycles or contain the same files twice)
       if (file->is_symlink() && file->is_directory()) {
         logger::warning("Skipping symlinked directory {} (data source {}). Add it as its own entry to include it.", file->path().string(), dataSource);
