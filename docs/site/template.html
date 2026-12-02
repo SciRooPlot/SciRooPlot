@@ -1,6 +1,15 @@
 <title>SciRooPlot</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="SciRooPlot: ROOT-based C++ and Python framework to define, organize and generate plots">
+<link rel="canonical" href="https://scirooplot.github.io/SciRooPlot/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SciRooPlot">
+<meta property="og:title" content="SciRooPlot">
+<meta property="og:description" content="ROOT-based C++ and Python framework to define, organize and generate plots">
+<meta property="og:url" content="https://scirooplot.github.io/SciRooPlot/">
+<meta property="og:image" content="https://scirooplot.github.io/SciRooPlot/img/ex/higgs/limits/brazilPlot.png">
+<meta property="og:image:alt" content="A plot made with SciRooPlot: exclusion limits with uncertainty bands">
+<meta name="twitter:card" content="summary">
 <link rel="icon" type="image/png" sizes="32x32" href="img/brand/favicon.png">
 <link rel="apple-touch-icon" href="img/brand/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3721,6 +3730,8 @@ function route() {
   setTimeout(() => document.querySelectorAll(":not(pre) > code:not(.nw)").forEach(c => { if (c.textContent.length <= 40) c.classList.add("nw") }), 0);  // short code is not broken across lines
   setTimeout(glueTerms, 0);
   pop.hidden = true;
+  const topic = sub && document.querySelector(`#${sub} > h2, #${sub} > h3`), viewName = v === "cheatsheet" ? "Cheat sheet" : document.querySelector(`nav.views a[href="#${navV}"]`)?.textContent;
+  document.title = [topic && [...topic.childNodes].filter(n => n.nodeName !== "SMALL").map(n => n.textContent).join("").trim(), viewName, "SciRooPlot"].filter(Boolean).join(" · ");  // tabs, bookmarks and the history tell the views apart
   if (sub) { if (/^api-/.test(h)) { document.getElementById("apiq").value = ""; renderAPI("") }
     const el = document.getElementById(sub); if (el) setTimeout(() => { el.scrollIntoView({ block: "start" }); focusMethod() }, 0) }
   else window.scrollTo(0, 0) }
