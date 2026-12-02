@@ -729,7 +729,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
 
   <div style="display:grid;gap:16px">
     <h2 class="title">Plots from many fields</h2>
-    <p>A few of the <span id="showcasecount"></span> plots of the example project, from particle physics to climate science and neuroscience. Open one to see the code that makes it.</p>
+    <p>A few of the <span id="showcasecount"></span> examples of the example project, from particle physics to climate science and neuroscience. Open one to see the code that makes it.</p>
     <div class="grid ex showcase" id="showcase"></div>
     <p><a class="btn" href="#examples">All examples</a></p>
   </div>
@@ -1526,7 +1526,7 @@ pm.AddPlot(plot);` },
   { title: "Projects and settings", img: null,
     text: `<p><code>plot</code> always works on the <b>selected project</b>, whatever folder you are in. The second command, <code>srp</code>, manages the projects: list them, switch between them, change how <code>plot</code> behaves.</p>
 <div class="term-line"><span class="p">$ </span>srp projects<br><span class="p">$ </span>srp projects tour<br><span class="p">$ </span>srp select tour</div>
-<p><code>srp projects</code> lists all projects with their programs and output folders; with a name it also shows the plots and inputs of that project. <code>srp select</code> switches the project <code>plot</code> works on; a new project from <code data-py="srp init-py" data-cpp="srp init-cpp">srp init-py</code> is selected right away.</p>
+<p><code>srp projects</code> lists all projects with their programs, output folders, plots and inputs; with a name only that project. <code>srp select</code> switches the project <code>plot</code> works on; a new project from <code data-py="srp init-py" data-cpp="srp init-cpp">srp init-py</code> is selected right away.</p>
 <div class="term-line"><span class="p">$ </span>srp plotmode pdf<br><span class="p">$ </span>srp screenscale 0.8<br><span class="p">$ </span>srp settings</div>
 <p>Settings hold for all projects on this computer: <code>srp plotmode pdf</code> makes <code>plot</code> write pdf files when no mode is given, <code>srp screenscale</code> sizes the windows, <code>srp settings</code> lists them all. <kbd>Tab</kbd> completes the <code>srp</code> commands as well, and <code>srp help</code> shows them with a line each.</p>
 <div class="stepnav"><a class="btn primary" href="#examples">See the example plots</a><a class="btn" href="#reference">Browse the reference</a></div>`,
@@ -1995,7 +1995,7 @@ plot.ShareAxis('Z', {4, 5});</pre></div>` },
 <tr><td>optional arguments left out</td><td>left out, or <code>None</code></td></tr>
 <tr><td>project rebuilt with CMake by <code>plot</code></td><td>program run with the interpreter of the environment; type stubs give completion in editors</td></tr>
 </tbody></table></div>` },
-  { id: "messages", g: "help", t: "Error and warning messages", body: `<p>Paste a message SciRooPlot printed to see what it usually means and how to fix it. Every error, warning and hint of the program is listed below, taken from its sources.</p>
+  { id: "messages", g: "help", t: "Error and warning messages", body: `<p>Paste a message SciRooPlot printed to see what it usually means and how to fix it. The errors, warnings and hints of the library and of <code>srp</code> are listed below, taken from their sources.</p>
 <div class="msgq"><input id="msgq" type="text" spellcheck="false" placeholder="Paste a message, e.g. Nothing to be drawn in pad 2" aria-label="Paste a message"></div>
 <div id="msgres"></div>
 <details class="msgall"><summary>All errors, warnings and hints</summary><div id="msgall"></div></details>` },

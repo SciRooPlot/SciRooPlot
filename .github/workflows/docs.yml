@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - master
-    paths:  # the page shows plots made by the library, so its sources count too
+    paths:  # the page shows plots made by the library, the messages of the apps and a recorded session of srp and plot
       - 'docs/**'
       - 'src/**'
+      - 'apps/**'
+      - 'packaging/env.sh.in'
       - 'include/**'
       - 'python/**'
       - 'templates/**'

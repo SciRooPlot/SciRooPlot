@@ -13,6 +13,8 @@ AREA = {"Config.cpp": "Projects and settings", "Paths.cpp": "Projects and settin
         "PlotPainter.cpp": "Drawing", "SciRooPlotApp.cpp": "Command line", "PlotApp.cpp": "Command line"}
 KIND = {"error": "error", "warning": "warning", "hint": "hint (srp verbosity hint)", "throw_invalid_argument": "error, stops the program"}
 CALL = re.compile(r'logger::(error|warning|hint|throw_invalid_argument)\s*\(\s*((?:"(?:[^"\\]|\\.)*"\s*)+)')
+# warnings about one data item of a pad go through the painter's Warn(state, ...) (said once, not for the frame copy)
+WARN = re.compile(r'(?<![\w:])Warn\((?:at, )?state,\s*((?:"(?:[^"\\]|\\.)*"\s*)+)')
 LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)"')
 # settings the painter ignores: ReportIgnored(<setting>, <reason>), in the modifiers ignored(<modifier>, <reason>) ("<modifier> of <data>")
 IGNORED = re.compile(r"(?<![\w:])(ReportIgnored|ignored)\(")
@@ -52,6 +54,8 @@ for path in sorted(glob.glob(f"{ROOT}/src/**/*.cpp", recursive=True) + glob.glob
     source = open(path).read()
     for m in CALL.finditer(source):
         add(KIND[m.group(1)], path, shown("".join(LITERAL.findall(m.group(2)))))
+    for m in WARN.finditer(source):
+        add("warning", path, shown("".join(LITERAL.findall(m.group(1)))))
     for m in IGNORED.finditer(source):
         call = arguments(source, m.end() - 1)
         literals = LITERAL.findall(call)

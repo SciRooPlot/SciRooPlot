@@ -278,7 +278,7 @@ def drawing_options(aliases):
         "at the mean content of the cells (`SetView` turns them); the colour range follows the contents (the Z axis of a 3D histogram is its third binned axis).",
         "3D functions (TF3) are drawn as the surface f(x, y, z) = 0 (`iso`, also without an option; write f - c for the surface at the value c),",
         "with white faces and the mesh in the data's colour, or faces in the fill colour if the data sets one.",
-        "the triangle and points aliases of 2D graphs (and `line`, the polyline through the points) are drawn in 3D: as the first data of a pad they get an empty lego frame;",
+        "The triangle and points aliases of 2D graphs (and `line`, the polyline through the points) are drawn in 3D: as the first data of a pad they get an empty lego frame;",
         "`points` of a graph with errors also draws the error bars. Data drawn in 3D (lego, surf, triangles, the points and lines of 2D graphs, 3D histograms and functions)",
         "needs the 3D frame of a first data drawn in 3D, flat data (colours, contours, boxes, text) a flat frame: otherwise a WARNING and the data is not drawn (the next data",
         "keeps its number);",
