@@ -5999,11 +5999,12 @@ void PlotPainter::AddAxisRoom(const Plot::Pad& pad, const Plot::Pad& padDefaults
     if (isLog && !(curMin > 0. && curMax > 0.)) continue;
 
     // the data take up the rest of the frame: (max - dataMax) = above * (max - min), (dataMin - min) = below * (max - min);
-    // a side without room keeps its value
+    // a side without room keeps its value, moved out to the data where it cuts them (the automatic range of a 2d function is taken
+    // from its values at the bin centres, the data extent from its values across the whole range)
     const double_t dataMin = toFrame(extent->first);
     const double_t dataMax = toFrame(extent->second);
-    double_t frameMin = toFrame(curMin);
-    double_t frameMax = toFrame(curMax);
+    double_t frameMin = std::min(toFrame(curMin), dataMin);
+    double_t frameMax = std::max(toFrame(curMax), dataMax);
     if (room.below && room.above) {
       const double_t length = (dataMax - dataMin) / (1. - *room.below - *room.above);
       frameMin = dataMin - *room.below * length;
