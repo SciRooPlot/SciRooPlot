@@ -64,7 +64,8 @@ inline bool is_valid_plot_mode(const std::string& mode)
   if (std::find(plot_modes().begin(), plot_modes().end(), mode) != plot_modes().end()) return true;
   if (mode.find(',') != std::string::npos) return !combined_plot_modes(mode).empty();
   // an animation: gif+<centiseconds>, played once, or with ++ looping endlessly, with ++<repeats> that many times (gif+: 50 centiseconds)
-  static const std::regex gifMode(R"(gif\+\d+(\+\+\d*)?)");
+  // (ROOT keeps both numbers in 16 bits: up to four digits each)
+  static const std::regex gifMode(R"(gif\+\d{1,4}(\+\+\d{0,4})?)");
   return std::regex_match(mode, gifMode);
 }
 

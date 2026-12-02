@@ -107,7 +107,7 @@ check("no frame can be painted: the gif of an earlier run stays, none reported a
 run = p.plot("modes", "frame.*", "gif")
 single = {path: len(info["frames"]) for path, info in gifs().items()}
 check("mode gif (without +): a gif of one picture per plot, as the other picture modes", single == {f"modes/frame{i}.gif": 1 for i in range(3)} and not run.errors(), f"{single}")
-for mode in ("gif++20", "gif+20+", "gif+20++x", "gif20", "gif+-5", "gif+20+++", "gif+ 20", "GIF"):
+for mode in ("gif++20", "gif+20+", "gif+20++x", "gif20", "gif+-5", "gif+20+++", "gif+ 20", "GIF", "gif+70000", "gif+20++70000"):
     run = p.plot("modes", "frame.*", mode)
     check(f"{mode!r} refused: an error, no gif", not gifs() and any("Invalid plot mode" in line for line in run.lines("ERR")), f"{sorted(gifs())}, {run.lines('ERR')[:1]}")
 
