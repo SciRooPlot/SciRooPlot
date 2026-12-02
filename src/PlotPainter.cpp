@@ -4451,7 +4451,12 @@ std::pair<double_t, double_t> PlotPainter::FiniteRange(const item_state_t& state
     last = i;
   }
   if (first == 0 && last == nSamples - 1 && !gap) return {min, max};
-  if (first < 0 || gap) {
+  if (first < 0) {
+    Warn(at, state, "Function {} is NaN in all of [{:g}, {:g}]: ROOT cannot draw it, give it a range where it is a number (SetRangeX).",
+         DataName(*state.data), min, max);
+    return {min, max};
+  }
+  if (gap) {
     Warn(at, state, "Function {} is NaN in parts of [{:g}, {:g}] that are not one piece: ROOT cannot draw it, give it a range where it is a number (SetRangeX).",
          DataName(*state.data), min, max);
     return {min, max};
@@ -8710,6 +8715,8 @@ optional<data_ptr_t> PlotPainter::GetDataClone(TObject* obj, const optional<Plot
         return returnPointer;
       } else if (obj->InheritsFrom(THnBase::Class())) {
         logger::error("Input data {} is an n-dimensional histogram ({}): it is drawn through Project or Profile onto one to three of its axes.", obj->GetName(), obj->ClassName());
+      } else if (obj->InheritsFrom(TEfficiency::Class())) {
+        logger::error("Input data {} is an efficiency of three dimensions: efficiencies are drawn in one or two.", obj->GetName());
       } else {
         logger::error("Input data {} is of unsupported type {}.", obj->GetName(), obj->ClassName());
       }

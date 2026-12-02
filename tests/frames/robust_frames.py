@@ -127,7 +127,7 @@ check("a TGraphMultiErrors without y error sets is reported", bool(run.warnings(
 errors = [line for line in run.errors() if "a_unpaintable" not in line and "a_tiny" not in line]
 check("no ROOT errors", not errors, " | ".join(errors[:5]))
 undefined = sorted({case["kind"] for case in todo if case["variant"] == "undefined"})
-unreportedUndefined = [kind for kind in undefined if not any("is NaN in parts of" in line and (f"Function {kind}:" in line or formula(kind, "undefined") in line) for line in run.warnings())]
+unreportedUndefined = [kind for kind in undefined if not any("is NaN in " in line and (f"Function {kind}:" in line or formula(kind, "undefined") in line) for line in run.warnings())]
 check("a function NaN in part of its range is reported by name", not unreportedUndefined, ", ".join(unreportedUndefined))
 removable = run.pad("a_removable", "robust")
 check(

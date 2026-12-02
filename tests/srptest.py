@@ -252,7 +252,7 @@ def formula(kind, variant="normal"):
 def variant_warnings(kind, variant):
     """the warnings data of a kind in a variant gives where it is drawn, as (data name, fragment): a function NaN in part of its range"""
     if variant == "undefined":
-        return [(f"Function {formula(kind, variant)} " if "formula" in DATA_KINDS[kind][2] else f"Function {kind}:", "is NaN in parts of")]
+        return [(f"Function {formula(kind, variant)} " if "formula" in DATA_KINDS[kind][2] else f"Function {kind}:", "is NaN in ")]
     return []
 
 

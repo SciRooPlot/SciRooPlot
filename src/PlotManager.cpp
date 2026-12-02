@@ -1957,7 +1957,7 @@ void PlotManager::ForgetChangedInputs()
     if (changed) rewritten.push_back(dataSource);
   }
   for (const auto& dataSource : rewritten) {
-    logger::info("Inputs of data source {} changed since they were read: reading them again.", dataSource);
+    logger::info("Inputs of data source {} changed since they were read: they are read again where a plot needs them.", dataSource);
     ForgetBufferedData(dataSource);
   }
   for (auto& [dataSource, buffer] : mDataBuffer) {
@@ -2947,7 +2947,7 @@ void PlotManager::WarnReshaped(const Plot& basePlot, const Plot& plot)
     "Plot {}: its dimensions {} x {} change the proportions of its base plot {} ({} x {}), whose margins, tick lengths and text "
     "sizes are made for those: they come out distorted. A base plot made for the new proportions keeps them right{}; to make "
     "the plot larger, keep the width / height ratio of its base plot.",
-    plot.GetUniqueName(), width, height, baseName, baseWidth, baseHeight, fitting);
+    Plot::Label(plot), width, height, baseName, baseWidth, baseHeight, fitting);
 }
 
 //**************************************************************************************************
@@ -4900,8 +4900,8 @@ void PlotManager::WarnTreeInOtherFolders(const string& dataSource, const string&
   for (const auto& folder : folders) {
     common.resize(std::mismatch(common.begin(), common.end(), folder.begin(), folder.end()).first - common.begin());
   }
-  logger::warning("Tree {} is in {} folders of {} ({}, {}, ...): only the one in {} is read (data source {}). To read all of them, give the folders in the data source, e.g. {}:{}{}*.",
-                  treeName, folders.size(), fileName, folders[0], folders[1], folders[0], dataSource, fileName, inFolder, common);
+  logger::warning("Tree {} is in {} folders of {} ({}, {}{}): only the one in {} is read (data source {}). To read all of them, give the folders in the data source, e.g. {}:{}{}*.",
+                  treeName, folders.size(), fileName, folders[0], folders[1], (folders.size() > 2) ? ", ..." : "", folders[0], dataSource, fileName, inFolder, common);
 }
 
 //**************************************************************************************************

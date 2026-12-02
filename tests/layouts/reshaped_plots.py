@@ -86,7 +86,7 @@ expected["no_base"] = (None, None, False)
 run = p.plot(mode="png,pdf")
 check("the plots are made without errors", not run.errors(), " | ".join(run.errors()[:3]))
 for name, (base, shipped, warned) in expected.items():
-    lines = run.warnings(f"Plot {name}:g: its dimensions")
+    lines = run.warnings(f"Plot {name} from group g: its dimensions")
     if not warned:
         check(f"{name}: no warning about its proportions", not lines, " | ".join(lines))
         continue

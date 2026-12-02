@@ -159,7 +159,7 @@ for source, (_, name, order, inputs) in sources.items():
 hidden = [w for w in run.warnings() if "only the one in" in w]
 for f, prefix in (("AO2D_1.root", "DF_"), ("AO2D_2.root", "")):
     folders = [folder for folder in key_order(p.path("ao", f)) if (f, folder) in folderBlocks]
-    want = f"Tree O2track is in {len(folders)} folders of {p.path('ao', f)} ({folders[0]}, {folders[1]}, ...): only the one in {folders[0]} is read (data source whole_files). To read all of them, give the folders in the data source, e.g. {p.path('ao', f)}:{prefix}*."
+    want = f"Tree O2track is in {len(folders)} folders of {p.path('ao', f)} ({folders[0]}, {folders[1]}{', ...' if len(folders) > 2 else ''}): only the one in {folders[0]} is read (data source whole_files). To read all of them, give the folders in the data source, e.g. {p.path('ao', f)}:{prefix}*."
     check(f"a whole file with the tree in several folders ({f}) is reported once, naming the folders and what to give instead", sum(want in w for w in hidden) == 1, " | ".join(hidden))
 check("a file with the tree in one folder only is not reported", not [w for w in hidden if "AO2D_10.root" in w], " | ".join(hidden))
 expectedWarnings = [f"No folders match DF_[13] in {p.path('ao', 'AO2D_2.root')} (data source folders_some)", "labels of the X axis", "only the one in"]  # the look of long index labels
