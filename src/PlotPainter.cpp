@@ -3442,10 +3442,11 @@ void PlotPainter::SpanConstantFunction(item_state_t& state, T data_ptr)
   const bool logY = pad_ptr->GetLogy();
   if (!logY && lo != hi && hi - lo <= 1e-9 * std::max(std::abs(lo), std::abs(hi)) && data_ptr->GetMinimumStored() == -1111 && data_ptr->GetMaximumStored() == -1111) {
     const double_t value = 0.5 * (lo + hi);
-    const double_t yMin = (value > 0.) ? 0. : 2. * value;
+    double_t yMin = (value > 0.) ? 0. : 2. * value;
     const double_t yMax = (value > 0.) ? 2. * value : 0.;
+    if (yMin < 0.) yMin -= 0.05 * (yMax - yMin);  // ROOT's margins (yMARGIN): below a minimum under zero, and above
     data_ptr->SetMinimum(yMin);
-    data_ptr->SetMaximum(yMax + 0.05 * (yMax - yMin));  // ROOT's margin above (yMARGIN)
+    data_ptr->SetMaximum(yMax + 0.05 * (yMax - yMin));
   }
 }
 
@@ -4554,7 +4555,7 @@ template <typename PtrT>
 void PlotPainter::ApplyModifiers(item_state_t& state, PtrT& ptr, const Plot::Pad::Data::modify_t& m)
 {
   using ptr_type = std::decay_t<decltype(ptr)>;
-  // only modifiers that change something keep the stored fits (not DivideBinWidth(false), Scale(1), Rebin(1), Smooth(0), nor a
+  // only modifiers that change something drop the stored fits (not DivideBinWidth(false), Scale(1), Rebin(1), nor a
   // scale factor that is not positive, which the setter refuses)
   auto changes = [](const auto& value, auto neutral) { return value && *value != neutral; };
   auto scales = [](const optional<double_t>& factor) { return factor && *factor != 1.; };
@@ -4861,8 +4862,8 @@ bool PlotPainter::DivideByBinWidth(item_state_t& state, PtrT ptr, const Plot::Pa
           auto* polyBin = static_cast<TH2PolyBin*>(obj);
           const int32_t bin = polyBin->GetBinNumber();
           const double_t area = polyBin->GetArea();
-          poly->SetBinContent(bin, (area > 0.) ? poly->GetBinContent(bin) / area : 0.);
           const double_t error = poly->GetBinError(bin);  // without stored errors the root of the content: read before it changes
+          poly->SetBinContent(bin, (area > 0.) ? poly->GetBinContent(bin) / area : 0.);
           poly->SetBinError(bin, (area > 0.) ? error / area : 0.);
         }
       } else {
