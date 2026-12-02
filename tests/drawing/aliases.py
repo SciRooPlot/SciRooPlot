@@ -207,6 +207,8 @@ for i, case in enumerate(todo):
     frame = run.frame_option(f"c{i}", "aliases")
     if DATA_KINDS[kind][0] > 1 and frame is not None:
         frameScale = re.search(r"(?<=[A-Z0-9])Z", frame.replace("AXIS", "").replace("AXIG", "")) is not None
+        if drawn_type(kind) == "hist3d":  # the scale of a 3d histogram is a histogram of its own, with the look of its axis
+            frameScale = frameScale or any(o.GetName() == "content_scale_pad_1" and "Z" in o2 for o, o2 in run.links(f"c{i}", "aliases"))
         check(f"colour scale drawn by the frame only if asked for: {what}", frameScale == scale, f"frame '{frame}'")
         if any(word in data for word in ("LEGO", "SURF", "TRI")):
             check(f"3d view on an empty lego frame: {what}", "LEGO" in frame and "SURF" not in frame and frame.split().count("0") == 1 and ("POL" in frame) == ("POL" in data), f"frame '{frame}'")

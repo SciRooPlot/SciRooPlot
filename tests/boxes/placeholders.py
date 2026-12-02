@@ -257,6 +257,9 @@ def inside(lo, hi, frame):
     return frame[0] - 1e-9 * abs(frame[0] or 1) <= 0.5 * (lo + hi) <= frame[1] + 1e-9 * abs(frame[1] or 1)
 
 
+NO_POINTS = object()  # a graph without points in the frame: the placeholder is left as it is, with a warning
+
+
 def reference(obj, word, frame):
     """the value of a numeric placeholder for a drawn object, None if the kind has none"""
     if obj.InheritsFrom("TH1"):
@@ -304,13 +307,13 @@ def reference(obj, word, frame):
             return obj.GetN()
         if word in ("maximum", "minimum") and obj.GetN():
             ys = [obj.GetY()[k] for k in range(obj.GetN()) if frame["X"][0] <= obj.GetX()[k] <= frame["X"][1]]
-            return (max if word == "maximum" else min)(ys) if ys else 0.0
+            return (max if word == "maximum" else min)(ys) if ys else NO_POINTS
     if obj.InheritsFrom("TGraph2D"):
         if word == "entries":
             return obj.GetN()
         if word in ("maximum", "minimum") and obj.GetN():
             zs = [obj.GetZ()[k] for k in range(obj.GetN()) if frame["X"][0] <= obj.GetX()[k] <= frame["X"][1] and frame["Y"][0] <= obj.GetY()[k] <= frame["Y"][1]]
-            return (max if word == "maximum" else min)(zs) if zs else 0.0
+            return (max if word == "maximum" else min)(zs) if zs else NO_POINTS
     if obj.InheritsFrom("TGraphPolar"):
         if word == "entries":
             return obj.GetN()
@@ -337,6 +340,10 @@ for i, case in enumerate(todo):
     frame = run.frame(name, "numbers") or {"X": (-math.inf, math.inf), "Y": (-math.inf, math.inf)}
     want = reference(drawn[0], word, frame)
     warned = [line for line in run.messages(name, "numbers") if "is not available" in line]
+    if want is NO_POINTS:
+        said = [m for m in run.messages(name, "numbers") if f"Placeholder {placeholder}: " in m and "contains no points of" in m]
+        check(f"{what}: no points in the frame: left as it is, with a warning", found == [f"value {placeholder}"] and len(said) == 1, f"{found} {said}")
+        continue
     if want is None:
         said = message_name(kind, case["variant"], source_of(case["variant"]), f"value {placeholder}" if case["place"] == "legend" else "data")
         check(f"{what}: left as it is, with a warning naming the data", found == [f"value {placeholder}"] and len(warned) == 1 and said in warned[0], f"{found} {warned}")

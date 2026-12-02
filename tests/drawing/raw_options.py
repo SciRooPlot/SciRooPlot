@@ -4,7 +4,8 @@ first data drawn the same way; only SciRooPlot's own cleanups change it:
 - AXIS and AXIG are removed with a warning (the frame draws the axes);
 - for graphs A (new axes) and RX, RY (reversed axes) are removed with a warning, a polar graph keeps its R;
 - the letters of the polar grid (N, O) go from the first polar graph to the grid, N or O alone draw a line; D and G set the angle unit;
-- a TH2Poly asked for LEGO or SURF is drawn as COL (COLZ) with a warning (ROOT draws polygon bins in 3d only with OpenGL);
+- a TH2Poly asked for LEGO or SURF is drawn as COL (COLZ) with a warning (ROOT draws polygon bins in 3d only with OpenGL), also
+  asked for COL in polar coordinates (ROOT paints polygon bins only in cartesian coordinates);
 - SetTextAngle is written after TEXT (an angle already in the option is kept, angles outside 0-90 are clamped with a warning);
 - arrows (ARR) get ROOT's line width 1 unless the data sets one.
 A histogram is drawn with stored errors (Sumw2) only where its input has them, so the empty option draws a histogram filled without
@@ -35,7 +36,7 @@ TOKENS = {"SAME": (0, False), "SAMES": (0, False), "SAME0": (1, False), "SAMES0"
 def expected_raw(kind, raw):
     """(drawn option, warnings) for a raw option"""
     what = drawn_type(kind)
-    if DATA_KINDS[kind][1] == "TH2Poly" and ("LEGO" in raw or "SURF" in raw):
+    if DATA_KINDS[kind][1] == "TH2Poly" and ("LEGO" in raw or "SURF" in raw or "POL" in raw.split()):
         return "COL", 1
     if what in ("hist2d", "graph2d", "function2d", "hist3d", "function3d"):
         return no_scale(option(raw)), 0

@@ -33,6 +33,7 @@ from srptest import (
     formula,
     has_variant,
     holds_nonfinite,
+    message_name,
     source_of,
 )
 
@@ -135,7 +136,7 @@ check(
     removable and math.isclose(removable.GetUxmin(), -10.0) and math.isclose(removable.GetUxmax(), 10.0) and not any("sin(x)/x" in line for line in run.warnings()),
     " | ".join(line for line in run.warnings() if "sin(x)/x" in line),
 )
-kinds = {(case["kind"], source_of(case["variant"], case["storage"])) for case in todo if holds_nonfinite(case["kind"], case["variant"], case["storage"])}
-unreported = sorted(f"{kind}:{source}" for kind, source in kinds if not any(line.split("]", 1)[-1].split()[0] == f"{kind}:{source}" and "NaN" in line for line in run.warnings()))
+named = {message_name(case["kind"], case["variant"], source_of(case["variant"], case["storage"])) for case in todo if holds_nonfinite(case["kind"], case["variant"], case["storage"])}
+unreported = sorted(name for name in named if not any(line.split("]", 1)[-1].strip().startswith(f"{name} ") and "NaN" in line for line in run.warnings()))
 check("data with a NaN or infinite value is reported by name", not unreported, ", ".join(unreported))
 finish()

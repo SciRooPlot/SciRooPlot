@@ -86,10 +86,16 @@ for kind in GRAPHS:  # the warnings name the data, not the plot
     unsorted = sum(c["kind"] == kind and c["alias"] == "area" and c["variant"] == "unsorted" and "polar" not in DATA_KINDS[kind][2] for c in todo)
     check(f"one warning about the order per area of unsorted points: {kind}", len(found) == unsorted, " | ".join(found))
 # error bands, boxes and brackets of a graph without errors would draw nothing: it is drawn as without a drawing option, with a warning
+# (a polar graph is drawn as line with the options that draw nothing in polar coordinates, with a warning about that instead)
+NOT_POLAR = ("bars", "band", "band_smooth", "boxes", "boxes_nomarkers", "brackets")
 errorWarnings = run.warnings("has no errors to draw with drawing option")
-withoutErrors = sum(c["alias"] in ("band", "band_smooth", "boxes_nomarkers", "brackets") and no_errors(inputs[c["variant"]][c["kind"]]) for c in todo)
+withoutErrors = sum(c["alias"] in ("band", "band_smooth", "boxes_nomarkers", "brackets") and "polar" not in DATA_KINDS[c["kind"]][2] and no_errors(inputs[c["variant"]][c["kind"]]) for c in todo)
 check("one warning per graph without errors drawn with an option that draws only errors", len(errorWarnings) == withoutErrors, " | ".join(errorWarnings))
-check("no other warnings", len(run.warnings()) == len(sortWarnings) + len(errorWarnings), " | ".join(w for w in run.warnings() if w not in sortWarnings + errorWarnings)[:500])
+polarWarnings = run.warnings("is not available for polar graph")
+notPolar = sum(c["alias"] in NOT_POLAR and "polar" in DATA_KINDS[c["kind"]][2] for c in todo)
+check("one warning per polar graph drawn with an option that draws nothing in polar coordinates", len(polarWarnings) == notPolar, " | ".join(polarWarnings))
+expected = sortWarnings + errorWarnings + polarWarnings
+check("no other warnings", len(run.warnings()) == len(expected), " | ".join(w for w in run.warnings() if w not in expected)[:500])
 check("no errors", not run.errors(), " | ".join(run.errors()[:5]))
 
 named = Project("given_points_named")

@@ -57,6 +57,8 @@ def value(kind, what):
     if what == "empty":
         return ""
     if what.startswith("alias"):
+        if what.endswith("b") and "polygons" in DATA_KINDS[kind][2]:
+            return S.col_clamped  # polygon bins are drawn as col for contours (ROOT paints them only coloured, filled, outlined or as markers)
         return getattr(S, ALIAS[kindType][what.endswith("b")])
     return RAW[kindType][what.endswith("b")]
 
