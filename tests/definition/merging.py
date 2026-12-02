@@ -130,8 +130,8 @@ NAMED = [
     ),
     (
         "placeholders of texts naming data of their own pad and of other pads",
-        'p = Plot("{name}", "g", "1d_ratio")\np[1].AddData("h", "s")\np[2].AddData("h", "s")\nq = Plot("{name}", "g", "1d_ratio")\nq[1].AddData("h2", "s2")\nq[2].AddData("h2", "s2")\nq[1].AddText(0.3, 0.5, "<mean:1> <mean:1@2>")\np += q\npm.AddPlot(p)',
-        'p = Plot("{name}", "g", "1d_ratio")\np[1].AddData("h", "s")\np[2].AddData("h", "s")\np[1].AddData("h2", "s2")\np[2].AddData("h2", "s2")\np[1].AddText(0.3, 0.5, "<mean:2> <mean:2@2>")\npm.AddPlot(p)',
+        'p = Plot("{name}", "g", "1d_ratio")\np[1].AddData("h", "s")\np[2].AddData("h", "s")\nq = Plot("{name}", "g", "1d_ratio")\nq[1].AddData("h2", "s2")\nq[2].AddData("h2", "s2")\nq[1].AddText(0.3, 0.5, "<mean:1> <mean:1@2> <integral(-1000,1000):1> <integral(-1000,1000)[.1f]:1@2>")\np += q\npm.AddPlot(p)',
+        'p = Plot("{name}", "g", "1d_ratio")\np[1].AddData("h", "s")\np[2].AddData("h", "s")\np[1].AddData("h2", "s2")\np[2].AddData("h2", "s2")\np[1].AddText(0.3, 0.5, "<mean:2> <mean:2@2> <integral(-1000,1000):2> <integral(-1000,1000)[.1f]:2@2>")\npm.AddPlot(p)',
     ),
     (
         "placeholders of legend titles and of rows without data naming data of their own pad and of other pads",

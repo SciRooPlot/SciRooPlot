@@ -4655,15 +4655,15 @@ void Plot::Pad::TextBox::ShiftDataIDsOfPads(const std::map<uint8_t, uint16_t>& o
 }
 bool Plot::NamesOtherPads(const string& text)
 {
-  // the placeholder grammar of the painter: a format in brackets (which may contain < or >) before or after :n@p
-  static const std::regex otherPadRegex("<[a-z]+(?:\\[[^\\]]*\\])?:\\d+@\\d+(?:\\[[^\\]]*\\])?>");
+  // the placeholder grammar of the painter: a range in parentheses, and a format in brackets (which may contain < or >) before or after :n@p
+  static const std::regex otherPadRegex("<[a-z]+(?:\\([^()<>\\[\\]]*\\))?(?:\\[[^\\]]*\\])?:\\d+@\\d+(?:\\[[^\\]]*\\])?>");
   return text.find('@') != string::npos && std::regex_search(text, otherPadRegex);
 }
 void Plot::ShiftPlaceholders(string& text, uint16_t offset)
 {
   // the data of the pad the text is added to come first: <mean:1> becomes <mean:(1 + offset)>, references to other pads are kept
   if (offset == 0 || text.find('<') == string::npos) return;
-  static const std::regex refRegex("(<[a-z]+(?:\\[[^\\]]*\\])?:)(\\d{1,5})((?:\\[[^\\]]*\\])?)>");
+  static const std::regex refRegex("(<[a-z]+(?:\\([^()<>\\[\\]]*\\))?(?:\\[[^\\]]*\\])?:)(\\d{1,5})((?:\\[[^\\]]*\\])?)>");
   string shifted;
   auto last = text.cbegin();
   for (auto match = std::sregex_iterator(text.begin(), text.end(), refRegex); match != std::sregex_iterator(); ++match) {
@@ -4678,7 +4678,7 @@ void Plot::ShiftPlaceholdersOfPads(string& text, const std::map<uint8_t, uint16_
 {
   // <mean:1@2> names the first data of pad 2: when plots are added, the data of pad 2 move up by the data pad 2 had before
   if (text.find('@') == string::npos) return;
-  static const std::regex refRegex("(<[a-z]+(?:\\[[^\\]]*\\])?:)(\\d{1,5})@(\\d{1,3})((?:\\[[^\\]]*\\])?)>");
+  static const std::regex refRegex("(<[a-z]+(?:\\([^()<>\\[\\]]*\\))?(?:\\[[^\\]]*\\])?:)(\\d{1,5})@(\\d{1,3})((?:\\[[^\\]]*\\])?)>");
   string shifted;
   auto last = text.cbegin();
   for (auto match = std::sregex_iterator(text.begin(), text.end(), refRegex); match != std::sregex_iterator(); ++match) {

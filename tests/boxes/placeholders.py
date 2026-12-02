@@ -147,6 +147,11 @@ plot[2].AddData("h", "s").Scale(2.0)
 MALFORMED = ("<mean:1@>", "<mean::1>", "<mean: 1>", "<mean:-1>", "<mean:1e3>", "<mean:1@p2>", "<mean:1234567890>", "<mean[.2f]x>")
 plot[1].AddText(0.2, 0.8, ["<entries[d]:2> <maximum[.1f]:2> <integral[.1f]:1@2>", "<mean> <mean:5> <mean:1@7> <meen:1> <mean:123456> plain #mu < 3", " ".join(MALFORMED[:4]), " ".join(MALFORMED[4:]) + " <mean value>"])
 p.pm.AddPlot(plot)
+plot = S.Plot("text_range_pad", "texts", "1d_ratio")  # the only placeholder of the text names another pad, with a range in x
+plot[1].AddData("h", "s")
+plot[2].AddData("h", "s").Scale(2.0)
+plot[1].AddText(0.2, 0.8, "<integral(-1000,1000)[.1f]:1@2>")
+p.pm.AddPlot(plot)
 plot = S.Plot("legend_number", "texts", "1d")
 plot[1].AddData("h", "s", "<mean:1>")
 plot[1].AddLegend()
@@ -352,6 +357,9 @@ found = labels("text_numbers", "texts")
 h = [o for o in run.objects("text_numbers", "texts", 2) if o.InheritsFrom("TH1")]
 first = f"3 6.0 {h[0].Integral():.1f}" if h else None
 check("a text names data of its pad and of another pad drawn after it by number", found[:1] == [first], f"{found[:1]} instead of {first}")
+found = labels("text_range_pad", "texts")
+check("a placeholder with a range in x names data of another pad drawn after it", h and found == [f"{h[0].Integral():.1f}"], f"{found}")
+found = labels("text_numbers", "texts")
 check("what cannot be replaced is left as it is", found[1:] == ["<mean> <mean:5> <mean:1@7> <meen:1> <mean:123456> plain #mu < 3", " ".join(MALFORMED[:4]), " ".join(MALFORMED[4:]) + " <mean value>"], f"{found[1:]}")
 messages = run.messages("text_numbers", "texts")
 for text in ("<mean> in a text needs the number", "<mean:5>: there is no data 5 drawn in this pad", "<mean:1@7>: there is no data 1 drawn in pad 7", "Placeholder <meen:1> is not valid", "<mean:123456>: there is no data 123456"):
