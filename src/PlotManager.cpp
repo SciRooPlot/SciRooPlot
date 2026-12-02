@@ -2968,6 +2968,7 @@ bool PlotManager::GeneratePlot(Plot& plot, const string& mode, shared_ptr<TCanva
     logger::error("No group was specified for plot {}.", plot.GetName());
     return false;
   }
+  if (mode == "data") return GetMissingData(plot).empty();  // the input data is written as read: nothing is painted, no base plot needed
   auto withBasePlot = FullPlot(plot);
   if (!withBasePlot) return false;
   Plot& fullPlot = *withBasePlot;
@@ -2976,7 +2977,6 @@ bool PlotManager::GeneratePlot(Plot& plot, const string& mode, shared_ptr<TCanva
     Plot::Print(fullPlot.GetPropertyTree(), "");
     return true;
   }
-  if (mode == "data") return GetMissingData(plot).empty();  // the input data is written as read, nothing is painted
 
   // a range whose ends were set one by one (SetMinRange, SetMaxRange, also one in the base plot and one in the plot) can end up inverted:
   // it is ignored, as SetRange ignores an inverted one
