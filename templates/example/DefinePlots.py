@@ -216,16 +216,15 @@ def DefineSpectraPlots(pm: PlotManager):
     # projections of a 2d histogram in a loop, each divided by the lowest class -------------------
     plot = Plot("ptInMultClasses", "spectra", "1d_ratio")
     classes = [(1, 10), (11, 20), (21, 30), (31, 45), (46, 60)]
-    # a colour gradient from blue to red, spread over as many colours as there are classes
-    gradient = [(0.1, 0.2, 0.8, 0.0), (0.8, 0.1, 0.1, 1.0)]
-    plot[0].SetDefaultColors(gradient, None, len(classes))
-    for low, high in classes:
+    # one colour per class, set on the spectrum and on its ratio: the ratios start with the second class
+    colors = [kBlue + 2, kAzure + 7, kGreen + 2, kOrange + 7, kRed + 1]
+    for (low, high), color in zip(classes, colors):
         label = f"{low} #leq #it{{N}}_{{ch}} #leq {high}"
         # ProjectY(from, to, True): project onto y for x in [from, to] (in axis units, not bins)
-        plot[1].AddData("ptVsMult", "data", label).ProjectY(low, high, True).Normalize().SetRangeX(0.0, 2.6)
+        plot[1].AddData("ptVsMult", "data", label).ProjectY(low, high, True).Normalize().SetRangeX(0.0, 2.6).SetColor(color)
         if low > 1:
             # Numer() / Denom() / Both(): the following settings act on numerator, denominator or both
-            plot[2].AddRatio(["ptVsMult", "data"], ["ptVsMult"]).Numer().ProjectY(low, high, True).Denom().ProjectY(1, 10, True).Both().Normalize().Result().SetRangeX(0.0, 2.6)
+            plot[2].AddRatio(["ptVsMult", "data"], ["ptVsMult"]).Numer().ProjectY(low, high, True).Denom().ProjectY(1, 10, True).Both().Normalize().Result().SetRangeX(0.0, 2.6).SetColor(color)
     plot[1].AddLegend()
     plot[0]['X'].SetRange(0.0, 2.6)
     plot[1]['Y'].SetLog().SetTitle("normalised counts")

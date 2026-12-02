@@ -318,16 +318,16 @@ void DefineSpectraPlots(PlotManager& pm)
   {  // projections of a 2d histogram in a loop, each divided by the lowest class ----------
     Plot plot("ptInMultClasses", "spectra", "1d_ratio");
     const vector<std::pair<double, double>> classes = {{1, 10}, {11, 20}, {21, 30}, {31, 45}, {46, 60}};
-    // a colour gradient from blue to red, spread over as many colours as there are classes
-    const vector<std::tuple<float, float, float, float>> gradient = {{0.1, 0.2, 0.8, 0.0}, {0.8, 0.1, 0.1, 1.0}};
-    plot[0].SetDefaultColors(gradient, {}, classes.size());
-    for (const auto& [low, high] : classes) {
+    // one colour per class, set on the spectrum and on its ratio: the ratios start with the second class
+    const vector<int16_t> colors = {kBlue + 2, kAzure + 7, kGreen + 2, kOrange + 7, kRed + 1};
+    for (size_t i = 0; i < classes.size(); ++i) {
+      const auto& [low, high] = classes[i];
       const string label = std::to_string(static_cast<int>(low)) + " #leq #it{N}_{ch} #leq " + std::to_string(static_cast<int>(high));
       // ProjectY(from, to, true): project onto y for x in [from, to] (in axis units, not bins)
-      plot[1].AddData("ptVsMult", "data", label).ProjectY(low, high, true).Normalize().SetRangeX(0.0, 2.6);
+      plot[1].AddData("ptVsMult", "data", label).ProjectY(low, high, true).Normalize().SetRangeX(0.0, 2.6).SetColor(colors[i]);
       if (low > 1) {
         // Numer() / Denom() / Both(): the following settings act on numerator, denominator or both
-        plot[2].AddRatio({"ptVsMult", "data"}, {"ptVsMult"}).Numer().ProjectY(low, high, true).Denom().ProjectY(1, 10, true).Both().Normalize().Result().SetRangeX(0.0, 2.6);
+        plot[2].AddRatio({"ptVsMult", "data"}, {"ptVsMult"}).Numer().ProjectY(low, high, true).Denom().ProjectY(1, 10, true).Both().Normalize().Result().SetRangeX(0.0, 2.6).SetColor(colors[i]);
       }
     }
     plot[1].AddLegend();
