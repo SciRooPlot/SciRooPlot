@@ -1307,8 +1307,12 @@ bool print_data_source(const string& dataSource, const string& path)
     }
     return true;
   }
-  // the objects outside folders first, whichever input they are from: after a folder they would read as part of it
-  std::stable_partition(order.begin(), order.end(), [](const string& objectPath) { return util::split_path(objectPath).first.empty(); });
+  // the objects outside folders first, whichever input they are from (after a folder they would read as part of it), then the
+  // folders in the order found, each with its objects of all inputs together
+  std::map<string, size_t> folderRank{{"", 0}};
+  for (const auto& objectPath : order)
+    folderRank.try_emplace(util::split_path(objectPath).first, folderRank.size());
+  std::stable_sort(order.begin(), order.end(), [&folderRank](const string& a, const string& b) { return folderRank.at(util::split_path(a).first) < folderRank.at(util::split_path(b).first); });
   string printedFolder = "-";
   for (const auto& objectPath : order) {
     const found_t& object = found[objectPath];
