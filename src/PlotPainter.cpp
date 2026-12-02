@@ -1376,6 +1376,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   if (!pad.GetShapes().empty() && !canDrawShapes) {
     logger::warning("The shapes of pad {} are not drawn: they need a cartesian axis frame (no 3d view, no polar graphs).", padID);
   } else if (!pad.GetShapes().empty()) {
+    if (polarFrame) logger::warning("Plot {}: the shapes of pad {} are placed in the square frame around its polar map, whose x and y run over the ranges of angle and radius: not at that angle and radius of the map.", mPlotLabel, padID);
     DrawShapes(pad, padDefaults, padID, pad_ptr, Plot::Pad::Shape::layer_t::behind_data, axisHist_ptr);
     DrawShapes(pad, padDefaults, padID, pad_ptr, Plot::Pad::Shape::layer_t::after_data, nullptr);
   }
