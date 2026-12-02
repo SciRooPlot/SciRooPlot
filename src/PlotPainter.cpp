@@ -2231,17 +2231,16 @@ void PlotPainter::PrepareDrawnCopy(item_state_t& state, T& data_ptr, optional<dr
       SortGraph(data_ptr);
       // the frame spans the area between the points and zero; the data is the line through the points, with its fill below (see below)
       if (dataIndex == 0) {
-        const int32_t corners = (dataIndex == 0);
-        auto* polygon = new TGraph(data_ptr->GetN() + 2 * corners);
+        auto* polygon = new TGraph(data_ptr->GetN() + 2);
         polygon->SetName(data_ptr->GetName());
         polygon->SetTitle(data_ptr->GetTitle());
         polygon->SetBit(kCanDelete);  // owned by the pad, as the copy it replaces
         CopyStyle(*data_ptr, *polygon);
-        if (corners) polygon->SetPoint(0, data_ptr->GetPointX(0), 0.);
+        polygon->SetPoint(0, data_ptr->GetPointX(0), 0.);
         for (int32_t i = 0; i < data_ptr->GetN(); ++i) {
-          polygon->SetPoint(i + corners, data_ptr->GetPointX(i), data_ptr->GetPointY(i));
+          polygon->SetPoint(i + 1, data_ptr->GetPointX(i), data_ptr->GetPointY(i));
         }
-        if (corners) polygon->SetPoint(data_ptr->GetN() + 1, data_ptr->GetPointX(data_ptr->GetN() - 1), 0.);
+        polygon->SetPoint(data_ptr->GetN() + 1, data_ptr->GetPointX(data_ptr->GetN() - 1), 0.);
         MoveRecords(data_ptr, polygon);
         delete data_ptr;
         data_ptr = polygon;
@@ -4550,7 +4549,7 @@ void PlotPainter::ApplyModifiers(item_state_t& state, PtrT& ptr, const Plot::Pad
 {
   using ptr_type = std::decay_t<decltype(ptr)>;
   // only modifiers that change something keep the stored fits (not DivideBinWidth(false), Scale(1), Rebin(1), Smooth(0), nor a
-  // scale factor that is not positive, which is ignored below)
+  // scale factor that is not positive, which the setter refuses)
   auto changes = [](const auto& value, auto neutral) { return value && *value != neutral; };
   auto scales = [](const optional<double_t>& factor) { return factor && *factor != 1.; };
   if (m.scaleBinWidthNorm || m.normMaximum || m.normColumns || m.cumulative || m.divideBinWidth.value_or(false) || scales(m.scaleFactor) ||
@@ -9887,7 +9886,7 @@ tuple<uint32_t, uint32_t> PlotPainter::GetTextDimensions(TLatex& text, TPad* pad
 //**************************************************************************************************
 /**
  * Returns how far in pixel the text with latex formatting reaches above and below its baseline, as TLatex lays it out (its sizes
- * are protected: read in a class of its own, as TLatex::GetYsize does). A text in TMathText syntax counts as all above.
+ * are protected: read in a class of its own, as TLatex::GetYsize does). A text in TMathText syntax has no extent here.
  */
 //**************************************************************************************************
 std::pair<double_t, double_t> PlotPainter::GetTextExtentPixel(TLatex& text, TPad* pad)

@@ -2844,7 +2844,7 @@ vector<shared_ptr<Plot::Pad::Data>> PlotManager::RefFuncsDrawn(Plot& plot)
 
 //**************************************************************************************************
 /**
- * Determine which of a plot's required data entries are missing from the buffer.
+ * The data a plot needs: reference functions, frames, data and the denominators of ratios.
  */
 //**************************************************************************************************
 vector<tuple<string, string, Plot::Pad::Data::data_info_t>> PlotManager::GetNeededData(Plot& plot)
@@ -2868,6 +2868,11 @@ vector<tuple<string, string, Plot::Pad::Data::data_info_t>> PlotManager::GetNeed
   return needed;
 }
 
+//**************************************************************************************************
+/**
+ * Determine which of a plot's required data entries are missing from the buffer.
+ */
+//**************************************************************************************************
 vector<tuple<string, string, Plot::Pad::Data::data_info_t>> PlotManager::GetMissingData(Plot& plot)
 {
   vector<tuple<string, string, Plot::Pad::Data::data_info_t>> missing;

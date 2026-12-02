@@ -2454,7 +2454,7 @@ Plot::Pad::Data::Data(const ptree& dataTree) : Data()
 //**************************************************************************************************
 /**
  * Read / write the selection of tree or table data and the projection of histograms (key prefixes: data_ and proj_, for the denominator
- * of a ratio denomData_ and denomProj_).
+ * of a ratio denom_data_ and denom_proj_).
  */
 //**************************************************************************************************
 void Plot::Pad::Data::ReadDataInfo(const ptree& tree, data_info_t& dataInfo, const string& prefix)
