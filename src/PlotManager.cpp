@@ -68,7 +68,6 @@
 #include <TMath.h>
 #include <TMultiGraph.h>
 #include <TNamed.h>
-#include <TPaletteAxis.h>
 #include <TPave.h>
 #include <TPaveText.h>
 #include <TPolyLine.h>
@@ -4157,8 +4156,13 @@ optional<string> PlotManager::ClickReport(TCanvas* canvas)
   char axisLabel = (isScale) ? 'Z' : PlotPainter::PadAxis(pad, axis);
   double_t min{}, max{};
   if (isScale) {
-    // the ends of the scale as TPaletteAxis::Paint takes them, with its floor of a log scale
-    const TH1* hist = static_cast<TPaletteAxis*>(selected)->GetHistogram();
+    // the ends of the scale as TPaletteAxis::Paint takes them, with its floor of a log scale, from the histogram of the pad holding
+    // the scale (TPaletteAxis lives in libHistPainter, which is not linked: not asked for its histogram)
+    const TH1* hist{};
+    for (TObject* primitive : *pad->GetListOfPrimitives()) {
+      const auto* candidate = dynamic_cast<TH1*>(primitive);
+      if (candidate && candidate->GetListOfFunctions()->FindObject(selected)) hist = candidate;
+    }
     if (!hist) return nullopt;
     min = hist->GetMinimum(), max = hist->GetMaximum();
     if (pad->GetLogz() && min <= 0. && max > 0.) min = std::min(1., 0.001 * max);
