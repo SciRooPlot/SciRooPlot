@@ -1,5 +1,6 @@
 """A range set on a pad axis gives a frame that ends at the requested values, for every data kind, linear and log axes, ranges
-inside the data, beyond it (the frame is widened: SciRooPlot's rule, unlike ROOT's clamping) and set on one side only. Inside the
+inside the data, beyond it (the frame is widened: SciRooPlot's rule, unlike ROOT's clamping; not an axis with bin labels: the range
+is ignored with a warning) and set on one side only. Inside the
 bins of a histogram the frame shows whole bins (ROOT): it ends at the edges of the bins holding the requested values. Graphs and
 functions have no bins: their frame ends exactly at the values.
 Also: no histogram bin outside the frame is drawn, and widening x around all the data leaves the automatic y range as it is. Values of 1d
@@ -155,6 +156,13 @@ for i, case in enumerate(todo):
     got = frame[case["axis"]]
     frameHist = run.pad(f"c{i}", "ranges").GetPrimitive("axis_hist_pad_1")
     binnedAxis = case["axis"] == "X" or case["kind"] in DATA_2D
+    if binnedAxis and "labels" in DATA_KINDS[case["kind"]][2]:  # bins with labels are not widened: a range beyond them is ignored, warned
+        axis = frameHist.GetXaxis() if case["axis"] == "X" else frameHist.GetYaxis()
+        beyond = (low is not None and low < axis.GetXmin() and not close(low, axis.GetXmin(), 1e-9)) or (high is not None and high > axis.GetXmax() and not close(high, axis.GetXmax(), 1e-9))
+        warned = any(f"The range of the {case['axis']} axis of pad 1 beyond its bins is ignored: an axis with bin labels cannot be widened" in m for m in run.messages(f"c{i}", "ranges"))
+        check(f"a range beyond bins with labels is ignored with a warning, and only then: {what}", warned == beyond, f"beyond {beyond}, warned {warned}")
+        if beyond:
+            low, high = axis.GetXmin(), axis.GetXmax()
     if binnedAxis and case["kind"] in BINNED_AXES:
         axis = frameHist.GetXaxis() if case["axis"] == "X" else frameHist.GetYaxis()
         if low is not None and axis.GetXmin() < low < axis.GetXmax():

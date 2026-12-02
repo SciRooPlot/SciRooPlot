@@ -3665,6 +3665,10 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
     if (userMin && !(*userMin < shownMin && !TMath::AreEqualRel(*userMin, shownMin, relTol))) userMin.reset();
     if (userMax && !(*userMax > axis->GetXmax() && !TMath::AreEqualRel(*userMax, axis->GetXmax(), relTol))) userMax.reset();
     if (!userMin && !userMax) continue;
+    if (axis->GetLabels()) {  // the bins keep their labels: the frame shows them as they are, at both ends
+      ReportIgnored(fmt::format("The range of the {} axis of pad {} beyond its bins", padLabel, padState.padID), "an axis with bin labels cannot be widened");
+      continue;
+    }
     // the y range of a 1d frame is taken from the pad below, and ROOT computes it differently for a log scale (margins in decades):
     // the scale is applied first, so the extended frame keeps the log range (one extra paint, only for extended frames with log y)
     if (frameDim == 1 && logY.value_or(false) && !((hbarFrame) ? pad_ptr->GetLogx() : pad_ptr->GetLogy()) && axisHist_ptr->GetMaximum() > 0.) {

@@ -14,6 +14,7 @@ value and coordinates at and below zero (variant crossing), without a range and 
   at or below zero is reported and ignored: the frame is the one with only the upper end of the range set (where the log scale is off for
   data or bins without positive values, the whole range applies to the linear axis, as without log: the frame widened to it, a range
   then empty warned about as without log, and only then)
+- a range beyond the bins of an axis with bin labels is ignored at both ends with a warning (the bins cannot be widened);
 - a log x or y axis of a flat frame whose range holds no power of ten, on which ROOT draws no labels, is named in a hint; one that holds a
   power of ten is not, nor one with the labels between the powers of ten (Axis::SetMoreLogLabels), which reaches the drawn x, y and z axis
 Covers: lowest bins of log z not drawn, log y minimum from bins and points outside the frame, graph on log x
@@ -320,6 +321,11 @@ for i, case in enumerate(todo):
             reference is not None and same(frame["X"], reference["X"]) and same(frame["Y"], reference["Y"]),
             f"x {fmt(frame['X'])}, y {fmt(frame['Y'])}; with only the upper end: x {fmt(reference['X'])}, y {fmt(reference['Y'])}" if reference else "no reference",
         )
+    elif case["range"] == "wide" and "X" in logs and "labels" in DATA_KINDS[case["kind"]][2]:
+        # bins with labels keep their axis: neither end is widened, with a warning
+        warned = any("The range of the X axis of pad 1 beyond its bins is ignored: an axis with bin labels cannot be widened" in m for m in run.messages(f"c{i}", "log"))
+        inside = obj.GetXaxis().GetXmin() <= frame["X"][0] and frame["X"][1] <= obj.GetXaxis().GetXmax() * (1 + 1e-9)
+        check(f"a range beyond bins with labels is ignored with a warning: {what}", inside and warned, f"{fmt(frame['X'])}, warned {warned}")
     elif case["range"] == "wide" and "X" in logs:
         check(f"a positive lower range below the data widens log x to it: {what}", same(frame["X"], rangeX), fmt(frame["X"]))
     elif case["range"] == "none":
