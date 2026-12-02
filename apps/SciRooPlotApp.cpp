@@ -847,7 +847,7 @@ int command_projects(const string& project, listing_t& listing)
       std::tm localTime{};
       char buffer[32];
       if (time == 0) {  // made older than the program by srp set
-        lastSaved = "before a setting changed (plot runs the program again)";
+        lastSaved = "before a setting or the program was set (plot runs the program again)";
       } else if (localtime_r(&time, &localTime) && std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M", &localTime)) {
         lastSaved = buffer;
       }

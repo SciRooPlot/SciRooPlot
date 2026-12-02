@@ -55,10 +55,10 @@ int main(int argc, char* argv[])
     const auto programTime = std::filesystem::last_write_time(Config::Get().Program(project), programError);
     const auto plotsTime = std::filesystem::last_write_time(Config::Get().PlotsFile(project), plotsError);
     if (!programError && !plotsError && programTime > plotsTime) {
-      // srp set of a declared setting dates the definitions back to the epoch
+      // srp set of a declared setting or of the program dates the definitions back to the epoch
       struct stat plotsInfo{};
       const bool settingChanged = stat(Config::Get().PlotsFile(project).c_str(), &plotsInfo) == 0 && plotsInfo.st_mtime == 0;
-      logger::warning("The plot definitions of project {} may be outdated: {} after they were saved (the plot command of env.sh runs the program first, {} alone does not).", project, (settingChanged) ? "a setting changed" : "its program changed", argv[0]);
+      logger::warning("The plot definitions of project {} may be outdated: {} after they were saved (the plot command of env.sh runs the program first, {} alone does not).", project, (settingChanged) ? "a setting or the program was set" : "its program changed", argv[0]);
     }
   }
 

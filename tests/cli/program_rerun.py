@@ -90,7 +90,7 @@ for i, case in enumerate(todo):
     stamp = os.stat(os.path.join(config, "proj", "plots.info")).st_mtime
     direct = run(PLOT, "g", "p", "list", config=config)
     warns = case["change"] in ("program", "setting")  # the program itself newer than the definitions (a setting dates them back)
-    reason = "a setting changed" if case["change"] == "setting" else "its program changed"  # the warning names what changed
+    reason = "a setting or the program was set" if case["change"] == "setting" else "its program changed"  # the warning names what changed
     said = any(f"may be outdated: {reason} after they were saved" in w for w in direct.warnings())
     # (it compares the program file only: a changed module the program imports is not looked for)
     check(f"plot called directly warns of outdated definitions only when the program file is newer, runs nothing: {what}", said == warns and direct.rc == 0 and os.stat(os.path.join(config, "proj", "plots.info")).st_mtime == stamp, direct.tail())

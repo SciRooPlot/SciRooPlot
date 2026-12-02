@@ -1168,6 +1168,16 @@ bool Config::SetProperty(const string& projectName, const string& property, cons
   if (property == "program" && !CheckProgram(value)) return false;
   if (property == "outdir" && !value.empty() && !CheckPath(value)) return false;
   auto& properties = mProjects[projectName].mProperties;
+  // the program runs again at the next plot when what it defines changes: its stored definitions are made older than it
+  auto markOutdated = [&]() {
+    const string plotsFile = PlotsFile(projectName);
+    struct utimbuf epoch{};
+    if (std::error_code ec; std::filesystem::exists(plotsFile, ec) && utime(plotsFile.c_str(), &epoch) != 0) {
+      logger::warning("Cannot mark the plots of project {} as outdated: touch its program to run it again at the next plot.", projectName);
+    }
+  };
+  // another program may be older than the definitions the former one saved
+  if (property == "program" && Property(projectName, property) != value) markOutdated();
   if (property != "program" && property != "outdir") {
     // a setting the program declares; a value left from a setting it no longer declares can still be unset (not while the declarations
     // cannot be read: it may be declared)
@@ -1180,16 +1190,9 @@ bool Config::SetProperty(const string& projectName, const string& property, cons
         logger::error("Invalid {} '{}' of project {} ({}).", property, value, projectName, allowed);
         return false;
       }
-      // the program runs again at the next plot when the value changes what it reads: its stored definitions are made older than it
       const string defaultValue = declaration->get<string>("default", "");
       const string previous = Property(projectName, property);
-      if ((value.empty() ? defaultValue : value) != (previous.empty() ? defaultValue : previous)) {
-        const string plotsFile = PlotsFile(projectName);
-        struct utimbuf epoch{};
-        if (std::error_code ec; std::filesystem::exists(plotsFile, ec) && utime(plotsFile.c_str(), &epoch) != 0) {
-          logger::warning("Cannot mark the plots of project {} as outdated: touch its program to run it again at the next plot.", projectName);
-        }
-      }
+      if ((value.empty() ? defaultValue : value) != (previous.empty() ? defaultValue : previous)) markOutdated();
     }
   }
   properties[property] = value;
