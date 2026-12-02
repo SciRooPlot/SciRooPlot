@@ -428,6 +428,12 @@ dialog::backdrop { background: rgba(8, 14, 26, 0.55) }
 .toc input { font: inherit; padding: 6px 10px; border: 1px solid var(--hairline); border-radius: 8px; background: var(--panel); color: var(--text); margin-bottom: 8px; width: 100% }
 .refsec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding-bottom: 28px; scroll-margin-top: calc(var(--barh) + 16px) }
 .refsec h2 { font-size: 1.45rem }
+/* the link to a topic or a class, shown while the pointer is on its heading; a click also copies it */
+.anchor { margin-left: 8px; font-weight: 400; font-size: 0.8em; color: var(--muted); text-decoration: none; opacity: 0 }
+.anchor::before { content: "#" }
+.anchor.done::before { content: "link copied"; font-size: 0.75rem }
+h2:hover > .anchor, h3:hover > .anchor, .anchor:focus-visible, .anchor.done { opacity: 1 }
+@media (hover: none) { .anchor { opacity: 0.55 } }
 .pipeline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-family: var(--mono); font-size: 0.78rem }
 .pipeline span { background: var(--panel); border: 1px solid var(--hairline); border-radius: 6px; padding: 4px 8px }
 .dg { display: grid; gap: 14px; background: var(--panel); border: 1px solid var(--hairline); border-radius: 10px; padding: 14px 16px; margin: 12px 0; font-size: 0.85rem }
@@ -2330,7 +2336,7 @@ function renderAPI(q) {
   box.innerHTML = API.map(c => {
     const items = c.items.filter(m => !q || (m.sig + " " + m.note + " " + c.cls).toLowerCase().includes(q));
     shown += items.length; if (!items.length) return "";
-    return `<section class="apicls" id="${clsId(c.cls)}"><h3>${CLASS_LABEL[c.cls]} <small class="muted">${esc(c.cls)}</small></h3>${c.desc ? `<p class="small muted">${esc(c.desc)}</p>` : ""}
+    return `<section class="apicls" id="${clsId(c.cls)}"><h3>${CLASS_LABEL[c.cls]} <small class="muted">${esc(c.cls)}</small><a class="anchor" href="#${clsId(c.cls)}" aria-label="Link to this class"></a></h3>${c.desc ? `<p class="small muted">${esc(c.desc)}</p>` : ""}
       <ul>${items.map(m => `<li id="m-${c.cls.replace(/\W+/g, "")}-${m.name}"><code>${sigHTML(m.sig)}</code>${m.note ? `<span class="note">${esc(m.note)}</span>` : ""}</li>`).join("")}</ul></section>` }).join("");
   document.getElementById("apicount").textContent = q ? `${shown} of ${API.reduce((n, c) => n + c.items.length, 0)} methods` : `${API.reduce((n, c) => n + c.items.length, 0)} methods`;
   renderCode() }
@@ -2338,7 +2344,7 @@ function renderAPI(q) {
 function renderRef() {
   const body = document.getElementById("refbody"), toc = document.getElementById("toc");
   body.innerHTML = REF_GROUPS.map(([g, gt]) => `<div class="refgroup"><p class="grouplabel">${gt}</p>` + REF.filter(r => r.g === g).map(r =>
-    `<section class="refsec" id="ref-${r.id}"><h2>${r.t}</h2>${r.body}</section>`).join("") + "</div>").join("") +
+    `<section class="refsec" id="ref-${r.id}"><h2>${r.t}<a class="anchor" href="#ref-${r.id}" aria-label="Link to this topic"></a></h2>${r.body}</section>`).join("") + "</div>").join("") +
     `<div class="refgroup" id="ref-methods"><p class="grouplabel">All methods</p><div class="refsec"><h2>Every method, from the headers</h2>
       <p class="small muted">Signatures in C++; Python has the same names (lists for braces, <code>None</code> for left-out optionals). Click a method name in any code on this site to jump here.</p>
       <h3>At a glance</h3><div class="glance" id="glance"></div><h3 style="margin-top:14px">With signatures</h3>
@@ -3736,6 +3742,8 @@ function route() {
     const el = document.getElementById(sub); if (el) setTimeout(() => { el.scrollIntoView({ block: "start" }); focusMethod() }, 0) }
   else window.scrollTo(0, 0) }
 window.addEventListener("hashchange", route);
+document.addEventListener("click", e => { const a = e.target.closest("a.anchor"); if (!a || !navigator.clipboard) return;
+  navigator.clipboard.writeText(a.href).then(() => { a.classList.add("done"); setTimeout(() => a.classList.remove("done"), 1200) }).catch(() => {}) });
 let layResize = 0;
 addEventListener("resize", () => { clearTimeout(layResize); layResize = setTimeout(() => { if (!document.getElementById("v-layouts").hidden) renderLayout() }, 150) });
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { if (b.dataset.setLevel) setLevel(b.dataset.setLevel); location.hash = b.dataset.go });
