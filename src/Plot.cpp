@@ -3025,6 +3025,8 @@ auto Plot::Pad::Data::Density() -> decltype(*this)
   // divided by the bin widths, the data is a density: Normalize() then uses the bin-width-weighted integral
   mModify.divideBinWidth = true;
   mModify.scaleBinWidthNorm = false;
+  mModify.normMin.reset();
+  mModify.normMax.reset();
   return *this;
 }
 auto Plot::Pad::Data::RebinX(uint16_t nGroup) -> decltype(*this)
