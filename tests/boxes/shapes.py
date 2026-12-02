@@ -187,11 +187,11 @@ for i, case in enumerate(todo):
     boxes = [k for k, o in enumerate(prims) if o.InheritsFrom("TLegend")]
     layer = case["layer"]
     if layer == "behind":
-        ok = frameHist < where < min(data)
+        ok = bool(data) and frameHist < where < min(data)
     elif layer == "default":
-        ok = max(data) < where < min(boxes)
+        ok = bool(data and boxes) and max(data) < where < min(boxes)
     else:
-        ok = where > max(boxes)
+        ok = bool(boxes) and where > max(boxes)
     check(f"{what}: drawn in its layer", ok and data and boxes, f"order {[(k, o.ClassName(), o.GetName()) for k, o in enumerate(prims)]}")
     frameOf = lambda q: (q.GetUxmin(), q.GetUxmax(), q.GetUymin(), q.GetUymax())  # noqa: E731
     check(f"{what}: the frame is that of the plot without the shape", all(close(a, b) for a, b in zip(frameOf(padObj), frameOf(plain))), f"{frameOf(padObj)} vs {frameOf(plain)}")

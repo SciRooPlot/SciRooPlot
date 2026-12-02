@@ -4,7 +4,7 @@ plots (srp matchmode, srp matchcase); an object named exactly like the pattern i
 expression; trees and folders are not among the matches; 2d data is drawn as a map of colours. srp plot <file>:<object> ...
 draws the objects named into one frame, with a legend telling them apart by what differs between the words (the file, the object, or
 both); one object alone gets no legend. srp compare <file> <file> [<pattern>] prints which histograms of the same name differ (contents,
-errors or binning) and which only one file has, then shows the 1d ones of both files in one frame with the ratio second / first below,
+errors, binning or bin labels) and which only one file has, then shows the 1d ones of both files in one frame with the ratio second / first below,
 those that differ first. What cannot be shown is refused with exit status 1 and one error before any window opens.
 The plots are followed in the messages of the programs (verbosity debug: the data and legend rows of each plot), browsing with s typed
 in the terminal on a virtual display; these checks are left out without one.
@@ -69,6 +69,13 @@ write(one, [hist("hA", [4, 9, 16]), hist("hB", [1, 2, 3]), hist("hAB", [5, 5, 5]
 write(two, [hist("hNew", [1, 1, 1]), hist("hB", [1, 2, 3]), hist("hA", [4, 9, 25]), map2dOther, graph], inFolder=[hist("hC", [3, 3, 3], error=2.0)])
 write(os.path.join(folder, "old", "out.root"), [hist("hA", [4, 9, 16])])
 write(os.path.join(folder, "new", "out.root"), [hist("hA", [4, 9, 16])])
+# the same contents under bin labels in another order
+for sub, binLabels in (("labelled", "abc"), ("relabelled", "acb")):
+    os.makedirs(os.path.join(folder, sub))
+    labelled = hist("hLabels", [4, 9, 16])
+    for k, label in enumerate(binLabels):
+        labelled.GetXaxis().SetBinLabel(k + 1, label)
+    write(os.path.join(folder, sub, "out.root"), [labelled])
 text = os.path.join(folder, "notes.txt")
 with open(text, "w") as fh:
     fh.write("no ROOT file\n")
@@ -120,6 +127,7 @@ cases = (
     ("a pattern", (one, two, "h[AB]+"), ["2 histograms in both one and two: 1 differs", "- differs: hA", "- only in one: hAB"]),
     ("folders of the files", (one + ":dir", two + ":dir"), ["1 histogram in both one and two: 1 differs", "- differs: hC"]),
     ("files of the same name", (os.path.join(folder, "old", "out.root"), os.path.join(folder, "new", "out.root")), ["1 histogram in both old and new: none differs"]),
+    ("bin labels in another order", (os.path.join(folder, "labelled", "out.root"), os.path.join(folder, "relabelled", "out.root")), ["1 histogram in both labelled and relabelled: 1 differs", "- differs: hLabels"]),
 )
 if sys.platform.startswith("linux"):  # X11: without DISPLAY there is no display, the summary comes before the window
     for why, args, want in cases:

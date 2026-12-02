@@ -91,8 +91,8 @@ for i, case in enumerate(todo):
     names = [obj.GetName() for obj in pad.GetListOfPrimitives()] if pad else []
     first = next((n for n in names if n != "setup_pad_1" and not n.startswith("define")), None)
     check(f"palette set before anything of the pad is painted: {what}", bool(names) and names[0] == "setup_pad_1", f"{names[:3]} (first painted: {first})")
-# a canvas whose pad sets another palette than ROOT's: without the restore that one would stay
-other = next(i for i, case in enumerate(todo) if case["palette"] != "default")
+# a canvas whose pad paints with other colours than ROOT's default palette: without the restore those would stay
+other = next(i for i, case in enumerate(todo) if plain(PALETTES[case["palette"]], case["alpha"]) != plain(None, None))
 canvas = run.canvas(f"c{other}", "palettes")
 for obj in canvas.GetListOfPrimitives() if canvas else []:  # painted as ROOT paints the canvas: its primitives in order
     if obj.InheritsFrom("TExec"):

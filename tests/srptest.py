@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import time
+import traceback
 import warnings
 
 import numpy as np
@@ -2467,10 +2468,16 @@ def in_chunks(todo, compare, size=500):
         chunk = range(start, min(start + size, len(todo)))
         reader, writer = os.pipe()
         if (pid := os.fork()) == 0:
-            os.close(reader)
-            with os.fdopen(writer, "wb") as out:
-                pickle.dump([result for i in chunk for result in compare(i, todo[i])], out)
-            os._exit(0)
+            status = 1  # the child never returns into the script: a failing comparison ends it here (the parent reports the chunk)
+            try:
+                os.close(reader)
+                with os.fdopen(writer, "wb") as out:
+                    pickle.dump([result for i in chunk for result in compare(i, todo[i])], out)
+                status = 0
+            except BaseException:
+                traceback.print_exc()
+            finally:
+                os._exit(status)
         os.close(writer)
         try:
             with os.fdopen(reader, "rb") as results:

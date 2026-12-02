@@ -113,7 +113,7 @@ for group, name, hint in (("QA*", "p", "did you mean group 'QA.*'"), ("a", "x*",
     out = run(PLOT, group, name, "list")
     message = " ".join(out.errors())
     ok = out.rc == 1 and (hint in message if hint else "did you mean" not in message and "plot .+ .+ list shows all plots" in message)
-    check(f"no match for {group} {name}: {'hint ' + hint if hint else 'no wildcard hint'}" + ("" if hint is None else ""), ok, message[-300:])
+    check(f"no match for {group} {name}: {'hint ' + hint if hint else 'no wildcard hint'}", ok, message[-300:])
 settings("exact")
 out = run(PLOT, "a/b$", ".+", "list")
 lines = out.stdout.splitlines()
