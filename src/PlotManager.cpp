@@ -1719,6 +1719,8 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
     });
     for (const auto& single : modes) {
       allCreated = GeneratePlots(single, name, group) && allCreated;
+      // a mode refused before anything was read or reported (html below) leaves the next one to say it all
+      if (ROOT_VERSION_CODE < ROOT_VERSION(6, 42, 0) && single == "html") continue;
       logger::muted() = true;
       firstErrors.muteRecorded = true;
       mFurtherMode = true;
