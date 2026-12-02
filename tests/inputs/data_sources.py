@@ -4,7 +4,7 @@ also with wildcards: every matching folder), a directory (every ROOT and table f
 directories. Within a data source the first input holding a name wins, and trees found in several inputs are chained; the same file
 reached by several paths (a symlink, a hard link, ./ in the path) is read once, with a warning naming the skipped spelling. An input that
 cannot be read (a broken symlink, a corrupt file, an unset environment variable, an empty path, no file or folder matching a wildcard)
-is reported and the other inputs are still read; a symlinked directory inside a directory input is skipped with a warning. Of several
+is reported and the other inputs are still read (a variable unset only when the plots are made: once, with the input and its data source); a symlinked directory inside a directory input is skipped with a warning. Of several
 cycles of a key the latest counts; a directory hidden by a newer key of its name is still reached by a path, the search and wildcards. Tables of a directory are read only when they are requested, and a restricted data source
 (src:folder) leaves tables out. A name starting with '/' is read from the top of its data source, with a warning where the data is
 added. Data of an unknown data source is reported missing with the reason, and a data source with an
@@ -311,7 +311,7 @@ report("rewritten")
 values = {(step, name): value for step, name, value in re.findall(r"^VALUE (\w+) (\w) (\S+)$", out.stdout, re.M)}
 check("a data source without a name is refused", "Specify a name for the data source." in out.text, out.tail())
 check("a data source with an illegal character is refused", "Data source 'bad/name' contains illegal character '/'." in out.text, out.tail())
-check("an unset environment variable is reported by name", "Environment variable SRP_TESTS_NOT_SET_ANYWHERE used in path ${SRP_TESTS_NOT_SET_ANYWHERE}/a.root is not set." in out.text, out.tail())
+check("an unset environment variable is reported by name, with the input and its data source", "Skipping input '${SRP_TESTS_NOT_SET_ANYWHERE}/a.root' (data source unset): the environment variable SRP_TESTS_NOT_SET_ANYWHERE is not set." in out.text, out.tail())
 check("a relative path is taken relative to the current directory, without a message", "in/a.root" not in out.text and "relative" not in out.text, out.tail())
 check("an empty path is reported as such, naming the data source", "Skipping input '' (data source empty): the path is empty." in out.text, out.tail())
 check("a path that is a variable set to nothing is reported as empty", "Skipping input '$SRP_TESTS_SET_EMPTY' (data source emptied): the path is empty." in out.text, out.tail())
@@ -322,6 +322,27 @@ check("a file appended: its data found by the next GeneratePlots", values.get(("
 check("the inputs replaced: the next GeneratePlots reads the new one", values.get(("added", "h")) == "2.0", str(values))
 check("an input file rewritten: the next GeneratePlots reads it again", values.get(("rewritten", "h")) == "1.0", str(values))
 check("an input file rewritten: said once", out.text.count("Inputs of data source r changed since they were read") == 1, out.tail())
+
+# a variable set when the input is added and no longer when the plots are made (another shell): said once, with the input and its data
+# source, and the data is reported missing in the inputs of the data source
+out = python(f"""
+import os
+import SciRooPlot as S
+os.environ["SRP_TESTS_SET_THEN_UNSET"] = {os.path.dirname(a)!r}
+pm = S.PlotManager("unset_later")
+pm.AddBasePlot(S.PlotManager.MakeBasePlot("1d"))
+pm.AddDataSource("later", "${{SRP_TESTS_SET_THEN_UNSET}}/{os.path.basename(a)}")
+plot = S.Plot("p", "g", "1d")
+plot[1].AddData("h", "later")
+pm.AddPlot(plot)
+pm.SetOutputDirectory({p.path("unset_later")!r})
+del os.environ["SRP_TESTS_SET_THEN_UNSET"]
+pm.GeneratePlots("png")
+""")
+said = out.lines("SRP_TESTS_SET_THEN_UNSET")
+want = f"Skipping input '${{SRP_TESTS_SET_THEN_UNSET}}/{os.path.basename(a)}' (data source later): the environment variable SRP_TESTS_SET_THEN_UNSET is not set."
+check("a variable of an input no longer set when the plots are made: said once, with the input and its data source", len(said) == 1 and want in said[0], out.tail())
+check("a variable of an input no longer set when the plots are made: the data is missing in the inputs of its data source", "missing later:h (not found in the inputs of later)" in out.text, out.tail())
 
 # a data source used only to join a tree from: its input rewritten between two GeneratePlots
 out = python(f"""

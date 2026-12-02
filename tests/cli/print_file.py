@@ -3,15 +3,17 @@ kind at the top, in directories, lists, stacks (their histograms) and multigraph
 only what is there; also for files below a folder with ':' in its name, and for a directory hidden by a newer key of data of its name
 (as the reader finds it); a name written in several cycles once, the value of a map under its key. One object named by its path is
 given with its details (axes and binning, entries, integral, under- and overflow, contents and the smallest above 0, means of profiles,
-points and ranges of graphs, formula and range of functions, entries of trees), as ROOT gives them for the object. A missing file, a file that is no
+points and ranges of graphs, formula and range of functions, entries of trees), as ROOT gives them for the object; an RNTuple is listed
+with its columns, alone with its entries too. A missing file, a file that is no
 ROOT file and a path not in the file fail with exit status 1 and one error. srp open without a file, with a missing file or one that is
 no ROOT file, and srp open and srp colorwheel without a graphical display (X11 only) end with exit status 1 and one error, as srp plot
-of a tree, a folder, a stack or a HEPData record (saying what to use instead) and of a missing file. srp
+of a tree, an RNTuple, a folder, a stack or a HEPData record (saying what to use instead) and of a missing file. srp
 colorwheel <file> writes an image file without ROOT's messages, and refuses a name that is no image file. File names may hold ~ and
 environment variables, as the inputs of data sources. srp print <table file> gives the data name of a table, its rows and delimiter
 and each column with the type the reader gives it; a table that cannot be read fails with exit status 1 and one error.
 srp print <data source>[:<path>] (a data source of the current project, unless a file of that name exists) lists its objects as the reader
-sees them, with where they are in the inputs; a path names a folder or one object (details as for a file); the inputs only at debug.
+sees them, with where they are in the inputs; a path names a folder or one object (details as for a file, under its data name; a
+table and an RNTuple with their columns); the inputs only at debug.
 Covers: details of every data kind alone, stack and multigraph members, file below a folder with ':', several cycles of a name, map values, srp open and colorwheel
 without a file or display, colorwheel into a file, srp plot of objects it cannot show."""
 
@@ -21,7 +23,7 @@ import subprocess
 import sys
 
 import numpy as np
-from srptest import ROOT, SRP, check, config_folder, data_objects, finish, own, python, run
+from srptest import ROOT, SRP, check, config_folder, data_objects, finish, own, python, run, write_tree
 
 folder = config_folder("files")
 special = config_folder("run_2026-11-04T10:00")
@@ -233,6 +235,24 @@ for name, text in (("broken", "a,b\n1,2\n3\n"), ("mismatch", "a,b\n1,2\n2,3\n3,x
     if name == "mismatch":
         check("srp print of a table with a value not of its column's type: no bare name of a conversion as the reason", out.errors() and not re.search(r"\((stoll|stod|stoi|stoul)\)", out.errors()[0]), out.tail())
 
+# an RNTuple (no object ROOT hands out: its file is read as a table): listed with its columns as a tree with its branches, alone with
+# its entries; srp plot says what it is and what to use instead
+ntuples = os.path.join(folder, "ntuples.root")
+write_tree(ntuples, {"x": np.arange(5.0), "n": np.arange(5, dtype=np.int32)}, name="events", ntuple=True)
+write_tree(ntuples, {"x": np.arange(3.0)}, name="events", folder="sub", ntuple=True)
+out = run(SRP, "print", ntuples)
+found, columns = listing(out.stdout)
+good = found == {"events": "ROOT::RNTuple", "sub/events": "ROOT::RNTuple"} and {k: sorted(v) for k, v in columns.items()} == {"events": ["n (std::int32_t)", "x (double)"], "sub/events": ["x (double)"]}
+check("srp print lists the columns of RNTuples", out.rc == 0 and good, out.tail())
+for start, n, cols in (("events", 5, ["  -> n (std::int32_t)", "  -> x (double)"]), ("sub/events", 3, ["  -> x (double)"])):
+    out = run(SRP, "print", f"{ntuples}:{start}")
+    check(f"srp print of the RNTuple {start} alone gives its entries and columns", out.rc == 0 and out.stdout.splitlines()[:2] == [f"- [ROOT::RNTuple] {start}", f"  entries {n}"] and sorted(out.stdout.splitlines()[2:]) == cols, out.tail())
+out = run(SRP, "print", f"{ntuples}:sub/nothing")
+check("srp print of a path beside an RNTuple that is not in the file: exit 1, one error", out.rc == 1 and len(out.errors()) == 1 and "Path not found: sub/nothing" in out.errors()[0], out.tail())
+for args in ((ntuples, "events"), (ntuples + ":sub/events",)):
+    out = run(SRP, "plot", *args, env={"DISPLAY": None, "WAYLAND_DISPLAY": None}, timeout=60)
+    check(f"srp plot of an RNTuple ({' '.join(os.path.basename(a) for a in args)}): exit 1, one error saying what it is and naming srp print", out.rc == 1 and len(out.errors()) == 1 and "is an RNTuple" in out.errors()[0] and "srp print" in out.errors()[0], out.tail())
+
 # a ~ and environment variables in the file name, as in the inputs of data sources
 out = run(SRP, "print", "${SRP_TESTS_PRINT_DIR}/" + os.path.basename(path), env={"SRP_TESTS_PRINT_DIR": os.path.dirname(path)})
 check("srp print expands environment variables in the file name", out.rc == 0 and listing(out.stdout)[0], out.tail())
@@ -285,7 +305,9 @@ sourceConfig = config_folder("source_config")
 os.environ["SRP_SOURCE_FILES"] = sourceFolder  # for the inputs of envsrc, in every process
 program = os.path.join(sourceFolder, "define.py")
 with open(program, "w") as fh:
-    fh.write(f"from SciRooPlot import PlotManager\npm = PlotManager('sources')\npm.AddDataSource('src', ['{sourceFolder}/run*.root', '{sourceFolder}/spec.csv'])\npm.AddDataSource('envsrc', ['$SRP_SOURCE_FILES/run0.root', '$SRP_SOURCE_FILES/run1.root'])\npm.SaveProject()\n")
+    fh.write(
+        f"from SciRooPlot import PlotManager\npm = PlotManager('sources')\npm.AddDataSource('src', ['{sourceFolder}/run*.root', '{sourceFolder}/spec.csv'])\npm.AddDataSource('envsrc', ['$SRP_SOURCE_FILES/run0.root', '$SRP_SOURCE_FILES/run1.root'])\npm.AddDataSource('folder', '{sourceFolder}/run0.root:dir')\npm.AddDataSource('columnar', '{ntuples}')\npm.SaveProject()\n"
+    )
 setUp = [run(SRP, "add", "sources", program, os.path.join(sourceFolder, "out"), config=sourceConfig), python(open(program).read(), config=sourceConfig), run(SRP, "select", "sources", config=sourceConfig)]
 check("srp print of a data source: project set up", all(o.rc == 0 for o in setUp), " | ".join(o.tail() for o in setUp))
 out = run(SRP, "print", "src", config=sourceConfig, cwd=sourceFolder)
@@ -299,6 +321,12 @@ out = run(SRP, "print", "envsrc:hA", config=sourceConfig)
 check("srp print of one object of a data source of inputs written with a variable", out.rc == 0 and "- [TH1D] hA" in out.stdout, out.tail())
 out = run(SRP, "print", "src:dir", config=sourceConfig)
 check("srp print of a folder of a data source", out.rc == 0 and "- [TH1D] hB (in 1 of 3 inputs)" in out.stdout and "hA" not in out.stdout, out.tail())
+out = run(SRP, "print", "src:spec", config=sourceConfig)
+check("srp print of a table of a data source: its details as for the file", out.rc == 0 and out.stdout.splitlines()[1:] == ["- [table] spec: 1 row, separated by ','", "  -> a (Long64_t)", "  -> b (Long64_t)"], out.tail())
+out = run(SRP, "print", "folder:hB", config=sourceConfig)
+check("srp print of one object of a data source made of a folder: named as its data, without the folder of the input", out.rc == 0 and out.stdout.splitlines()[1:2] == ["- [TH1D] hB"], out.tail())
+out = run(SRP, "print", "columnar:sub/events", config=sourceConfig)
+check("srp print of an RNTuple of a data source: its entries and columns", out.rc == 0 and out.stdout.splitlines()[1:] == ["- [ROOT::RNTuple] sub/events", "  entries 3", "  -> x (double)"], out.tail())
 out = run(SRP, "print", "src:nothing", config=sourceConfig)
 check("srp print of a path a data source does not have: exit 1, one error", out.rc == 1 and len(out.errors()) == 1 and "Path not found in data source src" in out.errors()[0], out.tail())
 out = run(SRP, "print", "src", config=sourceConfig, env={"SCIROOPLOT_VERBOSITY": "debug"})
