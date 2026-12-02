@@ -311,7 +311,7 @@ with open(program, "w") as fh:
 setUp = [run(SRP, "add", "sources", program, os.path.join(sourceFolder, "out"), config=sourceConfig), python(open(program).read(), config=sourceConfig), run(SRP, "select", "sources", config=sourceConfig)]
 check("srp print of a data source: project set up", all(o.rc == 0 for o in setUp), " | ".join(o.tail() for o in setUp))
 out = run(SRP, "print", "src", config=sourceConfig, cwd=sourceFolder)
-want = ["data source src: 4 inputs", "- [TTree] events (chained over 3 inputs)", "- [TH1D] hA (in 2 of 3 inputs: read from the first)", "dir/", "- [TH1D] hB (in 1 of 3 inputs)", "- [table] spec"]
+want = ["data source src: 4 inputs", "- [TTree] events (chained over 3 inputs)", "- [TH1D] hA (in 2 of 3 inputs: read from the first)", "- [table] spec", "dir/", "- [TH1D] hB (in 1 of 3 inputs)"]
 check("srp print of a data source: each object once, where it is in the inputs, tables by name", out.rc == 0 and [line.strip("| ").strip() for line in out.stdout.splitlines()] == want, out.tail())
 out = run(SRP, "print", "src:events", config=sourceConfig)
 check("srp print of a tree in a data source: its details and its entries chained over the inputs", out.rc == 0 and "- [TTree] events" in out.stdout and "chained over 3 inputs: 60 entries in all" in out.stdout, out.tail())

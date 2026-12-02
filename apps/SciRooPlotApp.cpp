@@ -1271,6 +1271,10 @@ bool print_data_source(const string& dataSource, const string& path)
       walk_contents(start, path, [&](const string& objectPath, const string& className, TObject*) { record(objectPath, className, expanded); });
     }
   }
+  if (order.empty() && path.empty()) {
+    logger::error("None of the inputs of data source {} could be read.", dataSource);
+    return false;
+  }
   if (order.empty()) {
     logger::error("Path not found in data source {}: {}.", dataSource, path);
     return false;
@@ -1303,6 +1307,8 @@ bool print_data_source(const string& dataSource, const string& path)
     }
     return true;
   }
+  // the objects outside folders first, whichever input they are from: after a folder they would read as part of it
+  std::stable_partition(order.begin(), order.end(), [](const string& objectPath) { return util::split_path(objectPath).first.empty(); });
   string printedFolder = "-";
   for (const auto& objectPath : order) {
     const found_t& object = found[objectPath];
