@@ -3,7 +3,7 @@
  * --------------------------------------- SciRooPlot -------------------------------------
  * Copyright (c) 2019-2026 Mario Krüger
  * Contact: mario.kruger@cern.ch
- * For a full list of contributors please see doc/CONTRIBUTORS.md.
+ * For a full list of contributors please see CONTRIBUTORS.md.
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
