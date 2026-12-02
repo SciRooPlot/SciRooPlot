@@ -4435,8 +4435,17 @@ std::pair<double_t, double_t> PlotPainter::FuncRange(const item_state_t& state, 
     min = std::max(min, funcMin);
     max = std::min(max, funcMax);
   }
+  // one end set beyond the other end of the range (a formula has ROOT's range [0, 1] until it spans a frame): the other end moves
+  // along, keeping the width of the range
+  const double_t width = max - min;
   if (userMin) min = *userMin;
   if (userMax) max = *userMax;
+  if (!(min < max) && (userMin.has_value() != userMax.has_value()) && width > 0.) {
+    if (userMin)
+      max = min + width;
+    else
+      min = max - width;
+  }
   if (isSampledFunc && (min < funcMin || max > funcMax)) {
     if (userMin || userMax) Warn(state, "Function {} has no values outside of [{:g}, {:g}] in {}: it is stored as values sampled over this range.", DataName(*data), funcMin, funcMax, axisLabel);
     min = std::max(min, funcMin);
