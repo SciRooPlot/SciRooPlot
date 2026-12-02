@@ -157,7 +157,12 @@ for name, data, option in (("polar", "hist2poly", "colz_polar"), ("line_map", "l
     if option:
         added.SetDrawOption(getattr(S, option))
     flat.pm.AddPlot(plot)
+# a colour scale on a base plot without room for it: said
+plot = S.Plot("scale_without_room", "flat", "1d")
+plot[1].AddData("hist2d", "inputs").SetDrawOption(S.colz)
+flat.pm.AddPlot(plot)
 flatRun = flat.plot("flat")
+check("a colour scale reaching the edge of its pad (a base plot for 1d data) is warned about, one beside a 2d frame is not", [("scale_without_room" in w) for w in flatRun.warnings("its labels have no room")] == [True], " | ".join(flatRun.warnings()))
 polar = flatRun.drawn("polar", "flat")
 check("a TH2Poly in polar coordinates drawn as colz, with a warning", bool(polar) and "POL" not in polar[0][1].upper() and len(flatRun.warnings("paints polygon bins only in cartesian")) == 1, str(polar[0][1] if polar else None) + " | ".join(flatRun.warnings()))
 check("a 2d graph on one line drawn as map warned about, drawn as points not", len(flatRun.warnings("lie on one line")) == 1, " | ".join(flatRun.warnings()))

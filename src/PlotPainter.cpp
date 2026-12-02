@@ -1510,6 +1510,14 @@ void PlotPainter::MoveColorScale(pad_state_t& padState)
       palette->ConvertNDCtoPad();
     }
   }
+  // a scale reaching the edge of its pad has no room for its labels (a base plot made for 1d data)
+  for (TObject* primitive : *pad_ptr->GetListOfPrimitives()) {
+    auto* hist = dynamic_cast<TH1*>(primitive);
+    TObject* found = (hist) ? hist->GetListOfFunctions()->FindObject("palette") : nullptr;
+    if (!found || !found->InheritsFrom("TPaletteAxis") || static_cast<TPave*>(found)->GetX2NDC() < 0.999) continue;
+    logger::warning("Plot {}: the colour scale of pad {} reaches the edge of the pad, its labels have no room: give the pad a right margin, or use a base plot with room for a scale (2d).", mPlotLabel, padState.padID);
+    break;
+  }
 }
 
 //**************************************************************************************************

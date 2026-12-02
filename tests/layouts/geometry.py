@@ -471,7 +471,9 @@ run = chunks.plot(p)
 check("the plot runs wrote their files", not run.unwritten(), " | ".join(run.unwritten()))
 errors = run.errors()
 check("no errors", not errors, " | ".join(errors[:5]))
-check("no warnings", not run.lines("WARN"), " | ".join(run.lines("WARN")[:5]))
+# (a layout with a colour scale gets a map in every panel, also in those without room for a scale of their own: said)
+said = [line for line in run.lines("WARN") if "its labels have no room" not in line]
+check("no warnings", not said, " | ".join(said[:5]))
 for name, (what, rows, lengths) in plots.items():
     want = model(rows, lengths)
     canvas = run.canvas(name)
