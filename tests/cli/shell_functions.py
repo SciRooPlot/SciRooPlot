@@ -202,4 +202,9 @@ for args, message in (
 ):
     out = run(SRP, *args, config=config)
     check(f"srp {' '.join(args) or '(nothing)'} without env.sh: exit 1, {message}", out.rc == 1 and len(out.errors()) == 1 and message in out.errors()[0], out.tail())
+# a configuration folder that is a file: one error naming it, for every command
+notFolder = os.path.join(config_folder("not_a_folder"), "file")
+open(notFolder, "w").close()
+out = run(SRP, "help", config=notFolder)
+check("srp with a file as configuration folder: exit 1, one error naming it", out.rc == 1 and len(out.errors()) == 1 and f"The config folder {notFolder} cannot be used" in out.errors()[0], out.tail())
 finish()

@@ -122,8 +122,12 @@ int main(int argc, char* argv[])
       logger::error("No usable config path; check SCIROOPLOT_CONFIG_PATH.");
       return 1;
     }
-    if (std::filesystem::create_directories(configPath)) {
+    std::error_code configError;
+    if (std::filesystem::create_directories(configPath, configError)) {
       logger::info("Created config folder: {}.", configPath);
+    } else if (configError || !std::filesystem::is_directory(configPath, configError)) {
+      logger::error("The config folder {} cannot be used (it is no folder, or cannot be made); check SCIROOPLOT_CONFIG_PATH.", configPath);
+      return 1;
     }
 
     po::options_description arguments("positional arguments");
@@ -1075,14 +1079,18 @@ bool print_table_contents(const string& fileName)
   }
   const auto options = util::table_options(fileName);
   if (!options) return false;
-  ROOT::RDataFrame table = ROOT::RDF::FromCSV(fileName, *options);
   ULong64_t nRows = 0;
   try {
-    nRows = *table.Count();  // reads every value: a cell not of its column's type throws
+    ROOT::RDataFrame table = ROOT::RDF::FromCSV(fileName, *options);  // throws for a table whose columns it cannot type
+    nRows = *table.Count();                                           // reads every value: a cell not of its column's type throws
   } catch (const std::exception& e) {
     // ROOT's reason is the bare name of the conversion that failed (stoll, stod): left out, it says nothing to a user
     const string reason = util::without_final_period(e.what());
-    logger::error("Cannot read table {}: it contains a value that does not match the type of its column{}.", fileName, (reason.find(' ') == string::npos) ? "" : " (" + reason + ")");
+    if (reason.find("infer column types") != string::npos) {
+      logger::error("Cannot read table {}: the types of its columns cannot be told from its first row.", fileName);
+    } else {
+      logger::error("Cannot read table {}: it contains a value that does not match the type of its column{}.", fileName, (reason.find(' ') == string::npos) ? "" : " (" + reason + ")");
+    }
     return false;
   }
   const char delimiter = options->fDelimiter;

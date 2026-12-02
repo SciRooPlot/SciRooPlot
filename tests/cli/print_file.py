@@ -225,8 +225,8 @@ with open(single, "w") as fh:
     fh.write("x y\n1 2\n")
 out = run(SRP, "print", single)
 check("srp print of a table of one row: \"1 row\"", out.rc == 0 and out.stdout.splitlines()[:1] == ["- [table] single: 1 row, separated by spaces"], out.tail())
-# a row with fields missing, and a value that does not match the type of its column further down
-for name, text in (("broken", "a,b\n1,2\n3\n"), ("mismatch", "a,b\n1,2\n2,3\n3,x\n")):
+# a row with fields missing, a value that does not match the type of its column further down, and lines ended by a carriage return alone (one line)
+for name, text in (("broken", "a,b\n1,2\n3\n"), ("mismatch", "a,b\n1,2\n2,3\n3,x\n"), ("one_line", "a,b\r1,2\r3,4\r")):
     broken = os.path.join(folder, f"{name}.csv")
     with open(broken, "w") as fh:
         fh.write(text)
