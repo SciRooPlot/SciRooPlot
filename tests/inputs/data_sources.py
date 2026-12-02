@@ -313,7 +313,7 @@ report("rewritten")
 values = {(step, name): value for step, name, value in re.findall(r"^VALUE (\w+) (\w) (\S+)$", out.stdout, re.M)}
 check("a data source without a name is refused", "Specify a name for the data source." in out.text, out.tail())
 check("a data source with an illegal character is refused", "Data source 'bad/name' contains illegal character '/'." in out.text, out.tail())
-check("an unset environment variable is reported by name, with the input and its data source", "Skipping input '${SRP_TESTS_NOT_SET_ANYWHERE}/a.root' (data source unset): the environment variable SRP_TESTS_NOT_SET_ANYWHERE is not set." in out.text, out.tail())
+check("an unset environment variable in a data source no plot needs: nothing said", "SRP_TESTS_NOT_SET_ANYWHERE" not in out.text, out.tail())
 check("a relative path is taken relative to the current directory, without a message", "in/a.root" not in out.text and "relative" not in out.text, out.tail())
 check("an empty path is reported as such, naming the data source", "Skipping input '' (data source empty): the path is empty." in out.text, out.tail())
 check("a path that is a variable set to nothing is reported as empty", "Skipping input '$SRP_TESTS_SET_EMPTY' (data source emptied): the path is empty." in out.text, out.tail())
@@ -345,6 +345,24 @@ said = out.lines("SRP_TESTS_SET_THEN_UNSET")
 want = f"Skipping input '${{SRP_TESTS_SET_THEN_UNSET}}/{os.path.basename(a)}' (data source later): the environment variable SRP_TESTS_SET_THEN_UNSET is not set."
 check("a variable of an input no longer set when the plots are made: said once, with the input and its data source", len(said) == 1 and want in said[0], out.tail())
 check("a variable of an input no longer set when the plots are made: the data is missing in the inputs of its data source", "missing later:h (not found in the inputs of later)" in out.text, out.tail())
+
+# a variable that was never set: the data source is defined all the same, and the input is reported once, for the data source a plot needs
+out = python(f"""
+import SciRooPlot as S
+pm = S.PlotManager("unset_always")
+pm.AddBasePlot(S.PlotManager.MakeBasePlot("1d"))
+for source in ("needed", "other"):
+    pm.AddDataSource(source, "${{SRP_TESTS_NOT_SET_ANYWHERE}}/a.root")
+plot = S.Plot("p", "g", "1d")
+plot[1].AddData("h", "needed")
+pm.AddPlot(plot)
+pm.SetOutputDirectory({p.path("unset_always")!r})
+pm.GeneratePlots("png")
+""")
+said = out.lines("SRP_TESTS_NOT_SET_ANYWHERE")
+want = "Skipping input '${SRP_TESTS_NOT_SET_ANYWHERE}/a.root' (data source needed): the environment variable SRP_TESTS_NOT_SET_ANYWHERE is not set."
+check("a variable of an input that was never set: said once, for the data source a plot needs", len(said) == 1 and want in said[0], out.tail())
+check("a variable of an input that was never set: the data source is defined, its data missing in its inputs", "missing needed:h (not found in the inputs of needed)" in out.text, out.tail())
 
 # a data source used only to join a tree from: its input rewritten between two GeneratePlots
 out = python(f"""

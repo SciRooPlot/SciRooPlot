@@ -585,7 +585,9 @@ void PlotManager::AddDataSource(const string& dataSource, const vector<string>& 
     string unsetVariable;
     const auto expandedInput = expand_path(input, &unsetVariable);
     if (!expandedInput) {
-      logger::error("Skipping input '{}' (data source {}): the environment variable {} is not set.", input, dataSource, unsetVariable);
+      // kept as written, so that the data source stays defined: reported where its inputs are expanded for a plot that needs them
+      auto& inputsOfDataSource = mInputs[dataSource];
+      if (std::find(inputsOfDataSource.begin(), inputsOfDataSource.end(), input) == inputsOfDataSource.end()) inputsOfDataSource.push_back(input);
       continue;
     }
     if (expandedInput->empty()) {
