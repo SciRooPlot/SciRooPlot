@@ -17,3 +17,8 @@ foreach(folder IN LISTS entries)
     )
   endforeach()
 endforeach()
+# the window test sends keys and clicks to windows on a virtual display and waits for what they do: on its own, since a test running
+# beside it can make it miss one
+if(TEST output.windows)
+  set_tests_properties(output.windows PROPERTIES RUN_SERIAL TRUE)
+endif()
