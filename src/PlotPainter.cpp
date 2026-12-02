@@ -4862,7 +4862,8 @@ bool PlotPainter::DivideByBinWidth(item_state_t& state, PtrT ptr, const Plot::Pa
           const int32_t bin = polyBin->GetBinNumber();
           const double_t area = polyBin->GetArea();
           poly->SetBinContent(bin, (area > 0.) ? poly->GetBinContent(bin) / area : 0.);
-          poly->SetBinError(bin, (area > 0.) ? poly->GetBinError(bin) / area : 0.);
+          const double_t error = poly->GetBinError(bin);  // without stored errors the root of the content: read before it changes
+          poly->SetBinError(bin, (area > 0.) ? error / area : 0.);
         }
       } else {
         ptr->Scale(1., "width");

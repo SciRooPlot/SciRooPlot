@@ -223,6 +223,7 @@ for i in range(4):
     edgeInputs["ep3"].Fill(i + 0.5, i + 0.5, i + 0.5, 1.0 + i)
     cell = ROOT.TGraph(4, np.array([i, i + 1.0, i + 1.0, i]), np.array([0.0, 0.0, 4.0, 4.0]))
     edgeInputs["epoly"].AddBin(cell)  # owned by the TH2Poly
+    edgeInputs["epoly"].SetBinContent(i + 1, 16.0)  # polygons of area 4, counted without stored errors
 edgeInputs["e1l"] = edgeInputs["e1"].Clone("e1l")  # bin labels: ROOT doubles such an axis when it is painted after a rebin
 for b in range(1, 11):
     edgeInputs["e1l"].GetXaxis().SetBinLabel(b, f"bin {b}")
@@ -258,6 +259,9 @@ for name, (data, base, modify, _, _) in edgeCases.items():
     plot = S.Plot(name, "edges", base)
     modify(plot[1].AddData(data, "ed"))
     v.pm.AddPlot(plot)
+widthPlot = S.Plot("poly_width", "edges", "2d")  # each polygon divided by its area, the error with it
+widthPlot[1].AddData("epoly", "ed").DivideBinWidth()
+v.pm.AddPlot(widthPlot)
 ratioPlot = S.Plot("ratio", "edges", "1d")  # both inputs rebinned to the same edges: divided bin by bin
 ratioPlot[1].AddRatio(S.Data("e1", "ed"), S.Data("e1", "ed")).Both().RebinX([0.0, 3.0, 10.0])
 v.pm.AddPlot(ratioPlot)
@@ -319,6 +323,9 @@ for name, (data, base, _, newEdges, warnings) in edgeCases.items():
 ratioObs = edgeRun.objects("ratio", "edges")
 ratioContents = [ratioObs[0].GetBinContent(b) for b in range(1, ratioObs[0].GetNbinsX() + 1)] if ratioObs else None
 check("rebinning to edges, both ratio inputs: divided bin by bin", ratioContents == [1.0, 1.0], str(ratioContents))
+polys = [o for o in edgeRun.objects("poly_width", "edges") if o.InheritsFrom("TH2Poly")]
+density = [(polys[0].GetBinContent(b), polys[0].GetBinError(b)) for b in range(1, 5)] if polys else None
+check("DivideBinWidth of a TH2Poly whose polygons have another area than 1: contents and errors (the root of the counts) by the area", density == [(4.0, 1.0)] * 4, str(density))
 expectedEdgeWarnings = [w for case in edgeCases.values() for w in case[4]]
 unexpectedEdgeWarnings = [line for line in edgeRun.warnings() if not any(w in line for w in expectedEdgeWarnings)]
 check("rebinning to edges: every warning expected", not unexpectedEdgeWarnings, " | ".join(unexpectedEdgeWarnings[:3]))
