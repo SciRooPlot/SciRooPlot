@@ -435,7 +435,7 @@ dialog::backdrop { background: rgba(8, 14, 26, 0.55) }
 .ftree li { margin: 3px 0; position: relative }
 .ftree ul li::before { content: ""; position: absolute; left: -0.85em; top: 0.75em; width: 0.6em; border-top: 1px solid var(--hairline) }
 .ftree em { color: var(--muted); font-style: normal; margin-left: 6px }
-.ftree .hit code { background: rgba(28, 148, 165, 0.15); color: var(--ink); font-weight: 700 }
+.ftree .found code { background: rgba(28, 148, 165, 0.15); color: var(--ink); font-weight: 700 }
 .ftree .skip { color: var(--muted) }
 .st { display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; border-radius: 50%; background: var(--amber); color: #16233a; font-weight: 700; font-size: 0.75rem; margin-right: 6px }
 .dg.mods .row, .dg.mods .arm, .dg.mods .join { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-family: var(--mono); font-size: 0.76rem }
@@ -958,7 +958,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
       <svg class="canvas" id="pv" viewBox="0 0 340 250" role="img" aria-label="Preview of the chosen style"></svg>
       <div class="facts" id="facts"></div>
       <div class="code"><pre id="labcode"></pre></div>
-      <p class="muted" style="font-size:var(--step--1)"><code>SetColor(c)</code> sets marker, line and fill colour at once. The preview shows all three; a plot draws only what the drawing option of the data uses (see <a href="#ref-appearance">Appearance and drawing options</a>).</p>
+      <p class="muted" style="font-size:0.875rem"><code>SetColor(c)</code> sets marker, line and fill colour at once. The preview shows all three; a plot draws only what the drawing option of the data uses (see <a href="#ref-appearance">Appearance and drawing options</a>).</p>
     </div>
   </div>
   <p class="small muted">Data takes the next of SciRooPlot's colours for the marker, line and fill colours it does not set (one entry per data item), <code>kBlack</code>, <code>kP10Blue</code>, <code>kP10Red</code>, <code>kP10Violet</code>, <code>kP8Orange</code>, <code>kP10Ash</code>, <code>kP10Brown</code> and <code>kTeal + 3</code>, in every plot: readable on white paper and projectors, and apart from each other also for colour-blind readers. Choose your own list with <code>SetDefaultColors</code>, e.g. in <a href="#layouts">Layouts</a>; data drawn with the style stored in its input (<code>SetKeepInputStyle</code>) keeps its colours.</p>
@@ -1059,8 +1059,8 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
     <h2 class="title">Draw options</h2>
     <p class="lede">An alias like <code>band</code> or <code>points_endcaps</code> means the same look for histograms and graphs. SciRooPlot translates it to the ROOT option of the data type, and converts the data where ROOT has no matching option.</p>
     <p class="basics"><b>What a drawing option is</b>ROOT draws the same histogram as markers with error bars, as steps, as a filled area or as a smooth curve, depending on a short option string such as <code>"E1"</code> or <code>"HIST C"</code>. The strings differ between <button class="term" data-term="TH1">histograms</button> and <button class="term" data-term="TGraph">graphs</button> and are hard to remember; the aliases are readable names for them.</p>
-    <p class="muted" style="font-size:var(--step--1)">Without any option: data with a fill is drawn as <code>hist</code> (graphs: <code>area</code>), data with markers set or with errors as <code>points</code>, everything else as <code>hist</code> (graphs: <code>line</code>), 2D data as <code>colz</code>.</p>
-    <p class="muted" style="font-size:var(--step--1)">The 1D tabs draw one spectrum, a peak on a falling background, as histogram, as graph of its bin centres and as function: an alias looks alike for all three. The <code>_clipped</code> aliases are shown on a log axis that cuts the peak and the tail, below the alias without <code>_clipped</code>: ROOT moves what lies beyond a log frame onto its edge, the clipped alias draws no line there.</p>
+    <p class="muted" style="font-size:0.875rem">Without any option: data with a fill is drawn as <code>hist</code> (graphs: <code>area</code>), data with markers set or with errors as <code>points</code>, everything else as <code>hist</code> (graphs: <code>line</code>), 2D data as <code>colz</code>.</p>
+    <p class="muted" style="font-size:0.875rem">The 1D tabs draw one spectrum, a peak on a falling background, as histogram, as graph of its bin centres and as function: an alias looks alike for all three. The <code>_clipped</code> aliases are shown on a log axis that cuts the peak and the tail, below the alias without <code>_clipped</code>: ROOT moves what lies beyond a log frame onto its edge, the clipped alias draws no line there.</p>
   </div>
   <div class="filters" role="group" aria-label="Data type">
     <button class="chip" data-kind="hist" aria-pressed="true">1D histogram</button><button class="chip" data-kind="graph">1D graph</button><button class="chip" data-kind="func">1D function</button><button class="chip" data-kind="hist2d">2D histogram</button><button class="chip" data-kind="graph2d">2D graph</button><button class="chip" data-kind="func2d">2D function</button><button class="chip" data-kind="hist3d">3D histogram</button><button class="chip" data-kind="func3d">3D function</button>
@@ -1184,7 +1184,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
 
 <script>
 // the top bar wraps on narrow screens: sticky elements below it take its height from --barh
-(() => { const bar = document.querySelector(".prog"); if (!bar) return;
+(() => { const bar = document.querySelector("header.bar"); if (!bar) return;
   const set = () => document.documentElement.style.setProperty("--barh", (getComputedStyle(bar).position === "static" ? 0 : bar.offsetHeight) + "px");
   set(); if (window.ResizeObserver) new ResizeObserver(set).observe(bar) })();
 const COLORS = /*COLORS*/;
@@ -1539,7 +1539,7 @@ function renderSteps() {
   nav.querySelectorAll("button").forEach(b => b.onclick = () => { cur = +b.dataset.step; renderSteps(); document.getElementById("v-tour").scrollIntoView({ block: "start" }) });
   const s = STEPS[cur];
   document.getElementById("stepbody").innerHTML = `<div class="step">
-    <div class="text"><h3 style="font-size:var(--step-2)">${cur + 1}. ${s.title}</h3>${s.text}
+    <div class="text"><h3 style="font-size:1.3rem">${cur + 1}. ${s.title}</h3>${s.text}
       ${s[lang] ? `<div class="code"><pre id="stepcode"></pre><span class="tag">DefinePlots.${lang === "py" ? "py" : "cpp"}</span></div>` : ""}
       <div class="stepnav">${cur > 0 ? `<button class="btn" data-mv="-1">Back</button>` : ""}${cur < STEPS.length - 1 ? `<button class="btn primary" data-mv="1">Next: ${STEPS[cur + 1].title}</button>` : ""}</div></div>
     ${s.img ? `<div class="side"><figure class="plot" style="margin:0"><img src="${s.img}" alt="${s.alt}" width="640" height="${s.img.includes("ratio") ? 832 : 640}"></figure><p class="cap">plot tour ${s.img.split("/").pop().replace(".png", "")}</p></div>` : ""}</div>`;
@@ -1627,7 +1627,7 @@ function wheelHTML() {
   for (const [b, c] of Object.entries(COLORS)) { h += `<span class="nm">${b}</span>`;
     for (let o = -10; o <= 10; o++) { const hex = c.s[String(o)]; if (!hex) { h += "<span></span>"; continue }
       const n = o === 0 ? b : `${b} ${o > 0 ? "+" : "-"} ${Math.abs(o)}`;
-      h += `<button style="background-color:${hex}${hex === "#ffffff" ? ";box-shadow:inset 0 0 0 1px var(--rule)" : ""}" data-c="${n}" title="${n} = colour ${c.i + o}, ${hex}" aria-label="${n}"></button>` } }
+      h += `<button style="background-color:${hex}${hex === "#ffffff" ? ";box-shadow:inset 0 0 0 1px var(--hairline)" : ""}" data-c="${n}" title="${n} = colour ${c.i + o}, ${hex}" aria-label="${n}"></button>` } }
   return h }
 const swatchHTML = (n, hex, label) => `<button data-c="${n}" title="${n} = colour ${colorOf(n).index}, ${hex}" aria-label="${n}"><i style="background-color:${hex}"></i>${label}</button>`;
 const setsHTML = () => PETROFF.map(([set, first, cols]) => `<span class="nm">${set} (${first})</span>` + cols.map(([n, hex]) => swatchHTML(set + n, hex, n)).join("") + "<span></span>".repeat(10 - cols.length)).join("");
@@ -1821,7 +1821,7 @@ const REF = [
 <tr><td><code>macro</code></td><td>A ROOT macro per plot that redraws it without SciRooPlot</td></tr>
 <tr><td><code>root+</code></td><td>The canvases of all matching plots in one ROOT file, named like the file of <code>pdf+</code> (<code>spectra.root</code>, <code>&lt;project&gt;.root</code>); the run ends with the line <code>Saved … plots to &lt;file&gt;.</code></td></tr>
 <tr><td><code>data</code></td><td>The input objects of the plots in a ROOT file (<code>Data.root</code>)</td></tr>
-<tr><td><code>html</code> <code>json</code> <code>xml</code> <code>root</code></td><td>The canvas in ROOT's other formats</td></tr>
+<tr><td><code>html</code> <code>json</code> <code>xml</code> <code>root</code></td><td>The canvas in ROOT's other formats (<code>html</code>: ROOT 6.42 or newer)</td></tr>
 <tr><td><code>list</code> / <code>print</code></td><td>The names (with the description set by <code>SetDescription</code>) / the full definitions of the matching plots</td></tr>
 </tbody></table></div>
 <h3>Projects and settings with <code>srp</code></h3>
@@ -1892,7 +1892,7 @@ srp set myProject syst off                # pm.Setting("syst", True, "draw syste
     <ul class="ftree">
       <li><span class="st">1</span>top level: <code>hVertexZ</code>, <code>EventQA/</code>, <code>CaloQA/</code> <em>no hMult here</em>
         <ul><li><span class="st">2</span><code>EventQA/</code>, searched completely before the next folder
-          <ul><li><span class="st">3</span><code>output</code> (TList)<ul><li><code>hVertexZ</code></li><li class="hit"><code>hMult</code> ✓ found</li></ul></li></ul></li>
+          <ul><li><span class="st">3</span><code>output</code> (TList)<ul><li><code>hVertexZ</code></li><li class="found"><code>hMult</code> ✓ found</li></ul></li></ul></li>
           <li class="skip"><code>CaloQA/</code> not needed any more</li></ul></li></ul>
     <p class="small muted">A path (<code>"CaloQA/output/hMult"</code>) goes straight there; give one when a name exists more than once. Of several cycles of a key, the newest is read.</p></div>
 </div>
@@ -2043,6 +2043,7 @@ const std::string inputs = pm.Setting("inputDir", "/data", "folder of the inputs
 pm.AddDataSource("run", inputs + "/run.root");
 pm.AddDataSource("home", "\${HOME}/results/ana.root");     // environment variables work in paths
 pm.AddDataSource("local", SRC_DIR "../data/table.csv");     // relative to the program
+const double cent[] = {5.0, 20.0, 40.0}, values[] = {1500.0, 750.0, 260.0};
 TGraph ncoll(3, cent, values);  ncoll.SetName("ncoll");
 pm.AddDataSource("glauber", &ncoll);                     // made in the program, copied into the project` },
   sources: { py: `pm.AddDataSource("run", "/path/a.root")                    # whole file
@@ -2133,7 +2134,7 @@ plot[1].AddData("h2", "src").ProjectY(10, 20, true);        // y for x in [10, 2
 plot[1].AddData("h2", "src").ProfileX();
 plot[1].AddData("h2", "src").RebinXY(4, 2).ProjectX(0.0, 1.0, true);` },
   plots: { py: `plot = Plot("name", "group/sub", "1d_ratio")
-plot.SetDimensions(710, 710).SetTransparent().AppendGroup("QA")
+plot.SetTransparent().AppendGroup("QA")
 plot.SetDescription("what the plot shows")           # listed with it: plot <group> <name> list
 plot[0].SetDefaultMarkerColors([kBlack, kRed + 1])   # defaults for all pads, cycled over the data
 plot[1].SetMargins(0.07, 0.14, 0.12, 0.07).SetFrameFill(1001, kGray, 0.2)
@@ -2146,7 +2147,7 @@ plot[1]['X'].SetLabels([(0, "0"), (3.14159, "#pi"), (6.28319, "2#pi")])   # tick
 plot[1]['X'].SetLabelAngle(45.0)                      # tilted bin labels (alphanumeric, x axis), degrees
 plot[1].SetView(35.0, 225.0)                          # 3D drawings: theta above the x-y plane, phi around z, degrees
 variant = Plot(plot, "name_variant", "group/other")   # a copy under a new name (and group), to add more to it`, cpp: `Plot plot("name", "group/sub", "1d_ratio");
-plot.SetDimensions(710, 710).SetTransparent().AppendGroup("QA");
+plot.SetTransparent().AppendGroup("QA");
 plot.SetDescription("what the plot shows");          // listed with it: plot <group> <name> list
 plot[0].SetDefaultMarkerColors({kBlack, kRed + 1});   // defaults for all pads, cycled over the data
 plot[1].SetMargins(0.07, 0.14, 0.12, 0.07).SetFrameFill(1001, kGray, 0.2);
