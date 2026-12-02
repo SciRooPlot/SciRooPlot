@@ -2316,7 +2316,7 @@
       align: left + horizon,
       fill: (x, y) => if calc.rem(y, 2) == 0 { tint } else { white },
       [*Alias*], [*Histograms*], [*Graphs*], [*Alias*], [*Histograms*], [*Graphs*],
-      [`points`], [`X0 E P`], [`P Z` #text(size: 9.5pt, fill: gray)[(x errors removed)]], [`area`], [`HIST LF2`], [`LF` #text(size: 9.5pt, fill: gray)[(polygon to zero)]],
+      [`points`], [`X0 E P`], [`P Z` #text(size: 9.5pt, fill: gray)[(x errors removed)]], [`area`], [`HIST LF2`], [`X L` #text(size: 9.5pt, fill: gray)[(polygon to zero)]],
       [`points_xerr`], [`E P`], [`P Z`], [`area_smooth`], [`HIST CF`], [as histogram],
       [`points_endcaps`], [`X0 E1 P`], [`P` #text(size: 9.5pt, fill: gray)[(x errors removed)]], [`band`], [`E5`], [`3`],
       [`points_xerr_endcaps`], [`E1 P`], [`P`], [`band_smooth`], [`E6`], [`4`],
