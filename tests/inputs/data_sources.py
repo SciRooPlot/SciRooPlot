@@ -11,7 +11,7 @@ added. Data of an unknown data source is reported missing with the reason, and a
 illegal name is refused. Inputs added after GeneratePlots (appended or replaced) and input files rewritten since are read by the next
 GeneratePlots, also the input of a data source a tree is joined from; without a change the data is not read again.
 Covers: the same file through a symlink in a directory source, or ./, chained once, tables read only when requested;
-the same table name in two inputs: the first wins, a second AddDataSource replacing an input warns, a file added
+the same table name in two inputs: the first wins, a file added
 before a second GeneratePlots: the tree read again over both, an input file rewritten between two GeneratePlots giving the old data, inputs below a directory with ':' in its name, a data source joined from rewritten (also one whose tree had no rows at first).
 """
 

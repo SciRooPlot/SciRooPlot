@@ -182,7 +182,7 @@ for name, option in ROOM.items():
 run = p.plot("boxes")
 for name, option in ROOM.items():
     warned = [line for line in run.messages(f"room_{name}", "boxes") if any(text in line for text in NO_SPACE)]
-    check(f"markers only ({option}) leave room between them: no warning of too little space [mark only what root draws]", run.pad(f"room_{name}", "boxes") is not None and not warned, " | ".join(warned))
+    check(f"markers only ({option}) leave room between them: no warning of too little space", run.pad(f"room_{name}", "boxes") is not None and not warned, " | ".join(warned))
 
 
 def rect(obj):

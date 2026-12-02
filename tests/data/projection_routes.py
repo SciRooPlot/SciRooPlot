@@ -132,7 +132,7 @@ todo = cases(
     always=lambda c: True,  # all of it is fast
     named=[
         {"input": "TH2D", "target": "x", "selection": "single_bin", "why": "a single bin"},
-        {"input": "TH2D", "target": "x", "selection": "last_bin", "why": "the last bin, in user coordinates"},
+        {"input": "TH2D", "target": "x", "selection": "last_bin", "why": "the last bin, by its number"},
         {"input": "THnSparseD", "target": "x", "selection": "edges", "why": "a THnSparse with a range"},
         {"input": "THnD", "target": "profile_x", "selection": "with_flows", "why": "a THn profile with the flows of the averaged axis"},
         {"input": "THnD", "target": "zxy", "selection": "none", "why": "a THn onto three axes in another order"},

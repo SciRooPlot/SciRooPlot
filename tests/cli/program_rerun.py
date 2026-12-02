@@ -142,7 +142,7 @@ for sh in SHELLS:
     out = shell("plot g p list", sh, config=config)
     check(f"{sh}: a missing program is named, the stored definitions are used", out.rc == 0 and " - p from group g" in out.stdout and any("does not exist" in w for w in out.warnings()), out.tail())
 
-# C++: programs in a CMake build folder are rebuilt first, also in a folder not named build (#17)
+# C++: programs in a CMake build folder are rebuilt first, also in a folder not named build
 if not (shutil.which("cmake") and (shutil.which("c++") or shutil.which("g++") or shutil.which("clang++"))):
     print("no cmake or C++ compiler: the C++ checks are left out")
 else:

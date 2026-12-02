@@ -34,9 +34,9 @@ import tarfile
 import threading
 import urllib.parse
 
-from srptest import ROOT, Project, S, check, close, finish, missing
+from srptest import ROOT, WORK, Project, S, check, close, finish, missing
 
-served = os.path.join(os.environ.get("SRP_TESTS_WORK", "."), "hepdata-server")
+served = os.path.join(WORK, "hepdata-server")
 shutil.rmtree(served, ignore_errors=True)
 os.makedirs(os.path.join(served, "record"))
 requests = []

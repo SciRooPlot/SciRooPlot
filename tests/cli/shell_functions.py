@@ -10,7 +10,7 @@ commands that need env.sh, unknown commands, a missing command and too many argu
 completion silently also with an insecure directory in fpath. srp info names the version, the installation of the env.sh sourced, the
 configuration folder, the current project and the ROOT version. The messages of the shell functions take the colours of srp color, also
 with a configuration folder given as ~/... (not expanded by the shell).
-Covers: the bash plot alias in compound commands (pre-release braces rule), 2026-11-03 (zsh read-only names in env.sh)."""
+Covers: the bash plot alias in compound commands (braces rule), the read-only names of zsh in env.sh."""
 
 import os
 import re

@@ -175,6 +175,9 @@ for group in dict.fromkeys(chunks.groupOf[name] for case in same for name in (ca
 for case in todo:
     if case["defined"]:
         new, old = pictures.get(case["name"]), pictures.get(baselines[(case["cls"], case["host"])])
-        unchanged = case in same and new is not None and old is not None and new.shape == old.shape and (new == old).all()
+        if case in same and (new is None or old is None):
+            S.check(f"{label(case)}: changes what is drawn or says why not", False, "the plot or its baseline was not made")
+            continue
+        unchanged = case in same and new.shape == old.shape and (new == old).all()
         S.check(f"{label(case)}: changes what is drawn or says why not", not unchanged, f"call {case['values']} drew the same as without it, silently")
 S.finish()

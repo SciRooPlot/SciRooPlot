@@ -2329,7 +2329,7 @@ class Run:
     @contextlib.contextmanager
     def held(self, colours=True):
         """The canvases read inside the block (and everything read from them) are deleted at its end: a canvas read keeps about 25 kB, the
-        run of its define_colors about 30 kB of interpreter memory (ROOT bug 15), so that a loop over thousands of plots runs out of
+        run of its define_colors about 30 kB of interpreter memory, so that a loop over thousands of plots runs out of
         memory. colours=False leaves the colours of the plots undefined (for checks that do not read colours)."""
         self._held, self._colours = [], colours
         try:
