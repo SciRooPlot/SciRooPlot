@@ -74,9 +74,10 @@ function(fetch_message name version)
   endif()
 endfunction()
 
-find_package(fmt CONFIG QUIET)
+# with the version: an older fmt found without it would define fmt::fmt, and the fetched one could not
+find_package(fmt ${REQUIRED_FMT_VERSION} CONFIG QUIET)
 set(SCIROOPLOT_FMT_FETCHED OFF)
-if(NOT (fmt_FOUND AND fmt_VERSION VERSION_GREATER_EQUAL REQUIRED_FMT_VERSION))
+if(NOT fmt_FOUND)
   include(FetchContent)
   fetch_message(fmt ${FETCHED_FMT_VERSION})
   FetchContent_Declare(
