@@ -63,7 +63,7 @@ docstring how to run it. The windows of modes show and spread are driven on a vi
   inside it).
 - A finding is fixed, or the guarantee is narrowed in the docstring with the reason: no known-failure marks. Named cases, check titles
   and the "Covers:" line say in words what they check. A new or rewritten check must fail on the code without the fix it covers.
-- To find the plot behind a ROOT error: run `<build>/bin/plot <group> '<name regex>' file` with the configuration of the test
+- To find the plot behind a ROOT error: run `<build>/bin/plot <group> '<name regex>' root+` with the configuration of the test
   (`tests/work/<folder>.<test>/config` of the build directory as `SCIROOPLOT_CONFIG_PATH`) on halves of the names, then the plot alone under
   `gdb -batch -ex "break Error" -ex run -ex bt --args …`.
 
