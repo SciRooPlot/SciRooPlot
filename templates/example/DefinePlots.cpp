@@ -453,7 +453,7 @@ void DefineDetectorPlots(PlotManager& pm)
   {  // labelled bins, with the bin contents printed on top -------------------------------
     Plot plot("eventSelection", "detector/events", "1d_wide");
     plot[1].AddData("hEventSelection", "EventQA").SetDrawOption("HIST TEXT0").SetTextFormat(".0f").SetFill(1001, "#b9d3ee");
-    plot[1]['Y'].SetRange(0.0, 1.2e6);
+    plot[1]['Y'].SetRange(0.0, 1.15e6);  // ends between two labels: a label at the top would touch the factor of the axis
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   // --------------------------------------------------------------------------------------
@@ -726,7 +726,7 @@ void DefineDetectorPlots(PlotManager& pm)
     Plot plot("ptFlowVsEta", "detector/tracking", "1d");
     plot[1].AddData("tracks", "tracks").Project1D({"eta", 18, {-0.9, 0.9}}, "pt");
     plot[1]['X'].SetTitle("#eta");
-    plot[1]['Y'].SetTitle("#Sigma #it{p}_{T} (GeV/#it{c})").SetRange(1000.0, 1800.0);
+    plot[1]['Y'].SetTitle("#Sigma #it{p}_{T} (GeV/#it{c})").SetRange(1050.0, 1750.0);
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
 
@@ -1431,7 +1431,7 @@ void DefineAtomicPlots(PlotManager& pm)
     plot[1].AddData("fitScan", "atomic", "fit: 4 Voigt profiles").SetLine(kSolid, 3.0, "#d6403a");
     plot[1].AddLegend(0.06, 0.89);
     plot[1].AddText(0.06, 0.74, {"laser spectroscopy", "hyperfine structure of ^{A}X"});
-    plot[1]['Y'].SetRange(0.0, 70000.0);  // room for the texts above the lines
+    plot[1]['Y'].SetRange(0.0, 69000.0);  // room for the texts above the lines
     plot[2].AddRatio({"hScan", "atomic"}, {"fitScan"});
     plot[2]['Y'].SetTitle("data / fit").SetRange(0.95, 1.05);
     pm.AddPlot(plot);
@@ -1936,7 +1936,7 @@ void DefineElectronicsPlots(PlotManager& pm)
     plot[1].AddVerticalLine(1000.0).SetLine(kDotted, 3.0, kGray + 2).SetBehindData();
     plot[1].AddText(0.06, 0.95, {"128 #times 64 pixels", "target 1000 e^{#minus}"});
     plot[1].AddLegend(0.53, 0.95);
-    plot[1]['X'].SetRange(550.0, 1500.0).SetTitle("threshold (e^{#minus})");
+    plot[1]['X'].SetRange(550.0, 1500.0).SetNumDivisions(505).SetTitle("threshold (e^{#minus})");
     plot[1]['Y'].SetLog().SetRange(0.5, 2.0e4).SetTitle("pixels per 10 e^{#minus}");  // room for the legend above the peak
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
