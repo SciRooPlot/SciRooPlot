@@ -1047,6 +1047,11 @@ bool Config::CheckProjectName(const string& projectName)
     logger::error("Project name '{}' contains illegal character '{}'.", projectName, *illegal);
     return false;
   }
+  // the name is that of the project's folder in the config folder
+  if (projectName.size() > 255) {
+    logger::error("Project name '{}…' is too long ({} characters, at most 255).", projectName.substr(0, 20), projectName.size());
+    return false;
+  }
   if (projectName == "cache") {
     logger::error("Project name 'cache' is taken: the config folder keeps the local copies of remote files under it.");  // CacheFolder()
     return false;
