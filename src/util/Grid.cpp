@@ -110,7 +110,9 @@ std::optional<std::vector<std::string>> list_grid_directory([[maybe_unused]] con
   if (!result) return std::nullopt;
   std::vector<std::string> names;
   for (Int_t i = 0; i < result->GetEntries(); ++i) {
-    std::string name = result->GetFileName(i);
+    const char* listed = result->GetFileName(i);
+    std::string name = (listed) ? listed : "";
+    if (name.empty()) continue;
     if (result->GetEntries() == 1 && name.back() != '/' && dir.size() >= name.size() && dir.compare(dir.size() - name.size(), name.size(), name) == 0) return std::nullopt;
     if (!name.empty() && name.back() == '/') name.pop_back();
     if (!name.empty()) names.push_back(name);
