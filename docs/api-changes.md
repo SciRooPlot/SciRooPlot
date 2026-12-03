@@ -133,6 +133,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | Old | New | Kind | Action |
 |---|---|---|---|
 | `PlotManager::SetDataRootFile` took any name: an empty one or one with a folder failed at writing or wrote outside the output directory | Refused with a warning where set (the name before stays) | input validation | Nothing. |
+| A gradient (`SetPalette`, `SetDefault*Colors`) with a colour index ROOT does not know threw (`ValueError` in Python) | A warning, the colour is taken as black, as for a colour of data | input validation | Give the colour as `"#rrggbb"` or `(r, g, b)`. |
 | `Data::Define` with a column name that is no identifier (`"a b"`, `"1x"`) failed when plotting with RDataFrame's message | Refused where set (an exception, as `Join`) | input validation | Use letters, digits and `_`, not starting with a digit. |
 | `Plot::SetBasePlot("")` and `Plot(name, group, "")` were stored, and the plot failed for want of a base plot named "" | Ignored with a warning where set | input validation | Nothing. |
 | A project could be named `cache`: its config folder was also the default folder of the local copies of remote files, and `srp rename`/`srp remove` then refused it | `srp add`, `srp init-*`, `srp example-*`, `srp rename` and `PlotManager("cache")` refuse the name | input validation | Choose another project name. |

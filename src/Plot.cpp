@@ -148,7 +148,10 @@ std::array<float_t, 3> color_t::ToFractions() const
 {
   if (mIndex) {
     const TColor* color = gROOT->GetColor(*mIndex);
-    if (!color) logger::throw_invalid_argument("Colour index {} is not defined in ROOT.", *mIndex);
+    if (!color) {  // as for a colour of data
+      logger::warning("Colour index {} is not defined in ROOT: taken as black. Give the colour as \"#rrggbb\" or (r, g, b).", *mIndex);
+      return {0.f, 0.f, 0.f};
+    }
     return {color->GetRed(), color->GetGreen(), color->GetBlue()};
   }
   return {mRGB[0] / 255.f, mRGB[1] / 255.f, mRGB[2] / 255.f};
