@@ -22,8 +22,8 @@ from srptest import SRP, WORK, cases, check, config_files, config_folder, cpp_pr
 # name: default, description, choices, values srp set accepts, values it refuses, the value the program gets for an accepted one
 KINDS = {
     "switch": (True, "draw systematic uncertainties", None, ["off", "on"], ["yes", "1", "On", "true"], lambda v: v == "on"),
-    "integer": (50, "", None, ["3", "-7", "0"], ["3.5", "x", "99999999999", "1e3"], int),
-    "number": (0.5, "lowest pt", None, ["1e-3", "2", "-0.25"], ["nan", "inf", "1,5", "x"], float),
+    "integer": (50, "", None, ["3", "-7", "0"], ["3.5", "x", "99999999999", "1e3", " 7", "7 "], int),
+    "number": (0.5, "lowest pt", None, ["1e-3", "2", "-0.25"], ["nan", "inf", "1,5", "x", "2.5 "], float),
     "choice": ("5.02", "collision energy", ["5.02", "13.6"], ["13.6", "5.02"], ["7", "13.60", "5.02 "], str),
     "text": ("", "folder of the inputs", None, ["/data/my files", '{x} "q" \\ y'], [], str),
 }

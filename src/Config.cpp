@@ -32,6 +32,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <set>
 #include <string>
@@ -1003,8 +1004,10 @@ string Config::AllowedSettingValues(const ptree& declaration, const string& valu
   if (!choices.empty()) return (std::find(choices.begin(), choices.end(), value) == choices.end()) ? "one of " + util::join_strings(choices, ", ") : "";
   const string type = declaration.get<string>("type", "text");
   if (type == "switch") return (value == "on" || value == "off") ? "" : "on or off";
-  if (type == "integer") return ParseInteger(value) ? "" : "an integer";
-  if (type == "number") return ParseNumber(value) ? "" : "a number";
+  // (a value with blanks around it would be stored and shown with them)
+  const bool blanks = !value.empty() && (std::isspace(static_cast<unsigned char>(value.front())) || std::isspace(static_cast<unsigned char>(value.back())));
+  if (type == "integer") return (!blanks && ParseInteger(value)) ? "" : fmt::format("an integer from {} to {}", std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max());
+  if (type == "number") return (!blanks && ParseNumber(value)) ? "" : "a number";
   return "";
 }
 
