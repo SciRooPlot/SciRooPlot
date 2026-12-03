@@ -1538,6 +1538,8 @@ def reference_graph(base, mods, exp):
         inside = [y for x, y in zip(v["x"], v["y"]) if "normalize_range" not in mods or RANGE[0] <= x <= RANGE[1]]
         if not inside and n:
             exp.warn(f"Normalize of {exp.name} is ignored: its range contains no points")
+        elif not n:
+            exp.warn(f"Cannot normalize graph {exp.name} because it has no points")
         elif sum_in_order(inside) == 0:
             exp.warn(f"Cannot normalize graph {exp.name} because the sum of its values is zero")
         else:

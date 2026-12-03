@@ -5224,6 +5224,8 @@ void PlotPainter::ApplyGraphModifiers(item_state_t& state, PtrT ptr, const Plot:
     const double_t integral = std::accumulate(values.begin(), values.end(), 0.);
     if (values.empty() && ptr->GetN() > 0) {
       IgnoreModifier(state, ptr, "Normalize", "its range contains no points");
+    } else if (ptr->GetN() == 0) {
+      Warn(state, "Cannot normalize graph {} because it has no points.", ptr->GetName());
     } else if (integral == 0.) {
       Warn(state, "Cannot normalize graph {} because the sum of its values is zero.", ptr->GetName());
     } else {
