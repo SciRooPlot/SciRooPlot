@@ -202,6 +202,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | `srp print`, `srp open` and `srp colorwheel` took a file name literally (`srp colorwheel "~/w.png"` wrote the file and reported a failure) | `~` and environment variables are expanded, as in the inputs of data sources | CLI | Nothing. |
 | `srp init-cpp`, `init-py`, `example-cpp` and `example-py` ignored words after the folder, and registered the project also when its folder could not be made | Refused with an error; nothing is registered | CLI | Quote a folder with spaces. |
 | `srp cd`, `srp edit` and `srp out` ignored words after the project | Refused with an error | CLI | Nothing. |
+| The messages of the shell functions (`srp cd`, `edit`, `out`, `init-*`, `update`, `plot`) came at every verbosity | As those of the programs: none at `srp verbosity silent`, no warnings at `error` (also with `SCIROOPLOT_VERBOSITY`) | CLI | Nothing. |
 | A project name longer than 255 characters was registered, and `srp projects` then stopped at it with a file system error | Refused (`srp add`, `srp rename`, `srp init-*`, `srp example-*`) | CLI | Nothing. |
 | `srp get @current` and `srp confdir @current` without a selected project failed without a message; `srp cd`, `srp edit` and `srp out` added "could not … project" to srp's error; `srp remove` and `srp reset` printed nothing | One message saying why (no project selected, an unknown project); remove and reset name the projects removed | CLI | Nothing. |
 

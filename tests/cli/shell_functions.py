@@ -109,6 +109,9 @@ grep note "$SCIROOPLOT_CONFIG_PATH/projects.info" """,
     for command in ("cd", "edit", "out"):
         out = shell(f"srp {command} proj junk; echo status $?", sh, config=config, cwd=folder)
         check(f"{sh}: srp {command} with a word after the project is refused", "status 1" in out.stdout and f"Too many arguments for srp {command}" in out.stderr, out.tail())
+    # the messages of env.sh follow the verbosity as those of the programs do: none at silent
+    out = shell("srp cd proj junk; echo status $?", sh, config=config, cwd=folder, env={"SCIROOPLOT_VERBOSITY": "silent"})
+    check(f"{sh}: a refusal of env.sh at verbosity silent: the status alone", "status 1" in out.stdout and not out.stderr.strip(), out.tail())
     out = shell("srp update junk; echo status $?; srp cd; echo status $?", sh, config=config_folder(f"no_project_{sh}"), cwd=folder)
     said = [line for line in out.stderr.splitlines() if line.strip()]
     check(f"{sh}: srp update with an unknown argument is refused, nothing run", out.stdout.splitlines()[:1] == ["status 1"] and "takes no arguments" in out.stderr and "install.sh" not in out.stderr, out.tail())
