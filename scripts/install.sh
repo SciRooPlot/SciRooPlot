@@ -285,7 +285,7 @@ else
 fi
 echo "  Activate it in this shell (and in new shells by adding the line to ~/.bashrc or ~/.zshrc):"
 echo
-echo "    ${CYAN}source ${ENV_SCRIPT}${RESET}"
+echo "    ${CYAN}source \"${ENV_SCRIPT}\"${RESET}"
 echo
 echo "  Then try ${CYAN}srp help${RESET}."
 echo
