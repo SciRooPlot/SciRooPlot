@@ -321,7 +321,7 @@ std::optional<bool> Config::ApplySetting(const string& key, const string& value)
     return scale.has_value();
   }
   if (key == "cache") {
-    // off, on, or on <absolute folder> (a leading ~ is the home folder)
+    // off, on, or on <absolute folder> (a leading ~ is the home folder; srp makes a relative one absolute)
     string state = value;
     string dir;
     if (const auto space = value.find(' '); space != string::npos) {
@@ -1292,7 +1292,7 @@ bool Config::SetSetting(const string& key, const string& value)
                                               {"matchcase", "sensitive | insensitive"},
                                               {"screenscale", "positive number, e.g. 1.5"},
                                               {"bitmapscale", "positive number, e.g. 1.5"},
-                                              {"cache", "on | on <absolute folder> | off"}};
+                                              {"cache", "on | on <folder> | off"}};
   if (!ApplySetting(key, value).value_or(false)) {
     if (key == "plotmode" && value.find(',') != string::npos) {
       logger::error("{}", invalid_plot_mode_message(value));  // which modes can be given together

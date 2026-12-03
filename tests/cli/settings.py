@@ -30,7 +30,7 @@ INVALID = {
     "matchcase": ["maybe"],
     "screenscale": ["0", "-1", "abc", "nan", "inf", "1.5x"],
     "bitmapscale": ["0", "-2", "abc", "nan", "inf", "2x"],
-    "cache": ["relative/folder", "yes", "/tmp/srp-cache"],
+    "cache": ["yes", "/tmp/srp-cache"],
 }
 DEFAULTS = {"verbosity": "log", "plotmode": "show", "matchmode": "exact", "matchcase": "sensitive", "screenscale": "1", "bitmapscale": "1", "cache": "off", "current project": "none"}
 # the value srp settings shows for a stored value (the cache: on with the folder of the copies)
@@ -95,7 +95,7 @@ for i, (folder, stored_folder) in enumerate((("/a b/c", "/a b/c"), ("~/srp-cache
     check(f"srp cache on {folder}: stored, shown with the folder of the copies", out.rc == 0 and not out.errors() and shown(config).get("cache") == want and f'cache "on {stored_folder}"' in stored, f"rc {out.rc}, shown {shown(config).get('cache')!r}, stored {stored}: {out.tail()}")
     off = run(SRP, "cache", "off", config=config)
     check(f"srp cache off after srp cache on {folder}", off.rc == 0 and shown(config).get("cache") == "off", f"rc {off.rc}, shown {shown(config).get('cache')!r}: {off.tail()}")
-for args in (("on", "relative/folder"), ("off", "/tmp/x"), ("on", "/a", "/b")):
+for args in (("off", "/tmp/x"), ("on", "/a", "/b")):
     config = config_folder(f"cache_bad{len(os.listdir(WORK))}")
     run(SRP, "verbosity", "info", config=config)
     before = config_files(config)
@@ -121,4 +121,9 @@ if "NO_LOCALE" in kept.text:
 else:
     text = read_text(os.path.join(comma, "settings.info"))
     check("a program with a decimal-comma locale keeps the scale settings", "screenscale 1.5" in text, kept.tail() + text)
+# a relative folder of srp cache on is taken from the working directory, as the paths of srp add and srp set
+relative = config_folder("cache_relative")
+out = run(SRP, "cache", "on", "copies/here", config=relative, cwd=WORK)
+shown = run(SRP, "cache", config=relative)
+check("srp cache on with a relative folder: stored as a path from the working directory", out.rc == 0 and os.path.join(WORK, "copies", "here") in shown.stdout, out.tail() + shown.tail())
 finish()

@@ -994,10 +994,12 @@ int run_command(const string& command, const string& project, const string& prop
     }
     // srp cache on <folder>: the folder is the argument after on
     if (command == "cache" && !setting.empty()) {
-      logger::error("Invalid cache '{} {} {}' (on | on <absolute folder> | off).", project, property, setting);
+      logger::error("Invalid cache '{} {} {}' (on | on <folder> | off).", project, property, setting);
       return 1;
     }
-    const string value = (command == "cache" && !property.empty()) ? project + " " + property : project;
+    // (a relative folder is taken from the working directory, as the paths of srp add and srp set)
+    const bool relativeFolder = command == "cache" && !property.empty() && property[0] != '/' && property[0] != '~';
+    const string value = (command == "cache" && !property.empty()) ? project + " " + ((relativeFolder) ? std::filesystem::absolute(property).lexically_normal().string() : property) : project;
     if (!Config::GetMutable().SetSetting(command, value)) return 1;
   } else if (command == "info") {
     return command_info(listing);
