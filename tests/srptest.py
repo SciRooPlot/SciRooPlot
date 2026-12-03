@@ -1291,9 +1291,10 @@ class ModifierExpected:
 
 
 def bins_in_range_x(h):
-    """the cells of a histogram (without under- and overflow) reaching into RANGE in x"""
+    """the cells of a histogram (without under- and overflow) reaching into RANGE in x; of a TH2Poly the polygons with their centre in it
+    (those drawn with that range)"""
     if h.InheritsFrom("TH2Poly"):
-        return [b.GetBinNumber() for b in h.GetBins() if b.GetXMin() < RANGE[1] and b.GetXMax() > RANGE[0]]
+        return [b.GetBinNumber() for b in h.GetBins() if RANGE[0] <= 0.5 * (b.GetXMin() + b.GetXMax()) <= RANGE[1]]
     axis = h.GetXaxis()
     xs = [i for i in range(1, axis.GetNbins() + 1) if axis.GetBinLowEdge(i) < RANGE[1] and axis.GetBinUpEdge(i) > RANGE[0]]
     return [c for c in inner_cells(h) if cell_x(h, c) in xs]

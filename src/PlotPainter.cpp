@@ -5034,12 +5034,14 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
     if (!min && !max) return ofContents(compute);
     if constexpr (is_hist_2d<ptr_type>()) {
       if (poly) {
-        // a TH2Poly ignores the ranges of its axes: the sum or largest content of the polygons reaching into the range
+        // a TH2Poly ignores the ranges of its axes: the sum or largest content of the polygons with their centre in the range, those drawn
+        // with that range (DataRanges)
         const bool maximum = (std::string_view(modifier) == "NormalizeToMaximum");
         optional<double_t> result;
         for (TObject* obj : *poly->GetBins()) {
           auto* polyBin = static_cast<TH2PolyBin*>(obj);
-          if ((min && polyBin->GetXMax() <= *min) || (max && polyBin->GetXMin() >= *max)) continue;
+          const double_t centre = 0.5 * (polyBin->GetXMin() + polyBin->GetXMax());
+          if ((min && centre < *min) || (max && centre > *max)) continue;
           const double_t content = poly->GetBinContent(polyBin->GetBinNumber()) * ((!maximum && isDensity) ? polyBin->GetArea() : 1.);
           result = (maximum) ? std::max(result.value_or(content), content) : result.value_or(0.) + content;
         }

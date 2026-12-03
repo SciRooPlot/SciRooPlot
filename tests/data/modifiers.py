@@ -7,7 +7,8 @@ Histograms (also projected THn, TEfficiency 2d): ROOT's Rebin, Scale(1, "width")
 Smooth (1d and 2d), Integral, GetCumulative (1d), GetMaximum; profiles: their means, smoothed over the filled bins; graphs (also TEfficiency
 1d): the integral is the sum of the values, the maximum the largest value, smoothing sorts the points (TGraphSmooth::SmoothSuper); 2d graphs:
 NormalizeToMaximum and the scale factors; functions: the scale factors (of the arguments or of the value). Normalize and
-NormalizeToMaximum within a range in x take the bins reaching into it, the points inside it. Each warning names its data, and every
+NormalizeToMaximum within a range in x take the bins reaching into it (of a TH2Poly the polygons with their centre in it, those drawn
+with that range), the points inside it. Each warning names its data, and every
 warning is expected. Rebinning a labelled axis is warned about (ROOT merges the bins but keeps the first labels; not compared). A
 rebinning group larger than its axis leaves that axis as it is, with a warning; contents a modifier brings beyond
 the largest float or to infinity are reported as those of the input, and are set to zero without adding bins to an axis with bin
@@ -26,6 +27,7 @@ import re
 import numpy as np
 
 from srptest import (
+    python,
     Chunks,
     COMBINATIONS,
     ROOT,
@@ -418,4 +420,27 @@ for name in PAINTED:
     differing = int((got != ref).sum()) if got is not None and ref is not None and got.shape == ref.shape else None
     check(f"a scaled 2d graph is painted as its scaled points: {name}", same, f"{differing} pixels differ")
 check("scaled 2d graphs painted without errors", not paintedRun.errors(), " | ".join(paintedRun.errors()[:3]))
+# a TH2Poly normalized within a range in x and drawn with that range: the polygons with their centre in the range count, those drawn,
+# so the drawn contents sum up to 1 (polygons reaching into the range with their centre outside are neither drawn nor counted)
+stripOut = p.path("strip")
+out = python(f"""
+import ROOT
+import SciRooPlot as S
+ROOT.gInterpreter.Declare('TH2Poly* strip() {{ auto h = new TH2Poly("strip", "", 0., 10., 0., 1.); for (int i = 0; i < 10; ++i) h->AddBin(i, 0, i + 1, 1); for (int b = 1; b <= 10; ++b) h->SetBinContent(b, b); return h; }}')
+poly = ROOT.strip()
+pm = S.PlotManager()
+pm.SetOutputDirectory({stripOut!r})
+pm.AddBasePlot(S.PlotManager.MakeBasePlot("2d"))
+pm.AddDataSource("src", [poly])
+plot = S.Plot("strip", "g", "2d")
+plot[1].AddData("strip", "src").SetRangeX(0.9, 3.0).Normalize(False, 0.9, 3.0)
+pm.AddPlot(plot)
+pm.GeneratePlots("root+", "strip", "g")
+f = ROOT.TFile.Open({stripOut!r} + "/g.root")
+pad = f.Get("g/strip").GetPrimitive("Pad_1")
+drawn = [o for o in pad.GetListOfPrimitives() if o.InheritsFrom("TH2Poly") and o.GetName().startswith("1:")]
+print("SUM", len(list(drawn[0].GetBins())), sum(b.GetContent() for b in drawn[0].GetBins()))
+""")
+found = re.search(r"^SUM (\d+) (\S+)$", out.stdout, re.M)
+check("a TH2Poly normalized and drawn within a range in x: the polygons drawn sum up to 1", bool(found) and found.group(1) == "2" and abs(float(found.group(2)) - 1.0) < 1e-9, found.group(0) if found else out.tail())
 finish()
