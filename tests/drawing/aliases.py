@@ -11,7 +11,7 @@ frame of 3d views, error bars of polar graphs, frame of 2d graphs drawn in 3d, a
 under the name ROOT gives the graph or histogram it makes; data that painted nothing: a graph or a histogram without stored errors drawn
 with a 2d alias, a graph with points at one x drawn as a histogram, error bands and brackets of a graph without errors, boxes, contours and
 candles of a TH2Poly; lines down to zero at both ends of area of a graph; the steps of a histogram keeping its style with a fill colour
-filled by every alias that fills them; no warning about asymmetric errors where an alias shows none (text).
+filled by every alias that fills them.
 Hostile data (no entries or points, a single one, a NaN value): every alias on every kind drawn as on plain data, without ROOT errors; where
 the alias falls back to the drawing without option, that of the same data (the default rule decides by the data: an empty histogram has
 no errors, a single point is drawn as a point); data without points, also a histogram drawn as a graph, is not drawn, but for the
@@ -227,18 +227,12 @@ check(
     len(repeatedWarnings) == len(REPEATED) and sorted(named) == sorted(REPEATED),
     " | ".join(repeatedWarnings),
 )
-# a graph with asymmetric errors drawn as a histogram is drawn with their mean, with a warning
-ASYMMETRIC = {k for k, (_, cls, _) in DATA_KINDS.items() if cls in ("TGraphAsymmErrors", "TGraphBentErrors", "TEfficiency")}
-asymmetric = run.warnings("has asymmetric y errors")
-check("asymmetric errors drawn as their mean only for graphs that have them", all(any(f"Graph {k}:" in w for k in ASYMMETRIC) for w in asymmetric), " | ".join(asymmetric))
-asText = next(i for i, c in enumerate(todo) if c["kind"] == "graph_asymm" and c["alias"] == "text")
-check("a graph with asymmetric errors written as values: no warning about drawing its errors with their mean", not any("has asymmetric y errors" in m for m in run.messages(f"c{asText}", "aliases")), " | ".join(run.messages(f"c{asText}", "aliases")))
 fills = {alias: [(rgba(obj.GetFillColor()), obj.GetFillStyle()) for obj, _ in run.drawn(f"kept_fill_{alias}", "aliases")] for alias in KEPT_FILL}
 check("a histogram keeping its style with a fill colour: filled alike by every alias filling the steps", fills["hist"] and fills["hist"][0][1] != 0 and all(f == fills["hist"] for f in fills.values()), str(fills))
 drawn = run.drawn("polar_area", "aliases")
 grids = [o for o in run.pad("polar_area", "aliases").GetListOfPrimitives() if o.InheritsFrom("TGraphPolargram")] if run.pad("polar_area", "aliases") else []
 check("area of a polar graph with a fill: drawn on the polar grid, filled (F)", len(drawn) == 1 and drawn[0][0].InheritsFrom("TGraphPolar") and "F" in drawn[0][1].split() and len(grids) == 1, f"{[(o.ClassName(), opt) for o, opt in drawn]}, {len(grids)} grids")
-expectedWarnings = sum(expected(c["kind"], c["alias"])[3] for c in todo) + len(asymmetric) + len(REPEATED) + 1  # the log axis of a polar pad
+expectedWarnings = sum(expected(c["kind"], c["alias"])[3] for c in todo) + len(REPEATED) + 1  # the log axis of a polar pad
 check("a log axis of a pad with a polar graph: ignored with a warning", any("The log scale of the X axis of pad 1 is ignored: a polar grid has no x and y axes" in m for m in run.messages("polar_log", "aliases")), " | ".join(run.messages("polar_log", "aliases")))
 check("no other warnings", len(run.warnings()) == expectedWarnings, " | ".join(w for w in run.warnings() if "is not available" not in w)[:500])
 check("no errors", not run.errors(), " | ".join(run.errors()[:5]))

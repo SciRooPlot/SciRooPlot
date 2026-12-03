@@ -184,8 +184,7 @@ inline const std::map<draw_option_t, std::string> defaultDrawOptions_Graph{
   {boxes_nomarkers, "2"},
   {brackets, "[]"},
 };
-// 1d aliases that draw no error bars (asymmetric errors of a graph drawn as histogram are not shown) and those that fill an area
-inline const std::set<draw_option_t> aliasesWithoutErrors{line, curve, curve_clipped, hist, hist_open, hist_clipped, hist_open_clipped, bars, hbars, area, area_smooth, text};
+// 1d aliases that fill an area
 inline const std::set<draw_option_t> aliasesFilling{hist, hist_open, hist_clipped, hist_open_clipped, bars, hbars, area, area_smooth, band, band_smooth, boxes, boxes_nomarkers};
 
 // 2d graphs and 2d functions are drawn from a histogram interpolated (or sampled) on a grid, as 2d histograms; box and text would show
@@ -504,7 +503,7 @@ class PlotPainter
   static bool Divide(TGraph* numerator, TF1* denominator, bool binomialErrors = false, bool verbose = true);
 
   static TGraph* ToGraph(const TH1* hist);
-  static TH1* ToHist(TGraph* graph, draw_option_t option, draw_option_t fallback, bool warn, bool warnAsymmetric);  // fallback: drawn with it without bins; warnAsymmetric: the option shows the errors
+  static TH1* ToHist(TGraph* graph, draw_option_t option, draw_option_t fallback, bool warn);  // fallback: drawn with it without bins
   static TGraph* ToClippedGraph(const TH1* hist, draw_option_t alias, bool logY);
   static double_t ClippedBase(const TGraph* graph, bool logY);
   static bool SetBinRange(TAxis* axis, const std::optional<double_t>& min, const std::optional<double_t>& max);

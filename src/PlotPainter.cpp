@@ -345,7 +345,7 @@ double_t PlotPainter::ClippedBase(const TGraph* graph, bool logY)
  * if warn is set (a graph without points is not drawn at all, which is said where it is left out).
  */
 //**************************************************************************************************
-TH1* PlotPainter::ToHist(TGraph* graph, draw_option_t option, draw_option_t fallback, bool warn, bool warnAsymmetric)
+TH1* PlotPainter::ToHist(TGraph* graph, draw_option_t option, draw_option_t fallback, bool warn)
 {
   auto warnNoBins = [&](const char* reason) {
     if (warn) logger::warning("Drawing option {} is not available for graph {} ({}), drawing it as {}.", enum_name(option), graph->GetName(), reason, enum_name(fallback));
@@ -361,6 +361,7 @@ TH1* PlotPainter::ToHist(TGraph* graph, draw_option_t option, draw_option_t fall
   vector<int32_t> binOfPoint(n);
   bool hasErrorsX = false;
   bool overlaps = false;
+  bool midpointBins = false;  // of a graph whose x errors define none
   for (int32_t i = 0; i < n; ++i) {
     hasErrorsX |= (graph->GetErrorXlow(i) > 0. || graph->GetErrorXhigh(i) > 0.);
   }
@@ -388,7 +389,7 @@ TH1* PlotPainter::ToHist(TGraph* graph, draw_option_t option, draw_option_t fall
       edges.push_back(high);
       binOfPoint[i] = static_cast<int32_t>(edges.size()) - 1;
     }
-    if (!hasErrorsX && warn) logger::warning("The x errors of graph {} do not define bin edges: it is drawn with bins half way between the points.", graph->GetName());
+    midpointBins = !hasErrorsX;
     if (hasErrorsX && overlaps && warn) logger::warning("The x errors of graph {} overlap: the bin edges are placed in the middle of the overlaps.", graph->GetName());
   }
   if (!hasErrorsX) {
@@ -409,18 +410,16 @@ TH1* PlotPainter::ToHist(TGraph* graph, draw_option_t option, draw_option_t fall
       }
     }
     std::iota(binOfPoint.begin(), binOfPoint.end(), 1);
+    if (midpointBins && warn) logger::warning("The x errors of graph {} do not define bin edges: it is drawn with bins half way between the points.", graph->GetName());
   }
   auto* hist = new TH1D(graph->GetName(), graph->GetTitle(), static_cast<int32_t>(edges.size()) - 1, edges.data());
   hist->SetDirectory(nullptr);
-  bool asymmetricErrors = false;
   for (int32_t i = 0; i < n; ++i) {
     hist->SetBinContent(binOfPoint[i], graph->GetPointY(i));
     // a plain TGraph has no errors: GetErrorY* then return -1, which would become an error of 1
     const double errorLow = std::max(0.0, graph->GetErrorYlow(i)), errorHigh = std::max(0.0, graph->GetErrorYhigh(i));
-    hist->SetBinError(binOfPoint[i], 0.5 * (errorLow + errorHigh));
-    asymmetricErrors |= (errorLow != errorHigh);
+    hist->SetBinError(binOfPoint[i], 0.5 * (errorLow + errorHigh));  // (no histogram alias draws them)
   }
-  if (asymmetricErrors && warn && warnAsymmetric) logger::warning("Graph {} has asymmetric y errors: it is drawn with their mean, since histograms have symmetric errors.", graph->GetName());
   CopyStyle(*graph, *hist);
   hist->SetBit(kCanDelete);
   delete graph;
@@ -5792,7 +5791,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
       if (*optionAlias != curve_clipped) {
         // steps show no errors: no warning about asymmetric ones
         const draw_option_t fallback = *defaultAlias(data_ptr);
-        if (TH1* histogram = ToHist(data_ptr, *optionAlias, fallback, dataIndex != 0, false)) {
+        if (TH1* histogram = ToHist(data_ptr, *optionAlias, fallback, dataIndex != 0)) {
           DropRecords(data_ptr);  // deleted by ToHist
           drawClipped(histogram, *optionAlias);
           return;
@@ -5814,7 +5813,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
     if (optionAlias && !defaultDrawOptions_Graph.count(*optionAlias) && defaultDrawOptions_Hist.count(*optionAlias)) {
       // the warning about asymmetric errors (drawn with their mean) only where the option shows errors
       const draw_option_t fallback = *defaultAlias(data_ptr);
-      if (TH1* hist = ToHist(data_ptr, *optionAlias, fallback, dataIndex != 0, !aliasesWithoutErrors.count(*optionAlias))) {
+      if (TH1* hist = ToHist(data_ptr, *optionAlias, fallback, dataIndex != 0)) {
         DropRecords(data_ptr);  // deleted by ToHist
         DrawItem(state, hist, optionAlias);
         return;
