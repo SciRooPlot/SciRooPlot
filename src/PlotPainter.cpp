@@ -6813,6 +6813,7 @@ PlotPainter::legend_symbol_t PlotPainter::GetLegendSymbol(TObject* obj, string o
   }
   if (auto hist = dynamic_cast<TH1*>(obj)) {
     if (str_contains(option, "HBAR")) return box();  // bars only, without the errors or markers of other options
+    if (str_contains(option, "LEGO")) return box();  // the bars of a lego (the E of the word is no error option)
     const bool noErrors = takeToken("HIST");
     // E0 - E6 (the digits of other options, as in LF2, are no error types)
     char errorType = '\0';
