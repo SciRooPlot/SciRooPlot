@@ -97,7 +97,8 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
     lines.emplace_back(lineNumber, line);
   }
   if (lines.empty()) {
-    logger::error("Table {} does not contain any data.", inputFileName);
+    std::error_code directoryError;
+    logger::error((std::filesystem::is_directory(inputFileName, directoryError)) ? "Table {} is a folder, not a file." : "Table {} does not contain any data.", inputFileName);
     return nullopt;
   }
 
