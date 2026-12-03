@@ -51,14 +51,19 @@ check(
     unexpanded.rc > 0 and "SRP_TEST_UNSET, which is not set" in unexpanded.log and unexpanded.log.count("SCIROOPLOT_OUTDIR") == 1 and not os.path.exists(os.path.join(out, "g", "p2.png")),
     f"exit status {unexpanded.rc} | {unexpanded.log[-300:]}",
 )
-# an empty one (as a shell makes of an unset variable), or one that is a variable set to nothing: nothing written either
-for value, how in (("", "empty"), ("$SRP_TEST_SET_EMPTY", "a variable set to nothing")):
-    nowhere = p.plot("g", "p2", mode="png", env={"SCIROOPLOT_OUTDIR": value, "SRP_TEST_SET_EMPTY": ""})
-    check(
-        f"SCIROOPLOT_OUTDIR {how}: said once, no picture written anywhere",
-        nowhere.rc > 0 and "SCIROOPLOT_OUTDIR is set, but empty" in nowhere.log and nowhere.log.count("SCIROOPLOT_OUTDIR") == 1 and not os.path.exists(os.path.join(out, "g", "p2.png")),
-        f"exit status {nowhere.rc} | {nowhere.log[-300:]}",
-    )
+# one that is a variable set to nothing: nothing written either
+nowhere = p.plot("g", "p2", mode="png", env={"SCIROOPLOT_OUTDIR": "$SRP_TEST_SET_EMPTY", "SRP_TEST_SET_EMPTY": ""})
+check(
+    "SCIROOPLOT_OUTDIR a variable set to nothing: said once, no picture written anywhere",
+    nowhere.rc > 0 and "names no folder" in nowhere.log and nowhere.log.count("SCIROOPLOT_OUTDIR") == 1 and not os.path.exists(os.path.join(out, "g", "p2.png")),
+    f"exit status {nowhere.rc} | {nowhere.log[-300:]}",
+)
+# an empty one is the shell's way of not setting it for one command (SCIROOPLOT_OUTDIR= plot …): the output folder of the project
+unset = p.plot("g", "p2", mode="png", env={"SCIROOPLOT_OUTDIR": ""})
+emptyWritten = os.path.exists(os.path.join(out, "g", "p2.png"))
+if emptyWritten:
+    os.remove(os.path.join(out, "g", "p2.png"))
+check("SCIROOPLOT_OUTDIR empty: as not set, the picture in the output folder of the project", unset.rc == 0 and "SCIROOPLOT_OUTDIR" not in unset.log and emptyWritten, f"exit status {unset.rc} | {unset.log[-300:]}")
 quiet = run(SRP, "settings", env={"SCIROOPLOT_OUTDIR": "$SRP_TEST_UNSET/x"})
 check("SCIROOPLOT_OUTDIR with a variable that is not set: nothing said by commands writing no files", quiet.rc == 0 and "SCIROOPLOT_OUTDIR" not in quiet.stdout + quiet.stderr, quiet.tail())
 
