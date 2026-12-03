@@ -345,7 +345,8 @@ void layout_t::SetMarker(int16_t newStyle, float_t size, color_t newColor, float
 }
 void layout_t::SetLine(int16_t newStyle, float_t width, color_t newColor, float_t newAlpha, const string& what, const string& of)
 {
-  bool valid = Plot::CheckFinite(width, what + " width" + of);
+  // (a negative width means something only for a line of data: the side of a graph's exclusion hatch)
+  bool valid = (what == "line") ? Plot::CheckFinite(width, what + " width" + of) : Plot::CheckNotNegative(width, what + " width" + of);
   valid = Plot::CheckAlpha(newAlpha, what + " alpha" + of) && valid;
   if (valid) *this = {newColor, newAlpha, newStyle, Plot::RoundWidth(width, (what + " width" + of).data())};
 }
@@ -374,7 +375,7 @@ void layout_t::SetMarkerSize(float_t size, const string& what, const string& of)
 }
 void layout_t::SetWidth(float_t width, const string& what, const string& of)
 {
-  if (Plot::CheckFinite(width, what + " width" + of)) scale = Plot::RoundWidth(width, (what + " width" + of).data());
+  if ((what == "line") ? Plot::CheckFinite(width, what + " width" + of) : Plot::CheckNotNegative(width, what + " width" + of)) scale = Plot::RoundWidth(width, (what + " width" + of).data());
 }
 void layout_t::SetFont(int16_t font, const string& what, const string& of)
 {

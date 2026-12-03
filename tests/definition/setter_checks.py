@@ -367,4 +367,8 @@ S.check("Define with a column name that is no identifier: refused where set", is
 basePlot = S.S.Plot("base_name", "g", "1d")
 _, printed = S.captured(lambda: basePlot.SetBasePlot(""))
 S.check("SetBasePlot with an empty name: ignored with a warning where set", "The empty name of the base plot of base_name is ignored" in printed, printed)
+# a negative width means something only for a line of data (the side of a graph's exclusion hatch): refused for borders
+negative = S.S.Plot("negative_widths", "g", "1d")
+_, printed = S.captured(lambda: (negative[1].AddLegend(0.5, 0.5).SetBorderWidth(-3), negative[1].AddLegend(0.5, 0.5).SetBorder(1, -3, S.S.kBlack), negative[1].SetFrameBorderWidth(-3), negative[1].AddData("h", "s").SetLineWidth(-3)))
+S.check("a negative width of a border or frame border is ignored with a warning, that of a data line is kept", printed.count("is ignored: it is negative") == 3 and "line width of h" not in printed, printed)
 S.finish()
