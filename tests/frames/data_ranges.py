@@ -97,6 +97,12 @@ plot[1].AddData("hist2d", "inputs").SetDrawOption(S.lego)
 plot[1].AddData("hist2d", "inputs").SetDrawOption(S.lego).SetRangeX(2.0, 3.0)
 p.pm.AddPlot(plot)
 
+# a range of a histogram reaching beyond its axis in a frame wider than the axis: the bins of the axis, not its under- or overflow bin
+# (ROOT would draw them as bins beside the first and last one)
+plot = S.Plot("beyond", "beyond", "1d")
+plot[1].AddData("hist", "inputs").SetRangeX(-1e3, 1e3).SetDrawOption(S.hist)
+plot[1]["X"].SetRange(-1e3, 1e3)
+p.pm.AddPlot(plot)
 run = p.plot()
 check("the plots are made without errors", not run.errors(), " | ".join(run.errors()[:3]))
 
@@ -184,4 +190,6 @@ for kind in SAMPLED:
     check(f"a range beyond a sampled function ({kind}): warned once, drawn over its range", len(warned) == 1 and drawn and close(drawn[0].GetXmin(), lo) and close(drawn[0].GetXmax(), hi), f"{warned} {(drawn[0].GetXmin(), drawn[0].GetXmax()) if drawn else None}")
 said = [m for m in run.messages("range_in_view", "named") if "does not apply in a 3d view" in m]
 check("a range of data drawn into a 3d view it does not give the frame of: one warning", len(said) == 1, " | ".join(run.messages("range_in_view", "named")))
+shown = [(obj.GetXaxis().GetFirst(), obj.GetXaxis().GetLast(), obj.GetNbinsX()) for obj, _ in run.drawn("beyond", "beyond") if obj.InheritsFrom("TH1")]
+check("a data range beyond the axis of a histogram shows its bins without under- and overflow", bool(shown) and all(first == 1 and last == n for first, last, n in shown), str(shown))
 finish()

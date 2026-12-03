@@ -197,7 +197,8 @@ void PlotPainter::CopyFuncAttributes(FuncT* from, FuncT* to, double_t contentFac
 
 //**************************************************************************************************
 /**
- * Bin range of a histogram axis for a user range: the bins reaching into it, as TAxis::SetRangeUser selects them.
+ * Bin range of a histogram axis for a user range: the bins reaching into it, as TAxis::SetRangeUser selects them, but without the
+ * under- and overflow bin of a range reaching beyond the axis (ROOT would draw them as bins).
  */
 //**************************************************************************************************
 bool PlotPainter::SetBinRange(TAxis* axis, const optional<double_t>& min, const optional<double_t>& max)
@@ -214,10 +215,12 @@ std::pair<int32_t, int32_t> PlotPainter::BinRange(const TAxis* axis, const optio
   if (min) {
     first = axis->FindFixBin(*min);
     if (axis->GetBinUpEdge(first) <= *min) ++first;
+    first = std::max(first, 1);
   }
   if (max) {
     last = axis->FindFixBin(*max);
     if (axis->GetBinLowEdge(last) >= *max) --last;
+    last = std::min(last, axis->GetNbins());
   }
   return {first, last};
 }
