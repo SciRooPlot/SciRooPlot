@@ -9445,6 +9445,18 @@ bool PlotPainter::Divide(TH1* numerator, TH1* denominator, bool binomialErrors, 
     }
   }
   if (numerator->GetDimension() == 1 && denominator->GetDimension() == 1) {
+    // counts in bins of another width give a ratio off by the ratio of the widths: hinted at where the widths of matched bins differ
+    if (verbose && logger::detail::verbosity() >= logger::detail::level::hint) {
+      for (int32_t bin = 1; bin <= numerator->GetNbinsX(); ++bin) {
+        const int32_t matched = denominator->GetXaxis()->FindFixBin(numerator->GetXaxis()->GetBinCenter(bin));
+        if (matched < 1 || matched > denominator->GetNbinsX()) continue;
+        const double_t width = numerator->GetXaxis()->GetBinWidth(bin);
+        if (TMath::AreEqualRel(width, denominator->GetXaxis()->GetBinWidth(matched), 1e-9)) continue;
+        logger::hint("The bins of {} and {} differ in width (at {:.4g}: {:.4g} and {:.4g}): their ratio is right for densities, for counts it is off by the ratio of the widths (rebin both sides of the ratio with Both(), or divide them by the bin width with DivideBinWidth()).",
+                     numerator->GetName(), denominator->GetName(), numerator->GetXaxis()->GetBinCenter(bin), width, denominator->GetXaxis()->GetBinWidth(matched));
+        break;
+      }
+    }
     TGraphErrors denominatorGraph(denominator);
     denominatorGraph.SetName(denominator->GetName());  // used in messages
     return Divide(numerator, &denominatorGraph, binomialErrors, verbose && !empty, denominator);
