@@ -130,6 +130,8 @@ DESCRIPTIONS = {  # name: (definition, label, expected label)
     "format_integer": (lambda pad, lab: pad.AddData("h", "s", lab), "<entries[d]> entries", "1000 entries"),
     "format_integer_printf_i": (lambda pad, lab: pad.AddData("h", "s", lab), "<entries[%i]> entries", "1000 entries"),
     "format_integer_beyond_64_bits": (lambda pad, lab: pad.AddData("h", "s", lab).Scale(1.0e30), "<scale[d]>", f"{1.0e30:.0f}"),
+    "entries_after_cumulative": (lambda pad, lab: pad.AddData("h", "s", lab).Cumulative(), "<entries[d]> entries", "1000 entries"),
+    "entries_after_cumulative_scaled": (lambda pad, lab: pad.AddData("h", "s", lab).Cumulative().NormalizeToMaximum(), "<entries[d]> entries", "1000 entries"),
     "format_after_number": (lambda pad, lab: pad.AddData("h", "s", lab), "<entries[.1e]>", f"{1000:.1e}"),
     "not_a_placeholder": (lambda pad, lab: pad.AddData("h", "s", lab), "x < 3, y [cm] <x[cm]>", "x < 3, y [cm] <x[cm]>"),
 }

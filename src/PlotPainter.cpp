@@ -5000,6 +5000,7 @@ void PlotPainter::SmoothHist(item_state_t& state, PtrT ptr, const Plot::Pad::Dat
 template <typename PtrT>
 void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad::Data::modify_t& m, bool isDensity)
 {
+  optional<double_t> cumulativeEntries;  // of the input of Cumulative
   using ptr_type = std::decay_t<decltype(ptr)>;
   [[maybe_unused]] TH2Poly* poly = (is_hist_2d<ptr_type>()) ? dynamic_cast<TH2Poly*>(ptr) : nullptr;
   // Normalize and NormalizeToMaximum within a range in x: the bins reaching into it, as for the drawn range
@@ -5136,6 +5137,7 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
         const int32_t storedFirst = summedAxis->GetFirst();
         const int32_t storedLast = summedAxis->GetLast();
         summedAxis->SetRange();
+        cumulativeEntries = ptr->GetEntries();
         TH1* cumulativeHist = ptr->GetCumulative(*m.cumulative, "");  // under the name of the data (ROOT appends _cumulative)
         if (hadRange) cumulativeHist->GetXaxis()->SetRange(storedFirst, storedLast);
         cumulativeHist->SetDirectory(nullptr);
@@ -5167,6 +5169,8 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
     MultiplyFactor(scaleFactor, m.scaleAxisZ);
   }
   if (scaleFactor) ptr->Scale(*scaleFactor);
+  // ROOT gives a summed histogram no entries, and TH1::Scale then stores no errors for it: the entries of the input are set after the scaling
+  if (cumulativeEntries) ptr->SetEntries(*cumulativeEntries);
 }
 
 //**************************************************************************************************
