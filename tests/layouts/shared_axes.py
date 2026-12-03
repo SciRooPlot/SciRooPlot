@@ -447,4 +447,28 @@ for name, scale in (("once", 1.0), ("again", 2.0)):
 paintedRun = painted.plot()
 said = {name: [line for line in paintedRun.messages(name, "errors") if "Error in <" in line] for name in ("once", "again")}
 check("the errors of the first paint are not repeated by the second", said["once"] and said["again"] == said["once"], f"{len(said['once'])} errors painted once, {len(said['again'])} painted again")
+# a panel whose own range is a small part of the range it shares is hinted at; panels with alike ranges are not
+out = python(
+    f"""
+import ROOT
+import SciRooPlot as S
+high, low = ROOT.TH1D("high", "", 10, 0, 10), ROOT.TH1D("low", "", 10, 0, 10)
+for i in range(1, 11):
+    high.SetBinContent(i, 200 * i)
+    low.SetBinContent(i, 5 + 0.2 * i)
+pm = S.PlotManager()
+pm.SetOutputDirectory({p.path("squeezed")!r})
+pm.AddBasePlot(S.PlotManager.MakeBasePlot("1d_2x1"))
+pm.AddDataSource("src", [high, low])
+for name, second in (("squeezed", "low"), ("alike", "high")):
+    plot = S.Plot(name, "g", "1d_2x1")
+    plot[1].AddData("high", "src")
+    plot[2].AddData(second, "src")
+    pm.AddPlot(plot)
+pm.GeneratePlots("png")
+""",
+    env={"SCIROOPLOT_VERBOSITY": "hint"},
+)
+hinted = out.lines("its data are squeezed")
+check("a panel squeezed by the y axis it shares is hinted at once, panels with alike ranges are not", len(hinted) == 1 and "squeezed" in hinted[0].split(":")[0] and "pad 2" in hinted[0], " | ".join(hinted) or out.tail())
 finish()
