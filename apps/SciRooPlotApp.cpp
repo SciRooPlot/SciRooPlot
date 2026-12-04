@@ -253,10 +253,11 @@ int command_help(listing_t& listing)
   row("srp out [<project>]", "open the output folder");
   heading("Plotting");
   row("plot <group> <name> [<mode>]", "create the matching plots");
+  row("plot <group> <name> pdf,png", "modes writing a file per plot, several at once");
   heading("Plot modes");
   row("show", "on screen, one after the other");
   row("spread", "on screen, all at once");
-  row("pdf eps ps svg png jpg gif", "one image file per plot (several at once: pdf,png)");
+  row("pdf eps ps svg png jpg gif", "one image file per plot");
   row("pdf+", "all plots in one pdf, a page with bookmark per plot");
   row("gif+[<centiseconds>[++[<repeats>]]]", "all plots as one animation, ++ loops it");
   row("root+", "all plots (canvases) in one ROOT file");

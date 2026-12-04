@@ -3167,7 +3167,7 @@ bool PlotManager::BrowseInteractively(const Plot& fullPlot, const string& mode, 
       // asked for: shown at any verbosity
       logger::print("Keys in the window or the terminal: s next plot, a previous plot, d moves the plot into a window of its own, c copies the plot to the clipboard, p saves it (as pdf, or in the mode of srp plotmode), q quits, x closes all windows.");
       logger::print("In the window: l with the pointer on an axis switches its log scale.");
-      logger::print("A double-click on the right or left half browses as well, one on a legend, text or shape reports its position, one on an axis its range.");
+      logger::print("A double-click on the right or left half browses as well, one on a box or shape reports its position, one on an axis or colour scale its range.");
       oldEvent = ConsumeEvent(canvas.get());
       gSystem->Sleep(20);
       continue;
@@ -4322,7 +4322,7 @@ void PlotManager::LogWindowKeys()
 {
   // asked for: shown at any verbosity
   logger::print("Keys: q closes the window, x closes all windows (q or x in the terminal: all), c copies the plot to the clipboard, p saves it (as pdf, or in the mode of srp plotmode), l with the pointer on an axis switches its log scale.");
-  logger::print("A double-click on a legend, text or shape reports its position, one on an axis its range.");
+  logger::print("A double-click on a box or shape reports its position, one on an axis or colour scale its range.");
 }
 
 //**************************************************************************************************
