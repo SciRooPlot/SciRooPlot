@@ -87,6 +87,9 @@ using std::vector;
 
 using namespace SciRooPlot;
 
+// the exit status of srp for a command line it cannot take (no or an unknown command, too few or too many words), as shells use it
+constexpr int kUsageError = 2;
+
 int command_help(const vector<string>& words);
 int command_info(const vector<string>& words);
 int command_settings(const vector<string>& words);
@@ -203,13 +206,13 @@ int main(int argc, char* argv[])
 
     if (argc < 2) {
       logger::error("Not enough arguments (srp help lists the commands).");
-      return 1;
+      return kUsageError;
     }
     const string name = argv[1];
     const auto command = std::find_if(commands().begin(), commands().end(), [&name](const command_t& c) { return c.name == name; });
     if (command == commands().end()) {
       logger::error("Unknown command {} (srp help lists the commands).", name);
-      return 1;
+      return kUsageError;
     }
     if (command->kind == command_t::Kind::Shell) {
       logger::error("Source environment script to use this feature.");
@@ -221,15 +224,15 @@ int main(int argc, char* argv[])
     const string usage = fmt::format("srp {}{}{}", name, command->usage.empty() ? "" : " ", command->usage);
     if (command->maxWords == 0 && nWords > 0) {
       logger::error("Too many arguments for srp {}: it takes none.", name);
-      return 1;
+      return kUsageError;
     }
     if (command->maxWords > 0 && nWords > command->maxWords) {
       logger::error("Too many arguments for srp {}: {} (quote a value containing spaces).", name, usage);
-      return 1;
+      return kUsageError;
     }
     if (nWords < command->minWords) {
       logger::error("Not enough arguments for srp {}: {}.", name, usage);
-      return 1;
+      return kUsageError;
     }
     // @current: the selected project, where a command takes a project
     const bool takesProject = util::str_starts_with(command->usage, "<project>") || util::str_starts_with(command->usage, "[<project>]");
@@ -432,7 +435,7 @@ int command_plot(const vector<string>& words)
   const bool together = inputs.size() == words.size();
   if (!together && (words.size() != 2 || inputs.size() != 1)) {
     logger::error("Cannot tell the objects to show from '{}': {}.", util::join_strings(words, " "), usage);
-    return 1;
+    return kUsageError;
   }
   // what the reader takes apart (folders, stacks) or reads through projections (trees, n-dimensional histograms) cannot be shown as is
   auto isShown = [](TObject* object, bool isNtuple, const string& name, const string& printLine, const string& browseLine) {
@@ -468,7 +471,7 @@ int command_plot(const vector<string>& words)
     const auto unnamed = std::find_if(inputs.begin(), inputs.end(), [](const input_t& input) { return input.path.empty(); });
     if (unnamed != inputs.end()) {
       logger::error("Name the object of {} to show ({}:<object>).", unnamed->file, unnamed->file);
-      return 1;
+      return kUsageError;
     }
     vector<string> files;
     size_t n2d{};

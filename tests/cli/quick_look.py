@@ -5,7 +5,8 @@ expression; trees and folders are not among the matches; 2d data is drawn as a m
 draws the objects named into one frame, with a legend telling them apart by what differs between the words (the file, the object, or
 both); one object alone gets no legend. srp compare <file> <file> [<pattern>] prints which histograms of the same name differ (contents,
 errors, binning or bin labels) and which only one file has, then shows the 1d ones of both files in one frame with the ratio second / first below,
-those that differ first. What cannot be shown is refused with exit status 1 and one error before any window opens.
+those that differ first. What cannot be shown is refused with exit status 1 and one error before any window opens, a command line srp
+cannot take (too few or too many words, no object named, no telling the objects from a pattern) with exit status 2.
 The plots are followed in the messages of the programs (verbosity debug: the data and legend rows of each plot), browsing with s typed
 in the terminal on a virtual display; these checks are left out without one.
 Covers: pattern as regular expression and as exact name, match mode and case, objects in folders and lists, labels from files, objects
@@ -109,7 +110,9 @@ refused = (
 for args, reason in refused:
     out = run(SRP, *args, env=noDisplay, timeout=60)
     shownArgs = " ".join(os.path.basename(a) for a in args)
-    check(f"srp {shownArgs}: exit 1, one error ({reason})", out.rc == 1 and len(out.errors()) == 1 and reason in out.errors()[0], out.tail())
+    # a command line srp cannot take (too few or too many words, no object named, no telling objects from a pattern): exit status 2
+    status = 2 if any(word in reason for word in ("arguments", "Name the object", "Cannot tell")) else 1
+    check(f"srp {shownArgs}: exit {status}, one error ({reason})", out.rc == status and len(out.errors()) == 1 and reason in out.errors()[0], out.tail())
 
 # the summary of srp compare: the histograms both have (by their paths, those of lists too), which differ, which only one has
 summary = [

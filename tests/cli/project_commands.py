@@ -150,7 +150,8 @@ for args, reason in (
     (("add", "C"), "Not enough arguments for srp add: srp add <project> <program> [<outdir>]"),
 ):
     out = run(SRP, *args, config=config)
-    check(f"srp {' '.join(args)}: one error naming {reason}, nothing stored", out.rc == 1 and len(out.errors()) == 1 and reason in out.errors()[0] and config_files(config) == before, out.tail())
+    usage = reason.startswith("Not enough")  # a command line srp cannot take: exit status 2
+    check(f"srp {' '.join(args)}: one error naming {reason}, nothing stored", out.rc == (2 if usage else 1) and len(out.errors()) == 1 and reason in out.errors()[0] and config_files(config) == before, out.tail())
 # a program that does not exist yet (written after adding the project): stored, with one warning now rather than at every plot;
 # plot before it ever ran says that no plots are saved yet
 for args in (("add", "N", "/nonexistent/def.py"), ("set", "N", "program", "/nonexistent/other.py")):

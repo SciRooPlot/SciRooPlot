@@ -5,7 +5,7 @@ only what is there; also for files below a folder with ':' in its name, and for 
 given with its details (axes and binning, entries, integral, under- and overflow, contents and the smallest above 0, means of profiles,
 points and ranges of graphs, formula and range of functions, entries of trees), as ROOT gives them for the object; an RNTuple is listed
 with its columns, alone with its entries too. A missing file, a file that is no
-ROOT file and a path not in the file fail with exit status 1 and one error. srp open without a file, with a missing file or one that is
+ROOT file and a path not in the file fail with exit status 1 and one error. srp open without a file (exit status 2), with a missing file or one that is
 no ROOT file, and srp open and srp colorwheel without a graphical display (X11 only) end with exit status 1 and one error, as srp plot
 of a tree, an RNTuple, a folder, a stack or a HEPData record (saying what to use instead) and of a missing file. srp
 colorwheel <file> writes an image file without ROOT's messages, and refuses a name that is no image file. File names may hold ~ and
@@ -196,7 +196,7 @@ check("srp print lists the value of a map under its key", listing(out.stdout)[0]
 # srp open: a missing argument, a missing file or a file that is no ROOT file, and no graphical display end srp with one error
 for args, reason in (((), "Not enough arguments for srp open: srp open <file>"), ((os.path.join(folder, "nosuch.root"),), "Could not find file"), ((text,), "Cannot read")):
     out = run(SRP, "open", *args, timeout=60)
-    check(f"srp open {' '.join(os.path.basename(a) for a in args) or 'without a file'}: exit 1, one error ({reason})", out.rc == 1 and len(out.errors()) == 1 and reason in out.errors()[0], out.tail())
+    check(f"srp open {' '.join(os.path.basename(a) for a in args) or 'without a file'}: exit {1 if args else 2}, one error ({reason})", out.rc == (1 if args else 2) and len(out.errors()) == 1 and reason in out.errors()[0], out.tail())
 if sys.platform.startswith("linux"):  # X11: without DISPLAY there is no display (macOS draws through Cocoa)
     for args in (("open", path), ("colorwheel",)):
         try:

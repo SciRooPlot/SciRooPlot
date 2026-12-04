@@ -59,7 +59,8 @@ for i, case in enumerate(todo):
     ):
         out = shell(f"srp {case['kind']} {' '.join(args)}; echo status $?", case["shell"], config=config, cwd=other)
         created = sorted(set(os.listdir(other)) - {"taken", "afile"})
-        check(f"refuses {args[0][:20] if args else 'no name'} ({reason}): {what}", "status 0" not in out.stdout and reason in out.stderr and config_files(config) == before and not created, f"created {created}: {out.tail()}")
+        usage = reason in ("No project name", "Too many arguments")  # a command line srp cannot take: exit status 2
+        check(f"refuses {args[0][:20] if args else 'no name'} ({reason}): {what}", ("status 2" in out.stdout) == usage and "status 0" not in out.stdout and reason in out.stderr and config_files(config) == before and not created, f"created {created}: {out.tail()}")
     # a quoted ~ at the start of the folder is the home folder, as for srp add and srp set
     out = shell(f"HOME={other}; srp {case['kind']} free '~/taken'; echo status $?", case["shell"], config=config, cwd=other)
     created = sorted(set(os.listdir(other)) - {"taken", "afile"})

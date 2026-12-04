@@ -6,7 +6,8 @@ keeps other values and paths starting with ~ or a variable as written; srp cd go
 the program (a C++ program: of its CMake source folder, else of its own folder), and fails with a message without any; srp cd and srp out of an
 unknown project, srp out without an output folder or before it exists fail with a message; srp update of a build configured for
 another prefix fails naming srp reinstall, srp update and srp reinstall of an aliBuild installation naming aliBuild; plot shows why srp cannot give the program of the current project. The srp program alone refuses the
-commands that need env.sh, unknown commands, a missing command and too many arguments, with exit status 1. In zsh without a terminal, env.sh registers the
+commands that need env.sh with exit status 1, unknown commands, a missing command and too many arguments with exit status 2 (as the shell
+functions refuse words they cannot take). In zsh without a terminal, env.sh registers the
 completion silently also with an insecure directory in fpath. srp info names the version, the installation of the env.sh sourced, the
 configuration folder, the current project and the ROOT version. The messages of the shell functions take the colours of srp color, also
 with a configuration folder given as ~/... (not expanded by the shell).
@@ -111,13 +112,13 @@ grep note "$SCIROOPLOT_CONFIG_PATH/projects.info" """,
     check(f"{sh}: srp out of an unknown project fails with one message, the folder kept", out.stdout.splitlines() == ["status 1", os.path.realpath(folder)] and len(said) == 1 and "Cannot find project nosuch" in said[0], out.tail())
     for command in ("cd", "edit", "out"):
         out = shell(f"srp {command} proj junk; echo status $?", sh, config=config, cwd=folder)
-        check(f"{sh}: srp {command} with a word after the project is refused", "status 1" in out.stdout and f"Too many arguments for srp {command}" in out.stderr, out.tail())
+        check(f"{sh}: srp {command} with a word after the project is refused, exit status 2", "status 2" in out.stdout and f"Too many arguments for srp {command}" in out.stderr, out.tail())
     # the messages of env.sh follow the verbosity as those of the programs do: none at silent
     out = shell("srp cd proj junk; echo status $?", sh, config=config, cwd=folder, env={"SCIROOPLOT_VERBOSITY": "silent"})
-    check(f"{sh}: a refusal of env.sh at verbosity silent: the status alone", "status 1" in out.stdout and not out.stderr.strip(), out.tail())
+    check(f"{sh}: a refusal of env.sh at verbosity silent: the status alone", "status 2" in out.stdout and not out.stderr.strip(), out.tail())
     out = shell("srp update junk; echo status $?; srp cd; echo status $?", sh, config=config_folder(f"no_project_{sh}"), cwd=folder)
     said = [line for line in out.stderr.splitlines() if line.strip()]
-    check(f"{sh}: srp update with an unknown argument is refused, nothing run", out.stdout.splitlines()[:1] == ["status 1"] and "takes no arguments" in out.stderr and "install.sh" not in out.stderr, out.tail())
+    check(f"{sh}: srp update with an unknown argument is refused (exit status 2), nothing run", out.stdout.splitlines()[:1] == ["status 2"] and "takes no arguments" in out.stderr and "install.sh" not in out.stderr, out.tail())
     check(f"{sh}: srp cd without a selected project: one message saying so", out.stdout.splitlines()[1:2] == ["status 1"] and len(said) == 2 and "No project selected" in said[1], out.tail())
     # the messages of the shell functions take the colours of srp color, also from a config folder given with a ~ the shell did not expand
     # (the output of the tests is read without colour codes: cat -v shows them as ^[)
@@ -216,7 +217,8 @@ for args, message in (
     (("plotmode", "png", "junk"), "Too many arguments for srp plotmode"),
 ):
     out = run(SRP, *args, config=config)
-    check(f"srp {' '.join(args) or '(nothing)'} without env.sh: exit 1, {message}", out.rc == 1 and len(out.errors()) == 1 and message in out.errors()[0], out.tail())
+    status = 1 if message.startswith("Source") else 2  # a command line srp cannot take: exit status 2
+    check(f"srp {' '.join(args) or '(nothing)'} without env.sh: exit {status}, {message}", out.rc == status and len(out.errors()) == 1 and message in out.errors()[0], out.tail())
 # a configuration folder that is a file: one error naming it, for every command
 notFolder = os.path.join(config_folder("not_a_folder"), "file")
 open(notFolder, "w").close()

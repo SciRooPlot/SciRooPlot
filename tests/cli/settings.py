@@ -100,7 +100,8 @@ for args in (("off", "/tmp/x"), ("on", "/a", "/b")):
     run(SRP, "verbosity", "info", config=config)
     before = config_files(config)
     out = run(SRP, "cache", *args, config=config)
-    check(f"srp cache {' '.join(args)} refused with one error, nothing changed", out.rc == 1 and len(out.errors()) == 1 and config_files(config) == before, f"rc {out.rc}: {out.tail()}")
+    status = 2 if len(args) > 2 else 1  # too many words: a command line srp cannot take
+    check(f"srp cache {' '.join(args)} refused with exit status {status} and one error, nothing changed", out.rc == status and len(out.errors()) == 1 and config_files(config) == before, f"rc {out.rc}: {out.tail()}")
 # a settings file edited by hand
 config = config_folder("config_edited")
 with open(os.path.join(config, "settings.info"), "w") as f:
