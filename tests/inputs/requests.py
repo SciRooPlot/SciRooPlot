@@ -565,6 +565,10 @@ def invalid(what, source, name, setup, text):
     errors[plotName] = (what, text)
 
 
+# a column holding the largest double (a mark of missing values) leaves no axis that holds its values
+write_tree(p.path("largest.root"), {"x": np.array([0.5, 1.5, np.finfo(float).max])})
+p.pm.AddDataSource("largest", p.path("largest.root"))
+invalid("automatic binning of a column holding the largest double", "largest", "t", lambda d: d.Project1D("x"), "The values of x in tree largest:t reach from 0.5 to 1.79769e+308, too far for an axis: give it a range")
 for source, kind in (("tree", "tree"), ("csv", "table"), ("rntuple", "tree"), ("table", "tree")):
     invalid(f"{source}: a string column as axis", source, "t", lambda d: d.Project1D(("s", 10, [0.0, 1.0])), f"Expression s for {kind} {source}:t is not numeric.")
     invalid(f"{source}: an unknown column", source, "t", lambda d: d.Project1D(("nope", 10, [0.0, 1.0])), f"Illegal expression nope for {kind} {source}:t: use of undeclared identifier 'nope' (available columns:")

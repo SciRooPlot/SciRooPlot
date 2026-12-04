@@ -1201,7 +1201,11 @@ auto rangeFor(const optional<pair<double, double>>& range, const Values& v, cons
   const bool allFinite = std::all_of(v.data(), v.data() + v.size(), [](double value) { return std::isfinite(value); });
   if (!allFinite) throw py::value_error("The " + what + " values contain NaN or infinite values: give a range or bin edges.");
   auto [minIt, maxIt] = std::minmax_element(v.data(), v.data() + v.size());
-  return util::auto_axis_range(*minIt, *maxIt);
+  const auto automatic = util::auto_axis_range(*minIt, *maxIt);
+  if (!std::isfinite(automatic.first) || !std::isfinite(automatic.second)) {
+    throw py::value_error("The " + what + " values reach too far for an axis (near the largest double): give a range or bin edges.");
+  }
+  return automatic;
 }
 
 // as numpy.histogram, the last bin includes its upper edge (ROOT fills the overflow): such values are moved below it, as little

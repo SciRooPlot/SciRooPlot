@@ -111,6 +111,7 @@ raises("histo: one edge", lambda: S.histo("e", x, [1.0]), ValueError, "at least 
 raises("histo: decreasing edges", lambda: S.histo("e", x, [0.0, 2.0, 1.0]), ValueError, "increasing")
 raises("histo: an infinite edge", lambda: S.histo("e", x, [0.0, math.inf]), ValueError, "finite")
 raises("histo: no bins", lambda: S.histo("e", x, 0), ValueError, "at least 1")
+raises("histo: values up to the largest double without a range", lambda: S.histo("e", [0.0, float(np.finfo(float).max)], 5), ValueError, "reach too far for an axis")
 raises("histo: bins as text", lambda: S.histo("e", x, "auto"), TypeError)
 raises("histo: bins as bool", lambda: S.histo("e", x, True), TypeError)
 raises("histo: a reversed range", lambda: S.histo("e", x, 10, (1.0, 0.0)), ValueError, "lower end below the upper end")
