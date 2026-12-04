@@ -475,40 +475,6 @@ class PlotPainter
   std::optional<data_ptr_t> GetDataClone(TObject* obj);
   std::optional<data_ptr_t> GetProjection(TObject* obj, Plot::Pad::Data::proj_info_t projInfo);
 
-  static void RemoveGraphPoints(TGraph* graph, const std::function<bool(int32_t)>& remove);
-  static void SortGraph(TGraph* graph);
-  static void RemoveGraphPoint(TGraph* graph, int32_t i);
-  static void RemoveGraphPoint(TGraph2D* graph, int32_t i);
-  static bool RemoveGraphPointsOutside(TGraph* graph, std::optional<double_t> minX, std::optional<double_t> maxX, std::optional<double_t> minY, std::optional<double_t> maxY, bool keepAll = false);
-  static void ScaleGraphAxis(TGraph* graph, int16_t axis, double_t scaleFactor);
-  static void ScaleBentDisplacements(TGraphBentErrors* graph, int16_t axis, int32_t i, double_t factor);
-  using multi_error_sums_t = std::pair<std::vector<double_t>, std::vector<double_t>>;
-  static std::optional<multi_error_sums_t> MultiErrorSums(TGraph* graph);
-  static void SwapMultiErrors(TGraph* graph, std::optional<multi_error_sums_t>& sums, int32_t i);
-  static void ScaleMultiErrors(TGraph* graph, const std::optional<multi_error_sums_t>& sums);
-  static void ScaleGraphAxis(TGraph2D* graph, int16_t axis, double_t scaleFactor);
-  void ScaleAxis(TH1* hist, int16_t axisIndex, double_t scaleFactor);
-  static TF1* ScaleFunc(TF1* func, double_t domainFactorX, double_t contentFactor);
-  static TF2* ScaleFunc(TF2* func, double_t domainFactorX, double_t domainFactorY, double_t contentFactor);
-  static TF3* ScaleFunc(TF3* func, double_t domainFactorX, double_t domainFactorY, double_t domainFactorZ, double_t contentFactor);
-
-  // warnings about the division are given only with verbose (the frame of a ratio pad is a second copy of the same division)
-  // a histogram denominator (denominatorBins: its graph is the denominator) is interpolated through its filled bins only, and the ratio is
-  // undefined in its empty bins
-  static bool Divide(TGraph* numerator, TGraph* denominator, bool binomialErrors = false, bool verbose = true, const TH1* denominatorBins = nullptr);
-  static bool Divide(TH1* numerator, TH1* denominator, bool binomialErrors = false, bool verbose = true);
-  static bool Divide(TH1* numerator, TGraph* denominator, bool binomialErrors = false, bool verbose = true, const TH1* denominatorBins = nullptr);
-  static bool Divide(TGraph* numerator, TH1* denominator, bool binomialErrors = false, bool verbose = true);
-  static bool Divide(TH1* numerator, TF1* denominator, bool binomialErrors = false, bool verbose = true);
-  static bool Divide(TGraph* numerator, TF1* denominator, bool binomialErrors = false, bool verbose = true);
-
-  static TGraph* ToGraph(const TH1* hist);
-  static TH1* ToHist(TGraph* graph, draw_option_t option, draw_option_t fallback, bool warn);  // fallback: drawn with it without bins
-  static TGraph* ToClippedGraph(const TH1* hist, draw_option_t alias, bool logY);
-  static double_t ClippedBase(const TGraph* graph, bool logY);
-  static bool SetBinRange(TAxis* axis, const std::optional<double_t>& min, const std::optional<double_t>& max);
-  static std::pair<int32_t, int32_t> BinRange(const TAxis* axis, const std::optional<double_t>& min, const std::optional<double_t>& max);
-  static void LimitToFrame(TAxis* axis, const TAxis* frameAxis);
   void CheckFontSizes(TList* list) const;
   std::tuple<uint32_t, uint32_t> GetTextDimensions(TLatex& text, TPad* pad);
   std::pair<double_t, double_t> GetTextExtentPixel(TLatex& text, TPad* pad);
@@ -611,19 +577,11 @@ class PlotPainter
   static Color_t ColorWithAlpha(Color_t current, const std::optional<color_t>& color, const std::optional<float_t>& alpha);
   static std::string HistCommand(const std::string& histName, const std::string& commands);
   static std::string CppQuoted(const std::string& text);
-  template <typename From, typename To>
-  static void CopyStyle(const From& from, To& to);
-  template <typename FuncT>
-  static void CopyFuncAttributes(FuncT* from, FuncT* to, double_t contentFactor);
   static std::pair<double_t, double_t> PadSizePixel(const TVirtualPad* pad);
   static double_t FromPad(double_t padValue, bool isLog) { return (isLog) ? std::pow(10., padValue) : padValue; }  // pad coordinates of a log axis are decades
   static double_t ToPad(double_t value, bool isLog) { return (isLog) ? std::log10(value) : value; }
   static std::pair<double_t, double_t> TextPadSizePixel(const TVirtualPad* pad);
   double_t TextHeightPixel(int16_t textFont, float_t textSize, const TVirtualPad* pad) const;
-
-  template <typename T>
-  static TAxis* GetAxis(T* histPtr, int16_t i);
-  static std::string GetAxisStr(int16_t i);
 
   static std::vector<int16_t> GenerateGradientColors(int32_t nColors, const std::vector<std::tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, float_t alpha = 1.);
   static void CollectCustomColors(TObject* obj, std::set<int32_t>& colors);
