@@ -16,7 +16,7 @@ data with a marker style or size set, with non-zero errors or a graph of a singl
 | `points_xerr_endcaps` | `E1 P` | `P` | – | – | – | – | – | – |
 | `points_line` | *as graph* | `P Z L` | – | – | – | – | – | – |
 | `points_text` | `X0 E P` | `P Z` | – | – | – | – | – | – |
-| `points_arrows` | *as graph* | `P Z |>` | – | – | – | – | – | – |
+| `points_arrows` | *as graph* | `P Z \|>` | – | – | – | – | – | – |
 | `points_col` | – | – | – | – | `PCOL AXIS` | – | – | – |
 | `points_colz` | – | – | – | – | `PCOLZ AXIS` | – | – | – |
 | `line` | `HIST L` | `X L` | `L` | – | `LINE AXIS` | – | – | – |

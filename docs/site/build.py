@@ -44,7 +44,7 @@ opts = []
 for line in open(f"{REPO}/docs/skill/scirooplot/reference/drawing-options.md"):
     m = re.match(r"^\| `(\w+)` \| (.*?) \| (.*?) \| (.*?) \| (.*?) \| (.*?) \| (.*?) \| (.*?) \| (.*?) \|$", line)
     if m:
-        clean = lambda c: c.strip().strip("`").replace("*", "")
+        clean = lambda c: c.strip().strip("`").replace("*", "").replace("\\|", "|")
         kinds = ["hist", "graph", "func", "hist2d", "graph2d", "func2d", "hist3d", "func3d"]
         opts.append({"alias": m.group(1), **{k: clean(m.group(i + 2)) for i, k in enumerate(kinds)}, "desc": DESC.get(m.group(1), "")})
 s = open(f"{SITE}/template.html").read()

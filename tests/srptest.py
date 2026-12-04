@@ -907,7 +907,7 @@ def alias_table():
             if cells[0] == "alias":
                 header = [columns[c] for c in cells[1:]]
             elif header and len(cells) == len(header) + 1 and cells[0].startswith("`"):
-                values = [{"*as graph*": "graph", "*as histogram*": "hist1d", "–": "-"}.get(c, c.strip("`")) for c in cells[1:]]
+                values = [{"*as graph*": "graph", "*as histogram*": "hist1d", "–": "-"}.get(c, c.strip("`").replace("\\|", "|")) for c in cells[1:]]
                 table[cells[0].strip("`")] = dict(zip(header, values))
     return table
 

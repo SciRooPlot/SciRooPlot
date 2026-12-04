@@ -259,7 +259,8 @@ def drawing_options(aliases):
             h = "*as graph*"
         elif g is None and h is not None:
             g = "*as histogram*"
-        cells = [f"`{o}`" if o and not o.startswith("*") else (o or "–") for o in (h, g, *others)]
+        # a bar inside a cell (the arrow heads |>) escaped, or it ends the cell
+        cells = [f"`{o}`".replace("|", "\\|") if o and not o.startswith("*") else (o or "–") for o in (h, g, *others)]
         out.append(f"| `{alias}` | {' | '.join(cells)} |")
     out += [
         "",
