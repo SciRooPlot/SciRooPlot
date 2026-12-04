@@ -1050,6 +1050,68 @@
 ]
 
 #slide[
+  #slide-title("Remote and HEPData Inputs")
+  #grid(
+    columns: (42%, 55%),
+    gutter: 3%,
+    [
+      - An input can be a remote ROOT file (`root://`, `https://`, `alien://`). It is read through ROOT, with folders inside it, and with wildcards and directories where the server lists them. Tables are read from local files only.
+
+      - `srp cache on` keeps local copies of remote files: each is copied whole when it is first read and again when it changed on the server, so later runs read it locally.
+
+      - A record of hepdata.net is an input as well: `hepdata:` with its INSPIRE id or record number. It is downloaded once (with `curl`), in its latest version unless one is named.
+
+      - Each table of a record is a folder: `y1` is its first dependent variable with the total errors, `y1_<label>` the same with one error source -- a histogram for a binned table with symmetric errors, a graph otherwise.
+    ],
+    [
+      #code-block(
+        [
+          ```cpp
+          pm.AddDataSource("remote", "root://host//path/to/file.root");
+          pm.AddDataSource("remoteDir", "https://host/path/file.root:dir");
+
+          pm.AddDataSource("published", "hepdata:ins1419244");
+          pm.AddDataSource("oneTable", "hepdata:ins1419244:Table 1");
+          pm.AddDataSource("version2", "hepdata:ins1419244v2");
+          pm.AddDataSource("downloaded", "hepdata:/path/to/table.root");
+
+          plot[1].AddData("Table 1/y1", "published", "total errors");
+          plot[1].AddData("Table 1/y1_stat", "published", "stat. errors");
+          ```
+        ],
+        [
+          ```python
+          pm.AddDataSource("remote", "root://host//path/to/file.root")
+          pm.AddDataSource("remoteDir", "https://host/path/file.root:dir")
+
+          pm.AddDataSource("published", "hepdata:ins1419244")
+          pm.AddDataSource("oneTable", "hepdata:ins1419244:Table 1")
+          pm.AddDataSource("version2", "hepdata:ins1419244v2")
+          pm.AddDataSource("downloaded", "hepdata:/path/to/table.root")
+
+          plot[1].AddData("Table 1/y1", "published", "total errors")
+          plot[1].AddData("Table 1/y1_stat", "published", "stat. errors")
+          ```
+        ],
+      )
+      #v(0.5em)
+      #terminal(size: 15pt)[
+        #let note(body) = text(fill: gray, size: 0.85em, body)
+        #grid(
+          columns: (auto, 1fr),
+          row-gutter: 0.6em,
+          align: (left, right),
+          [#prompt srp print hepdata:ins1419244], note[the data names of its tables],
+          [#prompt srp cache on], note[copies in the config folder],
+          [#prompt srp cache on /scratch/me], note[copies in /scratch/me/SciRooPlot],
+          [#prompt srp cache off], note[read from the server again],
+        )
+      ]
+    ],
+  )
+]
+
+#slide[
   #slide-title("Finding Data in an Input")
   #let found(body) = text(fill: accent-color, weight: "bold", body)
   #let order(n) = text(fill: main-color, weight: "bold")[#n]
