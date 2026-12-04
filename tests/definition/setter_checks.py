@@ -371,4 +371,13 @@ S.check("SetBasePlot with an empty name: ignored with a warning where set", "The
 negative = S.S.Plot("negative_widths", "g", "1d")
 _, printed = S.captured(lambda: (negative[1].AddLegend(0.5, 0.5).SetBorderWidth(-3), negative[1].AddLegend(0.5, 0.5).SetBorder(1, -3, S.S.kBlack), negative[1].SetFrameBorderWidth(-3), negative[1].AddData("h", "s").SetLineWidth(-3)))
 S.check("a negative width of a border or frame border is ignored with a warning, that of a data line is kept", printed.count("is ignored: it is negative") == 3 and "line width of h" not in printed, printed)
+# a plot is no sequence of its pads: iterating over it is refused at once (Python would ask for pads from 0 on, making each)
+iterated = S.S.Plot("iterated", "g", "1d")
+result, _ = S.captured(lambda: [pad for pad in iterated])
+_, printed = S.captured(iterated.Print)
+S.check("iterating over a plot is refused and makes no pads", isinstance(result, TypeError) and "not iterable" in str(result) and "Pad " not in printed, f"{result!r} | {printed[:200]}")
+# a base plot that cannot be made is reported once: adding what MakeBasePlot returned for it says nothing more
+_, printed = S.captured(lambda: S.S.PlotManager().AddBasePlot(S.S.PlotManager.MakeBasePlot("1d_16x16")))
+errorLines = [line for line in re.sub(r"\x1b\[[0-9;]*m", "", printed).splitlines() if "ERR" in line]
+S.check("a base plot with too many pads: one error", len(errorLines) == 1 and "more than 255 pads" in errorLines[0], printed)
 S.finish()

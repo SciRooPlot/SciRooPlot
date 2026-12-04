@@ -614,6 +614,8 @@ void export_plot(py::module_& m)
     .def(py::init<const Plot&, const string&, const optional<string>&>(), arg("other"), arg("name"), arg("group") = nullopt)
     .def("Print", overload_cast<>(&Plot::Print, py::const_))
     .def("__getitem__", [](Plot& self, uint8_t padID) -> Pad& { return self[padID]; }, ref_int)
+    // without it Python iterates by __getitem__ from 0 on, which makes every pad it asks for
+    .def("__iter__", [](Plot&) { throw py::type_error("A Plot is not iterable: its pads are accessed by number (plot[1]; plot[0] holds the defaults of all pads)."); })
     .def("__setitem__", assignPad, arg("padID"), arg("pad"))
     .def("__iadd__", [](Plot& self, const Plot& other) -> Plot& { self += other; return self; }, py::is_operator())
     .def("__add__", [](const Plot& a, const Plot& b) -> Plot { return a + b; }, py::is_operator())
