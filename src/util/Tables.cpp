@@ -41,6 +41,13 @@ using std::vector;
 
 namespace SciRooPlot::util
 {
+const vector<string> kTableFileEndings = [] {
+  vector<string> endings = split_string(SCIROOPLOT_TABLE_ENDINGS, ' ');
+  for (auto& ending : endings)
+    ending.insert(0, ".");
+  return endings;
+}();
+
 //**************************************************************************************************
 /**
  * How ROOT's csv reader is to read a table file, checked as the data sources read it (see the header).

@@ -225,6 +225,11 @@ add_library(SciRooPlot SHARED
 )
 add_library(SciRooPlot::SciRooPlot ALIAS SciRooPlot)
 
+# the endings of table files: read by the library (util::kTableFileEndings) and offered by the tab completion of env.sh
+set(SCIROOPLOT_TABLE_ENDINGS csv dat txt tsv tab)
+list(JOIN SCIROOPLOT_TABLE_ENDINGS " " SCIROOPLOT_TABLE_ENDINGS_TEXT)
+target_compile_definitions(SciRooPlot PRIVATE SCIROOPLOT_TABLE_ENDINGS="${SCIROOPLOT_TABLE_ENDINGS_TEXT}")
+
 target_include_directories(SciRooPlot
   PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
