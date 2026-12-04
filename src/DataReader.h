@@ -19,7 +19,7 @@
 #ifndef SRC_DATAREADER_H_
 #define SRC_DATAREADER_H_
 
-#include "SciRooPlot/Plot.h"
+#include "SciRooPlot/PlotManager.h"
 
 #include <filesystem>
 #include <functional>
@@ -49,7 +49,7 @@ namespace SciRooPlot
  * The data sources of PlotManager and the reading of their data: inputs expanded, files, trees, joins and tables read into the buffer.
  */
 //**************************************************************************************************
-class DataReader
+class PlotManager::DataReader
 {
  public:
   // data source -> name with the suffix of its request -> the data read (null: not read or not found)

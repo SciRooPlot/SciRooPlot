@@ -198,6 +198,7 @@ add_library(SciRooPlot SHARED
   src/Plot.cpp
   src/PlotManager.cpp
   src/DataReader.cpp
+  src/WindowBrowser.cpp
   src/PanelLayout.cpp
   src/PlotPainter.cpp
   src/DataTransforms.cpp

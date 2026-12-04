@@ -34,6 +34,7 @@
 #include <vector>
 
 #include "DataReader.h"
+#include "WindowBrowser.h"
 
 class TCanvas;
 class TDirectory;
@@ -87,6 +88,7 @@ class PlotManager::Impl
 
  private:
   friend class PlotManager;
+  friend class WindowBrowser;
   std::string DeclareSetting(const std::string& name, const std::string& type, const std::string& defaultValue, const std::string& description, const std::vector<std::string>& choices);
   std::optional<Plot> FullPlot(const Plot& plot);
   void WarnReshaped(const Plot& basePlot, const Plot& plot);
@@ -95,31 +97,9 @@ class PlotManager::Impl
   std::unique_ptr<TCanvas> ApplySharedAxes(PlotPainter& painter, Plot& fullPlot, const std::map<char, std::vector<Plot::shared_group_t>>& sharedAxes);
   Plot* FindBasePlot(const std::string& name);
   void LogCreated(const Plot& plot) const;
-  bool BrowseInteractively(const Plot& fullPlot, const std::string& mode, std::shared_ptr<TCanvas> canvas);
   bool WriteOutput(Plot& fullPlot, const std::string& mode, const std::shared_ptr<TCanvas>& canvas, const std::map<uint8_t, std::string>& mapPalettes);
-  static void KeepOnClose(TCanvas* canvas);
-  static bool IsClosed(const TCanvas* canvas);
-  void ShowAt(TCanvas* canvas, int32_t topX, int32_t topY) const;
-  static void Close(TCanvas* canvas);
-  static void Hide(TCanvas* canvas);
-  void CloseOpenWindows();
-  using canvas_event_t = std::tuple<int32_t, int32_t, int32_t>;  // event, x, y
-  static canvas_event_t CanvasEvent(const TCanvas* canvas);
-  static canvas_event_t ConsumeEvent(TCanvas* canvas);
-  void OpenWindow(std::shared_ptr<TCanvas> canvas, std::optional<std::pair<int32_t, int32_t>> followTop = std::nullopt, bool cascade = true);
-  void ShowDetached();
-  std::optional<size_t> NextBrowseIndex(size_t index, bool forward) const;
-  bool HandleOpenWindows(bool& closeAll);
-  static void LogWindowKeys();
-  std::shared_ptr<TCanvas> SwitchLog(TCanvas* canvas);
-  static void CopyToClipboard(TCanvas* canvas);
-  void SaveShown(TCanvas* canvas);
   std::optional<std::string> PositionReport(TObject* selected, TVirtualPad* pad) const;
-  std::optional<std::string> ClickReport(TCanvas* canvas);
   void LogReport(const Plot& plot, TCanvas* canvas, const PlotPainter& painter) const;
-  void WaitForOpenWindows();
-  static void SetTerminalKeys(bool on);
-  static char TerminalKey();
   bool SavePlotsToRootFile();
   bool CreateOutputDirectory() const;
   static std::function<bool(const std::string&, const std::string&)> PlotMatcher(const std::string& name, const std::string& group);
@@ -138,6 +118,7 @@ class PlotManager::Impl
 
   std::string mProjectName;
   DataReader mReader;
+  WindowBrowser mBrowser{*this};
   std::string mDataRootFile{"Data.root"};
   std::map<std::string, std::shared_ptr<TCanvas>> mCanvasRegistry;
   std::string mOutputDirectory;
@@ -148,11 +129,6 @@ class PlotManager::Impl
   std::set<std::string> mMissingBasePlots;  // reported once each
   std::set<std::string> mReshapedPlots;     // plots whose dimensions change the proportions of their base plot: warned once each
   std::set<std::string> mNonAsciiTexts;     // reported once each (bitmap modes)
-  struct open_window_t {
-    std::shared_ptr<TCanvas> canvas;
-    canvas_event_t handledEvent;  // the last event handled (it stays the canvas' current one until the next)
-  };
-  std::vector<open_window_t> mOpenWindows;  // windows open until the user closes them: all plots in mode "spread", plots detached in mode "show"
   // the animated gif of mode gif+: its file, the suffixes ROOT reads from the file name of a frame and of the one closing it, and the frame
   // painted last (written once the next one is painted, or at the end closing the gif, so a frame that fails cannot leave it unclosed)
   std::string mGifName;
@@ -173,20 +149,6 @@ class PlotManager::Impl
   // the file of a plot written last (key p reports it)
   std::string mLastWrittenFile;
   bool mFurtherMode{};  // a mode after the first of several given at once (pdf,png): the log lines of the first are not repeated
-  bool mExitInteractiveBrowsing{false};
-  std::optional<std::pair<std::shared_ptr<TCanvas>, std::pair<int32_t, int32_t>>> mDetached;  // in mode "show": plot detached, shown once the browsing window shows another one (with the browsing window's top)
-  // mode "show": the selected plots, made when browsing reaches them
-  std::vector<std::shared_ptr<TCanvas>> mBrowseCanvases;       // per selected plot, null if not made (or detached)
-  std::vector<bool> mBrowseSkip;                               // per selected plot: detached or could not be made
-  size_t mBrowseIndex{};                                       // the plot to show next
-  bool mBrowseForward{true};                                   // the direction browsing went last
-  std::optional<size_t> mShownIndex;                           // the plot in the browsing window
-  std::vector<size_t> mBrowseHistory;                          // the plots shown, the one shown last at the end (each once)
-  std::optional<std::pair<int32_t, int32_t>> mBrowsePosition;  // the top left corner of the browsing window
-  // modes "show" and "spread": plot (unique name) -> the log scales switched in its window with key l, per pad and axis
-  std::map<std::string, std::map<std::pair<uint8_t, char>, bool>> mWindowLogScales;
-  int32_t mWindowOffsetY{};
-  std::optional<bool> mHasDisplay;  // a graphical display is available (required for modes "show", "spread" and "macro"), determined by the first GeneratePlots in such a mode
 
   std::shared_ptr<Plot::Pad::Data> RefFuncDrawnIn(Plot& plot, uint8_t padID);
   std::vector<std::shared_ptr<Plot::Pad::Data>> RefFuncsDrawn(Plot& plot);

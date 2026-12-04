@@ -152,14 +152,14 @@ using util::str_upper;
  * The data sources of a project (none if the name is empty).
  */
 //**************************************************************************************************
-DataReader::DataReader(const string& projectName) : mProjectName(projectName), mUserDataFile(UserDataFile(projectName, this)) {}
+PlotManager::DataReader::DataReader(const string& projectName) : mProjectName(projectName), mUserDataFile(UserDataFile(projectName, this)) {}
 
 //**************************************************************************************************
 /**
  * Removes the file of the in-memory inputs of a manager without project.
  */
 //**************************************************************************************************
-DataReader::~DataReader()
+PlotManager::DataReader::~DataReader()
 {
   std::error_code ec;  // a destructor must not throw (no permission, a vanished folder)
   if (mProjectName.empty()) std::filesystem::remove(mUserDataFile, ec);
@@ -171,7 +171,7 @@ DataReader::~DataReader()
  * buffered).
  */
 //**************************************************************************************************
-void DataReader::StartRequests()
+void PlotManager::DataReader::StartRequests()
 {
   mDataInfoBuffer.clear();
   ForgetChangedInputs();
@@ -182,7 +182,7 @@ void DataReader::StartRequests()
  * The data items requested that are not read yet (data defined in the plots is not read).
  */
 //**************************************************************************************************
-size_t DataReader::ItemsToRead(set<string>& dataSources) const
+size_t PlotManager::DataReader::ItemsToRead(set<string>& dataSources) const
 {
   size_t nItems{};
   for (const auto& [dataSource, buffer] : mDataBuffer) {
@@ -201,7 +201,7 @@ size_t DataReader::ItemsToRead(set<string>& dataSources) const
  * The inputs are expanded once per reading (their warnings said once), remote files opened once.
  */
 //**************************************************************************************************
-void DataReader::StartReading()
+void PlotManager::DataReader::StartReading()
 {
   mExpandedInputs.clear();
   mWarnedHiddenTrees.clear();
@@ -213,7 +213,7 @@ void DataReader::StartReading()
  * Names to suggest from: each upper-cased once, as a whole path and its last part.
  */
 //**************************************************************************************************
-DataReader::name_candidates_t::name_candidates_t(vector<string> candidates) : names(std::move(candidates))
+PlotManager::DataReader::name_candidates_t::name_candidates_t(vector<string> candidates) : names(std::move(candidates))
 {
   upper.reserve(names.size());
   leaves.reserve(names.size());
@@ -229,7 +229,7 @@ DataReader::name_candidates_t::name_candidates_t(vector<string> candidates) : na
  * config path (removed with it); empty without a valid config path.
  */
 //**************************************************************************************************
-string DataReader::UserDataFile(const string& projectName, const DataReader* reader)
+string PlotManager::DataReader::UserDataFile(const string& projectName, const DataReader* reader)
 {
   const auto& configPath = Config::Get().Path();
   if (configPath.empty()) return "";
@@ -243,7 +243,7 @@ string DataReader::UserDataFile(const string& projectName, const DataReader* rea
  * by SaveDataSources (two runs of the program at the same time each write their own), without a project the manager's file.
  */
 //**************************************************************************************************
-string DataReader::UserDataProcessFile() const
+string PlotManager::DataReader::UserDataProcessFile() const
 {
   if (mProjectName.empty() || mUserDataFile.empty()) return mUserDataFile;
   return (Config::Get().Path() / fmt::format("UserData_{}_{}_{}.root", gSystem->HostName(), gSystem->GetPid(), mProjectName)).string();
@@ -254,7 +254,7 @@ string DataReader::UserDataProcessFile() const
  * Whether a data source can be named so (an empty or illegal name is reported).
  */
 //**************************************************************************************************
-bool DataReader::IsValidDataSourceName(const string& dataSource)
+bool PlotManager::DataReader::IsValidDataSourceName(const string& dataSource)
 {
   if (dataSource.empty()) {
     logger::error("Specify a name for the data source.");
@@ -272,7 +272,7 @@ bool DataReader::IsValidDataSourceName(const string& dataSource)
  * Define the inputs of a data source: files, folders within files (file.root:folder), directories or wildcard patterns.
  */
 //**************************************************************************************************
-void DataReader::AddDataSource(const string& dataSource, const vector<string>& inputs, bool replace)
+void PlotManager::DataReader::AddDataSource(const string& dataSource, const vector<string>& inputs, bool replace)
 {
   if (!IsValidDataSourceName(dataSource)) return;
   if (replace) mInputs.erase(dataSource);
@@ -315,11 +315,11 @@ void DataReader::AddDataSource(const string& dataSource, const vector<string>& i
     }
   }
 }
-void DataReader::AddDataSource(const string& dataSource, std::initializer_list<string> inputs, bool replace)
+void PlotManager::DataReader::AddDataSource(const string& dataSource, std::initializer_list<string> inputs, bool replace)
 {
   AddDataSource(dataSource, vector<string>(inputs), replace);
 }
-void DataReader::AddDataSource(const string& dataSource, const string& input, bool replace)
+void PlotManager::DataReader::AddDataSource(const string& dataSource, const string& input, bool replace)
 {
   AddDataSource(dataSource, {input}, replace);
 }
@@ -329,7 +329,7 @@ void DataReader::AddDataSource(const string& dataSource, const string& input, bo
  * Define the inputs of a data source by objects in memory: they are copied into the user data file, which becomes an input of it.
  */
 //**************************************************************************************************
-void DataReader::AddDataSource(const string& dataSource, const vector<TObject*>& inputs, bool replace)
+void PlotManager::DataReader::AddDataSource(const string& dataSource, const vector<TObject*>& inputs, bool replace)
 {
   if (!IsValidDataSourceName(dataSource)) return;
   if (mUserDataFile.empty()) {
@@ -506,7 +506,7 @@ void DataReader::AddDataSource(const string& dataSource, const vector<TObject*>&
   AddDataSource(dataSource, {userDataFile + ":" + dataSource}, replace);
 }
 
-void DataReader::AddDataSource(const string& dataSource, TObject* input, bool replace)
+void PlotManager::DataReader::AddDataSource(const string& dataSource, TObject* input, bool replace)
 {
   AddDataSource(dataSource, vector<TObject*>{input}, replace);
 }
@@ -516,7 +516,7 @@ void DataReader::AddDataSource(const string& dataSource, TObject* input, bool re
  * Data read from the inputs of a data source (also of its folders, dataSource:folder) is read again by the next GeneratePlots.
  */
 //**************************************************************************************************
-void DataReader::ForgetBufferedData(const string& dataSource)
+void PlotManager::DataReader::ForgetBufferedData(const string& dataSource)
 {
   auto isPart = [&](const string& source) { return source == dataSource || str_starts_with(source, dataSource + ":"); };
   // tree requests of other data sources joining a tree of this one: the join is in the name suffix as {...@join=tree|source|keys|alias}
@@ -544,7 +544,7 @@ void DataReader::ForgetBufferedData(const string& dataSource)
  * Save dataSource properties currently defined in the manager to a config file.
  */
 //**************************************************************************************************
-bool DataReader::SaveDataSources(const optional<string>& file) const
+bool PlotManager::DataReader::SaveDataSources(const optional<string>& file) const
 {
   bool saved = true;
   ptree dataSourcesTree;
@@ -586,7 +586,7 @@ bool DataReader::SaveDataSources(const optional<string>& file) const
  * Load dataSource properties from config file into manager.
  */
 //**************************************************************************************************
-void DataReader::LoadDataSources(const optional<string>& file, bool replace)
+void PlotManager::DataReader::LoadDataSources(const optional<string>& file, bool replace)
 {
   const auto path = Config::InfoFile(file, mProjectName, Config::Get().DataSourcesFile(mProjectName), "load the data sources");
   if (!path) return;
@@ -612,7 +612,7 @@ void DataReader::LoadDataSources(const optional<string>& file, bool replace)
  * Paths of the folders matching a (wildcard) path within a directory, e.g. DF_* (in the order of the file).
  */
 //**************************************************************************************************
-vector<string> DataReader::MatchFolders(TDirectory* topDir, const string& pattern)
+vector<string> PlotManager::DataReader::MatchFolders(TDirectory* topDir, const string& pattern)
 {
   vector<string> folders;
   std::function<void(TDirectory*, const vector<string>&, size_t, const string&)> match;
@@ -646,7 +646,7 @@ vector<string> DataReader::MatchFolders(TDirectory* topDir, const string& patter
  * (the folder may contain wildcards as well; tables have no folders and are skipped).
  */
 //**************************************************************************************************
-vector<string> DataReader::ExpandInputs(const string& dataSource) const
+vector<string> PlotManager::DataReader::ExpandInputs(const string& dataSource) const
 {
   vector<string> inputs;
   const bool isRestricted = (dataSource.find(':') != string::npos);
@@ -895,7 +895,7 @@ vector<string> DataReader::ExpandInputs(const string& dataSource) const
  * restricted to a folder (dataSource:some/folder) that folder within it (either may contain wildcards).
  */
 //**************************************************************************************************
-string DataReader::SearchedFolder(const string& dataSource, const string& inputFolder)
+string PlotManager::DataReader::SearchedFolder(const string& dataSource, const string& inputFolder)
 {
   const size_t subFolderPos = dataSource.find(':');
   if (subFolderPos == string::npos) return inputFolder;
@@ -909,7 +909,7 @@ string DataReader::SearchedFolder(const string& dataSource, const string& inputF
  * The data sources of functions and points defined in the plots (AddFunction, AddPoints) always are.
  */
 //**************************************************************************************************
-bool DataReader::IsDataSourceDefined(const string& dataSource) const
+bool PlotManager::DataReader::IsDataSourceDefined(const string& dataSource) const
 {
   if (is_user_defined(dataSource)) return true;
   return mInputs.find(dataSource.substr(0, dataSource.find(':'))) != mInputs.end();
@@ -920,7 +920,7 @@ bool DataReader::IsDataSourceDefined(const string& dataSource) const
  * How data is referred to in messages: dataSource:name, or dataSource:folder/name for a data source restricted to a folder.
  */
 //**************************************************************************************************
-string DataReader::DataLocation(const string& dataSource, const string& name)
+string PlotManager::DataReader::DataLocation(const string& dataSource, const string& name)
 {
   return dataSource + ((dataSource.find(':') == string::npos) ? ":" : "/") + name;
 }
@@ -931,7 +931,7 @@ string DataReader::DataLocation(const string& dataSource, const string& name)
  * files added since to a directory or wildcard input are not noticed); the data they could not read before is dropped.
  */
 //**************************************************************************************************
-void DataReader::ForgetChangedInputs()
+void PlotManager::DataReader::ForgetChangedInputs()
 {
   vector<string> rewritten;
   for (const auto& [dataSource, times] : mInputTimes) {
@@ -958,11 +958,11 @@ void DataReader::ForgetChangedInputs()
  * be plotted directly).
  */
 //**************************************************************************************************
-void DataReader::RequestData(const string& dataSource, const string& name)
+void PlotManager::DataReader::RequestData(const string& dataSource, const string& name)
 {
   mDataBuffer[dataSource][name];
 }
-void DataReader::RequestData(const string& dataSource, const string& name, const Plot::Pad::Data::data_info_t& info)
+void PlotManager::DataReader::RequestData(const string& dataSource, const string& name, const Plot::Pad::Data::data_info_t& info)
 {
   mDataBuffer[dataSource][name];
   auto& dataInfos = mDataInfoBuffer[dataSource][name];
@@ -976,7 +976,7 @@ void DataReader::RequestData(const string& dataSource, const string& name, const
  * Whether a data source to read or one of the trees joined to its data has a remote input.
  */
 //**************************************************************************************************
-bool DataReader::ReadsRemoteInputs(const set<string>& sourcesToRead) const
+bool PlotManager::DataReader::ReadsRemoteInputs(const set<string>& sourcesToRead) const
 {
   auto isRemoteSource = [this](const string& dataSource) {
     auto inputs = mInputs.find(dataSource.substr(0, dataSource.find(':')));
@@ -1006,7 +1006,7 @@ bool DataReader::ReadsRemoteInputs(const set<string>& sourcesToRead) const
  * The inputs of the data sources to read, with the times their files were written (to notice them rewritten); returns their number.
  */
 //**************************************************************************************************
-size_t DataReader::ExpandInputsToRead(const set<string>& sourcesToRead)
+size_t PlotManager::DataReader::ExpandInputsToRead(const set<string>& sourcesToRead)
 {
   size_t nInputs{};
   for (const auto& dataSource : sourcesToRead) {
@@ -1031,7 +1031,7 @@ size_t DataReader::ExpandInputsToRead(const set<string>& sourcesToRead)
  * Why data that could not be read is missing, for the report of a plot that could not be created (empty if no reason is known).
  */
 //**************************************************************************************************
-string DataReader::MissingReason(const string& dataSource, const string& name) const
+string PlotManager::DataReader::MissingReason(const string& dataSource, const string& name) const
 {
   if (!IsDataSourceDefined(dataSource)) {
     vector<string> sources;
@@ -1058,7 +1058,7 @@ string DataReader::MissingReason(const string& dataSource, const string& name) c
  * stored under the name with the suffix of the request, while the entry of the name itself stays empty.
  */
 //**************************************************************************************************
-bool DataReader::IsBuffered(const string& dataSource, const string& name) const
+bool PlotManager::DataReader::IsBuffered(const string& dataSource, const string& name) const
 {
   const auto& buffer = mDataBuffer.at(dataSource);
   if (buffer.at(name)) return true;
@@ -1079,7 +1079,7 @@ bool DataReader::IsBuffered(const string& dataSource, const string& name) const
  * Fills all the nodes defined in buffer hash map with data read from files (what is not found is left empty, see GetMissingData).
  */
 //**************************************************************************************************
-void DataReader::FillBuffer()
+void PlotManager::DataReader::FillBuffer()
 {
   // data sources restricted to a folder (dataSource:some/folder) are read in the same pass as the data source they are part of,
   // so each input file is opened only once
@@ -1101,7 +1101,7 @@ void DataReader::FillBuffer()
  * found is noted in mNotFoundData.
  */
 //**************************************************************************************************
-void DataReader::ReadSourceGroup(const string& baseSource, const vector<string>& dataSources)
+void PlotManager::DataReader::ReadSourceGroup(const string& baseSource, const vector<string>& dataSources)
 {
   required_data_t requiredData;
   for (const auto& dataSource : dataSources) {
@@ -1270,7 +1270,7 @@ void DataReader::ReadSourceGroup(const string& baseSource, const vector<string>&
  * collection in them (at most 100000 names per data source).
  */
 //**************************************************************************************************
-void DataReader::FindSimilarNames(const string& baseSource, const vector<string>& dataSources)
+void PlotManager::DataReader::FindSimilarNames(const string& baseSource, const vector<string>& dataSources)
 {
   constexpr size_t kMaxNames = 100000;
   // the inputs were read before: what cannot be opened or looked into has been reported
@@ -1351,7 +1351,7 @@ void DataReader::FindSimilarNames(const string& baseSource, const vector<string>
  * ones those whose whole path is closer (e.g. in the same folder) first.
  */
 //**************************************************************************************************
-vector<string> DataReader::SimilarNames(const string& wanted, const name_candidates_t& candidates)
+vector<string> PlotManager::DataReader::SimilarNames(const string& wanted, const name_candidates_t& candidates)
 {
   const string wantedUpper = str_upper(wanted);
   const string wantedLeaf = str_upper(split_path(wanted).second);
@@ -1388,7 +1388,7 @@ vector<string> DataReader::SimilarNames(const string& wanted, const name_candida
  * Makes the functions and points defined in the plots (AddFunction, AddPoints): nothing is read for them.
  */
 //**************************************************************************************************
-void DataReader::MakeUserData(const string& dataSource, const string& dataName, std::unique_ptr<TObject>& dataPtr)
+void PlotManager::DataReader::MakeUserData(const string& dataSource, const string& dataName, std::unique_ptr<TObject>& dataPtr)
 {
   if (dataSource == kUserGraphs) {
     auto strs = split_string(dataName, ';');
@@ -1487,7 +1487,7 @@ void DataReader::MakeUserData(const string& dataSource, const string& dataName, 
  * where they were found.
  */
 //**************************************************************************************************
-void DataReader::ChainTrees(required_data_t& requiredData)
+void PlotManager::DataReader::ChainTrees(required_data_t& requiredData)
 {
   // what a chained tree is made of in words, e.g. "3 files" or "412 folders in 3 files" (empty if it has only one input)
   auto describeInputs = [](const vector<tree_input_t>& treeInputs) -> string {
@@ -1597,7 +1597,7 @@ void DataReader::ChainTrees(required_data_t& requiredData)
  * Clear the data loaded for plots of previous GeneratePlots() calls.
  */
 //**************************************************************************************************
-void DataReader::ClearDataBuffer()
+void PlotManager::DataReader::ClearDataBuffer()
 {
   mDataBuffer.clear();
   mDataInfoBuffer.clear();
@@ -1610,7 +1610,7 @@ void DataReader::ClearDataBuffer()
  * (ROOT restores objects shared by several lists as shared), independent of the ownership settings of the collections.
  */
 //**************************************************************************************************
-void DataReader::container_deleter_t::operator()(TObject* container) const
+void PlotManager::DataReader::container_deleter_t::operator()(TObject* container) const
 {
   vector<TObject*> objects;
   set<TObject*> found;
@@ -1668,7 +1668,7 @@ void DataReader::container_deleter_t::operator()(TObject* container) const
  * Lists and folders read from the file are deleted after searching them, unless they are in readCache (then they live as long as the input file).
  */
 //**************************************************************************************************
-void DataReader::ReadData(TObject* folder, set<string>& dataNames, const string& prefix, const string& suffix, const string& dataSource, read_cache_t& readCache)
+void PlotManager::DataReader::ReadData(TObject* folder, set<string>& dataNames, const string& prefix, const string& suffix, const string& dataSource, read_cache_t& readCache)
 {
   // store data found (owned: read from a file key, otherwise it belongs to an in-memory container and is copied)
   auto store = [&](TObject* obj, const string& dataName, bool isOwned) {
@@ -1792,7 +1792,7 @@ void DataReader::ReadData(TObject* folder, set<string>& dataNames, const string&
  * A function given by a formula has to compile: one calling C++ code unknown to ROOT's interpreter crashes when it is evaluated.
  */
 //**************************************************************************************************
-bool DataReader::PrepareInput(TObject*& obj, const string& location)
+bool PlotManager::DataReader::PrepareInput(TObject*& obj, const string& location)
 {
   // ROOT crashes making the histogram of a TGraphMultiErrors without y error sets (ROOT bug): its points are drawn as a TGraph
   if (auto* multi = dynamic_cast<TGraphMultiErrors*>(obj); multi && !multi->GetNYErrors()) {
@@ -1826,7 +1826,7 @@ bool DataReader::PrepareInput(TObject*& obj, const string& location)
  * Read table data from file (how: util::table_options).
  */
 //**************************************************************************************************
-void DataReader::ReadTableData(const string& inputFileName, const string& name, const string& dataSource)
+void PlotManager::DataReader::ReadTableData(const string& inputFileName, const string& name, const string& dataSource)
 {
   const optional<ROOT::RDF::RCsvDS::ROptions> options = util::table_options(inputFileName);
   if (!options) return;
@@ -1840,7 +1840,7 @@ void DataReader::ReadTableData(const string& inputFileName, const string& name, 
  * lists and folders read from file keys are kept in readCache (shared by all paths into them while the file is read).
  */
 //**************************************************************************************************
-TObject* DataReader::FindSubDirectory(TObject* folder, const vector<string>& subDirs, read_cache_t& readCache)
+TObject* PlotManager::DataReader::FindSubDirectory(TObject* folder, const vector<string>& subDirs, read_cache_t& readCache)
 {
   for (const auto& subDir : subDirs) {
     TObject* subFolder{nullptr};
@@ -1876,7 +1876,7 @@ TObject* DataReader::FindSubDirectory(TObject* folder, const vector<string>& sub
  * latest key of the name, so nothing in the directory can be read. Reported once per reading of the inputs.
  */
 //**************************************************************************************************
-void DataReader::WarnHiddenDirectory(TDirectory* directory, const string& name)
+void PlotManager::DataReader::WarnHiddenDirectory(TDirectory* directory, const string& name)
 {
   TKey* latest = find_container_key(directory, name);
   if (!latest || key_inherits(latest, TDirectory::Class())) return;
@@ -1897,7 +1897,7 @@ void DataReader::WarnHiddenDirectory(TDirectory* directory, const string& name)
  * first, then the others beside it; inFolder: the path of the folder they are in, with a trailing '/').
  */
 //**************************************************************************************************
-void DataReader::WarnTreeInOtherFolders(const string& dataSource, const string& fileName, const string& treeName, const string& inFolder, const vector<string>& folders)
+void PlotManager::DataReader::WarnTreeInOtherFolders(const string& dataSource, const string& fileName, const string& treeName, const string& inFolder, const vector<string>& folders)
 {
   if (folders.size() < 2 || !mWarnedHiddenTrees.insert(dataSource + "\n" + fileName + "\n" + treeName).second) return;
   // the folders to name instead: the common start of their names and a wildcard (DF_*)
@@ -1914,7 +1914,7 @@ void DataReader::WarnTreeInOtherFolders(const string& dataSource, const string& 
  * Find a tree in the inputs of a data source (the same way as when reading the data source).
  */
 //**************************************************************************************************
-vector<DataReader::tree_input_t> DataReader::FindTreeInputs(const string& dataSource, const string& treeName)
+vector<PlotManager::DataReader::tree_input_t> PlotManager::DataReader::FindTreeInputs(const string& dataSource, const string& treeName)
 {
   vector<tree_input_t> treeInputs;
   string path;
@@ -1987,7 +1987,7 @@ vector<DataReader::tree_input_t> DataReader::FindTreeInputs(const string& dataSo
  * column helpers of the join code).
  */
 //**************************************************************************************************
-struct DataReader::join_match_t {
+struct PlotManager::DataReader::join_match_t {
   string alias;                                                     // of a join keeping rows without a match (empty for requiredMatch)
   std::function<ROOT::RDF::RNode(ROOT::RDF::RNode)> defineMatched;  // defines SRP_MATCHED_<alias> (reads the input of a row from SRP_SAMPLE)
   // SRP_MATCHED_<alias> a row needs: a join without rows without a match reads its index from that joined tree
@@ -2044,7 +2044,7 @@ struct DataReader::join_match_t {
  * Input file opened for reading: a remote one once per reading of the data.
  */
 //**************************************************************************************************
-shared_ptr<TFile> DataReader::OpenInput(const string& fileName) const
+shared_ptr<TFile> PlotManager::DataReader::OpenInput(const string& fileName) const
 {
   const bool remote = is_remote(fileName);
   auto opened = (remote) ? mRemoteFiles.find(fileName) : mRemoteFiles.end();
@@ -2070,7 +2070,7 @@ shared_ptr<TFile> DataReader::OpenInput(const string& fileName) const
  * Joining a tree to a chain (AttachJoin): the trees joined beside each part of the chain, and the index that gives their rows.
  */
 //**************************************************************************************************
-struct DataReader::join_attach_t {
+struct PlotManager::DataReader::join_attach_t {
   // rows of the joined chain within the joined tree beside the chain's current tree: the row number an index column of the chain holds,
   // or the row with the same values of key columns (keys are unique only within one input, e.g. per AO2D DF_ folder; TTreeIndex can only
   // look up values in the whole chain); trees are recognised by file and path, since a multi-threaded RDataFrame rebuilds both chains
@@ -2582,9 +2582,9 @@ struct DataReader::join_attach_t {
  * Returns why this is not possible (if so).
  */
 //**************************************************************************************************
-optional<string> DataReader::AttachJoin(TChain& chain, const string& treeName, const vector<tree_input_t>& treeInputs,
-                                        const Plot::Pad::Data::data_info_t::join_t& join, vector<shared_ptr<TChain>>& joinedChains,
-                                        vector<shared_ptr<join_match_t>>& joinMatches, vector<string>& joinedFiles)
+optional<string> PlotManager::DataReader::AttachJoin(TChain& chain, const string& treeName, const vector<tree_input_t>& treeInputs,
+                                                     const Plot::Pad::Data::data_info_t::join_t& join, vector<shared_ptr<TChain>>& joinedChains,
+                                                     vector<shared_ptr<join_match_t>>& joinMatches, vector<string>& joinedFiles)
 {
   if (const string treeAlias = split_path(treeName).second; join.GetAlias() == treeAlias) {
     return fmt::format("the columns of both would be called {}.column, please specify an alias", treeAlias);
@@ -2812,9 +2812,9 @@ vector<std::pair<string, string>> joined_values(ROOT::RDF::RNode& base, ROOT::RD
  * Requests that must be processed sequentially (scatter plots, entry ranges) share a separate single-threaded pass.
  */
 //**************************************************************************************************
-void DataReader::ProcessDataRequests(const string& type, const string& dataSource, const string& name, const string& objNameSuffix,
-                                     const std::function<std::unique_ptr<ROOT::RDataFrame>()>& makeDataFrame, TTree* tree, const string& inputsDescription,
-                                     const optional<vector<Plot::Pad::Data::data_info_t::join_t>>& joins, const vector<shared_ptr<join_match_t>>& joinMatches)
+void PlotManager::DataReader::ProcessDataRequests(const string& type, const string& dataSource, const string& name, const string& objNameSuffix,
+                                                  const std::function<std::unique_ptr<ROOT::RDataFrame>()>& makeDataFrame, TTree* tree, const string& inputsDescription,
+                                                  const optional<vector<Plot::Pad::Data::data_info_t::join_t>>& joins, const vector<shared_ptr<join_match_t>>& joinMatches)
 {
   using data_info_t = Plot::Pad::Data::data_info_t;
   auto start = std::chrono::steady_clock::now();

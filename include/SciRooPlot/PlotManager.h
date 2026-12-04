@@ -123,7 +123,9 @@ class PlotManager
   void SetDataRootFile(const std::string& fileName);
 
  private:
-  class Impl;  // the state and the work of the manager (src/PlotManagerImpl.h)
+  class Impl;           // the state and the work of the manager (src/PlotManagerImpl.h)
+  class DataReader;     // its data sources and the reading of their data (src/DataReader.h)
+  class WindowBrowser;  // its windows in modes show and spread (src/WindowBrowser.h)
   std::unique_ptr<Impl> mImpl;
 };
 
