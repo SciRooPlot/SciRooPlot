@@ -1845,6 +1845,7 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
   size_t nItemsToRead{};
   set<string> sourcesToRead;
   for (const auto& [dataSource, buffer] : mDataBuffer) {
+    if (mFurtherMode) break;                    // several modes at once: what the first mode could not read is not tried again
     if (is_user_defined(dataSource)) continue;  // defined in the plots, nothing to read
     for (const auto& [dataName, dataPtr] : buffer) {
       if (IsBuffered(dataSource, dataName)) continue;
@@ -1876,7 +1877,7 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
     logger::info("Reading {} from {}{}.", plural(nItemsToRead, "data item"), (nInputs) ? plural(nInputs, "input") + " in " : "", plural(sourcesToRead.size(), "data source"));
   }
   try {
-    FillBuffer();
+    if (!mFurtherMode) FillBuffer();
     ReportMissingData(selectedPlots);
     SetUpJoinedFile(mode, selectedPlots);
     mExitInteractiveBrowsing = false;

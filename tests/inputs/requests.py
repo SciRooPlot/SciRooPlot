@@ -31,16 +31,19 @@ from srptest import (
     Chunks,
     CStrings,
     Project,
+    WORK,
     S,
     Texts,
     Vectors,
     cases,
     check,
+    config_folder,
     describe,
     drawn_diff,
     finish,
     graph_diff,
     own,
+    python,
     write_csv,
     write_tree,
 )
@@ -675,4 +678,29 @@ for plotName, source in valids.items():
     check(f"{source}: valid requests beside invalid ones are read as usual", not diff, diff)
     kind = "table" if source == "csv" else "tree"
     check(f"{source}: a request selecting no entries is drawn empty, with a warning", any(f"No entries selected in {kind} {source}:t (projection of x; Filter y > 5)" in w for w in errorRun.warnings()), " | ".join(errorRun.warnings()[:3]))
+
+# several modes at once read the data once, also what could not be read: the same number of files opened as for one mode
+opened = {}
+for mode in ("png", "png,pdf,eps"):
+    counted = python(
+        f"""
+import ROOT, SciRooPlot as S
+pm = S.PlotManager()
+pm.SetOutputDirectory({p.path("once_" + mode.replace(",", "_"))!r})
+pm.AddBasePlot(S.PlotManager.MakeBasePlot("1d"))
+pm.AddDataSource("tree", {p.path("tree.root")!r})
+for name, column in (("read", "x"), ("failed", "nope")):
+    plot = S.Plot(name, "once", "1d")
+    plot[1].AddData("t", "tree").Project1D((column, 10, [0.0, 1.0]))
+    pm.AddPlot(plot)
+before = ROOT.TFile.GetFileCounter()
+pm.GeneratePlots({mode!r}, ".+", "once")
+print("opened", ROOT.TFile.GetFileCounter() - before)
+""",
+        config=config_folder("once_config_" + mode.replace(",", "_")),
+        cwd=WORK,
+    )
+    found = re.search(r"opened (\d+)", counted.text)
+    opened[mode] = int(found.group(1)) if found else None
+check("several modes at once open the inputs as often as one mode, also with a request that failed", opened["png"] and opened["png"] == opened["png,pdf,eps"], str(opened))
 finish()
