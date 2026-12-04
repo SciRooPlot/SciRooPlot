@@ -2397,7 +2397,7 @@ void WriteTheory()
     TGraph lyapunov;
     for (int i = 0; i <= 2400; ++i) {
       const double r = 2.8 + 1.2 * i / 2400.;
-      double x = 0.5, sum = 0.;
+      double x = 0.3, sum = 0.;  // not from 0.5, whose orbit at r = 4 ends on the fixed point 0
       for (int k = 0; k < 500; ++k) x = r * x * (1. - x);
       for (int k = 0; k < 2000; ++k) {
         x = r * x * (1. - x);
