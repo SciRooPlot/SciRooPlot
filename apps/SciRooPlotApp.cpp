@@ -1575,7 +1575,7 @@ vector<string> distinguishing_labels(const vector<string>& inputs)
       string& label = (j < nFileParts[i]) ? file : path;
       label += (label.empty() ? "" : "/") + parts[i][j];
     }
-    if (util::str_ends_with(file, ".root")) file.erase(file.size() - 5);
+    if (util::has_root_ending(file)) file.erase(file.size() - 5);
     labels.push_back(file + ((file.empty() || path.empty()) ? "" : ": ") + path);
   }
   return labels;

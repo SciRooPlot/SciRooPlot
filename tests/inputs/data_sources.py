@@ -1,5 +1,5 @@
-"""Every form of input of a data source gives the documented data (skill, Data sources): a file, a folder in a file (file.root:folder,
-also with wildcards: every matching folder), a directory (every ROOT and table file below it, alphabetically), wildcards in file names
+"""Every form of input of a data source gives the documented data (skill, Data sources): a file (the ending .root in any case), a folder
+in a file (file.root:folder, also with wildcards: every matching folder), a directory (every ROOT and table file below it, alphabetically), wildcards in file names
 (alphabetically: run10.root before run2.root), environment variables, paths with spaces, unicode and parentheses, symlinked files and
 directories. Within a data source the first input holding a name wins, and trees found in several inputs are chained; the same file
 reached by several paths (a symlink, a hard link, ./ in the path) is read once, with a warning naming the skipped spelling. An input that
@@ -76,6 +76,8 @@ odd = p.path("dir with spaces", "ünïcødé (1)", "my file (2).root")
 write(odd, {"hist with space": 301, "h-minus+plus": 302}, folders={"folder with space": {"inner": 303}})
 colon = p.path("2026-11-06T03:00", "in.root")
 write(colon, {"h": 401}, folders={"sub": {"h": 402}})
+upper = p.path("upper", "RUN.ROOT")
+write(upper, {"h": 601}, folders={"sub": {"h": 602}})
 os.symlink(a, p.path("link.root"))
 os.symlink(p.path("does-not-exist.root"), p.path("broken.root"))
 with open(p.path("corrupt.root"), "wb") as f:
@@ -144,6 +146,10 @@ sources = {
     "missing_folder": [folders + ":XX", b],
     "colon": [colon],
     "colon_folder": [colon + ":sub"],
+    "upper": [upper],
+    "upper_folder": [upper + ":sub"],
+    "upper_dir": [p.path("upper") + "/"],
+    "upper_wildcard": [p.path("upper", "*.ROOT")],
     "cycles": [cycles],
     "tables": [p.path("ta", "tab.csv"), p.path("tb", "tab.csv")],
     "mixed": [runs + "/", a],
@@ -196,6 +202,10 @@ case("a corrupt file with a wildcard for folders: the other inputs are read", [(
 case("a folder missing in a file: the other inputs are read", [("h", "missing_folder", 2)])
 case("a directory with ':' in its name", [("h", "colon", 401), ("sub/h", "colon", 402), ("h", "colon:sub", 402)])
 case("a folder of a file in a directory with ':' in its name", [("h", "colon_folder", 402)])
+case(
+    "the ending .ROOT in capitals: a file, a folder in it, a directory and a wildcard",
+    [("h", "upper", 601), ("h", "upper_folder", 602), ("h", "upper_dir", 601), ("h", "upper_wildcard", 601)],
+)
 # a name starting with '/' (the top of its data source): read without it, said where the data is added
 _, said = captured(lambda: case("a name starting with '/': read from the top of its data source", [("/h", "colon", 401), ("//sub/h", "colon", 402)]))
 check("a name starting with '/': a warning where the data is added, for each", said.count("starts with '/'") == 2, said)

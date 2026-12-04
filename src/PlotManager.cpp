@@ -152,6 +152,7 @@ using util::expand_path;
 using util::filter_root_messages;
 using util::find_container_key;
 using util::for_each_item;
+using util::has_root_ending;
 using util::ignore_root_messages_below;
 using util::input_file_name;
 using util::is_blank;
@@ -1069,7 +1070,7 @@ vector<string> PlotManager::ExpandInputs(const string& dataSource) const
     if (!names) return false;
     const string base = str_ends_with(dir, "/") ? dir : dir + "/";
     for (const auto& name : *names) {
-      if (str_ends_with(name, ".root")) {
+      if (has_root_ending(name)) {
         files.push_back(base + name);
       } else {
         walkRemote(base + name, files);  // a file is no directory: nothing to list
@@ -1117,7 +1118,7 @@ vector<string> PlotManager::ExpandInputs(const string& dataSource) const
         }
         return;
       }
-      if (str_ends_with(path, ".root") || str_ends_with(path, util::kTableFileEndings)) {
+      if (has_root_ending(path) || str_ends_with(path, util::kTableFileEndings)) {
         addFile(filePart, folderPart);
         return;
       }
@@ -1149,7 +1150,7 @@ vector<string> PlotManager::ExpandInputs(const string& dataSource) const
       }
       return;
     }
-    if (str_ends_with(filePart, ".root") || str_ends_with(entry, util::kTableFileEndings)) {
+    if (has_root_ending(filePart) || str_ends_with(entry, util::kTableFileEndings)) {
       addFile(filePart, folderPart);
       return;
     }
@@ -1186,7 +1187,7 @@ vector<string> PlotManager::ExpandInputs(const string& dataSource) const
         }
         continue;
       }
-      if (file->path().extension() == ".root" || str_ends_with(file->path().string(), util::kTableFileEndings)) {
+      if (has_root_ending(file->path().string()) || str_ends_with(file->path().string(), util::kTableFileEndings)) {
         dirFileNames.push_back(file->path().string());
       }
     }

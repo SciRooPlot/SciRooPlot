@@ -57,11 +57,16 @@ inline std::string input_file_name(const std::string& filePart)
   return is_remote(filePart) ? filePart.substr(0, filePart.find('?')) : filePart;
 }
 
+// a file name with the ending of ROOT files, in any case (run.ROOT as run.root)
+inline bool has_root_ending(const std::string& name)
+{
+  return str_ends_with(str_lower(name), ".root");
+}
+
 // an input that is a ROOT file (otherwise a table)
 inline bool is_root_input(const std::string& filePart)
 {
-  const std::string name = input_file_name(filePart);
-  return str_ends_with(name, ".root");
+  return has_root_ending(input_file_name(filePart));
 }
 
 // a local file that does not exist (whether a remote file exists shows when it is opened); ec tells why a file could not be checked

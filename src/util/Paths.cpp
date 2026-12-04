@@ -37,9 +37,10 @@ namespace SciRooPlot::util
 {
 vector<string> split_input_path(const string& input)
 {
+  const string lower = str_lower(input);  // the ending in any case (file.ROOT:folder)
   if (is_remote(input)) {
     // a remote file may carry a query (file.root?authz=...): the folder follows after it
-    for (size_t pos = input.find(".root"); pos != string::npos; pos = input.find(".root", pos + 1)) {
+    for (size_t pos = lower.find(".root"); pos != string::npos; pos = lower.find(".root", pos + 1)) {
       size_t end = pos + 5;
       if (end < input.size() && input[end] == '?') end = input.find(':', end);
       if (end == string::npos || end == input.size()) return {input};
@@ -47,10 +48,10 @@ vector<string> split_input_path(const string& input)
     }
     return {input};
   }
-  const size_t first = input.find(".root:");
+  const size_t first = lower.find(".root:");
   if (first == string::npos) return {input};
   std::error_code ec;
-  for (size_t pos = first; pos != string::npos; pos = input.find(".root:", pos + 1)) {
+  for (size_t pos = first; pos != string::npos; pos = lower.find(".root:", pos + 1)) {
     if (std::filesystem::is_regular_file(input.substr(0, pos + 5), ec)) return {input.substr(0, pos + 5), input.substr(pos + 6)};
   }
   if (std::filesystem::exists(input, ec)) return {input};
