@@ -257,8 +257,8 @@ class PlotPainter
   // the name of the data an object of the last painted plot draws, as messages give it (kept only at verbosity debug; empty otherwise)
   std::string DataLabel(const TObject* obj) const
   {
-    auto label = mDataLabels.find(obj);
-    return (label != mDataLabels.end()) ? label->second : "";
+    auto label = mResult.dataLabels.find(obj);
+    return (label != mResult.dataLabels.end()) ? label->second : "";
   }
   // added to the coordinate system kept as unique ID of a single-line text whose position is its alignment point (SetTextAlign)
   static constexpr uint32_t kAlignedAtPosition = 16;
@@ -283,21 +283,21 @@ class PlotPainter
     mUnsharedAxes = std::move(unsharedAxes);
   }
   // the axes of flat frames with bin labels (pad, axis of the pad): they cannot be widened, they share only a range they already show
-  const std::set<std::pair<uint8_t, char>>& GetLabelledAxes() const { return mLabelledAxes; }
+  const std::set<std::pair<uint8_t, char>>& GetLabelledAxes() const { return mResult.labelledAxes; }
   std::set<uint8_t> GetFlatPads() const
   {
     std::set<uint8_t> pads;
-    for (const auto& [padID, frame] : mFrameHists) {
+    for (const auto& [padID, frame] : mResult.frameHists) {
       pads.insert(padID);
     }
     return pads;
   }
   // the pads whose colour axis is the contents of a 3d histogram (C, a range under Z in GetFrameRanges), not z
-  const std::set<uint8_t>& GetContentScales() const { return mContentScales; }
+  const std::set<uint8_t>& GetContentScales() const { return mResult.contentScales; }
   // the ranges of the frames as drawn (x and y of flat frames, the colour axis of 2d frames and 3d histograms under Z), keyed by pad and axis
-  const std::map<std::pair<uint8_t, char>, std::pair<double_t, double_t>>& GetFrameRanges() const { return mFrameRanges; }
+  const std::map<std::pair<uint8_t, char>, std::pair<double_t, double_t>>& GetFrameRanges() const { return mResult.frameRanges; }
   // the pads drawing a map, each with the interpreter command setting its palette
-  const std::map<uint8_t, std::string>& GetMapPalettes() const { return mMapPalettes; }
+  const std::map<uint8_t, std::string>& GetMapPalettes() const { return mResult.mapPalettes; }
 
  private:
   struct pad_state_t;   // the locals of GeneratePlot for one pad (PlotPainter.cpp)
@@ -591,47 +591,56 @@ class PlotPainter
 
   double_t mScale{1.};
   bool mOnScreen{};
-  std::string mPlotLabel;  // the plot in hints (Plot::Label)
+  // set by the caller before a paint (SetSharedAxes, SetFlatPads)
   std::map<char, std::vector<std::vector<uint8_t>>> mSharedAxes;
   std::set<std::pair<uint8_t, char>> mCommonRanges;
-  std::map<std::pair<uint8_t, char>, std::pair<double_t, double_t>> mFrameRanges;
   std::optional<std::set<uint8_t>> mFlatPads;
-  std::map<uint8_t, TH1*> mFrameHists;               // the frame histograms of the flat frames (owned by their pads)
-  std::set<std::pair<uint8_t, char>> mLabelledAxes;  // the axes with bin labels of the flat frames of this paint
   std::set<std::pair<uint8_t, char>> mUnsharedAxes;  // those left out of their groups (SetFlatPads): they show the labels a layout hides
-  std::map<uint8_t, TH1*> mScaleHists;               // the frame histograms with a z axis, also in 3D views (owned by their pads)
-  std::set<uint8_t> mContentScales;                  // the pads whose colour scale shows the contents of a 3d histogram (the C axis)
-  std::set<uint8_t> mScalesInCells;                  // pads whose colour scale a ColorScale() cell shows instead of the pad
-  // axes labelled with SetLabels: the tick length of their pieces (the frame axis has none), for the placement of boxes
-  std::map<std::pair<const TVirtualPad*, char>, double_t> mLabelTickLengths;
-  std::set<const TVirtualPad*> mPolarMaps;  // the pads whose frame is the square around a flat polar map
-  // the pads drawing a map: the command setting their palette
-  std::map<uint8_t, std::string> mMapPalettes;
-  // per pad, the shapes behind the data that the web canvas moves into the layer of the data (their drawn IDs)
-  std::map<uint8_t, std::set<uint32_t>> mWebBehindShapes;
-  // on screen: the free user-defined line styles that stand in for styles 2-4 (their dash strings from gStyle), 0 if there is none
-  std::array<Style_t, 3> mScreenDashStyles{};
+  // what one GeneratePlot builds up while it paints: reset at its start and end (mPaint = {})
+  struct paint_state_t {
+    std::string plotLabel;               // the plot in hints (Plot::Label)
+    std::map<uint8_t, TH1*> scaleHists;  // the frame histograms with a z axis, also in 3D views (owned by their pads)
+    std::set<uint8_t> scalesInCells;     // pads whose colour scale a ColorScale() cell shows instead of the pad
+    // axes labelled with SetLabels: the tick length of their pieces (the frame axis has none), for the placement of boxes
+    std::map<std::pair<const TVirtualPad*, char>, double_t> labelTickLengths;
+    std::set<const TVirtualPad*> polarMaps;  // the pads whose frame is the square around a flat polar map
+    // per pad, the shapes behind the data that the web canvas moves into the layer of the data (their drawn IDs)
+    std::map<uint8_t, std::set<uint32_t>> webBehindShapes;
+    // on screen: the free user-defined line styles that stand in for styles 2-4 (their dash strings from gStyle), 0 if there is none
+    std::array<Style_t, 3> screenDashStyles{};
+    // histograms drawn as graphs (by an alias only graphs have), with the graph they are drawn as: their statistics box and placeholders refer to the histogram
+    std::unordered_map<const TObject*, std::unique_ptr<TH1>> sourceHists;
+    // under- and overflow of the 1d histograms whose flow bins are cleared for drawing: for <underflow> and <overflow>
+    std::unordered_map<const TObject*, std::pair<double_t, double_t>> flowContents;
+    std::vector<std::unique_ptr<TObject>> undrawn;  // data that is not drawn (an empty graph): deleted with the plot's temporaries
+    // data with a legend row and statistics box but nothing to paint (a histogram without filled bins drawn as a graph), with its option, by pad and number
+    std::map<std::pair<const TVirtualPad*, uint16_t>, std::pair<TObject*, std::string>> notPainted;
+    // definition of the drawn data (also for the histogram a graph is drawn from): for <name>, <source>, <projection> and <selection>
+    std::unordered_map<const TObject*, std::shared_ptr<const Plot::Pad::Data>> dataDefinitions;
+    std::vector<std::tuple<const TPad*, double_t, double_t>> boxesAtSetPosition;  // pad and upper left corner (NDC) of the boxes of the plot not placed automatically
+    // axis titles of the input a projection was made from, keyed by the projection: <projection> and <selection> name the axes by them
+    std::unordered_map<const TObject*, std::vector<std::string>> projectionAxisTitles;
+    // the pad with the flat frame a graph or 2d graph is drawn in: <maximum> and <minimum> take the points inside the frame as painted (room
+    // added to an axis widens it after the graph is drawn, horizontal bars show the contents along x), as those of histograms the bins in it
+    // (a polar graph by the bins of its frame histogram: the pad of a polar frame has no such axes)
+    std::unordered_map<const TObject*, std::pair<TPad*, const TH1*>> graphFrames;
+  };
+  paint_state_t mPaint;
+  // what one GeneratePlot leaves for the caller (the getters above): reset at its start
+  struct paint_result_t {
+    std::map<std::pair<uint8_t, char>, std::pair<double_t, double_t>> frameRanges;
+    std::map<uint8_t, TH1*> frameHists;               // the frame histograms of the flat frames (owned by their pads)
+    std::set<std::pair<uint8_t, char>> labelledAxes;  // the axes with bin labels of the flat frames of this paint
+    std::set<uint8_t> contentScales;                  // the pads whose colour scale shows the contents of a 3d histogram (the C axis)
+    std::map<uint8_t, std::string> mapPalettes;       // the pads drawing a map: the command setting their palette
+    std::unordered_map<const TObject*, std::string> dataLabels;
+  };
+  paint_result_t mResult;
+  // what is reported once for all paints of the painter
   std::set<std::pair<const TObject*, size_t>> mReportedStoredRanges;  // input axes whose stored range a projection of this plot does not apply (reported once)
   std::set<std::string> mReportedTexts;                               // texts whose empty groups were dropped (reported once)
   std::set<std::string> mReportedIgnored;                             // settings without meaning where they are set (reported once)
   std::set<std::string> mReportedInvalid;                             // NaN, infinite and too large values of data (reported once per plot)
-  // histograms drawn as graphs (by an alias only graphs have), with the graph they are drawn as: their statistics box and placeholders refer to the histogram
-  std::unordered_map<const TObject*, std::unique_ptr<TH1>> mSourceHists;
-  // under- and overflow of the 1d histograms whose flow bins are cleared for drawing: for <underflow> and <overflow>
-  std::unordered_map<const TObject*, std::pair<double_t, double_t>> mFlowContents;
-  std::vector<std::unique_ptr<TObject>> mUndrawn;  // data that is not drawn (an empty graph): deleted with the plot's temporaries
-  // data with a legend row and statistics box but nothing to paint (a histogram without filled bins drawn as a graph), with its option, by pad and number
-  std::map<std::pair<const TVirtualPad*, uint16_t>, std::pair<TObject*, std::string>> mNotPainted;
-  // definition of the drawn data (also for the histogram a graph is drawn from): for <name>, <source>, <projection> and <selection>
-  std::unordered_map<const TObject*, std::shared_ptr<const Plot::Pad::Data>> mDataDefinitions;
-  std::vector<std::tuple<const TPad*, double_t, double_t>> mBoxesAtSetPosition;  // pad and upper left corner (NDC) of the boxes of the plot not placed automatically
-  std::unordered_map<const TObject*, std::string> mDataLabels;
-  // axis titles of the input a projection was made from, keyed by the projection: <projection> and <selection> name the axes by them
-  std::unordered_map<const TObject*, std::vector<std::string>> mProjectionAxisTitles;
-  // the pad with the flat frame a graph or 2d graph is drawn in: <maximum> and <minimum> take the points inside the frame as painted (room
-  // added to an axis widens it after the graph is drawn, horizontal bars show the contents along x), as those of histograms the bins in it
-  // (a polar graph by the bins of its frame histogram: the pad of a polar frame has no such axes)
-  std::unordered_map<const TObject*, std::pair<TPad*, const TH1*>> mGraphFrames;
   struct style_sizes_t {
     Width_t lineWidth;
     int32_t hatchesLineWidth;

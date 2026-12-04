@@ -301,26 +301,18 @@ std::function<void()> PlotPainter::StyleSetter()
 //**************************************************************************************************
 unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& dataBuffer)
 {
-  auto sourceHistsGuard = make_scope_guard([this]() {  // needed until the boxes of the plot are made
-    mSourceHists.clear();
-    mFlowContents.clear();
+  auto paintGuard = make_scope_guard([this]() {  // the temporaries of the paint are needed until the boxes of the plot are made
     // the names of the data drawn, for the report of the painted plot at verbosity debug
-    mDataLabels.clear();
+    mResult.dataLabels.clear();
     if (!logger::muted() && logger::detail::verbosity() >= logger::detail::level::debug) {
-      for (const auto& [obj, data] : mDataDefinitions)
-        mDataLabels[obj] = DataName(*data);
+      for (const auto& [obj, data] : mPaint.dataDefinitions)
+        mResult.dataLabels[obj] = DataName(*data);
     }
-    mDataDefinitions.clear();
-    mBoxesAtSetPosition.clear();
-    mProjectionAxisTitles.clear();
-    mGraphFrames.clear();
-    mUndrawn.clear();
-    mNotPainted.clear();
+    mPaint = {};
   });
 
   // ROOT reads some absolute sizes from gStyle only at paint time (see end of this function): undo the scale of a previous plot before drawing
   RestoreStyle();
-  mPlotLabel = Plot::Label(plot);
 
   double_t canvasWidth = std::round(mScale * plot.GetWidth().value_or(gStyle->GetCanvasDefW()));
   double_t canvasHeight = std::round(mScale * plot.GetHeight().value_or(gStyle->GetCanvasDefH()));
@@ -368,27 +360,20 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
     const bool styleSet = data.GetFillStyle() || pad.GetDefaultFillStyles() || padDefaults.GetDefaultFillStyles();
     return (padDefaults.GetDefaultFillColors() || !styleSet) ? padDefaults.GetDefaultFillColors() : defaultColors;
   };
-  mFrameRanges.clear();
-  mFrameHists.clear();
-  mLabelledAxes.clear();
-  mScaleHists.clear();
-  mContentScales.clear();
-  mLabelTickLengths.clear();
-  mPolarMaps.clear();
-  mMapPalettes.clear();
-  mWebBehindShapes.clear();
+  mPaint = {};
+  mResult = {};
+  mPaint.plotLabel = Plot::Label(plot);
   // the panels of a z group whose colour scale a ColorScale() cell shows draw none of their own (a panel in no z group: its own scale is shown)
-  mScalesInCells.clear();
   for (const auto& [padID, pad] : plot.GetPads()) {
     if (padID == 0 || !pad.GetColorScaleOf() || *pad.GetColorScaleOf() == 0) continue;
     const uint8_t shown = *pad.GetColorScaleOf();
     bool inGroup = false;
     for (const auto& group : mSharedAxes['Z']) {
       if (std::find(group.begin(), group.end(), shown) == group.end()) continue;
-      mScalesInCells.insert(group.begin(), group.end());
+      mPaint.scalesInCells.insert(group.begin(), group.end());
       inGroup = true;
     }
-    if (!inGroup) mScalesInCells.insert(shown);
+    if (!inGroup) mPaint.scalesInCells.insert(shown);
   }
   vector<std::pair<TPad*, string>> padSetups;  // the setup of each pad painted (see below)
   bool anyView{};                              // a pad draws in 3d (pad_state_t::view)
@@ -451,7 +436,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
     FinishPad(padState);
     anyView = anyView || padState.view;
 
-    if (padState.mapDrawn) mMapPalettes[padID] = paletteCommand;
+    if (padState.mapDrawn) mResult.mapPalettes[padID] = paletteCommand;
     for (const auto& data : drawData) {
       if (webTextFormat) break;
       webTextFormat = data->GetTextFormat();
@@ -506,12 +491,11 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
     }
     // the X11 backend draws styles 2-4 with fixed dash patterns instead of these strings (the strings at scale 1, but never scaled):
     // on screen they are drawn with free user-defined styles (the highest ones without a string) that carry the strings of 2-4
-    mScreenDashStyles = {};
     if (mOnScreen) {
       size_t next{};
-      for (int32_t style = 29; style > 4 && next < mScreenDashStyles.size(); --style) {
+      for (int32_t style = 29; style > 4 && next < mPaint.screenDashStyles.size(); --style) {
         if (sUnscaledStyle->lineStyles[style - 1].find_first_not_of(' ') != string::npos) continue;  // unset styles hold blanks
-        mScreenDashStyles[next] = static_cast<Style_t>(style);
+        mPaint.screenDashStyles[next] = static_cast<Style_t>(style);
         gStyle->SetLineStyleString(style, gStyle->GetLineStyleString(static_cast<int32_t>(next) + 2));
         ++next;
       }
@@ -600,7 +584,7 @@ void PlotPainter::DrawLegendsAndTexts(TCanvas* canvas, Plot& plot)
       }
       pad_ptr->cd();
       if (!DrawBox(box, pad, padDefaults, pad_ptr, "LegendBox_" + std::to_string(legendIndex))) {
-        logger::hint("Plot {}: legend {} of pad {} is empty: it is not drawn.", mPlotLabel, legendIndex, padID);
+        logger::hint("Plot {}: legend {} of pad {} is empty: it is not drawn.", mPaint.plotLabel, legendIndex, padID);
       }
     }
     uint8_t textIndex{};
@@ -609,7 +593,7 @@ void PlotPainter::DrawLegendsAndTexts(TCanvas* canvas, Plot& plot)
       if (!box->RefersToOtherPads() || !pad_ptr) continue;
       pad_ptr->cd();
       if (!DrawBox(box, pad, padDefaults, pad_ptr, "TextBox_" + std::to_string(textIndex))) {
-        logger::hint("Plot {}: text {} of pad {} is empty: it is not drawn.", mPlotLabel, textIndex, padID);
+        logger::hint("Plot {}: text {} of pad {} is empty: it is not drawn.", mPaint.plotLabel, textIndex, padID);
       }
     }
   }
@@ -937,7 +921,7 @@ string PlotPainter::WebOnceCommand() const
     " if (const Int_t n = hist->GetXaxis()->GetNdivisions(); n > 1000) hist->GetXaxis()->SetNdivisions(n % 1000000 - n % 100 + Int_t(std::max(1, n % 100) * pad->GetAbsWNDC()), kTRUE);"
     " if (hist->GetDimension() != 2) continue; if (option.Contains(\"AXIG\") || option.Contains(\"AXIS\")) { option.ReplaceAll(\"Z\", \"\"); link->SetOption(option); }"
     " if (auto* palette = dynamic_cast<TPaletteAxis*>(hist->GetListOfFunctions()->FindObject(\"palette\"))) palette->GetAxis()->SetNdivisions(hist->GetZaxis()->GetNdivisions() % 1000000); } }";
-  if (!mWebBehindShapes.empty()) {
+  if (!mPaint.webBehindShapes.empty()) {
     // the primitives of the pad are added anew with their options (a link made without option takes the one of its object)
     webOnce +=
       " auto behind = [](TPad* pad, std::set<UInt_t> drawnIDs) { TList* primitives = pad->GetListOfPrimitives(); std::vector<std::pair<TObject*, TString>> items; std::vector<TObject*> replaced;"
@@ -948,7 +932,7 @@ string PlotPainter::WebOnceCommand() const
       " else option = Form(\"%s FRAME\", obj->InheritsFrom(TArrow::Class()) ? static_cast<TArrow*>(obj)->GetOption() : option.Data()); }"
       " items.emplace_back(obj, option); }"
       " primitives->Clear(\"nodelete\"); for (const auto& [obj, option] : items) primitives->Add(obj, option); for (TObject* obj : replaced) delete obj; };";
-    for (const auto& [padID, drawnIDs] : mWebBehindShapes) {
+    for (const auto& [padID, drawnIDs] : mPaint.webBehindShapes) {
       string list;
       for (const uint32_t drawnID : drawnIDs)
         list += fmt::format("{}{}u", list.empty() ? "" : ", ", drawnID);
@@ -1028,11 +1012,11 @@ string PlotPainter::WebGlobalsCommand(bool webTitles, const optional<string>& we
   // the whole canvas, since it sends gStyle (text format, candle ranges) and the palette of the canvas as they are after this primitive:
   // the palette of the first pad drawing a map (its setup, run in that pad), the first text format and candle ranges set
   string webGlobals;
-  if (!mMapPalettes.empty()) {
+  if (!mResult.mapPalettes.empty()) {
     webGlobals += fmt::format(
       " if (auto* p = dynamic_cast<TPad*>(gPad->GetPrimitive(\"Pad_{0}\"))) if (auto* e = dynamic_cast<TExec*>(p->GetListOfPrimitives()->FindObject(\"setup_pad_{0}\"))) {{"
       " auto* c = gPad; gPad = p; e->Exec(); gPad = c; }}",
-      mMapPalettes.begin()->first);
+      mResult.mapPalettes.begin()->first);
   } else {
     webGlobals += fmt::format(" gStyle->SetPalette({});", static_cast<int32_t>(kBird));
   }
@@ -1073,7 +1057,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
       }
     }
   }
-  if (mScalesInCells.count(padID)) {
+  if (mPaint.scalesInCells.count(padID)) {
     // the colour scale of the pad is shown by a ColorScale() cell: the drawing options lose their Z (ROOT then removes the scale it made)
     static const std::regex withScale("(COL|BOX[0-9]?|CONT[0-9]?|LEGO[0-9]?|SURF[0-9]?|TRI[0-9]?)Z", std::regex::icase);
     for (TObjLink* link = pad_ptr->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
@@ -1100,18 +1084,18 @@ void PlotPainter::FinishPad(pad_state_t& padState)
     // the ranges as drawn, for the axes shared with other pads (pad coordinates of a log axis are decades); an axis with bin labels
     // cannot be widened to a common range (see GetLabelledAxes)
     const bool hbar = IsHBarFrame(pad_ptr, axisHist_ptr);
-    if (axisHist_ptr->GetXaxis()->GetLabels()) mLabelledAxes.insert({padID, HBarAxis('X', hbar)});
-    if (axisHist_ptr->GetDimension() > 1 && axisHist_ptr->GetYaxis()->GetLabels()) mLabelledAxes.insert({padID, 'Y'});
-    mFrameRanges[{padID, 'X'}] = {FromPad(pad_ptr->GetUxmin(), pad_ptr->GetLogx()), FromPad(pad_ptr->GetUxmax(), pad_ptr->GetLogx())};
-    mFrameRanges[{padID, 'Y'}] = {FromPad(pad_ptr->GetUymin(), pad_ptr->GetLogy()), FromPad(pad_ptr->GetUymax(), pad_ptr->GetLogy())};
-    mFrameHists[padID] = axisHist_ptr;
+    if (axisHist_ptr->GetXaxis()->GetLabels()) mResult.labelledAxes.insert({padID, HBarAxis('X', hbar)});
+    if (axisHist_ptr->GetDimension() > 1 && axisHist_ptr->GetYaxis()->GetLabels()) mResult.labelledAxes.insert({padID, 'Y'});
+    mResult.frameRanges[{padID, 'X'}] = {FromPad(pad_ptr->GetUxmin(), pad_ptr->GetLogx()), FromPad(pad_ptr->GetUxmax(), pad_ptr->GetLogx())};
+    mResult.frameRanges[{padID, 'Y'}] = {FromPad(pad_ptr->GetUymin(), pad_ptr->GetLogy()), FromPad(pad_ptr->GetUymax(), pad_ptr->GetLogy())};
+    mResult.frameHists[padID] = axisHist_ptr;
   }
   // the colour axis of a 2d frame is z, its range the minimum and maximum, also in a 3D view (x and y of a view are projected, not shared);
   // the colour axis of a 3d histogram is its contents (C), kept under Z for the z groups (a 3d function has no colour scale)
   if (axisHist_ptr && (axisHist_ptr->GetDimension() == 2 || contentFrame) && !polarFrame && !polargram) {
-    mFrameRanges[{padID, 'Z'}] = {axisHist_ptr->GetMinimum(), axisHist_ptr->GetMaximum()};
-    mScaleHists[padID] = axisHist_ptr;
-    if (contentFrame) mContentScales.insert(padID);
+    mResult.frameRanges[{padID, 'Z'}] = {axisHist_ptr->GetMinimum(), axisHist_ptr->GetMaximum()};
+    mPaint.scaleHists[padID] = axisHist_ptr;
+    if (contentFrame) mResult.contentScales.insert(padID);
   }
 
   MoveColorScale(padState);
@@ -1122,9 +1106,9 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   // shapes need the final frame: behind the data right after the frame histogram, the others after the data (and before the boxes, which avoid them)
   const bool canDrawShapes = axisHist_ptr && !pad_ptr->GetView() && !polargram;
   if (!pad.GetShapes().empty() && !canDrawShapes) {
-    logger::warning("Plot {}: the shapes of pad {} are not drawn: they need a cartesian axis frame (no 3d view, no polar graphs).", mPlotLabel, padID);
+    logger::warning("Plot {}: the shapes of pad {} are not drawn: they need a cartesian axis frame (no 3d view, no polar graphs).", mPaint.plotLabel, padID);
   } else if (!pad.GetShapes().empty()) {
-    if (polarFrame) logger::warning("Plot {}: the shapes of pad {} are placed in the square frame around its polar map, whose x and y run over the ranges of angle and radius: not at that angle and radius of the map.", mPlotLabel, padID);
+    if (polarFrame) logger::warning("Plot {}: the shapes of pad {} are placed in the square frame around its polar map, whose x and y run over the ranges of angle and radius: not at that angle and radius of the map.", mPaint.plotLabel, padID);
     DrawShapes(pad, padDefaults, padID, pad_ptr, Plot::Pad::Shape::layer_t::behind_data, axisHist_ptr);
     DrawShapes(pad, padDefaults, padID, pad_ptr, Plot::Pad::Shape::layer_t::after_data, nullptr);
   }
@@ -1264,7 +1248,7 @@ void PlotPainter::MoveColorScale(pad_state_t& padState)
     auto* hist = dynamic_cast<TH1*>(primitive);
     TObject* found = (hist) ? hist->GetListOfFunctions()->FindObject("palette") : nullptr;
     if (!found || !found->InheritsFrom("TPaletteAxis") || static_cast<TPave*>(found)->GetX2NDC() < 0.999) continue;
-    logger::warning("Plot {}: the colour scale of pad {} reaches the edge of the pad, its labels have no room: give the pad a right margin, or use a base plot with room for a scale (2d).", mPlotLabel, padState.padID);
+    logger::warning("Plot {}: the colour scale of pad {} reaches the edge of the pad, its labels have no room: give the pad a right margin, or use a base plot with room for a scale (2d).", mPaint.plotLabel, padState.padID);
     break;
   }
 }
@@ -1380,7 +1364,7 @@ void PlotPainter::PlaceBoxes(pad_state_t& padState)
       if (passOf(*box) != pass || box->HasForeignRows()) continue;           // a legend with rows of other pads comes once all are drawn
       box->MergeLegendEntries(static_cast<uint16_t>(pad.GetData().size()));  // put the rows added by the user between those of the data
       if (!DrawBox(box, pad, padDefaults, pad_ptr, "LegendBox_" + std::to_string(legendIndex))) {
-        logger::hint("Plot {}: legend {} of pad {} is empty: it is not drawn.", mPlotLabel, legendIndex, padID);
+        logger::hint("Plot {}: legend {} of pad {} is empty: it is not drawn.", mPaint.plotLabel, legendIndex, padID);
       }
     }
     uint8_t textIndex{};
@@ -1388,7 +1372,7 @@ void PlotPainter::PlaceBoxes(pad_state_t& padState)
       ++textIndex;
       if (passOf(*box) != pass || box->RefersToOtherPads()) continue;  // a text naming data of other pads comes once all are drawn
       if (!DrawBox(box, pad, padDefaults, pad_ptr, "TextBox_" + std::to_string(textIndex))) {
-        logger::hint("Plot {}: text {} of pad {} is empty: it is not drawn.", mPlotLabel, textIndex, padID);
+        logger::hint("Plot {}: text {} of pad {} is empty: it is not drawn.", mPaint.plotLabel, textIndex, padID);
       }
     }
     uint8_t imageIndex{};
@@ -1447,7 +1431,7 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
       }
       if (overlap) {
         if (mReportedIgnored.insert("overlapping x labels " + std::to_string(padID)).second) {
-          logger::hint("Plot {}: the labels of the X axis in pad {} run into each other: fewer divisions (SetNumDivisions), or SetNoExponent(false) for ROOT's power of ten (with room for it at the end of the axis, e.g. a right margin).", mPlotLabel, padID);
+          logger::hint("Plot {}: the labels of the X axis in pad {} run into each other: fewer divisions (SetNumDivisions), or SetNoExponent(false) for ROOT's power of ten (with room for it at the end of the axis, e.g. a right margin).", mPaint.plotLabel, padID);
         }
       }
     }
@@ -1461,9 +1445,9 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
       const double_t low = (isX) ? pad_ptr->GetUxmin() : pad_ptr->GetUymin();  // the exponents of the ends
       const double_t high = (isX) ? pad_ptr->GetUxmax() : pad_ptr->GetUymax();
       if (axis->GetLabelSize() > 0.f && !axis->GetMoreLogLabels() && std::floor(high + 1e-9) < std::ceil(low - 1e-9)) {
-        logger::hint("Plot {}: the log {} axis of pad {} ({:.3g} to {:.3g}) holds no power of ten, so ROOT draws no labels on it: widen its range to one, label 2 to 9 times the powers of ten (SetMoreLogLabels), or use a linear axis.", mPlotLabel, axisLabel, padID, std::pow(10., low), std::pow(10., high));
+        logger::hint("Plot {}: the log {} axis of pad {} ({:.3g} to {:.3g}) holds no power of ten, so ROOT draws no labels on it: widen its range to one, label 2 to 9 times the powers of ten (SetMoreLogLabels), or use a linear axis.", mPaint.plotLabel, axisLabel, padID, std::pow(10., low), std::pow(10., high));
       } else if (axis->GetLabelSize() > 0.f && !axis->GetMoreLogLabels() && std::floor(high + 1e-9) == std::ceil(low - 1e-9)) {
-        logger::hint("Plot {}: the log {} axis of pad {} ({:.3g} to {:.3g}) holds one power of ten, so it shows a single label: SetMoreLogLabels labels 2 to 9 times the powers of ten too.", mPlotLabel, axisLabel, padID, std::pow(10., low), std::pow(10., high));
+        logger::hint("Plot {}: the log {} axis of pad {} ({:.3g} to {:.3g}) holds one power of ten, so it shows a single label: SetMoreLogLabels labels 2 to 9 times the powers of ten too.", mPaint.plotLabel, axisLabel, padID, std::pow(10., low), std::pow(10., high));
       }
     }
   }
@@ -1485,7 +1469,7 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
       const double_t middle = 0.5 * (low + high);
       const double_t room = padPixel * ((axis->GetCenterTitle()) ? 2. * std::min(middle, 1. - middle) : high);
       if (length > room) {
-        logger::hint("Plot {}: the title of the {} axis of pad {} is longer than its room along the axis ({:.0f} of {:.0f} pixels) and cut off at the edge of the pad: a shorter title or a smaller title size shows it in full.", mPlotLabel, axisLabel, padID, length / mScale, room / mScale);
+        logger::hint("Plot {}: the title of the {} axis of pad {} is longer than its room along the axis ({:.0f} of {:.0f} pixels) and cut off at the edge of the pad: a shorter title or a smaller title size shows it in full.", mPaint.plotLabel, axisLabel, padID, length / mScale, room / mScale);
       }
     }
   }
@@ -2175,7 +2159,7 @@ TH1* PlotPainter::StatsHistogram(item_state_t& state, T data_ptr, bool& showStat
   if constexpr (is_hist<data_type>()) {
     statsHist = data_ptr;
   } else if constexpr (is_graph_1d<data_type>()) {
-    if (auto source = mSourceHists.find(data_ptr); source != mSourceHists.end()) {
+    if (auto source = mPaint.sourceHists.find(data_ptr); source != mPaint.sourceHists.end()) {
       statsHist = source->second.get();
     }
   }
@@ -2190,7 +2174,7 @@ TH1* PlotPainter::StatsHistogram(item_state_t& state, T data_ptr, bool& showStat
       // its overflow regions are never drawn anyway
       bool isPoly{false};
       if constexpr (is_hist_2d<data_type>()) isPoly = data_ptr->InheritsFrom(TH2Poly::Class());
-      if (statsHist->GetDimension() == 1) mFlowContents[statsHist] = {statsHist->GetBinContent(0), statsHist->GetBinContent(statsHist->GetNbinsX() + 1)};
+      if (statsHist->GetDimension() == 1) mPaint.flowContents[statsHist] = {statsHist->GetBinContent(0), statsHist->GetBinContent(statsHist->GetNbinsX() + 1)};
       if (!isPoly) statsHist->ClearUnderflowAndOverflow();
     }
   } else if (data->GetStatsFormat()) {
@@ -2217,11 +2201,11 @@ void PlotPainter::NameDrawnData(item_state_t& state, T data_ptr, TH1* statsHist)
   const auto& projInfo = data->GetProjInfo();
   const string inputName = (is_user_defined(data->GetDataSource())) ? DataName(*data) : data->GetName() + data->GetDataInfo().GetNameSuffix() + ":" + data->GetDataSource() + ((projInfo) ? projInfo->GetNameSuffix() : "");
   data_ptr->SetName((std::to_string(dataIndex - hasRefFunc) + ":" + inputName).data());
-  mDataDefinitions[data_ptr] = data;
+  mPaint.dataDefinitions[data_ptr] = data;
   if constexpr (!is_hist<data_type>()) {
     if (statsHist) {
       statsHist->SetName(data_ptr->GetName());  // for <name> and the title line of the statistics box
-      mDataDefinitions[statsHist] = data;
+      mPaint.dataDefinitions[statsHist] = data;
     }
   }
 }
@@ -2394,10 +2378,10 @@ bool PlotPainter::PaintData(item_state_t& state, T data_ptr, optional<draw_optio
     data_ptr->AppendPad(option.Data());
   } else if constexpr (is_graph_1d<data_type>() || is_graph_2d<data_type>()) {
     // ROOT reports an empty graph as an error at every paint
-    if (data_ptr->GetN() == 0 && mSourceHists.count(data_ptr)) {
+    if (data_ptr->GetN() == 0 && mPaint.sourceHists.count(data_ptr)) {
       // a histogram without filled bins drawn as a graph: nothing to paint, but its legend row and statistics box, as drawn as histogram
-      mNotPainted[{pad_ptr, static_cast<uint16_t>(dataIndex - hasRefFunc)}] = {data_ptr, drawOption};
-      mUndrawn.emplace_back(data_ptr);
+      mPaint.notPainted[{pad_ptr, static_cast<uint16_t>(dataIndex - hasRefFunc)}] = {data_ptr, drawOption};
+      mPaint.undrawn.emplace_back(data_ptr);
     } else if (data_ptr->GetN() == 0) {
       // no legend row and no statistics box either, as for other data that is not drawn (TH2Poly in 3d)
       return NotDrawn(state, data_ptr, "Graph {} has no points: it is not drawn.", DataName(*data));
@@ -2481,7 +2465,7 @@ template <typename T, typename... Args>
 bool PlotPainter::NotDrawn(item_state_t& state, T data_ptr, Args&&... args)
 {
   logger::warning(std::forward<Args>(args)...);
-  mUndrawn.emplace_back(data_ptr);
+  mPaint.undrawn.emplace_back(data_ptr);
   ++state.padState.dataIndex;
   state.padState.drawOption = "SAME ";
   return false;
@@ -2715,12 +2699,12 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
     data_ptr->SetRange(rangeMin, rangeMax);
   } else if constexpr (is_graph_1d<data_type>()) {
     // (histograms converted for a clipped alias got the x range of the data as bins before, the y range does not apply to them)
-    const bool isClippedHist = (alias == hist_clipped || alias == hist_open_clipped || alias == curve_clipped) && mSourceHists.count(data_ptr);
+    const bool isClippedHist = (alias == hist_clipped || alias == hist_open_clipped || alias == curve_clipped) && mPaint.sourceHists.count(data_ptr);
     if (!pad_ptr->GetView() && !isClippedHist && alias != area &&
         !RemoveGraphPointsOutside(static_cast<TGraph*>(data_ptr), data->GetMinRangeX(), data->GetMaxRangeX(), data->GetMinRangeY(), data->GetMaxRangeY(), true)) {
       logger::warning("The range of {} contains none of its points: all points are drawn.", DataName(*data));
     }
-    if (axisHist_ptr && dataIndex != 0 && !pad_ptr->GetView()) mGraphFrames[data_ptr] = {pad_ptr, axisHist_ptr};
+    if (axisHist_ptr && dataIndex != 0 && !pad_ptr->GetView()) mPaint.graphFrames[data_ptr] = {pad_ptr, axisHist_ptr};
   } else {
     if (projected) {
       TString upper(drawOption);
@@ -2730,7 +2714,7 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
     }
     if constexpr (is_graph_2d<data_type>()) {
       if (!pad_ptr->GetView()) {
-        mGraphFrames[data_ptr] = {pad_ptr, axisHist_ptr};
+        mPaint.graphFrames[data_ptr] = {pad_ptr, axisHist_ptr};
         // the points inside the data range: ROOT paints a 2d graph through a histogram it makes when painting and does not store, so a
         // range on that one would be lost in the saved canvas
         if (hasRangeX || hasRangeY) {
@@ -2812,7 +2796,7 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
         kept->GetXaxis()->SetRange(x->GetFirst(), x->GetLast());
         kept->GetYaxis()->SetRange(y->GetFirst(), y->GetLast());
         kept->SetBit(kCanDelete, poly->TestBit(kCanDelete));
-        mUndrawn.emplace_back(poly);
+        mPaint.undrawn.emplace_back(poly);
         data_ptr = kept;
       }
     }
@@ -3045,7 +3029,7 @@ void PlotPainter::SetUpFrame(item_state_t& state, T data_ptr, const string& pola
   if constexpr (is_2d<data_type>()) polarFrame = IsFlatPolar(drawOption);
   if (polarFrame) {
     MakePolarFrame(state);
-    mPolarMaps.insert(padState.pad_ptr);
+    mPaint.polarMaps.insert(padState.pad_ptr);
   }
   MakePolargram(state, data_ptr, polarGridOption);
   if constexpr (is_hist_3d<data_type>()) {
@@ -5553,7 +5537,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
       LimitToFrame(histogram->GetXaxis(), axisHist_ptr->GetXaxis());  // the bins of the histogram that are drawn (also for its statistics and placeholders)
     }
     TGraph* graph = ToClippedGraph(histogram, clippedAlias, pad_ptr->GetLogy());
-    mSourceHists[graph].reset(histogram);
+    mPaint.sourceHists[graph].reset(histogram);
     DrawItem(state, graph, clippedAlias);
     if (clippedAlias != curve_clipped) clippedSteps.emplace_back(graph, clippedAlias == hist_open_clipped);
   };
@@ -5580,7 +5564,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
   if constexpr (is_hist_1d<data_type>()) {
     if (optionAlias && !defaultDrawOptions_Hist.count(*optionAlias) && defaultDrawOptions_Graph.count(*optionAlias)) {
       TGraph* graph = ToGraph(data_ptr);
-      mSourceHists[graph].reset(data_ptr);
+      mPaint.sourceHists[graph].reset(data_ptr);
       DrawItem(state, graph, optionAlias);
       return;
     }
@@ -5765,8 +5749,8 @@ void PlotPainter::AddAxisRoom(const Plot::Pad& pad, const Plot::Pad& padDefaults
     TIter next(pad_ptr->GetListOfPrimitives());
     while (TObject* obj = next()) {
       auto* hist = dynamic_cast<TH1*>(obj);
-      auto definition = mDataDefinitions.find(obj);
-      if (!hist || hist == frame || definition == mDataDefinitions.end() || (axisLabel == 'Y' && hist->GetDimension() < 2)) continue;
+      auto definition = mPaint.dataDefinitions.find(obj);
+      if (!hist || hist == frame || definition == mPaint.dataDefinitions.end() || (axisLabel == 'Y' && hist->GetDimension() < 2)) continue;
       TString option = next.GetOption();
       option.ToUpper();
       const bool isCandle = option.Contains("CANDLE") || option.Contains("VIOLIN");
@@ -5781,8 +5765,8 @@ void PlotPainter::AddAxisRoom(const Plot::Pad& pad, const Plot::Pad& padDefaults
     const char funcLabel = histLabel(axisLabel);  // the swap is its own inverse
     for (TObject* obj : *pad_ptr->GetListOfPrimitives()) {
       auto* func = dynamic_cast<TF1*>(obj);
-      auto definition = mDataDefinitions.find(obj);
-      if (!func || definition == mDataDefinitions.end()) continue;
+      auto definition = mPaint.dataDefinitions.find(obj);
+      if (!func || definition == mPaint.dataDefinitions.end()) continue;
       if (definition->second.get() != refFunc && !SpansFrame(*definition->second, funcLabel)) continue;
       if (func->GetNdim() == 1 && funcLabel == 'X') {
         func->SetRange(newMin, newMax);
@@ -5935,8 +5919,8 @@ optional<std::pair<double_t, double_t>> PlotPainter::DataExtent(TPad* pad_ptr, T
   };
   TIter next(pad_ptr->GetListOfPrimitives());
   while (TObject* obj = next()) {
-    auto definition = mDataDefinitions.find(obj);
-    if (obj == frame || definition == mDataDefinitions.end() || definition->second.get() == refFunc) continue;
+    auto definition = mPaint.dataDefinitions.find(obj);
+    if (obj == frame || definition == mPaint.dataDefinitions.end() || definition->second.get() == refFunc) continue;
     const Plot::Pad::Data& data = *definition->second;
     if (auto* hist = dynamic_cast<TH1*>(obj)) {
       if (hist->GetDimension() == 1) {
@@ -5984,7 +5968,7 @@ optional<std::pair<double_t, double_t>> PlotPainter::DataExtent(TPad* pad_ptr, T
       }
     } else if (auto* graph = dynamic_cast<TGraph*>(obj)) {
       // a histogram drawn with a clipped alias is a graph of steps down to far below the frame: its bins count
-      if (auto source = mSourceHists.find(obj); source != mSourceHists.end() && graph->IsA() == TGraph::Class()) {
+      if (auto source = mPaint.sourceHists.find(obj); source != mPaint.sourceHists.end() && graph->IsA() == TGraph::Class()) {
         if (axisLabel != 'Z') addHist1d(source->second.get(), false);
         continue;
       }
@@ -6205,7 +6189,7 @@ Style_t PlotPainter::ScaleMarkerStyle(Style_t style) const
 Style_t PlotPainter::ScreenLineStyle(Style_t style) const
 {
   if (style < 2 || style > 4) return style;
-  const Style_t screenStyle = mScreenDashStyles[style - 2];
+  const Style_t screenStyle = mPaint.screenDashStyles[style - 2];
   return (screenStyle) ? screenStyle : style;
 }
 
@@ -6363,11 +6347,11 @@ void PlotPainter::CheckFontSizes(TList* list) const
   auto compatible = [this](int16_t textFont, float_t textSize, const string& what) {
     if (!textSize) return true;
     if (textFont % 10 <= 2 && textSize >= 1.f) {
-      logger::warning("Plot {}: though text font {} implies a relative text size it is set to {} for {}.", mPlotLabel, textFont, textSize, what);
+      logger::warning("Plot {}: though text font {} implies a relative text size it is set to {} for {}.", mPaint.plotLabel, textFont, textSize, what);
       return false;
     }
     if (textFont % 10 > 2 && textSize <= 1.f) {
-      logger::warning("Plot {}: though text font {} implies a text size in pixel it is set to {} for {}.", mPlotLabel, textFont, textSize, what);
+      logger::warning("Plot {}: though text font {} implies a text size in pixel it is set to {} for {}.", mPaint.plotLabel, textFont, textSize, what);
       return false;
     }
     return true;
@@ -6837,7 +6821,7 @@ void PlotPainter::DrawShapes(const Plot::Pad& pad, const Plot::Pad& padDefaults,
     if (!object) continue;
     // a region reaching to or below zero on a log axis spans to the frame edge as meant; other positions put there are reported
     if (atFrameEdge && kind != kind_t::region && kind != kind_t::region_x && kind != kind_t::region_y) {
-      logger::warning("Plot {}: the {} of pad {} is put at the edge of the frame where a position is at or below zero: a log axis has no position for it.", mPlotLabel, shapeName, padID);
+      logger::warning("Plot {}: the {} of pad {} is put at the edge of the frame where a position is at or below zero: a log axis has no position for it.", mPaint.plotLabel, shapeName, padID);
     }
 
     // line: black, the default line width of the pad; fill: regions light grey and translucent, arrow heads in the line colour, ellipses open
@@ -6868,7 +6852,7 @@ void PlotPainter::DrawShapes(const Plot::Pad& pad, const Plot::Pad& padDefaults,
     const uint32_t drawnID = Shape::EncodeDrawnID({kind, number, coordinates});
     // the web canvas draws data in the layer of the frame and shapes above it: there, shapes behind the data join that layer (an
     // ellipse cannot; one in fractions of the pad stays, since the frame layer would cut it)
-    if (layer == Shape::layer_t::behind_data && cutAtFrame && kind != kind_t::ellipse) mWebBehindShapes[padID].insert(drawnID);
+    if (layer == Shape::layer_t::behind_data && cutAtFrame && kind != kind_t::ellipse) mPaint.webBehindShapes[padID].insert(drawnID);
     for (TObject* drawn : {object, outline}) {
       if (!drawn) continue;
       drawn->SetUniqueID(drawnID);  // for the position reported by a double-click in show mode
@@ -6945,7 +6929,7 @@ std::pair<TObject*, string> PlotPainter::FindDrawn(TPad* pad, uint16_t dataID, c
   for (TObjLink* link = source->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
     if (str_starts_with(link->GetObject()->GetName(), prefix)) return {link->GetObject(), link->GetOption()};
   }
-  if (auto notPainted = mNotPainted.find({source, dataID}); notPainted != mNotPainted.end()) {
+  if (auto notPainted = mPaint.notPainted.find({source, dataID}); notPainted != mPaint.notPainted.end()) {
     return notPainted->second;
   }
   return {nullptr, ""};
@@ -7057,7 +7041,7 @@ void PlotPainter::AddLegendRows(TLegend* legend, const Plot::Pad::LegendBox& box
     for (uint16_t dataID : entry.GetSymbolOf()) {
       const auto [other_ptr, otherDrawnWith] = FindDrawn(pad, dataID, entry.GetRefPadID());
       if (!other_ptr) {
-        logger::warning("Plot {}: legend row '{}': there is no data {} drawn in pad {}.", mPlotLabel, label, dataID, entry.GetRefPadID().value_or(static_cast<uint8_t>(pad->GetNumber())));
+        logger::warning("Plot {}: legend row '{}': there is no data {} drawn in pad {}.", mPaint.plotLabel, label, dataID, entry.GetRefPadID().value_or(static_cast<uint8_t>(pad->GetNumber())));
         continue;
       }
       parts.push_back(symbolPart(dataID, other_ptr, otherDrawnWith, ""));
@@ -7170,7 +7154,7 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
     // the data the placeholders of a legend row or a text refer to (a histogram drawn as graph: the histogram)
     auto findPlaceholderData = [&](uint16_t dataID, const optional<uint8_t>& padID) -> TNamed* {
       TObject* data_ptr = FindDrawn(pad, dataID, padID).first;
-      if (auto source = mSourceHists.find(data_ptr); data_ptr && source != mSourceHists.end()) {
+      if (auto source = mPaint.sourceHists.find(data_ptr); data_ptr && source != mPaint.sourceHists.end()) {
         data_ptr = source->second.get();
       }
       return dynamic_cast<TNamed*>(data_ptr);
@@ -7232,7 +7216,7 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
           if (TNamed* data_ptr = findPlaceholderData(*entry.GetRefDataID(), entry.GetRefPadID())) {
             ReplacePlaceholders(line, data_ptr);
           } else {
-            logger::warning("Plot {}: legend row '{}': there is no data {} drawn in pad {}.", mPlotLabel, line, *entry.GetRefDataID(), entry.GetRefPadID().value_or(static_cast<uint8_t>(pad->GetNumber())));
+            logger::warning("Plot {}: legend row '{}': there is no data {} drawn in pad {}.", mPaint.plotLabel, line, *entry.GetRefDataID(), entry.GetRefPadID().value_or(static_cast<uint8_t>(pad->GetNumber())));
           }
         } else if (line.find('<') != string::npos) {
           ReplacePlaceholders(line, nullptr, findPlaceholderData);
@@ -7372,7 +7356,7 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
       }
     }
     if (!box->IsAutoPlacement()) {
-      mBoxesAtSetPosition.emplace_back(pad, upperLeftX, upperLeftY);
+      mPaint.boxesAtSetPosition.emplace_back(pad, upperLeftX, upperLeftY);
       const bool hasBorder = box->GetBorderWidth().value_or(0.) > 0.;
       HintAtPlacedBox(pad, boxName, coordinates, upperLeftX, upperLeftY, totalWidthNDC, totalHeightNDC, (hasBorder) ? 0. : marginNDC, (hasBorder) ? 0. : 0.5 * lineSpacing * lineHeightNDC);
     }
@@ -7438,7 +7422,7 @@ void PlotPainter::DrawImage(const Plot::Pad::ImageBox& box, const Plot::Pad& pad
   if (!path) return;
   std::error_code existsError;
   if (!std::filesystem::exists(*path, existsError)) {
-    logger::warning("Plot {}: image {} does not exist.", mPlotLabel, *path);
+    logger::warning("Plot {}: image {} does not exist.", mPaint.plotLabel, *path);
     return;
   }
   TImage* image = TImage::Open(path->data());
@@ -7447,9 +7431,9 @@ void PlotPainter::DrawImage(const Plot::Pad::ImageBox& box, const Plot::Pad& pad
     // without asimage ROOT has no image class at all
     std::unique_ptr<TImage> any(TImage::Create());
     if (any) {
-      logger::warning("Plot {}: image {} could not be read: it is not an image ROOT can read (png, jpg, gif, bmp, xpm, tiff, …).", mPlotLabel, *path);
+      logger::warning("Plot {}: image {} could not be read: it is not an image ROOT can read (png, jpg, gif, bmp, xpm, tiff, …).", mPaint.plotLabel, *path);
     } else {
-      logger::warning("Plot {}: image {} could not be read (ROOT needs to be built with asimage for images).", mPlotLabel, *path);
+      logger::warning("Plot {}: image {} could not be read (ROOT needs to be built with asimage for images).", mPaint.plotLabel, *path);
     }
     return;
   }
@@ -7464,7 +7448,7 @@ void PlotPainter::DrawImage(const Plot::Pad::ImageBox& box, const Plot::Pad& pad
   const string boxName = fmt::format("image {} of pad {}", name.substr(name.find('_') + 1), pad_ptr->GetNumber());
   const auto [upperLeftX, upperLeftY] = PlaceBox(box, coordinates, pad_ptr, widthNDC, heightNDC, 0., 0., boxName);
   if (widthNDC <= 0. || heightNDC <= 0. || BeyondPad(upperLeftX, upperLeftY, widthNDC, heightNDC)) {
-    logger::warning("Plot {}: image {} of pad {} is not drawn: it does not fit into its pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}).", mPlotLabel, name.substr(name.find('_') + 1), pad_ptr->GetNumber(), upperLeftX, upperLeftY, widthNDC, heightNDC);
+    logger::warning("Plot {}: image {} of pad {} is not drawn: it does not fit into its pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}).", mPaint.plotLabel, name.substr(name.find('_') + 1), pad_ptr->GetNumber(), upperLeftX, upperLeftY, widthNDC, heightNDC);
     delete image;
     return;
   }
@@ -7541,14 +7525,14 @@ std::pair<double_t, double_t> PlotPainter::PlaceBox(const BoxType& box, coordina
     return {x1 + box.GetXPosition() * (x2 - x1), y1 + box.GetYPosition() * (y2 - y1)};
   }
   if (coordinates == user_coordinates) {
-    if (mPolarMaps.count(pad)) {
-      logger::warning("Plot {}: the {} at ({}, {}) in user coordinates is placed in the square frame around the polar map of its pad, whose x and y run over the ranges of angle and radius: not at that angle and radius of the map.", mPlotLabel, boxType,
+    if (mPaint.polarMaps.count(pad)) {
+      logger::warning("Plot {}: the {} at ({}, {}) in user coordinates is placed in the square frame around the polar map of its pad, whose x and y run over the ranges of angle and radius: not at that angle and radius of the map.", mPaint.plotLabel, boxType,
                       box.GetXPosition(), box.GetYPosition());
     }
     // pad coordinates are log10 of the axis values on a log axis (XtoPad/YtoPad, as ROOT places objects in user coordinates);
     // a value at or below zero has none: ROOT puts it at the frame edge
     if ((pad->GetLogx() && box.GetXPosition() <= 0.) || (pad->GetLogy() && box.GetYPosition() <= 0.)) {
-      logger::warning("Plot {}: the {} at ({}, {}) in user coordinates is put at the edge of the frame: a log axis has no position for values at or below zero.", mPlotLabel, boxType, box.GetXPosition(), box.GetYPosition());
+      logger::warning("Plot {}: the {} at ({}, {}) in user coordinates is put at the edge of the frame: a log axis has no position for values at or below zero.", mPaint.plotLabel, boxType, box.GetXPosition(), box.GetYPosition());
     }
     return {(pad->XtoPad(box.GetXPosition()) - pad->GetX1()) / (pad->GetX2() - pad->GetX1()), (pad->YtoPad(box.GetYPosition()) - pad->GetY1()) / (pad->GetY2() - pad->GetY1())};
   }
@@ -7574,7 +7558,7 @@ std::array<double_t, 4> PlotPainter::FreeAreaInFrame(TPad* pad, double_t distanc
   }
   // the ticks of an axis labelled with SetLabels are those of its pieces
   auto tickLength = [&](char axisLabel, const TAxis* axis) -> double_t {
-    if (auto chosen = mLabelTickLengths.find({pad, axisLabel}); chosen != mLabelTickLengths.end()) {
+    if (auto chosen = mPaint.labelTickLengths.find({pad, axisLabel}); chosen != mPaint.labelTickLengths.end()) {
       return chosen->second;
     }
     return (axis) ? axis->GetTickLength() : gStyle->GetTickLength(std::string(1, axisLabel).data());
@@ -7602,14 +7586,14 @@ void PlotPainter::HintAtPlacedBox(TPad* pad, const string& boxType, coordinates_
 {
   // a box wholly outside of its pad is not visible at all (e.g. a position given in pixels)
   if (upperLeftX >= 1. || upperLeftY <= 0. || upperLeftX + widthNDC <= 0. || upperLeftY - heightNDC >= 1.) {
-    logger::warning("Plot {}: the {} lies wholly outside of its pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad) and is not visible. {}", mPlotLabel, boxType, upperLeftX, upperLeftY, widthNDC, heightNDC,
+    logger::warning("Plot {}: the {} lies wholly outside of its pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad) and is not visible. {}", mPaint.plotLabel, boxType, upperLeftX, upperLeftY, widthNDC, heightNDC,
                     (coordinates == user_coordinates) ? "Its position in user coordinates is beyond the ranges of the axes." : "Positions in pad or frame coordinates are fractions from 0 to 1.");
     return;
   }
   if (logger::muted() || logger::detail::verbosity() < logger::detail::level::hint) return;
   if (BeyondPad(upperLeftX, upperLeftY, widthNDC, heightNDC)) {
     const auto frame = FrameInPad(pad);
-    logger::hint("Plot {}: the {} reaches beyond its pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad): the part outside of it is cut off.{}", mPlotLabel, boxType, upperLeftX, upperLeftY, widthNDC, heightNDC,
+    logger::hint("Plot {}: the {} reaches beyond its pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad): the part outside of it is cut off.{}", mPaint.plotLabel, boxType, upperLeftX, upperLeftY, widthNDC, heightNDC,
                  (widthNDC > frame[2] - frame[0]) ? " It is wider than the frame at any position: shorter rows, or a text split into more lines, make it fit." : "");
   }
   // where the automatic placement would put it, when there is room beside the data and the other boxes (the remedy named in the hints)
@@ -7621,9 +7605,9 @@ void PlotPainter::HintAtPlacedBox(TPad* pad, const string& boxType, coordinates_
     return fmt::format(" There is free room for it with its upper left corner at ({:.3g}, {:.3g}), where SetAutoPlacement() puts it.", freeX, freeY + heightNDC);
   };
   if (CoversData(pad, upperLeftX, upperLeftY - heightNDC, widthNDC, heightNDC)) {
-    logger::hint("Plot {}: the {} at the position set for it lies on drawn data (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad).{}", mPlotLabel, boxType, upperLeftX, upperLeftY, widthNDC, heightNDC, remedy());
+    logger::hint("Plot {}: the {} at the position set for it lies on drawn data (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad).{}", mPaint.plotLabel, boxType, upperLeftX, upperLeftY, widthNDC, heightNDC, remedy());
   } else if (CoversData(pad, upperLeftX + insetX, upperLeftY - heightNDC + insetY, widthNDC - 2. * insetX, heightNDC - 2. * insetY, true)) {
-    logger::hint("Plot {}: the {} at the position set for it touches drawn data, less than 10 pixels away from it (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad).{}", mPlotLabel, boxType, upperLeftX, upperLeftY, widthNDC, heightNDC, remedy());
+    logger::hint("Plot {}: the {} at the position set for it touches drawn data, less than 10 pixels away from it (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad).{}", mPaint.plotLabel, boxType, upperLeftX, upperLeftY, widthNDC, heightNDC, remedy());
   }
   // a box inside the frame whose content (insetX, insetY: the margin around it, none for a box with a border) reaches into the ticks of
   // the frame, or across the axis and its labels; or keeps less room to the ticks than the automatic placement although a small shift
@@ -7665,7 +7649,7 @@ void PlotPainter::HintAtPlacedBox(TPad* pad, const string& boxType, coordinates_
       }
       if (!onTicks.empty()) {
         logger::hint("Plot {}: the {} at the position set for it lies on the ticks at the {} edge of the frame, or beyond it (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad; half a tick length inside the frame is ({:.3g}, {:.3g}) to ({:.3g}, {:.3g})).{}",
-                     mPlotLabel, boxType, onTicks, upperLeftX, upperLeftY, widthNDC, heightNDC, ticks[0], ticks[1], ticks[2], ticks[3], remedy());
+                     mPaint.plotLabel, boxType, onTicks, upperLeftX, upperLeftY, widthNDC, heightNDC, ticks[0], ticks[1], ticks[2], ticks[3], remedy());
       }
       const bool fits = content[0] + shift[0] >= airy[0] - tolerance && content[2] + shift[0] <= airy[2] + tolerance && content[1] + shift[1] >= airy[1] - tolerance && content[3] + shift[1] <= airy[3] + tolerance;
       const auto [padWidthPixel, padHeightPixel] = PadSizePixel(pad);
@@ -7674,7 +7658,7 @@ void PlotPainter::HintAtPlacedBox(TPad* pad, const string& boxType, coordinates_
         string moved;
         if (std::abs(pixelX) >= 1.) moved += fmt::format("{:.0f} pixels to the {}", std::abs(pixelX), (pixelX > 0.) ? "right" : "left");
         if (std::abs(pixelY) >= 1.) moved += fmt::format("{}{:.0f} pixels {}", (moved.empty()) ? "" : " and ", std::abs(pixelY), (pixelY > 0.) ? "up" : "down");
-        logger::hint("Plot {}: the {} at the position set for it is close to the ticks at the {} edge of the frame while there is room: moved {} (by ({:.3g}, {:.3g}) in units of the pad) it gets the air the automatic placement leaves.", mPlotLabel, boxType, closeToTicks, moved, shift[0],
+        logger::hint("Plot {}: the {} at the position set for it is close to the ticks at the {} edge of the frame while there is room: moved {} (by ({:.3g}, {:.3g}) in units of the pad) it gets the air the automatic placement leaves.", mPaint.plotLabel, boxType, closeToTicks, moved, shift[0],
                      shift[1]);
       }
     }
@@ -7695,7 +7679,7 @@ void PlotPainter::HintAtPlacedBox(TPad* pad, const string& boxType, coordinates_
     const double_t overlapX = std::min(upperLeftX + widthNDC - insetX, x2 - otherInsetX) - std::max(upperLeftX + insetX, x1 + otherInsetX);
     const double_t overlapY = std::min(upperLeftY - insetY, y2 - otherInsetY) - std::max(upperLeftY - heightNDC + insetY, y1 + otherInsetY);
     if (overlapX > kOverlap && overlapY > kOverlap) {
-      logger::hint("Plot {}: the {} at the position set for it lies on another box of the pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad).", mPlotLabel, boxType, upperLeftX, upperLeftY, widthNDC, heightNDC);
+      logger::hint("Plot {}: the {} at the position set for it lies on another box of the pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad).", mPaint.plotLabel, boxType, upperLeftX, upperLeftY, widthNDC, heightNDC);
       break;
     }
   }
@@ -7780,16 +7764,16 @@ void PlotPainter::FindBoxPosition(TPad* pad, double_t width, double_t height, bo
     } else if (!pad->GetView()) {
       remedy = fmt::format(" It needs {:.0f}% of the height of the frame: fewer or shorter rows or lines, or columns in a legend, make it smaller; room for it as it is (SetRoomAboveMax({:.2f}) on the Y axis) leaves the frame half empty.", 100. * room, room);
     }
-    logger::hint("Plot {}: there is no free space for the {} inside the frame: it lies on the data, beside the other boxes (lower left corner ({:.3g}, {:.3g}), in units of the pad).{}", mPlotLabel, boxType, lowerLeftX, lowerLeftY, remedy);
+    logger::hint("Plot {}: there is no free space for the {} inside the frame: it lies on the data, beside the other boxes (lower left corner ({:.3g}, {:.3g}), in units of the pad).{}", mPaint.plotLabel, boxType, lowerLeftX, lowerLeftY, remedy);
     return;
   }
   // just place it in the top left corner of the frame
   lowerLeftX = freeArea[0];
   lowerLeftY = freeArea[3] - height;
   if (fitsIntoFrame) {
-    logger::hint("Plot {}: there is no free space for the {} inside the frame, not even beside the other boxes: it lies on the data and the other boxes in the top left corner of the frame.", mPlotLabel, boxType);
+    logger::hint("Plot {}: there is no free space for the {} inside the frame, not even beside the other boxes: it lies on the data and the other boxes in the top left corner of the frame.", mPaint.plotLabel, boxType);
   } else {
-    logger::hint("Plot {}: the {} ({:.2f} x {:.2f}) is larger than the space inside the frame ({:.2f} x {:.2f}, in units of the pad size): it lies in the top left corner of the frame, on the data; use fewer lines, more columns or a smaller text size.", mPlotLabel,
+    logger::hint("Plot {}: the {} ({:.2f} x {:.2f}) is larger than the space inside the frame ({:.2f} x {:.2f}, in units of the pad size): it lies in the top left corner of the frame, on the data; use fewer lines, more columns or a smaller text size.", mPaint.plotLabel,
                  boxType, width, height, freeWidthNDC, freeHeightNDC);
   }
 }
@@ -8548,7 +8532,7 @@ optional<data_ptr_t> PlotPainter::GetDataClone(TObject* obj, const optional<Plot
           for (TAxis* axis : {histPtr->GetXaxis(), histPtr->GetYaxis(), histPtr->GetZaxis()})
             axisTitles.emplace_back(axis->GetTitle());
         }
-        mProjectionAxisTitles[std::visit([](auto&& ptr) -> const TObject* { return ptr; }, *returnPointer)] = std::move(axisTitles);
+        mPaint.projectionAxisTitles[std::visit([](auto&& ptr) -> const TObject* { return ptr; }, *returnPointer)] = std::move(axisTitles);
         return returnPointer;
       } else {
         logger::error("Projection failed for {}.", obj->GetName());
@@ -9043,7 +9027,7 @@ void PlotPainter::DrawAxisLabels(pad_state_t& padState)
       labels.push_back({std::clamp(position, padMin, padMax), &(*texts)[i]});
     }
     if (labels.empty() && mReportedIgnored.insert(fmt::format("no labels in frame {} {}", axisLabel, padID)).second) {
-      logger::warning("Plot {}: none of the values labelled on the {} axis of pad {} (SetLabels) lies within its frame: the axis has no ticks and labels.", mPlotLabel, axisLabel, padID);
+      logger::warning("Plot {}: none of the values labelled on the {} axis of pad {} (SetLabels) lies within its frame: the axis has no ticks and labels.", mPaint.plotLabel, axisLabel, padID);
     }
     std::stable_sort(labels.begin(), labels.end(), [](const label_t& a, const label_t& b) { return a.position < b.position; });
     labels.erase(std::unique(labels.begin(), labels.end(), [&](const label_t& a, const label_t& b) { return b.position - a.position <= epsilon; }), labels.end());
@@ -9123,7 +9107,7 @@ void PlotPainter::DrawAxisLabels(pad_state_t& padState)
       const double_t unit = 1.6 * ((axis->GetTitleFont() % 10 == 3) ? axis->GetTitleSize() * mScale : axis->GetTitleSize() * PadSizePixel(pad_ptr).first);
       if (unit > 0.) axis->SetTitleOffset(static_cast<float_t>((widest + TextHeightPixel(axis->GetTitleFont(), axis->GetTitleSize(), pad_ptr)) / unit));
     }
-    mLabelTickLengths[{pad_ptr, axisLabel}] = axis->GetTickLength();
+    mPaint.labelTickLengths[{pad_ptr, axisLabel}] = axis->GetTickLength();
     axis->SetLabelSize(0.f);
     axis->SetTickLength(0.f);
     if (isX) {
@@ -9354,14 +9338,14 @@ void PlotPainter::MoveRecords(const TObject* from, const TObject* to)
       records.insert(std::move(node));
     }
   };
-  move(mSourceHists);
-  move(mProjectionAxisTitles);
+  move(mPaint.sourceHists);
+  move(mPaint.projectionAxisTitles);
 }
 void PlotPainter::DropRecords(const TObject* obj)
 {
-  mSourceHists.erase(obj);
-  mFlowContents.erase(obj);
-  mProjectionAxisTitles.erase(obj);
+  mPaint.sourceHists.erase(obj);
+  mPaint.flowContents.erase(obj);
+  mPaint.projectionAxisTitles.erase(obj);
 }
 
 //**************************************************************************************************
@@ -9595,10 +9579,10 @@ void PlotPainter::DrawColorScaleCell(TCanvas* canvas, Plot& plot, uint8_t padID)
   TH1* source{nullptr};
   // the first panel with a scale, one of a 2d map before one of a 3d histogram (whose log z is its binned axis, not its colours)
   for (uint8_t member : *group) {
-    auto frame = mScaleHists.find(member);
-    auto* pad = (frame != mScaleHists.end()) ? dynamic_cast<TPad*>(canvas->GetPrimitive(("Pad_" + std::to_string(member)).data())) : nullptr;
+    auto frame = mPaint.scaleHists.find(member);
+    auto* pad = (frame != mPaint.scaleHists.end()) ? dynamic_cast<TPad*>(canvas->GetPrimitive(("Pad_" + std::to_string(member)).data())) : nullptr;
     if (!pad) continue;
-    const bool isContent = mContentScales.count(member) > 0;
+    const bool isContent = mResult.contentScales.count(member) > 0;
     if (!memberPad || !isContent) {
       memberPad = pad;
       source = frame->second;
@@ -9623,7 +9607,7 @@ void PlotPainter::DrawColorScaleCell(TCanvas* canvas, Plot& plot, uint8_t padID)
   const double_t cellWidthPixel = PadSizePixel(cellPad).first;
   cellPad->SetLeftMargin(0.);
   cellPad->SetRightMargin(1. - 1. / std::max(cellWidthPixel, 2.));
-  const bool contentScale = mContentScales.count(static_cast<uint8_t>(memberPad->GetNumber())) > 0;
+  const bool contentScale = mResult.contentScales.count(static_cast<uint8_t>(memberPad->GetNumber())) > 0;
   cellPad->SetLogz(!contentScale && memberPad->GetLogz());  // ROOT colours the boxes of a 3d histogram linearly (the log z of its pad is the binned z)
   cellPad->Draw();
   cellPad->cd();
@@ -9742,9 +9726,9 @@ void PlotPainter::DrawCommonTitle(TCanvas* canvas, char axisLabel, const vector<
   const bool isX = (axisLabel == 'X');
   vector<std::pair<TPad*, TAxis*>> members;
   for (uint8_t padID : pads) {
-    auto frame = mFrameHists.find(padID);
+    auto frame = mResult.frameHists.find(padID);
     auto* pad = dynamic_cast<TPad*>(canvas->GetPrimitive(("Pad_" + std::to_string(padID)).data()));
-    if (frame == mFrameHists.end() || !pad) return;  // a panel without flat frame: every panel keeps its title
+    if (frame == mResult.frameHists.end() || !pad) return;  // a panel without flat frame: every panel keeps its title
     members.emplace_back(pad, (isX != IsHBarFrame(pad, frame->second)) ? frame->second->GetXaxis() : frame->second->GetYaxis());
   }
   const string title = members.front().second->GetTitle();
@@ -9994,8 +9978,8 @@ void PlotPainter::ReportOutsideFrame(TPad* pad) const
     } else {
       continue;
     }
-    auto definition = mDataDefinitions.find(obj);
-    const string dataName = (definition != mDataDefinitions.end()) ? DataName(*definition->second) : name.substr(colon + 1);
+    auto definition = mPaint.dataDefinitions.find(obj);
+    const string dataName = (definition != mPaint.dataDefinitions.end()) ? DataName(*definition->second) : name.substr(colon + 1);
     // (data wholly on one side of the frame gets the warning below instead)
     if ((inside || (left + right + below + above) != 1) && (counted.above || counted.below)) {
       string where = (counted.above) ? "above it" : "below it";
@@ -10004,7 +9988,7 @@ void PlotPainter::ReportOutsideFrame(TPad* pad) const
       string reach;
       if (highestCut > yMax) reach = fmt::format("up to {:.3g}", highestCut);
       if (lowestCut < yMin) reach += fmt::format("{}down to {:.3g}", (reach.empty()) ? "" : ", ", lowestCut);
-      logger::hint("Plot {}: {} of the {} {} of data {} ({}) within the x range of the frame of pad {} lie {}: cut off{}.", mPlotLabel, counted.above + counted.below, counted.values, unit, name.substr(0, colon), dataName, pad->GetNumber(), where,
+      logger::hint("Plot {}: {} of the {} {} of data {} ({}) within the x range of the frame of pad {} lie {}: cut off{}.", mPaint.plotLabel, counted.above + counted.below, counted.values, unit, name.substr(0, colon), dataName, pad->GetNumber(), where,
                    (reach.empty()) ? "" : fmt::format(" (they reach {}; the first data, or the data set with SetDefinesFrame, decides the frame: a Y range holding that shows them)", reach));
     }
     if (inside || (left + right + below + above) != 1) continue;
@@ -10018,14 +10002,14 @@ void PlotPainter::ReportOutsideFrame(TPad* pad) const
   constexpr size_t kEnoughPoints{10};
   constexpr double_t kCrowded{0.5}, kCrowdedY{0.8}, kSpanX{100.}, kSpanY{1000.};  // along y more: the tails of a peak lie low too
   if (!pad->GetLogx() && pointsInFrame >= kEnoughPoints && xFirst > 0. && xLast >= kSpanX * xFirst && pointsAtStart >= kCrowded * pointsInFrame) {
-    logger::hint("Plot {}: {:.0f}% of the points of pad {} lie in the first tenth of its X axis while they span {:.3g} to {:.3g}: a log X axis (SetLog) spreads them.", mPlotLabel, 100. * pointsAtStart / pointsInFrame, pad->GetNumber(), xFirst, xLast);
+    logger::hint("Plot {}: {:.0f}% of the points of pad {} lie in the first tenth of its X axis while they span {:.3g} to {:.3g}: a log X axis (SetLog) spreads them.", mPaint.plotLabel, 100. * pointsAtStart / pointsInFrame, pad->GetNumber(), xFirst, xLast);
   }
   if (!pad->GetLogy() && !hasReferenceLine && values.size() >= kEnoughPoints) {
     const auto [lowest, highest] = std::minmax_element(values.begin(), values.end());
     const auto atBottom = std::count_if(values.begin(), values.end(), [&](double_t value) { return value <= yMin + kStartOfAxis * (yMax - yMin); });
     const auto smallestPositive = std::min_element(values.begin(), values.end(), [](double_t a, double_t b) { return (a > 0.) && (b <= 0. || a < b); });
     if (*lowest >= 0. && *smallestPositive > 0. && *highest >= kSpanY * *smallestPositive && atBottom >= kCrowdedY * values.size()) {
-      logger::hint("Plot {}: {:.0f}% of the values of pad {} lie in the lowest tenth of its Y axis while they span {:.3g} to {:.3g}: a log Y axis (SetLog) shows them.", mPlotLabel, 100. * atBottom / values.size(), pad->GetNumber(), *smallestPositive, *highest);
+      logger::hint("Plot {}: {:.0f}% of the values of pad {} lie in the lowest tenth of its Y axis while they span {:.3g} to {:.3g}: a log Y axis (SetLog) shows them.", mPaint.plotLabel, 100. * atBottom / values.size(), pad->GetNumber(), *smallestPositive, *highest);
     }
   }
   // a pad with a reference line shows how close the values are to it: a few values far out that set the range hide that
@@ -10036,7 +10020,7 @@ void PlotPainter::ReportOutsideFrame(TPad* pad) const
     const double_t low = values[static_cast<size_t>(std::ceil(0.05 * (values.size() - 1)))], high = values[static_cast<size_t>(std::floor(0.95 * (values.size() - 1)))];
     const double_t bulk = high - low;
     if (bulk > 0. && bulk < kBulkOfHeight * (yMax - yMin) && (values.back() > high + kFarOut * bulk || values.front() < low - kFarOut * bulk)) {
-      logger::hint("Plot {}: nine of ten values of pad {} lie between {:.3g} and {:.3g}, {:.0f}% of the height of its frame ({:.3g} to {:.3g}): a few values far out set the range; a Y range of about {:.3g} to {:.3g} shows the differences.", mPlotLabel, pad->GetNumber(), low, high,
+      logger::hint("Plot {}: nine of ten values of pad {} lie between {:.3g} and {:.3g}, {:.0f}% of the height of its frame ({:.3g} to {:.3g}): a few values far out set the range; a Y range of about {:.3g} to {:.3g} shows the differences.", mPaint.plotLabel, pad->GetNumber(), low, high,
                    100. * bulk / (yMax - yMin), yMin, yMax, low - 0.5 * bulk, high + 0.5 * bulk);
     }
   }
@@ -10129,7 +10113,7 @@ void PlotPainter::HintAlikeData(TPad* pad) const
   for (auto it = looks.begin(); it != looks.end(); ++it) {
     const auto alike = std::find_if(looks.begin(), it, [&](const auto& earlier) { return earlier.second == it->second; });
     if (alike != it) {
-      logger::hint("Plot {}: data {} and {} of pad {} look alike (the same drawing option, colours and styles): nothing tells them apart.", mPlotLabel, alike->first, it->first, pad->GetNumber());
+      logger::hint("Plot {}: data {} and {} of pad {} look alike (the same drawing option, colours and styles): nothing tells them apart.", mPaint.plotLabel, alike->first, it->first, pad->GetNumber());
     }
   }
 }
@@ -10188,7 +10172,7 @@ void PlotPainter::HintSqueezedData(TPad* pad) const
   }
   // data without any spread (a constant, a single point) looks flat in every range
   if (extent && extent->second > extent->first && extent->second - extent->first < frameHeight / 10.) {
-    logger::hint("Plot {}: the data of pad {} fill only {:.2g}% of the height of its y axis and look flat: a narrower y range (or the automatic one) shows them.", mPlotLabel, pad->GetNumber(), 100. * (extent->second - extent->first) / frameHeight);
+    logger::hint("Plot {}: the data of pad {} fill only {:.2g}% of the height of its y axis and look flat: a narrower y range (or the automatic one) shows them.", mPaint.plotLabel, pad->GetNumber(), 100. * (extent->second - extent->first) / frameHeight);
   }
 }
 
@@ -10256,7 +10240,7 @@ void PlotPainter::HintInvisibleData(TPad* pad) const
     const string elements = str_upper(symbol.elements);
     if (elements.empty()) {
       // lines and outlines of width 0 are no part of the symbol: data drawn with nothing else is not seen
-      if (line->GetLineWidth() <= 0) logger::hint("Plot {}: data {} of pad {} is drawn invisible (lines: line width 0).", mPlotLabel, name.substr(0, colon), pad->GetNumber());
+      if (line->GetLineWidth() <= 0) logger::hint("Plot {}: data {} of pad {} is drawn invisible (lines: line width 0).", mPaint.plotLabel, name.substr(0, colon), pad->GetNumber());
       continue;
     }
     string reasons;
@@ -10282,7 +10266,7 @@ void PlotPainter::HintInvisibleData(TPad* pad) const
         look("fill", unseen(fill->GetFillColor()));
       }
     }
-    if (!visible && !reasons.empty()) logger::hint("Plot {}: data {} of pad {} is drawn invisible ({}).", mPlotLabel, name.substr(0, colon), pad->GetNumber(), reasons);
+    if (!visible && !reasons.empty()) logger::hint("Plot {}: data {} of pad {} is drawn invisible ({}).", mPaint.plotLabel, name.substr(0, colon), pad->GetNumber(), reasons);
   }
 }
 
@@ -10301,7 +10285,7 @@ void PlotPainter::HintBoxAlignment(TPad* pad) const
     bool atSetPosition;             // not placed automatically: there is a position to change
   };
   auto atSetPosition = [&](double_t x, double_t y) {
-    return std::any_of(mBoxesAtSetPosition.begin(), mBoxesAtSetPosition.end(), [&](const auto& box) { return std::get<0>(box) == pad && std::abs(std::get<1>(box) - x) < 1e-9 && std::abs(std::get<2>(box) - y) < 1e-9; });
+    return std::any_of(mPaint.boxesAtSetPosition.begin(), mPaint.boxesAtSetPosition.end(), [&](const auto& box) { return std::get<0>(box) == pad && std::abs(std::get<1>(box) - x) < 1e-9 && std::abs(std::get<2>(box) - y) < 1e-9; });
   };
   vector<placed_box_t> boxes;
   for (TObject* obj : *pad->GetListOfPrimitives()) {
@@ -10324,7 +10308,7 @@ void PlotPainter::HintBoxAlignment(TPad* pad) const
       for (size_t edge = 0; edge < 2; ++edge) {
         const double_t apart = std::abs(boxes[i].edges[edge] - boxes[j].edges[edge]) * ((edge == 0) ? padWidthPixel : padHeightPixel) / mScale;
         if (apart <= kMinApart || apart >= kMaxApart) continue;
-        logger::hint("Plot {}: {} and {} of pad {} nearly share their {} edge ({:.3g} and {:.3g} in units of the pad, {:.0f} pixels apart): the same position aligns them.", mPlotLabel, boxes[i].name, boxes[j].name, pad->GetNumber(),
+        logger::hint("Plot {}: {} and {} of pad {} nearly share their {} edge ({:.3g} and {:.3g} in units of the pad, {:.0f} pixels apart): the same position aligns them.", mPaint.plotLabel, boxes[i].name, boxes[j].name, pad->GetNumber(),
                      kEdgeNames[edge], boxes[i].edges[edge], boxes[j].edges[edge], apart);
         break;  // one hint for a pair of boxes
       }
@@ -10432,7 +10416,7 @@ void PlotPainter::HintMarkers(TPad* pad) const
   for (TObject* obj : *pad->GetListOfPrimitives()) {
     const string name = obj->GetName();
     const size_t colon = name.find(':');
-    if (mDataDefinitions.find(obj) == mDataDefinitions.end() || colon == string::npos || name.compare(0, colon, "0") == 0) continue;
+    if (mPaint.dataDefinitions.find(obj) == mPaint.dataDefinitions.end() || colon == string::npos || name.compare(0, colon, "0") == 0) continue;
     const auto* hist = dynamic_cast<TH1*>(obj);
     const auto* line = dynamic_cast<TAttLine*>(obj);
     const auto* marker = dynamic_cast<TAttMarker*>(obj);
@@ -10447,10 +10431,10 @@ void PlotPainter::HintMarkers(TPad* pad) const
     constexpr double_t kFaint{19.};  // difference in lightness (L of the Lab colour space, 0 to 100); on white: kYellow 3, kCyan 9, kGreen 12, kOrange 16, kGray 18
     const double_t toBackground = std::hypot((*color)[0] - background[0], (*color)[1] - background[1], (*color)[2] - background[2]);
     if (!onMap && toBackground >= kEqualColors && std::abs((*color)[0] - background[0]) < kFaint) {
-      logger::hint("Plot {}: data {} of pad {} is drawn in a colour that hardly stands out from the background of the frame: a darker colour reads, also in grey scale.", mPlotLabel, name.substr(0, colon), pad->GetNumber());
+      logger::hint("Plot {}: data {} of pad {} is drawn in a colour that hardly stands out from the background of the frame: a darker colour reads, also in grey scale.", mPaint.plotLabel, name.substr(0, colon), pad->GetNumber());
     }
     if (hasMarker && marker->GetMarkerStyle() == 1) {
-      logger::hint("Plot {}: data {} of pad {} is drawn with the dot marker of one pixel: a marker with a size (a full circle) can be seen.", mPlotLabel, name.substr(0, colon), pad->GetNumber());
+      logger::hint("Plot {}: data {} of pad {} is drawn with the dot marker of one pixel: a marker with a size (a full circle) can be seen.", mPaint.plotLabel, name.substr(0, colon), pad->GetNumber());
     }
     drawn.push_back({name.substr(0, colon), hasMarker, (hasMarker) ? marker->GetMarkerStyle() : line->GetLineStyle(), (hasMarker) ? inkOfStyle(marker->GetMarkerStyle()) * marker->GetMarkerSize() * marker->GetMarkerSize() : 0., marker->GetMarkerSize(), *color});
     // markers wider than the distance of the points (ROOT draws a marker of size 1 eight pixels wide)
@@ -10465,7 +10449,7 @@ void PlotPainter::HintMarkers(TPad* pad) const
     std::nth_element(distances.begin(), distances.begin() + distances.size() / 2, distances.end());
     const double_t apart = distances[distances.size() / 2], width = 8. * marker->GetMarkerSize();  // the size as set: scaled after the hints
     if (apart < kMerging * width) {
-      logger::hint("Plot {}: the {} points of data {} of pad {} lie {:.1f} pixels apart and their markers are {:.0f} pixels wide: they merge into a band. Smaller markers, a line or band as draw option, or wider bins show the shape.", mPlotLabel, points.size(), name.substr(0, colon), pad->GetNumber(), apart,
+      logger::hint("Plot {}: the {} points of data {} of pad {} lie {:.1f} pixels apart and their markers are {:.0f} pixels wide: they merge into a band. Smaller markers, a line or band as draw option, or wider bins show the shape.", mPaint.plotLabel, points.size(), name.substr(0, colon), pad->GetNumber(), apart,
                    width);
     }
   }
@@ -10474,7 +10458,7 @@ void PlotPainter::HintMarkers(TPad* pad) const
   const auto largest = std::max_element(drawn.begin(), drawn.end(), [](const drawn_t& a, const drawn_t& b) { return a.ink < b.ink; });
   for (const drawn_t& data : drawn) {
     if (!data.hasMarker || data.ink <= 0. || data.ink >= kMuchSmaller * largest->ink) continue;
-    logger::hint("Plot {}: the markers of data {} of pad {} cover {:.0f}% of the area of those of data {} (ROOT draws this marker style smaller): SetMarkerSize({:.2g}) evens them.", mPlotLabel, data.number, pad->GetNumber(), 100. * data.ink / largest->ink, largest->number,
+    logger::hint("Plot {}: the markers of data {} of pad {} cover {:.0f}% of the area of those of data {} (ROOT draws this marker style smaller): SetMarkerSize({:.2g}) evens them.", mPaint.plotLabel, data.number, pad->GetNumber(), 100. * data.ink / largest->ink, largest->number,
                  data.size * std::sqrt(largest->ink / data.ink));
   }
   // the same marker or line style in colours close to each other (equal looks have their own hint)
@@ -10483,7 +10467,7 @@ void PlotPainter::HintMarkers(TPad* pad) const
       if (drawn[i].hasMarker != drawn[j].hasMarker || drawn[i].style != drawn[j].style) continue;
       const double_t distance = std::hypot(drawn[i].color[0] - drawn[j].color[0], drawn[i].color[1] - drawn[j].color[1], drawn[i].color[2] - drawn[j].color[2]);
       if (distance < kEqualColors || distance >= kCloseColors) continue;
-      logger::hint("Plot {}: data {} and data {} of pad {} have the same {} style and colours hard to tell apart: a different {} or a colour further away separates them.", mPlotLabel, drawn[i].number, drawn[j].number, pad->GetNumber(), (drawn[i].hasMarker) ? "marker" : "line",
+      logger::hint("Plot {}: data {} and data {} of pad {} have the same {} style and colours hard to tell apart: a different {} or a colour further away separates them.", mPaint.plotLabel, drawn[i].number, drawn[j].number, pad->GetNumber(), (drawn[i].hasMarker) ? "marker" : "line",
                    (drawn[i].hasMarker) ? "marker" : "line style");
     }
   }
@@ -10516,7 +10500,7 @@ void PlotPainter::HintBoxTexts(TPad* pad) const
   for (TObject* obj : *pad->GetListOfPrimitives()) {
     const string name = obj->GetName();
     const size_t first = name.find(':'), second = name.find(':', first + 1);
-    if (first == string::npos || second == string::npos || mDataDefinitions.find(obj) == mDataDefinitions.end()) continue;
+    if (first == string::npos || second == string::npos || mPaint.dataDefinitions.find(obj) == mPaint.dataDefinitions.end()) continue;
     const string objectName = name.substr(first + 1, second - first - 1);
     objectNames.insert(objectName);
     objectNames.insert(objectName.substr(objectName.rfind('/') + 1));
@@ -10530,7 +10514,7 @@ void PlotPainter::HintBoxTexts(TPad* pad) const
     const string boxName = fmt::format("{} {}", (isLegend) ? "legend" : "text", name.substr(name.find('_') + 1));
     const double_t textSize = (text->GetTextSize() > 0.f) ? pixels(text->GetTextFont(), text->GetTextSize()) : 0.;
     if (labelSize > 0. && textSize > 0. && textSize < kSmallText * labelSize) {
-      logger::hint("Plot {}: the text of {} of pad {} has {:.0f}% of the size of the axis labels ({:.0f} of {:.0f} pixels): shorter texts or fewer rows fit at the common size, small text reads badly.", mPlotLabel, boxName, pad->GetNumber(), 100. * textSize / labelSize, textSize,
+      logger::hint("Plot {}: the text of {} of pad {} has {:.0f}% of the size of the axis labels ({:.0f} of {:.0f} pixels): shorter texts or fewer rows fit at the common size, small text reads badly.", mPaint.plotLabel, boxName, pad->GetNumber(), 100. * textSize / labelSize, textSize,
                    labelSize);
     }
     if (!isLegend) continue;
@@ -10548,7 +10532,7 @@ void PlotPainter::HintBoxTexts(TPad* pad) const
           const auto* line = dynamic_cast<TAttLine*>(data);
           const auto* marker = dynamic_cast<TAttMarker*>(data);
           const auto* fill = dynamic_cast<TAttFill*>(data);
-          if (!line || !marker || !fill || mDataDefinitions.find(data) == mDataDefinitions.end() || TString(data->GetName()).BeginsWith("0:")) continue;
+          if (!line || !marker || !fill || mPaint.dataDefinitions.find(data) == mPaint.dataDefinitions.end() || TString(data->GetName()).BeginsWith("0:")) continue;
           // the parts of the look the symbol of the row shows
           const TString symbol = TString(entry->GetOption()).Strip(TString::kBoth);
           const bool sameLine = !(symbol.Contains("l", TString::kIgnoreCase) || symbol.Contains("e", TString::kIgnoreCase)) || (line->GetLineColor() == entry->GetLineColor() && line->GetLineStyle() == entry->GetLineStyle());
@@ -10570,7 +10554,7 @@ void PlotPainter::HintBoxTexts(TPad* pad) const
       for (size_t i = 1; reversed && i < heights.size(); ++i) {
         reversed = heights[i] > heights[i - 1] + kClearlyApart;
       }
-      if (reversed) logger::hint("Plot {}: the rows of {} of pad {} run from the lowest curve to the highest: in the order of the curves, top down, the eye finds them.", mPlotLabel, boxName, pad->GetNumber());
+      if (reversed) logger::hint("Plot {}: the rows of {} of pad {} run from the lowest curve to the highest: in the order of the curves, top down, the eye finds them.", mPaint.plotLabel, boxName, pad->GetNumber());
     }
     // words every row repeats (compared as written, measured without the markup)
     vector<vector<string>> rows;
@@ -10581,8 +10565,8 @@ void PlotPainter::HintBoxTexts(TPad* pad) const
       if (label.empty()) continue;
       // a name as programmers write them (with an underscore or camel case), not a word that happens to name the object
       static const std::regex identifier("^[A-Za-z0-9./]*(_|[a-z][A-Z])[A-Za-z0-9_./]*$");
-      if (objectNames.count(label) && std::regex_match(label, identifier)) logger::hint("Plot {}: the row '{}' of {} of pad {} shows the name of the object, not what it is: give the data a label.", mPlotLabel, label, boxName, pad->GetNumber());
-      if (!labels.insert(label).second && twice.insert(label).second) logger::hint("Plot {}: {} of pad {} has more than one row '{}': a reader cannot tell them apart by their label.", mPlotLabel, boxName, pad->GetNumber(), label);
+      if (objectNames.count(label) && std::regex_match(label, identifier)) logger::hint("Plot {}: the row '{}' of {} of pad {} shows the name of the object, not what it is: give the data a label.", mPaint.plotLabel, label, boxName, pad->GetNumber());
+      if (!labels.insert(label).second && twice.insert(label).second) logger::hint("Plot {}: {} of pad {} has more than one row '{}': a reader cannot tell them apart by their label.", mPaint.plotLabel, boxName, pad->GetNumber(), label);
       std::istringstream words(label);
       rows.emplace_back(std::istream_iterator<string>{words}, std::istream_iterator<string>{});
       meanLength += std::regex_replace(label, markup, "").size();
@@ -10599,7 +10583,7 @@ void PlotPainter::HintBoxTexts(TPad* pad) const
     }
     constexpr double_t kLongRow{20.}, kRepeatedShare{0.35};  // characters; share of a row
     if (meanLength >= kLongRow && repeatedLength >= kRepeatedShare * meanLength) {
-      logger::hint("Plot {}: all {} rows of {} of pad {} repeat '{}': said once, in a legend title or a text, the rows get short.", mPlotLabel, rows.size(), boxName, pad->GetNumber(), repeated);
+      logger::hint("Plot {}: all {} rows of {} of pad {} repeat '{}': said once, in a legend title or a text, the rows get short.", mPaint.plotLabel, rows.size(), boxName, pad->GetNumber(), repeated);
     }
   }
 }
@@ -10644,14 +10628,14 @@ void PlotPainter::HintLooksAcrossPads(TCanvas* canvas) const
     auto* pad = dynamic_cast<TPad*>(padObj);
     if (!pad) continue;
     for (TObject* obj : *pad->GetListOfPrimitives()) {
-      const auto definition = mDataDefinitions.find(obj);
+      const auto definition = mPaint.dataDefinitions.find(obj);
       const string name = obj->GetName();
       const size_t colon = name.find(':');
       if (colon != string::npos && name.compare(0, colon, "0") == 0) {
         if (const auto* referenceLine = dynamic_cast<TAttLine*>(obj)) references[pad->GetNumber()].lineColor = rgba(referenceLine->GetLineColor());
         continue;
       }
-      if (definition == mDataDefinitions.end() || colon == string::npos) continue;
+      if (definition == mPaint.dataDefinitions.end() || colon == string::npos) continue;
       if (const auto* ratio = dynamic_cast<const Plot::Pad::Ratio*>(definition->second.get())) {
         const auto& projInfo = ratio->GetDenomProjInfo();
         references[pad->GetNumber()].denominators.insert(ratio->GetDenomName() + ratio->GetDenomDataInfo().GetNameSuffix() + ":" + ratio->GetDenomDataSource() + ((projInfo) ? projInfo->GetNameSuffix() : ""));
@@ -10689,7 +10673,7 @@ void PlotPainter::HintLooksAcrossPads(TCanvas* canvas) const
           }
         }
         if (sameLook) continue;
-        logger::hint("Plot {}: data {} of pad {} and data {} of pad {} show the same input ({}) with different {}: what looks different is taken for different data.", mPlotLabel, first->number, first->pad, second->number, second->pad, input,
+        logger::hint("Plot {}: data {} of pad {} and data {} of pad {} show the same input ({}) with different {}: what looks different is taken for different data.", mPaint.plotLabel, first->number, first->pad, second->number, second->pad, input,
                      (!sameColor && !sameMarker) ? "colours and markers" : ((!sameColor) ? "colours" : ((!sameMarker) ? "markers" : "colours or markers")));
       }
     }
@@ -10708,7 +10692,7 @@ void PlotPainter::HintLooksAcrossPads(TCanvas* canvas) const
       const auto [low, high] = std::minmax({look.color[0], look.color[1], look.color[2]});
       if (look.pad == padID || high - low < 0.25f) continue;
       if (!alike(look.color, *reference.lineColor)) {
-        logger::hint("Plot {}: the reference line of pad {} is not in the colour of the data its ratios divide by ({}, data {} of pad {}): in that colour the line reads as that data.", mPlotLabel, padID, shown->first, look.number, look.pad);
+        logger::hint("Plot {}: the reference line of pad {} is not in the colour of the data its ratios divide by ({}, data {} of pad {}): in that colour the line reads as that data.", mPaint.plotLabel, padID, shown->first, look.number, look.pad);
       }
       break;
     }
@@ -10797,9 +10781,9 @@ void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::f
     string replaceStr = matchStr;
     optional<double_t> value;  // the number shown by the placeholders of numbers
     auto drawnName = [&]() {
-      auto definition = mDataDefinitions.find(data_ptr);
+      auto definition = mPaint.dataDefinitions.find(data_ptr);
       const string name = data_ptr->GetName();
-      return (definition != mDataDefinitions.end()) ? DataName(*definition->second) : name.substr(name.find(':') + 1);
+      return (definition != mPaint.dataDefinitions.end()) ? DataName(*definition->second) : name.substr(name.find(':') + 1);
     };
     const bool isText = (word == "name" || word == "title" || word == "source" || word == "projection" || word == "selection");
     if (isText && ((*match)[3].matched || (*match)[6].matched)) {
@@ -10833,8 +10817,8 @@ void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::f
       // from the definition of the data (the drawn object is named "<index>:<name>[<request>]:<data source>[<projection>]"):
       // its name, data source, what is filled (variables in the notation of TTree::Draw, "y:x") and which entries or bins
       replaceStr.clear();
-      auto definition = mDataDefinitions.find(data_ptr);
-      if (definition == mDataDefinitions.end()) {
+      auto definition = mPaint.dataDefinitions.find(data_ptr);
+      if (definition == mPaint.dataDefinitions.end()) {
         // not drawn data: nothing to describe
       } else if (const auto& data = *definition->second; word == "name") {
         replaceStr = data.GetName();
@@ -10845,13 +10829,13 @@ void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::f
         const auto& projInfo = data.GetProjInfo();
         // axes of the histogram before a projection: the variables of a tree request, else the axis titles of the input histogram,
         // and x, y, z and "axis 3", ... (THn) where there is no title
-        auto titles = mProjectionAxisTitles.find(data_ptr);
-        if (auto source = mSourceHists.find(data_ptr); titles == mProjectionAxisTitles.end() && source != mSourceHists.end()) {
-          titles = mProjectionAxisTitles.find(source->second.get());
+        auto titles = mPaint.projectionAxisTitles.find(data_ptr);
+        if (auto source = mPaint.sourceHists.find(data_ptr); titles == mPaint.projectionAxisTitles.end() && source != mPaint.sourceHists.end()) {
+          titles = mPaint.projectionAxisTitles.find(source->second.get());
         }
         auto axisName = [&](uint8_t axis) -> string {
           if (axis < dataInfo.dataDims.size()) return dataInfo.dataDims[axis].var;
-          if (titles != mProjectionAxisTitles.end() && axis < titles->second.size() && !titles->second[axis].empty()) return titles->second[axis];
+          if (titles != mPaint.projectionAxisTitles.end() && axis < titles->second.size() && !titles->second[axis].empty()) return titles->second[axis];
           return (axis < 3) ? string(1, static_cast<char>('x' + axis)) : "axis " + std::to_string(axis);
         };
         if (word == "projection") {
@@ -10895,8 +10879,8 @@ void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::f
       replaceStr = data_ptr->GetTitle();
     } else if (word == "scale") {
       // the factor given to Scale (1 without it)
-      auto definition = mDataDefinitions.find(data_ptr);
-      value = (definition != mDataDefinitions.end()) ? definition->second->Modify().scaleFactor.value_or(1.) : 1.;
+      auto definition = mPaint.dataDefinitions.find(data_ptr);
+      value = (definition != mPaint.dataDefinitions.end()) ? definition->second->Modify().scaleFactor.value_or(1.) : 1.;
     } else if (auto* hist = dynamic_cast<TH1*>(data_ptr);
                hist && !((word == "mean" || word == "stddev" || word == "median") && hist->GetXaxis()->GetLabels()) &&
                !((word == "median" || word == "underflow" || word == "overflow") && hist->GetDimension() != 1) && !(hasRange && dynamic_cast<TH2Poly*>(hist))) {
@@ -10927,10 +10911,10 @@ void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::f
         value = hist->GetEntries();
       } else if (word == "underflow" || word == "overflow") {
         // as read, where the flow bins were cleared for drawing
-        const auto flows = mFlowContents.find(hist);
+        const auto flows = mPaint.flowContents.find(hist);
         const bool under = (word == "underflow");
-        value = (flows == mFlowContents.end()) ? hist->GetBinContent((under) ? 0 : hist->GetNbinsX() + 1) : (under) ? flows->second.first
-                                                                                                                    : flows->second.second;
+        value = (flows == mPaint.flowContents.end()) ? hist->GetBinContent((under) ? 0 : hist->GetNbinsX() + 1) : (under) ? flows->second.first
+                                                                                                                          : flows->second.second;
       } else if (word == "median") {
         // within the bins shown (or of the range), the contents spread evenly over each bin
         double_t total = 0.;
@@ -10990,7 +10974,7 @@ void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::f
         const bool isMax = word == "maximum";
         // the horizontal range of the painted frame
         std::pair<double_t, double_t> frameRange{-std::numeric_limits<double_t>::infinity(), std::numeric_limits<double_t>::infinity()};
-        if (const auto frame = mGraphFrames.find(graph); frame != mGraphFrames.end()) {
+        if (const auto frame = mPaint.graphFrames.find(graph); frame != mPaint.graphFrames.end()) {
           const auto [framePad, frameHist] = frame->second;
           if (graph->InheritsFrom(TGraphPolar::Class())) {
             const TAxis* frameX = frameHist->GetXaxis();
@@ -11021,8 +11005,8 @@ void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::f
         value = graph2d->GetN();
       } else {
         const bool isMax = word == "maximum";
-        const auto frame = mGraphFrames.find(graph2d);
-        TPad* framePad = (frame != mGraphFrames.end()) ? frame->second.first : nullptr;
+        const auto frame = mPaint.graphFrames.find(graph2d);
+        TPad* framePad = (frame != mPaint.graphFrames.end()) ? frame->second.first : nullptr;
         auto outsideFrame = [framePad](double_t x, double_t y) {
           return x < FromPad(framePad->GetUxmin(), framePad->GetLogx()) || x > FromPad(framePad->GetUxmax(), framePad->GetLogx()) || y < FromPad(framePad->GetUymin(), framePad->GetLogy()) ||
                  y > FromPad(framePad->GetUymax(), framePad->GetLogy());
