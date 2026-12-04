@@ -41,7 +41,8 @@
 
 namespace SciRooPlot::util
 {
-std::vector<std::string> split_string(const std::string& argString, char delimiter, bool onlyFirst = false);
+// the fields between the delimiters, empty ones included (",a,,b," gives "", a, "", b, ""); an empty string has none
+std::vector<std::string> split_string(const std::string& text, char delimiter);
 std::string join_strings(const std::vector<std::string>& items, const std::string& separator);
 // the number of single characters to insert, delete or replace, or neighbours to swap, that turn one string into the other (optimal string
 // alignment distance): how far a mistyped name is from the meant one

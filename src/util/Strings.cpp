@@ -19,7 +19,6 @@
 #include "util/Strings.h"
 
 #include <algorithm>
-#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -29,24 +28,16 @@ using std::vector;
 
 namespace SciRooPlot::util
 {
-vector<string> split_string(const string& argString, char delimiter, bool onlyFirst)
+vector<string> split_string(const string& text, char delimiter)
 {
-  vector<string> arguments;
-  if (onlyFirst) {
-    auto delimiterPos = argString.find(delimiter);
-    arguments.push_back(argString.substr(0, delimiterPos));
-    if (delimiterPos != string::npos) {
-      arguments.push_back(argString.substr(delimiterPos + 1));
-    }
-  } else {
-    string curArg;
-    std::istringstream argStream(argString);
-    while (std::getline(argStream, curArg, delimiter)) {
-      arguments.push_back(curArg);
-    }
+  vector<string> fields;
+  if (text.empty()) return fields;
+  for (size_t start = 0;;) {
+    const size_t end = text.find(delimiter, start);
+    fields.push_back(text.substr(start, end - start));
+    if (end == string::npos) return fields;
+    start = end + 1;
   }
-
-  return arguments;
 }
 
 string join_strings(const vector<string>& items, const string& separator)

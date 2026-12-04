@@ -1,5 +1,5 @@
 """Every form of input of a data source gives the documented data (skill, Data sources): a file (the ending .root in any case), a folder
-in a file (file.root:folder, also with wildcards: every matching folder), a directory (every ROOT and table file below it, alphabetically), wildcards in file names
+in a file (file.root:folder, slashes around it ignored, also with wildcards: every matching folder), a directory (every ROOT and table file below it, alphabetically), wildcards in file names
 (alphabetically: run10.root before run2.root), environment variables, paths with spaces, unicode and parentheses, symlinked files and
 directories. Within a data source the first input holding a name wins, and trees found in several inputs are chained; the same file
 reached by several paths (a symlink, a hard link, ./ in the path) is read once, with a warning naming the skipped spelling. An input that
@@ -126,6 +126,7 @@ sources = {
     "wildcard_one": [os.path.join(runs, "run?.root")],
     "folder": [folders + ":other"],
     "folders": [folders + ":DF_*"],
+    "folder_slashes": [folders + ":/other/"],
     "odd": [odd],
     "odd_wildcard": [p.path("dir with spaces") + "/*/my file *.root"],
     "env": ["${SRP_TEST_INPUTS}/a.root"],
@@ -183,6 +184,7 @@ case("wildcards in file names: alphabetically", [("h", "wildcard", 110)])
 case("wildcards in file names: a tree chained over the matches", [("t", "wildcard", 20)], "entries")
 case("a wildcard for one character", [("h", "wildcard_one", 102)])
 case("a folder in a file", [("h", "folder", 203)])
+case("a folder in a file with slashes before and after it", [("h", "folder_slashes", 203)])
 case("a wildcard for folders: the first matching folder wins", [("h", "folders", 201)])
 case("a wildcard for folders: a tree chained over the matching folders", [("t", "folders", 20)], "entries")
 case("spaces, unicode and parentheses in paths and names", [("hist with space", "odd", 301), ("h-minus+plus", "odd", 302), ("folder with space/inner", "odd", 303)])

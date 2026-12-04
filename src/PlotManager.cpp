@@ -165,6 +165,7 @@ using util::key_inherits;
 using util::make_scope_guard;
 using util::open_directory;
 using util::open_input_file;
+using util::path_levels;
 using util::plural;
 using util::readable_class;
 using util::RegexMatcher;
@@ -760,8 +761,7 @@ void PlotManager::AddDataSource(const string& dataSource, const vector<TObject*>
     TDirectory* objectDir = target;
     string storedName = name;
     if (name.find('/') != string::npos) {
-      auto parts = split_string(name, '/');
-      parts.erase(std::remove(parts.begin(), parts.end(), ""), parts.end());
+      auto parts = path_levels(name);
       if (parts.empty()) {
         logger::warning("Cannot add object {} of type {} to data source {}: its name holds no more than slashes.", name, object->ClassName(), dataSource);
         return;
@@ -951,7 +951,7 @@ vector<string> PlotManager::MatchFolders(TDirectory* topDir, const string& patte
       }
     }
   };
-  match(topDir, split_string(pattern, '/'), 0, "");
+  match(topDir, path_levels(pattern), 0, "");
   return folders;
 }
 
@@ -2392,7 +2392,7 @@ void PlotManager::ReadSourceGroup(const string& baseSource, const vector<string>
 
         // find top level entry point for this input file
         if (!folderPath.empty()) {
-          folder = FindSubDirectory(folder, split_string(folderPath, '/'), readCache);
+          folder = FindSubDirectory(folder, path_levels(folderPath), readCache);
           if (!folder) {
             // inputs that do not contain the folder of a restricted data source (dataSource:some/folder) are simply not part of it
             if (isRestricted) continue;
@@ -2411,7 +2411,7 @@ void PlotManager::ReadSourceGroup(const string& baseSource, const vector<string>
 
         vector<string> emptySubDirs;
         for (auto& [pathStr, names] : required) {
-          if (TObject* subfolder = FindSubDirectory(folder, split_string(pathStr, '/'), readCache)) {
+          if (TObject* subfolder = FindSubDirectory(folder, path_levels(pathStr), readCache)) {
             // recursively traverse the file and look for input files
             string prefix = (pathStr.empty()) ? "" : pathStr + "/";
             string suffix = ":" + dataSource;
@@ -2531,7 +2531,7 @@ void PlotManager::FindSimilarNames(const string& baseSource, const vector<string
       const bool isRestricted = (dataSource.find(':') != string::npos);
       read_cache_t readCache;  // lists and folders on the way to the folder searched
       for (const auto& folder : (isRestricted && folderPath.find_first_of("*?[") != string::npos) ? MatchFolders(file.get(), folderPath) : vector<string>{folderPath}) {
-        TObject* searched = (folder.empty()) ? file.get() : FindSubDirectory(file.get(), split_string(folder, '/'), readCache);
+        TObject* searched = (folder.empty()) ? file.get() : FindSubDirectory(file.get(), path_levels(folder), readCache);
         if (searched) collect(searched, "", 0);
       }
     }
@@ -4997,7 +4997,7 @@ vector<PlotManager::tree_input_t> PlotManager::FindTreeInputs(const string& data
   };
   // the directory at a path below dir, level by level as when reading
   auto subDirectory = [](TDirectory* dir, const string& subPath) -> TDirectory* {
-    for (const auto& level : split_string(subPath, '/')) {
+    for (const auto& level : path_levels(subPath)) {
       TKey* key = (dir) ? find_container_key(dir, level) : nullptr;
       dir = (key && key_inherits(key, TDirectory::Class())) ? open_directory(dir, key) : nullptr;
     }

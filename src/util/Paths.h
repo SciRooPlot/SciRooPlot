@@ -83,6 +83,14 @@ std::vector<std::string> split_input_path(const std::string& input);
 // it cannot be made
 bool make_cache_folder(const std::string& folder, std::error_code& ec);
 
+// the levels of a path within a file or data source, without empty ones (a//b/: a and b)
+inline std::vector<std::string> path_levels(const std::string& path)
+{
+  std::vector<std::string> levels = split_string(path, '/');
+  levels.erase(std::remove(levels.begin(), levels.end(), ""), levels.end());
+  return levels;
+}
+
 // folder ("" if none) and name of a path within a file or data source (a/b/c: a/b and c)
 inline std::pair<std::string, std::string> split_path(const std::string& path)
 {
