@@ -8,12 +8,12 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 *central object: data sources, plots, base plots, project files*
 
 - `PlotManager(const std::string& projectName = "")`
-- `void SaveProject()`
+- `bool SaveProject()`
 - `void AddDataSource(const std::string& dataSource, const std::vector<std::string>& inputs, bool replace = false)`
 - `void AddDataSource(const std::string& dataSource, const std::string& input, bool replace = false)`
 - `void AddDataSource(const std::string& dataSource, const std::vector<TObject*>& inputs, bool replace = false)`
 - `void AddDataSource(const std::string& dataSource, TObject* input, bool replace = false)`
-- `void SaveDataSources(const std::optional<std::string>& file = {})`
+- `bool SaveDataSources(const std::optional<std::string>& file = {})`
 - `void LoadDataSources(const std::optional<std::string>& file = {}, bool replace = false)`
 - `std::vector<std::string> ExpandInputs(const std::string& dataSource)`
 - `void AddPlot(Plot plot)`
@@ -21,7 +21,7 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `static Plot MakeBasePlot(const std::string& name = "1d", const PanelLayout& sizes = PanelLayout(), const BasePlotShape& shape = BasePlotShape())`
 - `void AddColorOverview(const std::string& name, const std::string& group, const std::vector<color_t>& colors = {})`
 - `void AddColorOverview(const std::string& name, const std::string& group, const std::string& basePlot, uint8_t padID = 1)`
-- `void SavePlots(const std::string& name = ".+", const std::string& group = ".+", const std::optional<std::string>& file = {})`
+- `bool SavePlots(const std::string& name = ".+", const std::string& group = ".+", const std::optional<std::string>& file = {})`
 - `bool LoadPlots(const std::string& name = ".+", const std::string& group = ".+", const std::optional<std::string>& file = {})`
 - `bool GeneratePlots(const std::string& mode = "show", const std::string& name = ".+", const std::string& group = ".+")`
 - `void ListPlots()`

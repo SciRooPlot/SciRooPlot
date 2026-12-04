@@ -84,7 +84,8 @@ class PlotManager
   PlotManager& operator=(const PlotManager& other) = delete;
   PlotManager& operator=(PlotManager&& other) = delete;
 
-  void SaveProject() const;
+  // the save functions return false if something could not be saved (reported as an error)
+  bool SaveProject() const;
 
   // create or append to a dataSource; replace = true clears existing entries from the dataSource first
   void AddDataSource(const std::string& dataSource, const std::vector<std::string>& inputs, bool replace = false);
@@ -96,7 +97,7 @@ class PlotManager
   void AddDataSource(const std::string& dataSource, std::initializer_list<TObject*> inputs, bool replace = false) { AddDataSource(dataSource, std::vector<TObject*>(inputs), replace); }
   void AddDataSource(const std::string& dataSource, TObject* input, bool replace = false);
 
-  void SaveDataSources(const std::optional<std::string>& file = {}) const;
+  bool SaveDataSources(const std::optional<std::string>& file = {}) const;
   void LoadDataSources(const std::optional<std::string>& file = {}, bool replace = false);
   // the inputs of a data source as they are read: wildcards, directories and folder patterns expanded, each input once (srp print)
   std::vector<std::string> ExpandInputs(const std::string& dataSource) const;
@@ -120,7 +121,7 @@ class PlotManager
   void AddColorOverview(const std::string& name, const std::string& group, std::initializer_list<color_t> colors) { AddColorOverview(name, group, std::vector<color_t>(colors)); }
   void AddColorOverview(const std::string& name, const std::string& group, const std::string& basePlot, uint8_t padID = 1);
 
-  void SavePlots(const std::string& name = ".+", const std::string& group = ".+", const std::optional<std::string>& file = {}) const;
+  bool SavePlots(const std::string& name = ".+", const std::string& group = ".+", const std::optional<std::string>& file = {}) const;
   bool LoadPlots(const std::string& name = ".+", const std::string& group = ".+", const std::optional<std::string>& file = {});
   bool GeneratePlots(const std::string& mode = "show", const std::string& name = ".+", const std::string& group = ".+");
   void ListPlots() const;

@@ -845,8 +845,9 @@ void PlotManager::ForgetBufferedData(const string& dataSource)
  * Save dataSource properties currently defined in the manager to a config file.
  */
 //**************************************************************************************************
-void PlotManager::SaveDataSources(const optional<string>& file) const
+bool PlotManager::SaveDataSources(const optional<string>& file) const
 {
+  bool saved = true;
   ptree dataSourcesTree;
   // the in-memory inputs this process wrote are stored as those of the project's UserData.root, to which they are copied (replaced at once)
   const string processFile = UserDataProcessFile();
@@ -874,9 +875,11 @@ void PlotManager::SaveDataSources(const optional<string>& file) const
     const string tmpFile = util::temporary_file(mUserDataFile);
     if (!std::filesystem::copy_file(processFile, tmpFile, std::filesystem::copy_options::overwrite_existing, ec) || !util::replace_file(tmpFile, mUserDataFile, ec)) {
       logger::error("Cannot write the in-memory inputs to {}: {}.", mUserDataFile, ec.message());
+      saved = false;
     }
   }
-  if (const auto path = InfoFile(file, Config::Get().DataSourcesFile(mProjectName), "save the data sources")) Config::WriteInfoFile(*path, dataSourcesTree, "the data sources");
+  const auto path = InfoFile(file, Config::Get().DataSourcesFile(mProjectName), "save the data sources");
+  return path && Config::WriteInfoFile(*path, dataSourcesTree, "the data sources") && saved;
 }
 
 //**************************************************************************************************
@@ -1566,11 +1569,11 @@ string PlotManager::WildcardHint(const string& name, const string& group)
  * Save plots matching name and group regex to file.
  */
 //**************************************************************************************************
-void PlotManager::SavePlots(const string& name, const string& group, const optional<string>& file) const
+bool PlotManager::SavePlots(const string& name, const string& group, const optional<string>& file) const
 {
   ptree plotTree;
   const auto matches = PlotMatcher(name, group);
-  if (!matches) return;
+  if (!matches) return false;
 
   for (const vector<Plot>& plots : {std::ref(mBasePlots), std::ref(mPlots)}) {
     for (const Plot& plot : plots) {
@@ -1578,7 +1581,8 @@ void PlotManager::SavePlots(const string& name, const string& group, const optio
       plotTree.put_child(plot.GetUniqueName(), plot.GetPropertyTree());
     }
   }
-  if (const auto path = InfoFile(file, Config::Get().PlotsFile(mProjectName), "save the plots")) Config::WriteInfoFile(*path, plotTree, "the plots");
+  const auto path = InfoFile(file, Config::Get().PlotsFile(mProjectName), "save the plots");
+  return path && Config::WriteInfoFile(*path, plotTree, "the plots");
 }
 
 //**************************************************************************************************
@@ -6132,15 +6136,15 @@ string PlotManager::DeclareSetting(const string& name, const string& type, const
  * Saves all required plot definitions and input file locations of the project.
  */
 //**************************************************************************************************
-void PlotManager::SaveProject() const
+bool PlotManager::SaveProject() const
 {
   if (mProjectName.empty()) {
     logger::error("No project given; cannot save the project.");
-    return;
+    return false;
   }
   if (Config::Get().Path().empty()) {
     logger::error("No valid config path; cannot save project {}.", mProjectName);
-    return;
+    return false;
   }
   namespace fs = std::filesystem;
 
@@ -6149,14 +6153,15 @@ void PlotManager::SaveProject() const
     logger::info("Created config folder for project {}: {}.", mProjectName, Config::Get().ProjectPath(mProjectName).string());
   } else if (ec) {
     logger::error("Cannot create config folder {} of project {}: {}.", Config::Get().ProjectPath(mProjectName).string(), mProjectName, ec.message());
-    return;
+    return false;
   }
 
-  SaveDataSources();
-  SavePlots();
+  // everything is saved that can be, a failure leaves out only the message that the plots were saved
+  bool saved = SaveDataSources();
+  saved = SavePlots() && saved;
   // the settings declared, for srp (none: a file from an earlier run is removed)
   if (!mSettings.empty()) {
-    Config::WriteInfoFile(Config::Get().SettingsFile(mProjectName), mSettings, "the settings");
+    saved = Config::WriteInfoFile(Config::Get().SettingsFile(mProjectName), mSettings, "the settings") && saved;
   } else if (fs::remove(Config::Get().SettingsFile(mProjectName), ec); ec) {
     logger::warning("Cannot remove {}: srp still offers the settings the program no longer declares.", Config::Get().SettingsFile(mProjectName));
   }
@@ -6166,8 +6171,8 @@ void PlotManager::SaveProject() const
     logger::info("Project {} is not registered yet{}: srp add {} <program> [<outdir>] to plot it with plot.", mProjectName,
                  (mOutputDirectory.empty()) ? "" : ", the output directory is not stored", mProjectName);
   } else if (!mOutputDirectory.empty() && mOutputDirectory != Config::Get().OutputDir(mProjectName)) {
-    Config::GetMutable().SetProperty(mProjectName, "outdir", mOutputDirectory);
-    Config::GetMutable().Save();
+    saved = Config::GetMutable().SetProperty(mProjectName, "outdir", mOutputDirectory) && saved;
+    saved = Config::GetMutable().Save() && saved;
   }
 
   // the plot names for the tab completion of plot
@@ -6180,7 +6185,7 @@ void PlotManager::SaveProject() const
   if (!tabCompFile) logger::warning("Cannot write {}: the tab completion of plot misses the plots of project {}.", tabCompPath.string(), mProjectName);
 
   // a program run by hand says what it did and how the plots are made (plot and srp init-* run it with SCIROOPLOT_RUN_BY_PLOT)
-  if (!std::getenv("SCIROOPLOT_RUN_BY_PLOT") && Config::Get().Exists(mProjectName)) {
+  if (saved && !std::getenv("SCIROOPLOT_RUN_BY_PLOT") && Config::Get().Exists(mProjectName)) {
     set<string> groups;
     for (const auto& plot : mPlots)
       groups.insert(plot.GetGroup());
@@ -6190,6 +6195,7 @@ void PlotManager::SaveProject() const
                                                                                                    : fmt::format("srp select {}, then ", mProjectName);
     logger::log("Saved {} in {} of project {}: {}plot <group> <name> [<mode>] makes them.", plural(mPlots.size(), "plot"), plural(groups.size(), "group"), mProjectName, select);
   }
+  return saved;
 }
 
 // compiled with the headers of the library (see HeaderLayout)
