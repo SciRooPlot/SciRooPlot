@@ -4,7 +4,8 @@ names that are no project names (.., a b, a/b) and an empty name; and for every 
 is given once, the file is never written over); a folder is refused as program, and a ~
 the shell did not expand in SCIROOPLOT_CONFIG_PATH is the home folder; with a relative or empty one a program stores and saves nothing
 (an error naming the config path), not even into the current directory; without a project name and without a file, saving and loading
-plots and data sources is refused with one error each. Removing, renaming and resetting change only what SciRooPlot wrote: program files stay, folders holding other files are
+plots and data sources is refused with one error each, and a file that cannot be written makes the save return False (srp: exit
+status 1) with one error naming what and the file. Removing, renaming and resetting change only what SciRooPlot wrote: program files stay, folders holding other files are
 kept or refused; clean forgets the projects whose code is gone (the folder of the program, for a C++ project also the sources above its
 build folder). Registering is safe against srp commands and programs running at the same time, and in-memory data moves with a renamed
 project.
@@ -214,6 +215,41 @@ check(
     out.tail(),
 )
 check("no project and no file: nothing written into the current directory", not os.listdir(cwd), str(os.listdir(cwd)))
+
+# files that cannot be written (a folder in their place): each save returns False with one error naming what and the file, SaveProject
+# saves what it can and leaves out its message that the plots were saved; srp ends with exit status 1
+WRITING = """
+from SciRooPlot import *
+pm = PlotManager("W")
+pm.Setting("s", 1)
+pm.AddDataSource("d", "/nonexistent/d.root")
+p = Plot("a", "g")
+p[1].AddFunction("x")
+pm.AddPlot(p)
+print("RESULT", pm.SaveProject(), pm.SavePlots(file=FILE), pm.SaveDataSources(file=FILE))
+"""
+config = config_folder("config_writing")
+run(SRP, "add", "W", program("W"), os.path.join(PROGRAMS, "W", "out"), config=config)
+writable = os.path.join(config, "writable.info")
+out = python(WRITING.replace("FILE", repr(writable)), config=config)
+check("saves that worked return True, SaveProject says that the plots were saved", "RESULT True True True" in out.stdout and "Saved 1 plot" in out.stdout and not out.errors(), out.tail())
+blocked = os.path.join(config, "blocked.info")
+project = os.path.join(config, "W")
+expected = [("the plots", blocked), ("the data sources", blocked)] + [(what, os.path.join(project, name)) for what, name in (("the plots", "plots.info"), ("the data sources", "dataSources.info"), ("the settings", "settings.info"))]
+for _, path in expected:
+    if os.path.isfile(path):
+        os.remove(path)
+    os.makedirs(path, exist_ok=True)
+out = python(WRITING.replace("FILE", repr(blocked)), config=config)
+named = all(sum(f"Cannot save {what} to {path}:" in e for e in out.errors()) == 1 for what, path in expected)
+check("saves that failed return False, one error each naming what and the file", "RESULT False False False" in out.stdout and named and len(out.errors()) == 5, out.tail())
+check("SaveProject that failed leaves out its message that the plots were saved", "Saved 1 plot" not in out.stdout, out.tail())
+settings = os.path.join(config, "settings.info")
+if os.path.isfile(settings):
+    os.remove(settings)
+os.makedirs(settings)
+out = run(SRP, "verbosity", "warning", config=config)
+check("srp of a setting whose file cannot be written: exit 1, an error naming the settings and the file", out.rc == 1 and any(f"Cannot save the settings to {settings}:" in e for e in out.errors()), out.tail())
 
 # removing, renaming, resetting: only SciRooPlot's files
 config = setup()
