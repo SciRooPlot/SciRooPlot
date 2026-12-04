@@ -59,7 +59,7 @@ def quote(text):
 # the settings of project comp: name, default, description, choices (values with quotes, braces, a backslash and spaces)
 DECLARED = [
     ("syst", True, "draw systematic uncertainties", None),
-    ("energy", "5.02", 'collision energy {in TeV}: "sqrt s" \\ per pair', ["5.02", "13.6", 'a {b} "c"']),
+    ("energy", "5.02", 'collision energy {in TeV}: "sqrt s" \\ per pair', ["5.02", "13.6", 'a {b} "c"', "p\\T"]),
     ("nBins", 50, "", None),
     ("zz", "", "", None),
     ("yy", "", "", None),
