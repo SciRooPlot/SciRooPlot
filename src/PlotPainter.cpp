@@ -592,10 +592,11 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   unique_ptr<TCanvas> canvas_ptr{new TCanvas("SRP_empty_scratch_canvas", plot.GetUniqueName().data(), 1., 1.)};
   // set actual name after ctor to avoid potential deletion of canvas with same name in root session
   canvas_ptr->SetName(plot.GetUniqueName().data());
-  if (gROOT->IsBatch()) {
+  // the window of the classic GUI (none in batch mode) is fitted to the canvas size
+  auto canvasImp = (gROOT->IsBatch()) ? nullptr : dynamic_cast<TRootCanvas*>(canvas_ptr->GetCanvasImp());
+  if (!canvasImp) {
     canvas_ptr->SetCanvasSize(canvasWidth, canvasHeight);
   } else {
-    auto canvasImp = static_cast<TRootCanvas*>(canvas_ptr->GetCanvasImp());
     canvasImp->UnmapWindow();
     canvas_ptr->SetCanvasSize(canvasWidth, canvasHeight);
     canvas_ptr->SetWindowPosition(gStyle->GetCanvasDefX(), gStyle->GetCanvasDefY());
