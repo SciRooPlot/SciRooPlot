@@ -43,31 +43,32 @@ namespace po = boost::program_options;
 //**************************************************************************************************
 int main(int argc, char* argv[])
 {
-  const string project = Config::Get().CurrentProject();
-  if (project.empty()) {
-    logger::error("No project selected (srp select <project> selects one).");
-    return 1;
-  }
-  // the plot command of env.sh runs a changed program before this one (and says so when that did not save the definitions); called
-  // directly (a script, xvfb-run) the stored definitions are used
-  if (!std::getenv("SCIROOPLOT_RUN_BY_PLOT")) {
-    std::error_code programError, plotsError;
-    const auto programTime = std::filesystem::last_write_time(Config::Get().Program(project), programError);
-    const auto plotsTime = std::filesystem::last_write_time(Config::Get().PlotsFile(project), plotsError);
-    if (!programError && !plotsError && programTime > plotsTime) {
-      // srp set of a declared setting or of the program dates the definitions back to the epoch
-      struct stat plotsInfo{};
-      const bool settingChanged = stat(Config::Get().PlotsFile(project).c_str(), &plotsInfo) == 0 && plotsInfo.st_mtime == 0;
-      logger::warning("The plot definitions of project {} may be outdated: {} after they were saved (the plot command of env.sh runs the program first, {} alone does not).", project, (settingChanged) ? "a setting or the program was set" : "its program changed", argv[0]);
-    }
-  }
-
-  string group;
-  string name;
-  string mode;
-
-  // handle user inputs
+  // the config folder is read on first use: a folder that cannot be read ends in the message of the exception
   try {
+    const string project = Config::Get().CurrentProject();
+    if (project.empty()) {
+      logger::error("No project selected (srp select <project> selects one).");
+      return 1;
+    }
+    // the plot command of env.sh runs a changed program before this one (and says so when that did not save the definitions); called
+    // directly (a script, xvfb-run) the stored definitions are used
+    if (!std::getenv("SCIROOPLOT_RUN_BY_PLOT")) {
+      std::error_code programError, plotsError;
+      const auto programTime = std::filesystem::last_write_time(Config::Get().Program(project), programError);
+      const auto plotsTime = std::filesystem::last_write_time(Config::Get().PlotsFile(project), plotsError);
+      if (!programError && !plotsError && programTime > plotsTime) {
+        // srp set of a declared setting or of the program dates the definitions back to the epoch
+        struct stat plotsInfo{};
+        const bool settingChanged = stat(Config::Get().PlotsFile(project).c_str(), &plotsInfo) == 0 && plotsInfo.st_mtime == 0;
+        logger::warning("The plot definitions of project {} may be outdated: {} after they were saved (the plot command of env.sh runs the program first, {} alone does not).", project, (settingChanged) ? "a setting or the program was set" : "its program changed", argv[0]);
+      }
+    }
+
+    string group;
+    string name;
+    string mode;
+
+    // handle user inputs
     po::options_description arguments("positional arguments");
     arguments.add_options()("group", po::value<string>(), "group")("name", po::value<string>(), "name")("mode", po::value<string>(), "mode");
     po::positional_options_description pos;
