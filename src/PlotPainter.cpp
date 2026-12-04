@@ -502,6 +502,7 @@ struct PlotPainter::item_state_t {
   bool isSampledFunc{};   // a function given by C++ code is written as values sampled over its range: it has no values outside of it
   bool repeated{};        // an input prepared a second time (the denominator of a function numerator): reported only once
   bool numeratorMeans{};  // the numerator of the ratio was a profile, divided as its means (see PrepareOperand)
+  bool sampledRatio{};    // the ratio of two functions: the numerator sampled at the SetNpx points of the ratio (see PrepareRatioNumerator)
 };
 
 //**************************************************************************************************
@@ -3017,7 +3018,7 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
     } else if (data->GetNpy()) {
       Warn(state, "The number of points along y of SetNpx applies only to 2d and 3d functions, not to {}.", DataName(*data));
     }
-  } else if (data->GetNpx()) {
+  } else if (data->GetNpx() && !state.sampledRatio) {
     logger::warning("SetNpx applies only to functions, not to {}.", DataName(*data));
   }
   if constexpr (is_hist_2d<data_type>() || is_hist_3d<data_type>()) {
@@ -5509,8 +5510,9 @@ bool PlotPainter::PrepareRatioNumerator(item_state_t& state, data_ptr_t& numerat
               sampleAt("bin centres", ptr->GetNbinsX(), [&](int32_t i) { return ptr->GetXaxis()->GetBinCenter(i + 1); });
             }
           } else if constexpr (is_func_1d<denom_type>()) {
-            // function / function: sampled at the numerator's SetNpx points where both are defined (a formula of the plot
-            // definition everywhere: then the range of the other function, of the ratio data or of the frame)
+            // function / function: sampled at the SetNpx points of the ratio (else those stored with the numerator) where both are
+            // defined (a formula of the plot definition everywhere: then the range of the other function, of the ratio data or of the frame)
+            state.sampledRatio = true;
             const bool denomFullRange = (ratio->GetDenomDataSource() == kUserFunctions);
             double_t lo = -std::numeric_limits<double_t>::infinity(), hi = std::numeric_limits<double_t>::infinity();
             if (!fullRange) {
@@ -5533,7 +5535,7 @@ bool PlotPainter::PrepareRatioNumerator(item_state_t& state, data_ptr_t& numerat
               logger::error("Ratio {}: the ranges of the functions do not overlap.", DataName(*data));
               failed = true;
             } else {
-              const int32_t npx = std::max((*func)->GetNpx(), 2);
+              const int32_t npx = std::max(data->GetNpx().value_or((*func)->GetNpx()), 2);
               for (int32_t i = 0; i < npx; ++i) {
                 const double_t x = (i == npx - 1) ? hi : lo + (hi - lo) * i / (npx - 1);  // the last exactly at the end of the range
                 sampled->AddPoint(x, (*func)->Eval(x));

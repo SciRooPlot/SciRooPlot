@@ -121,6 +121,11 @@ plot = S.Plot("formulas_pad_range", chunks.add("formulas_pad_range"), "1d")
 plot[1]["X"].SetRange(1.0, 3.0)
 plot[1].AddRatio(S.Data("x*x", S.kUserFunctions), S.Data("x", S.kUserFunctions))
 p.pm.AddPlot(plot)
+# a ratio of two functions is sampled at the number of points set for it
+plot = S.Plot("formulas_npx", chunks.add("formulas_npx"), "1d")
+plot[1]["X"].SetRange(1.0, 3.0)
+plot[1].AddRatio(S.Data("x*x", S.kUserFunctions), S.Data("x", S.kUserFunctions)).SetNpx(7)
+p.pm.AddPlot(plot)
 # input functions divided where the denominator's range ends below the numerator's: sampled up to its end exactly
 funcRanges = [(0.1 * i, 1.0 + 0.37 * i, 0.9 + 0.29 * i) for i in range(24)]  # (low, end of the numerator, end of the denominator)
 for i, (lo, hiNum, hiDen) in enumerate(funcRanges):
@@ -245,6 +250,8 @@ for i, case in enumerate(todo):
 
 check("a function numerator without values at the denominator: not drawn", not run.drawn("outside_range"))
 expectedErrors += ["none of the points of", f"Plot outside_range from group {chunks.groupOf['outside_range']} could not be created"]
+sampled = [obj.GetN() for obj, _ in run.drawn("formulas_npx") if obj.InheritsFrom("TGraph")]
+check("a ratio of two functions is sampled at the points of its SetNpx, without a warning", sampled == [7] and not run.warnings("SetNpx"), f"{sampled} | " + " | ".join(run.warnings("SetNpx")))
 padRange = run.drawn("formulas_pad_range")
 ratioPoints = [padRange[0][0].GetPointX(i) for i in range(padRange[0][0].GetN())] if padRange and padRange[0][0].InheritsFrom("TGraph") else []
 check(
