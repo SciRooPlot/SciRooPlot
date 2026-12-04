@@ -10,6 +10,7 @@ Trees in lists, from memory or read from a file, are copied with all their entri
 both (in UserData.root of the project once one of them saves it). The objects reach the plot program through the project (UserData.root); GeneratePlots in the defining process draws the same
 (without an output directory, or with its parent missing, one error for every mode that writes files, before painting; print, which
 writes none, shows the definitions; list, a mode of the plot command, is refused naming ListPlots).
+A PlotManager without project keeps them only while the program runs: its file is removed at the end of the process and SaveDataSources leaves them out, with a warning.
 Covers: lists, directories and files handed over; trees in lists copied; same-name folders merged; the replace warning also across
 calls; the caller's lists and files unchanged, two PlotManagers of one project keep both in-memory sources; an object whose name has a
 line break, drawn with settings ROOT gets through the interpreter (the contour levels of a 2d graph).
@@ -309,4 +310,31 @@ pm.SetOutputDirectory({p.path("line_break")!r})
 pm.GeneratePlots("png")
 """)
 check("an object whose name has a line break: drawn with its contour levels, no interpreter error", out.rc == 0 and "error:" not in out.text and "Created plot" in out.text, out.text[-500:])
+# a manager without project keeps the objects in a file of its own, gone with it: they are not saved with its data sources (said), and the
+# file is removed when the process ends, also where Python does not destroy the manager (kept by a module)
+out = python(f"""
+import os
+import ROOT
+import SciRooPlot as S
+ROOT.gROOT.SetBatch(True)
+h = ROOT.TH1D("h", "", 2, 0.0, 2.0)
+pm = S.PlotManager("")
+pm.AddDataSource("mem", h)
+pm.AddDataSource("mem", "/somewhere/file.root")
+pm.AddDataSource("files", "/somewhere/other.root")
+pm.SaveDataSources({p.path("sources.info")!r})
+print("STORED", " ".join(open({p.path("sources.info")!r}).read().split()))
+print("FILES", os.getpid(), len([f for f in os.listdir(os.environ["SCIROOPLOT_CONFIG_PATH"]) if f"_{{os.getpid()}}_" in f]))
+ROOT.kept = pm
+""")
+stored = next((line for line in out.stdout.splitlines() if line.startswith("STORED")), "")
+warned = [line for line in out.text.splitlines() if "The objects given in memory for data source" in line]
+check(
+    "a manager without project: its objects in memory are not saved with the data sources, said once for the data source",
+    len(warned) == 1 and "data source mem are not saved" in warned[0] and "UserData" not in stored and "/somewhere/file.root" in stored and "/somewhere/other.root" in stored,
+    out.text[-500:],
+)
+files = re.search(r"^FILES (\d+) (\d+)$", out.stdout, re.M)
+left = [f for f in os.listdir(os.environ["SCIROOPLOT_CONFIG_PATH"]) if files and f"_{files.group(1)}_" in f]
+check("a manager without project that Python does not destroy: its file is removed when the process ends", bool(files) and files.group(2) == "1" and not left, f"{left} {out.tail()}")
 finish()

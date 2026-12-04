@@ -663,7 +663,8 @@ void PlotManager::AddDataSource(const string& dataSource, const vector<TObject*>
       }
     }
   }
-  // the file of a project's process is removed when the process ends (SaveDataSources copied it to the project's UserData.root)
+  // the file of this process is removed when the process ends (SaveDataSources copied that of a project to its UserData.root; that of
+  // a manager without project goes with the manager, which Python does not always destroy at exit)
   static struct remove_at_exit_t {
     std::set<string> files;
     ~remove_at_exit_t()
@@ -673,7 +674,7 @@ void PlotManager::AddDataSource(const string& dataSource, const vector<TObject*>
         std::filesystem::remove(file, ec);
     }
   } removeAtExit;
-  if (userDataFile != mUserDataFile) removeAtExit.files.insert(userDataFile);
+  removeAtExit.files.insert(userDataFile);
 
   TDirectory::TContext keepCurrentDirectory;  // the calling program's current directory stays as it is
   TFile file(userDataFile.data(), mode.data());
@@ -854,14 +855,22 @@ void PlotManager::SaveDataSources(const optional<string>& file) const
   // the in-memory inputs this process wrote are stored as those of the project's UserData.root, to which they are copied (replaced at once)
   const string processFile = UserDataProcessFile();
   bool hasProcessFile{};
+  vector<string> unsaved;  // without a project the objects given in memory live in a file removed with the manager
   for (const auto& [dataSource, inputs] : mInputs) {
     ptree inputsOfDataSource;
     for (const auto& input : inputs) {
+      if (mProjectName.empty() && !mUserDataFile.empty() && str_starts_with(input, mUserDataFile + ":")) {
+        if (unsaved.empty() || unsaved.back() != dataSource) unsaved.push_back(dataSource);
+        continue;
+      }
       const bool inProcessFile = processFile != mUserDataFile && str_starts_with(input, processFile + ":");
       hasProcessFile = hasProcessFile || inProcessFile;
       inputsOfDataSource.add("INPUT", (inProcessFile) ? mUserDataFile + input.substr(processFile.size()) : input);
     }
     dataSourcesTree.put_child(dataSource, inputsOfDataSource);
+  }
+  for (const auto& dataSource : unsaved) {
+    logger::warning("The objects given in memory for data source {} are not saved: without a project they are kept only while the program runs.", dataSource);
   }
   if (hasProcessFile) {
     std::error_code ec;
