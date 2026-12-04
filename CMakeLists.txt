@@ -65,6 +65,7 @@ find_package(ROOT ${REQUIRED_ROOT_VERSION} CONFIG REQUIRED)
 find_package(Boost ${REQUIRED_BOOST_VERSION} REQUIRED COMPONENTS program_options)
 set(FETCHED_FMT_VERSION 11.2.0)
 set(FETCHED_PYBIND11_VERSION 3.0.1)
+set(FETCHED_PYBIND11_COMMIT f5fbe867d2d26e4a0a9177a51f6e568868ad3dc8)  # the commit of tag v3.0.1: a moved tag is not followed
 # a dependency fetched by an earlier configure is not downloaded again
 function(fetch_message name version)
   if(EXISTS "${FETCHCONTENT_BASE_DIR}/${name}-src/CMakeLists.txt")
@@ -133,7 +134,7 @@ if(BUILD_PYTHON_BINDINGS)
       FetchContent_Declare(
         pybind11
         GIT_REPOSITORY https://github.com/pybind/pybind11.git
-        GIT_TAG v${FETCHED_PYBIND11_VERSION}
+        GIT_TAG ${FETCHED_PYBIND11_COMMIT}
       )
       FetchContent_MakeAvailable(pybind11)
       set(SCIROOPLOT_PYBIND11_INFO "${FETCHED_PYBIND11_VERSION}  (fetched by CMake)")
