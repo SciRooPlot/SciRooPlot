@@ -239,7 +239,7 @@ target_link_libraries(SciRooPlot
     ROOT::Gpad
     ROOT::Net
     ROOT::ROOTDataFrame
-    Boost::program_options
+    Boost::headers
     fmt::fmt
     ${FILESYSTEM_LIB}
 )
@@ -284,6 +284,9 @@ add_plotting_executable(plot
   SOURCES apps/PlotApp.cpp
   INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
+# only the apps read their arguments with it: programs linking SciRooPlot need no compiled Boost library
+target_link_libraries(srp PRIVATE Boost::program_options)
+target_link_libraries(plot PRIVATE Boost::program_options)
 set_target_properties(srp plot PROPERTIES
   INSTALL_RPATH "${SCIROOPLOT_RPATH}"
   BUILD_RPATH "${SCIROOPLOT_RPATH}"

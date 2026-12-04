@@ -22,7 +22,7 @@ if(NOT VDT_LIBRARY AND EXISTS "@VDT_LIBRARY@")
   set(VDT_LIBRARY "@VDT_LIBRARY@")
 endif()
 find_dependency(ROOT @REQUIRED_ROOT_VERSION@ HINTS "@ROOT_DIR@")
-find_dependency(Boost @REQUIRED_BOOST_VERSION@ COMPONENTS program_options HINTS "@Boost_DIR@")
+find_dependency(Boost @REQUIRED_BOOST_VERSION@ HINTS "@Boost_DIR@")
 find_dependency(fmt @REQUIRED_FMT_VERSION@ HINTS "@fmt_DIR@")
 
 # Include the exported targets (installed by install(EXPORT ...))

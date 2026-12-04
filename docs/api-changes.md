@@ -225,6 +225,12 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A project name longer than 255 characters was registered, and `srp projects` then stopped at it with a file system error | Refused (`srp add`, `srp rename`, `srp init-*`, `srp example-*`) | CLI | Nothing. |
 | `srp get @current` and `srp confdir @current` without a selected project failed without a message; `srp cd`, `srp edit` and `srp out` added "could not … project" to srp's error; `srp remove` and `srp reset` printed nothing | One message saying why (no project selected, an unknown project); remove and reset name the projects removed | CLI | Nothing. |
 
+### Build and includes
+
+| Old | New | Kind | Action |
+|---|---|---|---|
+| Programs linking `SciRooPlot::SciRooPlot` were also linked to `Boost::program_options` | Only to the Boost headers: the compiled library is linked only by `srp` and `plot` | build | A program using `boost::program_options` itself links it: `target_link_libraries(<program> PRIVATE Boost::program_options)`. |
+
 ## 4.0.0 → 4.1.0
 
 ### Plot definitions: renamed, removed, changed signatures
