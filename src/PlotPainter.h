@@ -302,6 +302,7 @@ class PlotPainter
  private:
   friend class BoxPlacer;
   friend class PlotHints;
+  friend class Placeholders;
   struct pad_state_t;   // the locals of GeneratePlot for one pad (PlotPainter.cpp)
   struct item_state_t;  // and those for the data item drawn
   void MakePad(pad_state_t& padState, TCanvas* canvas, const Plot& plot);
@@ -423,6 +424,14 @@ class PlotPainter
   static void Warn(warn_at_t at, const item_state_t& state, Args&&... args);
   static std::string DataName(const std::string& name, const std::string& dataSource, const std::optional<std::string>& label = std::nullopt);
   static std::string DataName(const Plot::Pad::Data& data);
+  // what the placeholders show of the definition of drawn data (its getters are for the painter)
+  struct data_description_t {
+    const std::string& name;
+    const Plot::Pad::Data::data_info_t& dataInfo;
+    const std::optional<Plot::Pad::Data::proj_info_t>& projInfo;
+    const std::optional<double_t>& scaleFactor;
+  };
+  static data_description_t Describe(const Plot::Pad::Data& data) { return {data.GetName(), data.GetDataInfo(), data.GetProjInfo(), data.Modify().scaleFactor}; }
   static std::string DenominatorKey(const Plot::Pad::Ratio& ratio);  // the input of a denominator: name with the suffixes of its data and projection, and source
   template <typename ObjT>
   void DropStoredFunctions(item_state_t& state, ObjT* ptr, const char* reason);
@@ -507,8 +516,6 @@ class PlotPainter
   // the axis of the pad showing an axis of a frame drawn with HBAR (hbar), and back: x and y swapped
   static char HBarAxis(char axisLabel, bool hbar) { return (hbar && axisLabel != 'Z') ? ((axisLabel == 'X') ? 'Y' : 'X') : axisLabel; }
   void DrawCommonTitle(TCanvas* canvas, char axisLabel, const std::vector<uint8_t>& pads, size_t index);
-  // rowData: the data of a legend row; findData (for texts): the data a placeholder names (<mean:2>, <mean:1@4>), by number and pad
-  void ReplacePlaceholders(std::string& str, TNamed* rowData, const std::function<TNamed*(uint16_t, const std::optional<uint8_t>&)>& findData = {});
   // a text with a backslash is drawn by ROOT's TMathText, which crashes on an empty group ({}, { }): such groups are dropped, warned once per text
   void DropEmptyGroups(std::string& text);
   // a setting that has no meaning where it is set: said once per plot (settings of pad 0 reach every pad)

@@ -109,6 +109,7 @@
 
 #include "BoxPlacer.h"
 #include "DataTransforms.h"
+#include "Placeholders.h"
 #include "PlotHints.h"
 #include "Validation.h"
 #include "util/Optional.h"
@@ -2517,7 +2518,7 @@ void PlotPainter::DrawStatsBox(item_state_t& state, T data_ptr, TH1* statsHist)
     stats->SetName(("stats_" + std::to_string(dataIndex - hasRefFunc)).data());
     if (const auto& title = data->GetStatsTitle()) {
       string titleText = *title;
-      ReplacePlaceholders(titleText, statsHist);
+      Placeholders(*this).Replace(titleText, statsHist);
       DropEmptyGroups(titleText);
       static_cast<TText*>(stats->GetListOfLines()->First())->SetTitle(titleText.data());  // instead of the name of the histogram
     }
@@ -7167,7 +7168,7 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
     };
     // a legend title and rows without data (AddEntry) name their data as texts do
     if constexpr (isLegend) {
-      if (title && title->find('<') != string::npos) ReplacePlaceholders(*title, nullptr, findPlaceholderData);
+      if (title && title->find('<') != string::npos) Placeholders(*this).Replace(*title, nullptr, findPlaceholderData);
       if (title) DropEmptyGroups(*title);
     }
 
@@ -7220,15 +7221,15 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
         if (entry.GetTextFont() || entry.GetTextSize()) std::tie(lineTextFont, lineTextSize) = EntryText(entry, textFont, textSize, pad);
         if (entry.GetRefDataID()) {
           if (TNamed* data_ptr = findPlaceholderData(*entry.GetRefDataID(), entry.GetRefPadID())) {
-            ReplacePlaceholders(line, data_ptr);
+            Placeholders(*this).Replace(line, data_ptr);
           } else {
             logger::warning("Plot {}: legend row '{}': there is no data {} drawn in pad {}.", mPaint.plotLabel, line, *entry.GetRefDataID(), entry.GetRefPadID().value_or(static_cast<uint8_t>(pad->GetNumber())));
           }
         } else if (line.find('<') != string::npos) {
-          ReplacePlaceholders(line, nullptr, findPlaceholderData);
+          Placeholders(*this).Replace(line, nullptr, findPlaceholderData);
         }
       } else if (line.find('<') != string::npos) {
-        ReplacePlaceholders(line, nullptr, findPlaceholderData);
+        Placeholders(*this).Replace(line, nullptr, findPlaceholderData);
       }
       DropEmptyGroups(line);
 
@@ -8975,376 +8976,6 @@ optional<PlotPainter::frame_count_t> PlotPainter::CountInFrame(const TObject* ob
     return nullopt;
   }
   return counted;
-}
-
-//**************************************************************************************************
-/**
- * Replaces the placeholders of a label (<mean>, <entries[d]>, <mean:2@1>, ...) by the values of the data of a legend row (rowData) or,
- * in a text, of the data they name (findData).
- */
-//**************************************************************************************************
-void PlotPainter::ReplacePlaceholders(string& str, TNamed* rowData, const std::function<TNamed*(uint16_t, const optional<uint8_t>&)>& findData)
-{
-  // <word>, with a range in x in parentheses, a format in brackets (which may contain '>', e.g. [>8.2f]) and a reference :data@pad,
-  // the last two in either order: groups 1 word, 2 range, 3 format before the reference, 4 data, 5 pad, 6 format after the reference
-  static const string words = "name|title|source|projection|selection|entries|integral|mean|stddev|median|maximum|minimum|underflow|overflow|scale|date";
-  static const std::regex wordRegex(words);
-  static const std::regex placeholderRegex("<(" + words + ")(?:\\(([^()<>\\[\\]]*)\\))?(?:\\[([^\\]]*)\\])?(?::(\\d{1,9})(?:@(\\d{1,9}))?)?(?:\\[([^\\]]*)\\])?>");
-  // what may be meant as a placeholder but is none: a known word with a malformed reference or format (<mean:1@>, <mean: 1>), or an
-  // unknown word with a reference, e.g. a typo as <meen:1> (an unknown word with brackets alone, e.g. <x[cm]>, may be text)
-  static const std::regex candidateRegex("<([A-Za-z]+)((?:\\[[^\\]]*\\]|[^<>\\[])*)>");
-  static const std::regex referenceRegex("(?:\\[[^\\]]*\\])?:\\d+(?:@\\d+)?(?:\\[[^\\]]*\\])?");
-  for (auto it = std::sregex_iterator(str.begin(), str.end(), candidateRegex); it != std::sregex_iterator(); ++it) {
-    if (std::regex_match(it->str(), placeholderRegex)) continue;
-    const string word = (*it)[1].str();
-    const string suffix = (*it)[2].str();
-    if (std::regex_match(word, wordRegex)) {
-      if (!suffix.empty() && (suffix[0] == ':' || suffix[0] == '@' || suffix[0] == '[' || suffix[0] == '(')) {
-        logger::warning("Placeholder {} is not valid: the data is named as <{}:1> or <{}:1@2> (data 1 of pad 2), a format in brackets as <{}[.2f]>, a range in x before both as <{}(2,5)>.", it->str(), word, word, word, word);
-      }
-    } else if (std::regex_match(suffix, referenceRegex)) {
-      logger::warning("Placeholder {} is not valid: known are <name>, <title>, <source>, <projection>, <selection>, <entries>, <integral>, <mean>, <stddev>, <median>, <maximum>, <minimum>, <underflow>, <overflow>, <scale>, <date>.", it->str());
-    }
-  }
-
-  string result;
-  size_t lastEnd = 0;  // offset into the original str, just past the previous match
-
-  for (auto match = std::sregex_iterator(str.begin(), str.end(), placeholderRegex); match != std::sregex_iterator(); ++match) {
-    const string matchStr = match->str();
-    const string word = (*match)[1].str();
-    const size_t matchPos = match->position();
-
-    // copy the untouched text since the previous match, then compute the replacement
-    result.append(str, lastEnd, matchPos - lastEnd);
-
-    // the day the plot is made needs no data: ISO by default, or in a format of strftime (<date[%d.%m.%Y]>)
-    if (word == "date") {
-      const string given = ((*match)[3].matched) ? (*match)[3].str() : ((*match)[6].matched) ? (*match)[6].str()
-                                                                                             : "%Y-%m-%d";
-      const std::time_t now = std::time(nullptr);
-      std::array<char, 128> text{};
-      if (std::strftime(text.data(), text.size(), given.data(), std::localtime(&now)) == 0) {
-        logger::warning("Placeholder {}: [{}] gives no date, e.g. [%d.%m.%Y] or [%B %Y].", matchStr, given);
-        result += matchStr;
-      } else {
-        result += text.data();
-      }
-      lastEnd = matchPos + matchStr.size();
-      continue;
-    }
-
-    // the data: that of the legend row, or in a text the one named by number (<mean:2>: data 2 of the pad, <mean:1@4>: data 1 of pad 4)
-    TNamed* data_ptr = rowData;
-    if (const auto& dataRef = (*match)[4]; dataRef.matched) {
-      const auto& padRef = (*match)[5];
-      data_ptr = nullptr;
-      const auto dataID = std::stoul(dataRef.str());
-      const auto padNumber = (padRef.matched) ? std::stoul(padRef.str()) : 0ul;
-      if (!findData) {
-        logger::warning("Placeholder {}: the data can be named in texts, legend titles and legend rows without data only, a legend label shows the data of its row.", matchStr);
-      } else if (dataID <= std::numeric_limits<uint16_t>::max() && padNumber <= std::numeric_limits<uint8_t>::max()) {
-        data_ptr = findData(static_cast<uint16_t>(dataID), (padRef.matched) ? optional<uint8_t>(static_cast<uint8_t>(padNumber)) : nullopt);
-      }
-      if (findData && !data_ptr) logger::warning("Placeholder {}: there is no data {} drawn in {}.", matchStr, dataID, (padRef.matched) ? "pad " + padRef.str() : "this pad");
-    } else if (!data_ptr) {
-      logger::warning("Placeholder {} in a text needs the number of its data (also in a legend title or a legend row without data), e.g. <mean:1> for data 1 of the pad or <mean:1@2> for data 1 of pad 2.", matchStr);
-    }
-    if (!data_ptr) {
-      result += matchStr;  // left as it is
-      lastEnd = matchPos + matchStr.size();
-      continue;
-    }
-
-    string replaceStr = matchStr;
-    optional<double_t> value;  // the number shown by the placeholders of numbers
-    auto drawnName = [&]() {
-      auto definition = mPaint.dataDefinitions.find(data_ptr);
-      const string name = data_ptr->GetName();
-      return (definition != mPaint.dataDefinitions.end()) ? DataName(*definition->second) : name.substr(name.find(':') + 1);
-    };
-    const bool isText = (word == "name" || word == "title" || word == "source" || word == "projection" || word == "selection");
-    if (isText && ((*match)[3].matched || (*match)[6].matched)) {
-      logger::warning("Placeholder {}: <{}> is a text, a format in brackets applies to numbers only. It is ignored.", matchStr, word);
-    }
-    // a range in x, (min,max) with either end left out: the bins reaching into it, the points within it
-    optional<double_t> rangeMin, rangeMax;
-    bool hasRange = (*match)[2].matched;
-    if (hasRange) {
-      const string range = (*match)[2].str();
-      const size_t comma = range.find(',');
-      auto end = [](const string& text, optional<double_t>& value) {
-        if (text.find_first_not_of(' ') == string::npos) return true;
-        char* rest = nullptr;
-        value = std::strtod(text.data(), &rest);
-        return rest != text.data() && string(rest).find_first_not_of(' ') == string::npos && std::isfinite(*value);
-      };
-      const bool takesRange = (word == "integral" || word == "mean" || word == "stddev" || word == "median" || word == "maximum" || word == "minimum");
-      if (!takesRange) {
-        logger::warning("Placeholder {}: a range applies to <integral>, <mean>, <stddev>, <median>, <maximum> and <minimum> only. It is ignored.", matchStr);
-        hasRange = false;
-      } else if (comma == string::npos || !end(range.substr(0, comma), rangeMin) || !end(range.substr(comma + 1), rangeMax) || (!rangeMin && !rangeMax) ||
-                 (rangeMin && rangeMax && !(*rangeMin < *rangeMax))) {
-        logger::warning("Placeholder {}: ({}) is no range in x, e.g. (2,5), (2,) or (,5). It is ignored.", matchStr, range);
-        rangeMin.reset();
-        rangeMax.reset();
-        hasRange = false;
-      }
-    }
-    if (word == "name" || word == "source" || word == "projection" || word == "selection") {
-      // from the definition of the data (the drawn object is named "<index>:<name>[<request>]:<data source>[<projection>]"):
-      // its name, data source, what is filled (variables in the notation of TTree::Draw, "y:x") and which entries or bins
-      replaceStr.clear();
-      auto definition = mPaint.dataDefinitions.find(data_ptr);
-      if (definition == mPaint.dataDefinitions.end()) {
-        // not drawn data: nothing to describe
-      } else if (const auto& data = *definition->second; word == "name") {
-        replaceStr = data.GetName();
-      } else if (word == "source") {
-        if (!is_user_defined(data.GetDataSource())) replaceStr = data.GetDataSource();
-      } else {
-        const auto& dataInfo = data.GetDataInfo();
-        const auto& projInfo = data.GetProjInfo();
-        // axes of the histogram before a projection: the variables of a tree request, else the axis titles of the input histogram,
-        // and x, y, z and "axis 3", ... (THn) where there is no title
-        auto titles = mPaint.projectionAxisTitles.find(data_ptr);
-        if (auto source = mPaint.sourceHists.find(data_ptr); titles == mPaint.projectionAxisTitles.end() && source != mPaint.sourceHists.end()) {
-          titles = mPaint.projectionAxisTitles.find(source->second.get());
-        }
-        auto axisName = [&](uint8_t axis) -> string {
-          if (axis < dataInfo.dataDims.size()) return dataInfo.dataDims[axis].var;
-          if (titles != mPaint.projectionAxisTitles.end() && axis < titles->second.size() && !titles->second[axis].empty()) return titles->second[axis];
-          return (axis < 3) ? string(1, static_cast<char>('x' + axis)) : "axis " + std::to_string(axis);
-        };
-        if (word == "projection") {
-          if (projInfo && !projInfo->dims.empty()) {
-            if (projInfo->isProfile && *projInfo->isProfile) replaceStr = "prof. ";
-            for (auto axis = projInfo->dims.rbegin(); axis != projInfo->dims.rend(); ++axis) {
-              replaceStr += ((axis == projInfo->dims.rbegin()) ? "" : ":") + axisName(*axis);
-            }
-          } else if (!dataInfo.dataDims.empty()) {
-            if (dataInfo.isProfileNoScatter && *dataInfo.isProfileNoScatter) replaceStr = dataInfo.isEfficiency.value_or(false) ? "eff. " : "prof. ";
-            const bool isScatter = dataInfo.isProfileNoScatter && !*dataInfo.isProfileNoScatter;
-            const size_t nDims = (isScatter && dataInfo.dataDims.size() != 3) ? 2 : dataInfo.dataDims.size();  // a scatter: x and y (and z), not their errors
-            for (size_t dim = nDims; dim-- > 0;) {
-              replaceStr += ((dim == nDims - 1) ? "" : ":") + dataInfo.dataDims[dim].var;
-            }
-          }
-          if (dataInfo.weight && !replaceStr.empty()) replaceStr += " (" + *dataInfo.weight + ")";
-        } else {
-          vector<string> parts;
-          if (dataInfo.filters) {
-            for (const auto& filter : *dataInfo.filters) {
-              parts.push_back((dataInfo.filters->size() > 1 && str_contains(filter, "||")) ? "(" + filter + ")" : filter);
-            }
-          }
-          if (!parts.empty()) parts = {join_strings(parts, " && ")};
-          if (dataInfo.entries.max) parts.push_back(fmt::format("entries [{}, {})", dataInfo.entries.min.value_or(0), *dataInfo.entries.max));
-          if (projInfo) {
-            for (const auto& [axis, low, high] : projInfo->ranges) {
-              if (high < low) continue;  // all bins (ProfileX() and the like)
-              if (projInfo->isUserCoord && *projInfo->isUserCoord) {
-                parts.push_back(fmt::format("{} < {} < {}", low, axisName(axis), high));
-              } else {
-                parts.push_back(fmt::format("bins {}-{} of {}", static_cast<int32_t>(low), static_cast<int32_t>(high), axisName(axis)));
-              }
-            }
-          }
-          replaceStr = join_strings(parts, ", ");
-        }
-      }
-    } else if (word == "title") {
-      replaceStr = data_ptr->GetTitle();
-    } else if (word == "scale") {
-      // the factor given to Scale (1 without it)
-      auto definition = mPaint.dataDefinitions.find(data_ptr);
-      value = (definition != mPaint.dataDefinitions.end()) ? definition->second->Modify().scaleFactor.value_or(1.) : 1.;
-    } else if (auto* hist = dynamic_cast<TH1*>(data_ptr);
-               hist && !((word == "mean" || word == "stddev" || word == "median") && hist->GetXaxis()->GetLabels()) &&
-               !((word == "median" || word == "underflow" || word == "overflow") && hist->GetDimension() != 1) && !(hasRange && dynamic_cast<TH2Poly*>(hist))) {
-      // (bins with labels are categories: ROOT gives no mean and spread for them, 0; such a placeholder is not available; neither are
-      // the median and the flow bins of data of more than one dimension, nor a range for the polygons of a TH2Poly)
-      const bool isMax = word == "maximum";
-      // a range in x is set on the axis for the computation only (the bins reaching into it, as the drawn range)
-      TAxis* axis = hist->GetXaxis();
-      const int32_t oldFirst = axis->GetFirst();
-      const int32_t oldLast = axis->GetLast();
-      const bool hadRange = axis->TestBit(TAxis::kAxisRange);
-      bool emptyRange = false;
-      if (hasRange) {
-        auto [first, last] = BinRange(axis, rangeMin, rangeMax);
-        first = std::max(first, 1);
-        last = std::min(last, axis->GetNbins());
-        emptyRange = first > last;
-        if (!emptyRange) axis->SetRange(first, last);
-      }
-      auto restoreRange = make_scope_guard([&]() {
-        if (!hasRange || emptyRange) return;
-        axis->SetRange(oldFirst, oldLast);
-        axis->SetBit(TAxis::kAxisRange, hadRange);
-      });
-      if (emptyRange) {
-        logger::warning("Placeholder {}: its range contains no bins of {}.", matchStr, drawnName());
-      } else if (word == "entries") {
-        value = hist->GetEntries();
-      } else if (word == "underflow" || word == "overflow") {
-        // as read, where the flow bins were cleared for drawing
-        const auto flows = mPaint.flowContents.find(hist);
-        const bool under = (word == "underflow");
-        value = (flows == mPaint.flowContents.end()) ? hist->GetBinContent((under) ? 0 : hist->GetNbinsX() + 1) : (under) ? flows->second.first
-                                                                                                                          : flows->second.second;
-      } else if (word == "median") {
-        // within the bins shown (or of the range), the contents spread evenly over each bin
-        double_t total = 0.;
-        for (int32_t bin = axis->GetFirst(); bin <= axis->GetLast(); ++bin)
-          total += hist->GetBinContent(bin);
-        value = 0.;
-        double_t below = 0.;
-        for (int32_t bin = axis->GetFirst(); total > 0. && bin <= axis->GetLast(); ++bin) {
-          const double_t content = hist->GetBinContent(bin);
-          if (content > 0. && below + content >= 0.5 * total) {
-            value = axis->GetBinLowEdge(bin) + axis->GetBinWidth(bin) * (0.5 * total - below) / content;
-            break;
-          }
-          below += content;
-        }
-      } else if (word == "integral") {
-        value = hist->Integral();
-      } else if (auto* poly = dynamic_cast<TH2Poly*>(hist); poly && (word == "mean" || word == "stddev")) {
-        // from the polygons at their centres: ROOT's statistics of a TH2Poly read the cells of its TH2 grid, which hold nothing;
-        // the spread in a second pass around the mean (sumWX2 / sumW - mean² cancels to a residue where it should be 0)
-        auto sumOverPolygons = [poly](auto term) {
-          double_t sum{};
-          for (int32_t bin = 1; bin <= poly->GetNumberOfBins(); ++bin) {
-            auto* polyBin = static_cast<TH2PolyBin*>(poly->GetBins()->At(bin - 1));
-            sum += polyBin->GetContent() * term(0.5 * (polyBin->GetXMin() + polyBin->GetXMax()));
-          }
-          return sum;
-        };
-        const double_t sumW = sumOverPolygons([](double_t) { return 1.; });
-        const double_t mean = (sumW != 0.) ? sumOverPolygons([](double_t x) { return x; }) / sumW : 0.;
-        if (word == "mean") {
-          value = mean;
-        } else {
-          value = (sumW != 0.) ? std::sqrt(std::max(sumOverPolygons([mean](double_t x) { return (x - mean) * (x - mean); }) / sumW, 0.)) : 0.;
-        }
-      } else if (word == "mean") {
-        value = hist->GetMean();
-      } else if (word == "stddev") {
-        value = hist->GetStdDev();
-      } else if (poly) {
-        // maximum and minimum from the polygons, not the cells of the TH2 grid (GetMaximumBin)
-        double_t extreme = (isMax) ? -std::numeric_limits<double_t>::infinity() : std::numeric_limits<double_t>::infinity();
-        for (int32_t bin = 1; bin <= poly->GetNumberOfBins(); ++bin) {
-          extreme = (isMax) ? std::max(extreme, poly->GetBinContent(bin)) : std::min(extreme, poly->GetBinContent(bin));
-        }
-        value = std::isfinite(extreme) ? extreme : 0.;
-      } else {
-        // from the bins: GetMaximum()/GetMinimum() would return the frame limits stored on the drawn histogram
-        value = hist->GetBinContent((isMax) ? hist->GetMaximumBin() : hist->GetMinimumBin());
-      }
-    } else if (auto* graph = dynamic_cast<TGraph*>(data_ptr); graph && (word == "entries" || (graph->GetN() > 0 && (word == "maximum" || word == "minimum")))) {
-      // for graphs only the unambiguous ones: number of points and smallest / largest y value of the points inside the frame (outside of
-      // it they are not drawn)
-      if (word == "entries") {
-        value = graph->GetN();
-      } else {
-        const bool isMax = word == "maximum";
-        // the horizontal range of the painted frame
-        std::pair<double_t, double_t> frameRange{-std::numeric_limits<double_t>::infinity(), std::numeric_limits<double_t>::infinity()};
-        if (const auto frame = mPaint.graphFrames.find(graph); frame != mPaint.graphFrames.end()) {
-          const auto [framePad, frameHist] = frame->second;
-          if (graph->InheritsFrom(TGraphPolar::Class())) {
-            const TAxis* frameX = frameHist->GetXaxis();
-            frameRange = {frameX->GetBinLowEdge(frameX->GetFirst()), frameX->GetBinUpEdge(frameX->GetLast())};
-          } else {
-            frameRange = {FromPad(framePad->GetUxmin(), framePad->GetLogx()), FromPad(framePad->GetUxmax(), framePad->GetLogx())};
-          }
-        }
-        double_t extreme = (isMax) ? -std::numeric_limits<double_t>::infinity() : std::numeric_limits<double_t>::infinity();
-        for (int32_t i = 0; i < graph->GetN(); ++i) {
-          const double_t x = graph->GetX()[i];
-          if (hasRange) {
-            if ((rangeMin && x < *rangeMin) || (rangeMax && x > *rangeMax)) continue;
-          } else if (x < frameRange.first || x > frameRange.second) {
-            continue;
-          }
-          extreme = (isMax) ? std::max(extreme, graph->GetY()[i]) : std::min(extreme, graph->GetY()[i]);
-        }
-        if (std::isfinite(extreme)) {
-          value = extreme;
-        } else {
-          logger::warning("Placeholder {}: {} contains no points of {}.", matchStr, (hasRange) ? "its range" : "the frame", drawnName());
-        }
-      }
-    } else if (auto* graph2d = dynamic_cast<TGraph2D*>(data_ptr); graph2d && (word == "entries" || (graph2d->GetN() > 0 && (word == "maximum" || word == "minimum")))) {
-      // as for graphs: the number of points and the smallest / largest z of the points inside the frame
-      if (word == "entries") {
-        value = graph2d->GetN();
-      } else {
-        const bool isMax = word == "maximum";
-        const auto frame = mPaint.graphFrames.find(graph2d);
-        TPad* framePad = (frame != mPaint.graphFrames.end()) ? frame->second.first : nullptr;
-        auto outsideFrame = [framePad](double_t x, double_t y) {
-          return x < FromPad(framePad->GetUxmin(), framePad->GetLogx()) || x > FromPad(framePad->GetUxmax(), framePad->GetLogx()) || y < FromPad(framePad->GetUymin(), framePad->GetLogy()) ||
-                 y > FromPad(framePad->GetUymax(), framePad->GetLogy());
-        };
-        double_t extreme = (isMax) ? -std::numeric_limits<double_t>::infinity() : std::numeric_limits<double_t>::infinity();
-        for (int32_t i = 0; i < graph2d->GetN(); ++i) {
-          const double_t x = graph2d->GetX()[i];
-          const double_t y = graph2d->GetY()[i];
-          if (hasRange) {
-            if ((rangeMin && x < *rangeMin) || (rangeMax && x > *rangeMax)) continue;
-          } else if (framePad && outsideFrame(x, y)) {
-            continue;
-          }
-          extreme = (isMax) ? std::max(extreme, graph2d->GetZ()[i]) : std::min(extreme, graph2d->GetZ()[i]);
-        }
-        if (std::isfinite(extreme)) {
-          value = extreme;
-        } else {
-          logger::warning("Placeholder {}: {} contains no points of {}.", matchStr, (hasRange) ? "its range" : "the frame", drawnName());
-        }
-      }
-    } else {
-      logger::warning("Placeholder {} is not available for {} {}.", matchStr, data_ptr->ClassName(), drawnName());
-    }
-
-    if (value) {
-      // the format in brackets as in printf or fmt (<mean[.2f]>, <entries[d]>), without '%' and spaces; general ('g') by default
-      const string given = ((*match)[3].matched) ? (*match)[3].str() : (*match)[6].str();
-      string format = given;
-      format.erase(remove(format.begin(), format.end(), '%'), format.end());
-      format.erase(remove(format.begin(), format.end(), ' '), format.end());
-      const bool integerFormat = !format.empty() && (format.back() == 'd' || format.back() == 'i');
-      if (integerFormat) format.back() = 'd';  // printf's i is d for fmt
-      if (!integerFormat && format.find_first_of("eEfFgG") == string::npos) format += "g";
-      // all values are doubles; integer formats need an integer argument, which holds up to 9.2e18: a value beyond that (or one that is
-      // no number) is written as a double without decimals
-      const bool asInteger = integerFormat && std::abs(*value) < 9.2e18;
-      if (integerFormat && !asInteger) format.replace(format.size() - 1, 1, ".0f");
-      format = "{:" + format + "}";
-      try {
-        replaceStr = (asInteger) ? fmt::format(fmt::runtime(format), std::llround(*value)) : fmt::format(fmt::runtime(format), *value);
-      } catch (const fmt::format_error&) {
-        logger::error("Placeholder {}: [{}] is not a format for a number, e.g. [.2f], [.3e], [>8.1f] or [d].", matchStr, given);
-      }
-    }
-
-    result += replaceStr;
-    lastEnd = matchPos + matchStr.size();
-    // a placeholder that resolves to nothing takes one separating space with it, so "<name> <projection> <selection>" ends without a space
-    if (replaceStr.empty()) {
-      if (!result.empty() && result.back() == ' ' && (lastEnd >= str.size() || str[lastEnd] == ' ')) {
-        result.pop_back();
-      } else if (result.empty() && lastEnd < str.size() && str[lastEnd] == ' ') {
-        ++lastEnd;
-      }
-    }
-  }
-  result.append(str, lastEnd, string::npos);  // copy whatever remains after the last match
-
-  str = std::move(result);
 }
 
 //**************************************************************************************************
