@@ -3599,7 +3599,12 @@ string PlotPainter::FrameOption(item_state_t& state, T data_ptr)
   auto& drawOption = padState.drawOption;
   using data_type = std::decay_t<decltype(data_ptr)>;
   string drawOptAxis = "AXIS";
-  pad_ptr->PaintModified();
+  try {
+    pad_ptr->PaintModified();
+  } catch (const std::length_error&) {
+    // ROOT cannot draw the linear axis the data has before the settings of the pad are applied (a span below about 1e-196): the frame
+    // may still be one it can draw (a log scale, a range), and where it is not the plot fails with its message when it is painted
+  }
   if constexpr (is_graph_2d<data_type>()) {
     // the options that paint the triangles or the points of the graph in 3d (the rule of TGraph2D::Paint: TRI..., P except POL, SPH
     // and PSR, LINE, ERR) need the Delaunay triangulation, which the copy of its histogram that draws the frame does not have

@@ -70,7 +70,16 @@ tiny.Fill(1.5e-300)
 noErrorSets = ROOT.TGraphMultiErrors("noy", "", 4, 0)
 for i in range(4):
     noErrorSets.SetPoint(i, i, 2.0 * i)
-p.source("rootbugs", {"tiny": tiny, "noy": noErrorSets})
+# contents with errors around 1e-250: no linear axis ROOT can draw, but a log axis
+small = ROOT.TH1D("small", "", 10, 0, 10)
+for b in range(1, 11):
+    small.SetBinContent(b, 1e-250 * b)
+    small.SetBinError(b, 1e-251)
+p.source("rootbugs", {"tiny": tiny, "noy": noErrorSets, "small": small})
+plot = S.Plot("a_small_log", "robust", "1d")
+plot[1].AddData("small", "rootbugs")
+plot[1]["Y"].SetLog()
+p.pm.AddPlot(plot)
 for name in ("tiny", "noy"):
     plot = S.Plot(f"a_{name}", "robust", "1d")
     plot[1].AddData(name, "rootbugs")
@@ -122,6 +131,8 @@ check("a plot ROOT cannot paint is made or reported", bool(run.pad("a_unpaintabl
 check("contents beyond the largest float are reported by name", any(line.split("]", 1)[-1].split()[0] == "unpaintable:unpaintable" and "beyond the largest float" in line for line in run.warnings()), " | ".join(run.warnings()[:3]))
 tinyErrors = [line for line in run.errors() if "a_tiny" in line]
 check("an axis too narrow for ROOT: the plot is lost with the reason", not run.pad("a_tiny", "robust") and any("ROOT cannot draw one of its axes" in line for line in tinyErrors), str(tinyErrors))
+smallFrame = run.frame("a_small_log", "robust")
+check("contents too small for a linear axis of ROOT are drawn on a log axis", bool(smallFrame) and 0 < smallFrame["Y"][0] <= 0.9e-250 and smallFrame["Y"][1] >= 1e-249, f"{smallFrame}, {[line for line in run.errors() if 'a_small_log' in line]}")
 noErrorSetsDrawn = run.objects("a_noy", "robust")
 check("a TGraphMultiErrors without y error sets is drawn as a TGraph", [o.ClassName() for o in noErrorSetsDrawn] == ["TGraph"], str([o.ClassName() for o in noErrorSetsDrawn]))
 check("a TGraphMultiErrors without y error sets is reported", bool(run.warnings("rootbugs:noy is a TGraphMultiErrors without y errors")), " | ".join(run.warnings()[:3]))
