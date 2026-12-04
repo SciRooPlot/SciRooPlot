@@ -35,8 +35,10 @@ if not os.path.isfile(os.path.join(PREFIX, "bin", "plot")):
 # the scratch folder of the test (emptied here): CTest gives one per test, a test run on its own gets the same place under SRP_PREFIX
 _script = os.path.abspath(sys.argv[0])
 _ownWork = os.path.join(PREFIX, "tests", "work", f"{os.path.basename(os.path.dirname(_script))}.{os.path.splitext(os.path.basename(_script))[0]}")
-WORK = os.path.abspath(os.environ.get("SRP_TESTS_WORK", _ownWork))
+WORK = os.path.abspath(os.environ.get("SRP_TESTS_WORK") or _ownWork)
 FULL = os.environ.get("SRP_TESTS_FULL") == "1"
+if os.path.commonpath([WORK, os.getcwd()]) == WORK:
+    sys.exit(f"SRP_TESTS_WORK must name a scratch folder, not {WORK}: it is emptied, and it holds the current directory")
 shutil.rmtree(WORK, ignore_errors=True)
 os.makedirs(WORK)
 os.environ["SCIROOPLOT_CONFIG_PATH"] = os.path.join(WORK, "config")  # read once per process: set before SciRooPlot is used
