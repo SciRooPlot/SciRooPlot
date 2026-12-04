@@ -7138,9 +7138,9 @@ void PlotPainter::DrawShapes(const Plot::Pad& pad, const Plot::Pad& padDefaults,
         if (*option) {
           vector<std::pair<TObject*, TString>> tail;
           TObjLink* after = primitives->FirstLink();
-          while (after->GetObject() != insertAfter)
+          while (after && after->GetObject() != insertAfter)
             after = after->Next();
-          for (TObjLink* link = after->Next(); link;) {
+          for (TObjLink* link = (after) ? after->Next() : nullptr; link;) {
             TObjLink* next = link->Next();
             tail.emplace_back(link->GetObject(), link->GetOption());
             primitives->Remove(link);
