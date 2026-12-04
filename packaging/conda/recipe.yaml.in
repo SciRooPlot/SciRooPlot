@@ -34,6 +34,9 @@ requirements:
     - python
   run:
     - python
+    # HEPData inputs are downloaded and unpacked with these
+    - curl
+    - tar
   run_exports:
     - ${{ pin_subpackage('scirooplot', upper_bound='x.x') }}
 
