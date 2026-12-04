@@ -285,11 +285,7 @@ bool PlotManager::SavePlotsToRootFile()
     string filePath = JoinedFile(groups, ".root");
     // plots of a group named as the file of mode data would replace that file
     // compared as on a case-insensitive file system (macOS): data.root is the file Data.root there
-    auto lower = [](string text) {
-      std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-      return text;
-    };
-    if (lower(std::filesystem::path(filePath).lexically_normal().string()) == lower(std::filesystem::path(OutputFolder() + "/" + mDataRootFile).lexically_normal().string())) {
+    if (util::str_lower(std::filesystem::path(filePath).lexically_normal().string()) == util::str_lower(std::filesystem::path(OutputFolder() + "/" + mDataRootFile).lexically_normal().string())) {
       filePath.insert(filePath.size() - 5, "_plots");
       logger::warning("The plots are saved to {}: {} is the file of mode data.", InOutputFolder(filePath), mDataRootFile);
     }
@@ -2158,10 +2154,6 @@ string PlotManager::JoinedFile(const vector<string>& groups, const string& endin
   const string file = folder + "/" + base + ending;
   // another output at that path (compared as on a case-insensitive file system): the file of a plot named like the common group in its
   // parent group (plot sub of group g: g/sub.pdf) in the mode writing a file per plot
-  auto lower = [](string text) {
-    std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return text;
-  };
   // the plots of the project (plot loads only those selected: the others from the list of the tab completion) and those defined here
   set<std::pair<string, string>> plots;
   for (const auto& plot : mPlots)
@@ -2175,7 +2167,7 @@ string PlotManager::JoinedFile(const vector<string>& groups, const string& endin
     }
   }
   for (const auto& [name, group] : plots) {
-    if (lower(OutputFolder() + "/" + group + "/" + name + ending) == lower(file)) {
+    if (util::str_lower(OutputFolder() + "/" + group + "/" + name + ending) == util::str_lower(file)) {
       logger::warning("{} is also the file of plot {} in mode {}: the later run replaces the other.", InOutputFolder(file), Plot::Label(name, group), ending.substr(1));
       break;
     }
@@ -3426,9 +3418,7 @@ bool PlotManager::WriteOutput(Plot& fullPlot, const string& mode, const shared_p
   // case-insensitive file system (Eff and eff, the default of macOS): the later plot gets a number, so it does not replace the earlier one
   const string plotID = Plot::Label(fullPlot);
   auto fileKey = [&](const string& name) {
-    string key = folderName + "/" + name + fileEnding;
-    std::transform(key.begin(), key.end(), key.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return key;
+    return util::str_lower(folderName + "/" + name + fileEnding);
   };
   string uniqueName = fileName;
   for (int32_t n = 2; mWrittenFiles.count(fileKey(uniqueName)) && mWrittenFiles[fileKey(uniqueName)] != plotID; ++n) {

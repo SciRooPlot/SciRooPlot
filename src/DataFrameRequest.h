@@ -281,8 +281,8 @@ bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, const std::vecto
   size_t axisID = 1;
   mAutoRanges.resize(mDims.size());
   mIsIntegerAxis.resize(mDims.size());
-  auto isIntegerType = [](std::string type) {
-    std::transform(type.begin(), type.end(), type.begin(), [](unsigned char c) { return std::tolower(c); });
+  auto isIntegerType = [](const std::string& typeName) {
+    const std::string type = util::str_lower(typeName);
     if (util::str_contains(type, "float") || util::str_contains(type, "double")) return false;
     return util::str_contains(type, "int") || util::str_contains(type, "long") || util::str_contains(type, "short") || util::str_contains(type, "char") || util::str_contains(type, "bool");
   };

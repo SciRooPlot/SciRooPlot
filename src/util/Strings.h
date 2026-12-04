@@ -53,6 +53,13 @@ inline std::string plural(size_t n, const std::string& word, const std::string& 
   return fmt::format("{} {}{}", n, word, (n == 1) ? "" : suffix);
 }
 
+// the text in lower case (ASCII letters only)
+inline std::string str_lower(std::string text)
+{
+  std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+  return text;
+}
+
 // empty or only whitespace
 inline bool is_blank(std::string_view str)
 {
