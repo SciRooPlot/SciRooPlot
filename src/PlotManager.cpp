@@ -122,6 +122,7 @@
 
 #include "Config.h"
 #include "DataFrameRequest.h"
+#include "PlotManagerImpl.h"
 #include "PlotPainter.h"
 #include "Validation.h"
 #include "util/HepData.h"
@@ -179,11 +180,44 @@ using util::str_upper;
 
 //**************************************************************************************************
 /**
- * Constructor for PlotManager.
+ * PlotManager hands its work over to its implementation.
  */
 //**************************************************************************************************
-PlotManager::PlotManager(const string& projectName)
-  : mProjectName(projectName), mUserDataFile(UserDataFile(projectName, this))
+PlotManager::PlotManager(const string& projectName) : mImpl(std::make_unique<Impl>(projectName)) {}
+PlotManager::~PlotManager() = default;
+bool PlotManager::SaveProject() const { return mImpl->SaveProject(); }
+void PlotManager::AddDataSource(const string& dataSource, const vector<string>& inputs, bool replace) { mImpl->AddDataSource(dataSource, inputs, replace); }
+void PlotManager::AddDataSource(const string& dataSource, std::initializer_list<string> inputs, bool replace) { mImpl->AddDataSource(dataSource, inputs, replace); }
+void PlotManager::AddDataSource(const string& dataSource, const string& input, bool replace) { mImpl->AddDataSource(dataSource, input, replace); }
+void PlotManager::AddDataSource(const string& dataSource, const vector<TObject*>& inputs, bool replace) { mImpl->AddDataSource(dataSource, inputs, replace); }
+void PlotManager::AddDataSource(const string& dataSource, TObject* input, bool replace) { mImpl->AddDataSource(dataSource, input, replace); }
+bool PlotManager::SaveDataSources(const optional<string>& file) const { return mImpl->SaveDataSources(file); }
+void PlotManager::LoadDataSources(const optional<string>& file, bool replace) { mImpl->LoadDataSources(file, replace); }
+vector<string> PlotManager::ExpandInputs(const string& dataSource) const { return mImpl->ExpandInputs(dataSource); }
+void PlotManager::AddPlot(Plot plot) { mImpl->AddPlot(std::move(plot)); }
+void PlotManager::AddBasePlot(Plot basePlot) { mImpl->AddBasePlot(std::move(basePlot)); }
+void PlotManager::AddColorOverview(const string& name, const string& group, const vector<color_t>& colors) { mImpl->AddColorOverview(name, group, colors); }
+void PlotManager::AddColorOverview(const string& name, const string& group, const string& basePlot, uint8_t padID) { mImpl->AddColorOverview(name, group, basePlot, padID); }
+bool PlotManager::SavePlots(const string& name, const string& group, const optional<string>& file) const { return mImpl->SavePlots(name, group, file); }
+bool PlotManager::LoadPlots(const string& name, const string& group, const optional<string>& file) { return mImpl->LoadPlots(name, group, file); }
+bool PlotManager::GeneratePlots(const string& mode, const string& name, const string& group) { return mImpl->GeneratePlots(mode, name, group); }
+void PlotManager::ListPlots() const { mImpl->ListPlots(); }
+void PlotManager::ClearDataBuffer() { mImpl->ClearDataBuffer(); }
+void PlotManager::ClearCanvasRegistry() { mImpl->ClearCanvasRegistry(); }
+bool PlotManager::Setting(const string& name, bool defaultValue, const string& description) { return mImpl->Setting(name, defaultValue, description); }
+int PlotManager::Setting(const string& name, int defaultValue, const string& description) { return mImpl->Setting(name, defaultValue, description); }
+double PlotManager::Setting(const string& name, double defaultValue, const string& description) { return mImpl->Setting(name, defaultValue, description); }
+string PlotManager::Setting(const string& name, const string& defaultValue, const string& description, const vector<string>& choices) { return mImpl->Setting(name, defaultValue, description, choices); }
+string PlotManager::Setting(const string& name, const char* defaultValue, const string& description, const vector<string>& choices) { return mImpl->Setting(name, defaultValue, description, choices); }
+void PlotManager::SetOutputDirectory(const string& path) { mImpl->SetOutputDirectory(path); }
+void PlotManager::SetDataRootFile(const string& fileName) { mImpl->SetDataRootFile(fileName); }
+
+//**************************************************************************************************
+/**
+ * The implementation of a manager of the project (none if the name is empty).
+ */
+//**************************************************************************************************
+PlotManager::Impl::Impl(const string& projectName) : mProjectName(projectName), mUserDataFile(UserDataFile(projectName, this))
 {
   // the name is a folder of the config path, as for srp add
   if (auto illegal = find_illegal_name_char(projectName)) logger::throw_invalid_argument("Project name '{}' contains illegal character '{}'.", projectName, *illegal);
@@ -203,7 +237,7 @@ PlotManager::PlotManager(const string& projectName)
  * config path (removed with it); empty without a valid config path.
  */
 //**************************************************************************************************
-string PlotManager::UserDataFile(const string& projectName, const PlotManager* manager)
+string PlotManager::Impl::UserDataFile(const string& projectName, const Impl* manager)
 {
   const auto& configPath = Config::Get().Path();
   if (configPath.empty()) return "";
@@ -217,7 +251,7 @@ string PlotManager::UserDataFile(const string& projectName, const PlotManager* m
  * which a canvas kept for mode root+ must then neither be written nor deleted again. ROOT tells its cleanups about every canvas deleted.
  */
 //**************************************************************************************************
-map<const TObject*, uint64_t>& PlotManager::PaintedCanvases()
+map<const TObject*, uint64_t>& PlotManager::Impl::PaintedCanvases()
 {
   struct watcher_t : public TObject {
     map<const TObject*, uint64_t> canvases;  // -> the number of the painting (another canvas may be made at the address of a deleted one)
@@ -231,7 +265,7 @@ map<const TObject*, uint64_t>& PlotManager::PaintedCanvases()
   return watcher->canvases;
 }
 
-struct PlotManager::canvas_deleter_t {
+struct PlotManager::Impl::canvas_deleter_t {
   uint64_t painting;  // the number of the painting of the canvas
   void operator()(TCanvas* canvas) const
   {
@@ -254,7 +288,7 @@ struct PlotManager::canvas_deleter_t {
  * by SaveDataSources (two runs of the program at the same time each write their own), without a project the manager's file.
  */
 //**************************************************************************************************
-string PlotManager::UserDataProcessFile() const
+string PlotManager::Impl::UserDataProcessFile() const
 {
   if (mProjectName.empty() || mUserDataFile.empty()) return mUserDataFile;
   return (Config::Get().Path() / fmt::format("UserData_{}_{}_{}.root", gSystem->HostName(), gSystem->GetPid(), mProjectName)).string();
@@ -262,10 +296,10 @@ string PlotManager::UserDataProcessFile() const
 
 //**************************************************************************************************
 /**
- * Destructor for PlotManager.
+ * Removes the file of the in-memory inputs of a manager without project.
  */
 //**************************************************************************************************
-PlotManager::~PlotManager()
+PlotManager::Impl::~Impl()
 {
   std::error_code ec;  // a destructor must not throw (no permission, a vanished folder)
   if (mProjectName.empty()) std::filesystem::remove(mUserDataFile, ec);
@@ -276,7 +310,7 @@ PlotManager::~PlotManager()
  * Save stored plots to .root file.
  */
 //**************************************************************************************************
-bool PlotManager::SavePlotsToRootFile()
+bool PlotManager::Impl::SavePlotsToRootFile()
 {
   if (!mCanvasRegistry.empty()) {
     if (!CreateOutputDirectory()) return false;
@@ -362,7 +396,7 @@ bool PlotManager::SavePlotsToRootFile()
  * (e.g. for a palette) get higher indices and are not overwritten by the colour definitions of the canvases drawn later.
  */
 //**************************************************************************************************
-void PlotManager::ReserveColorIndices(TCanvas* canvas)
+void PlotManager::Impl::ReserveColorIndices(TCanvas* canvas)
 {
   const int32_t highestColor = gROOT->GetListOfColors()->GetLast();
   const string reservation = fmt::format("if (!gROOT->GetColor({0})) new TColor({0}, 1, 1, 1);", highestColor);
@@ -385,7 +419,7 @@ void PlotManager::ReserveColorIndices(TCanvas* canvas)
  * Save the buffered data of the selected plots (keys: data source and name with the suffix of its request) to the data .root file.
  */
 //**************************************************************************************************
-bool PlotManager::SaveDataToRootFile(const set<std::pair<string, string>>& keys) const
+bool PlotManager::Impl::SaveDataToRootFile(const set<std::pair<string, string>>& keys) const
 {
   // none of the data was read (every plot lacks its data): nothing is written, an earlier file of the name stays (as for the file of mode root+)
   const bool anyData = std::any_of(keys.begin(), keys.end(), [&](const auto& key) {
@@ -463,7 +497,7 @@ bool PlotManager::SaveDataToRootFile(const set<std::pair<string, string>>& keys)
  * Moves a ROOT file written to a temporary path into place (an earlier file of that name stays if writing failed).
  */
 //**************************************************************************************************
-bool PlotManager::ReplaceOutputFile(const string& tmpPath, const string& filePath, bool writeError)
+bool PlotManager::Impl::ReplaceOutputFile(const string& tmpPath, const string& filePath, bool writeError)
 {
   std::error_code ec;
   if (writeError) {
@@ -483,7 +517,7 @@ bool PlotManager::ReplaceOutputFile(const string& tmpPath, const string& filePat
  * Create the output directory if needed; like for the other output modes, its parent must already exist.
  */
 //**************************************************************************************************
-bool PlotManager::CreateOutputDirectory() const
+bool PlotManager::Impl::CreateOutputDirectory() const
 {
   if (Config::Get().OutputDirOverride() && OutputFolder().empty()) {
     if (const string& unset = Config::Get().OutputDirUnsetVariable(); unset.empty()) {
@@ -518,7 +552,7 @@ bool PlotManager::CreateOutputDirectory() const
  * else the output directory (stored with the project or set by the program).
  */
 //**************************************************************************************************
-const string& PlotManager::OutputFolder() const
+const string& PlotManager::Impl::OutputFolder() const
 {
   const auto& processFolder = Config::Get().OutputDirOverride();
   return (processFolder) ? *processFolder : mOutputDirectory;
@@ -529,7 +563,7 @@ const string& PlotManager::OutputFolder() const
  * Sets path for output files. Plots will be stored in hierarchical structure according to defined groups.
  */
 //**************************************************************************************************
-void PlotManager::SetOutputDirectory(const string& path)
+void PlotManager::Impl::SetOutputDirectory(const string& path)
 {
   const auto expandedPath = expand_path(path);
   if (!expandedPath) return;
@@ -542,7 +576,7 @@ void PlotManager::SetOutputDirectory(const string& path)
  * Set the name of the ROOT file that mode data writes to the output directory (default: Data.root).
  */
 //**************************************************************************************************
-void PlotManager::SetDataRootFile(const string& fileName)
+void PlotManager::Impl::SetDataRootFile(const string& fileName)
 {
   if (is_blank(fileName) || fileName.find('/') != string::npos) {
     logger::warning("The file name '{}' of the data is ignored: it must be a name within the output directory.", fileName);
@@ -556,7 +590,7 @@ void PlotManager::SetDataRootFile(const string& fileName)
  * Whether a data source can be named so (an empty or illegal name is reported).
  */
 //**************************************************************************************************
-bool PlotManager::IsValidDataSourceName(const string& dataSource)
+bool PlotManager::Impl::IsValidDataSourceName(const string& dataSource)
 {
   if (dataSource.empty()) {
     logger::error("Specify a name for the data source.");
@@ -574,7 +608,7 @@ bool PlotManager::IsValidDataSourceName(const string& dataSource)
  * Define the inputs of a data source: files, folders within files (file.root:folder), directories or wildcard patterns.
  */
 //**************************************************************************************************
-void PlotManager::AddDataSource(const string& dataSource, const vector<string>& inputs, bool replace)
+void PlotManager::Impl::AddDataSource(const string& dataSource, const vector<string>& inputs, bool replace)
 {
   if (!IsValidDataSourceName(dataSource)) return;
   if (replace) mInputs.erase(dataSource);
@@ -617,11 +651,11 @@ void PlotManager::AddDataSource(const string& dataSource, const vector<string>& 
     }
   }
 }
-void PlotManager::AddDataSource(const string& dataSource, std::initializer_list<string> inputs, bool replace)
+void PlotManager::Impl::AddDataSource(const string& dataSource, std::initializer_list<string> inputs, bool replace)
 {
   AddDataSource(dataSource, vector<string>(inputs), replace);
 }
-void PlotManager::AddDataSource(const string& dataSource, const string& input, bool replace)
+void PlotManager::Impl::AddDataSource(const string& dataSource, const string& input, bool replace)
 {
   AddDataSource(dataSource, {input}, replace);
 }
@@ -631,7 +665,7 @@ void PlotManager::AddDataSource(const string& dataSource, const string& input, b
  * Define the inputs of a data source by objects in memory: they are copied into the user data file, which becomes an input of it.
  */
 //**************************************************************************************************
-void PlotManager::AddDataSource(const string& dataSource, const vector<TObject*>& inputs, bool replace)
+void PlotManager::Impl::AddDataSource(const string& dataSource, const vector<TObject*>& inputs, bool replace)
 {
   if (!IsValidDataSourceName(dataSource)) return;
   if (mUserDataFile.empty()) {
@@ -808,7 +842,7 @@ void PlotManager::AddDataSource(const string& dataSource, const vector<TObject*>
   AddDataSource(dataSource, {userDataFile + ":" + dataSource}, replace);
 }
 
-void PlotManager::AddDataSource(const string& dataSource, TObject* input, bool replace)
+void PlotManager::Impl::AddDataSource(const string& dataSource, TObject* input, bool replace)
 {
   AddDataSource(dataSource, vector<TObject*>{input}, replace);
 }
@@ -818,7 +852,7 @@ void PlotManager::AddDataSource(const string& dataSource, TObject* input, bool r
  * Data read from the inputs of a data source (also of its folders, dataSource:folder) is read again by the next GeneratePlots.
  */
 //**************************************************************************************************
-void PlotManager::ForgetBufferedData(const string& dataSource)
+void PlotManager::Impl::ForgetBufferedData(const string& dataSource)
 {
   auto isPart = [&](const string& source) { return source == dataSource || str_starts_with(source, dataSource + ":"); };
   // tree requests of other data sources joining a tree of this one: the join is in the name suffix as {...@join=tree|source|keys|alias}
@@ -846,7 +880,7 @@ void PlotManager::ForgetBufferedData(const string& dataSource)
  * Save dataSource properties currently defined in the manager to a config file.
  */
 //**************************************************************************************************
-bool PlotManager::SaveDataSources(const optional<string>& file) const
+bool PlotManager::Impl::SaveDataSources(const optional<string>& file) const
 {
   bool saved = true;
   ptree dataSourcesTree;
@@ -888,7 +922,7 @@ bool PlotManager::SaveDataSources(const optional<string>& file) const
  * The file to read or write plots or data sources from: the one given, otherwise the one of the project (an error if there is none).
  */
 //**************************************************************************************************
-optional<string> PlotManager::InfoFile(const optional<string>& file, const string& projectFile, const string& what) const
+optional<string> PlotManager::Impl::InfoFile(const optional<string>& file, const string& projectFile, const string& what) const
 {
   if (file) return file;
   if (mProjectName.empty()) {
@@ -907,7 +941,7 @@ optional<string> PlotManager::InfoFile(const optional<string>& file, const strin
  * Load dataSource properties from config file into manager.
  */
 //**************************************************************************************************
-void PlotManager::LoadDataSources(const optional<string>& file, bool replace)
+void PlotManager::Impl::LoadDataSources(const optional<string>& file, bool replace)
 {
   const auto path = InfoFile(file, Config::Get().DataSourcesFile(mProjectName), "load the data sources");
   if (!path) return;
@@ -933,7 +967,7 @@ void PlotManager::LoadDataSources(const optional<string>& file, bool replace)
  * Paths of the folders matching a (wildcard) path within a directory, e.g. DF_* (in the order of the file).
  */
 //**************************************************************************************************
-vector<string> PlotManager::MatchFolders(TDirectory* topDir, const string& pattern)
+vector<string> PlotManager::Impl::MatchFolders(TDirectory* topDir, const string& pattern)
 {
   vector<string> folders;
   std::function<void(TDirectory*, const vector<string>&, size_t, const string&)> match;
@@ -967,7 +1001,7 @@ vector<string> PlotManager::MatchFolders(TDirectory* topDir, const string& patte
  * (the folder may contain wildcards as well; tables have no folders and are skipped).
  */
 //**************************************************************************************************
-vector<string> PlotManager::ExpandInputs(const string& dataSource) const
+vector<string> PlotManager::Impl::ExpandInputs(const string& dataSource) const
 {
   vector<string> inputs;
   const bool isRestricted = (dataSource.find(':') != string::npos);
@@ -1216,7 +1250,7 @@ vector<string> PlotManager::ExpandInputs(const string& dataSource) const
  * restricted to a folder (dataSource:some/folder) that folder within it (either may contain wildcards).
  */
 //**************************************************************************************************
-string PlotManager::SearchedFolder(const string& dataSource, const string& inputFolder)
+string PlotManager::Impl::SearchedFolder(const string& dataSource, const string& inputFolder)
 {
   const size_t subFolderPos = dataSource.find(':');
   if (subFolderPos == string::npos) return inputFolder;
@@ -1230,7 +1264,7 @@ string PlotManager::SearchedFolder(const string& dataSource, const string& input
  * The data sources of functions and points defined in the plots (AddFunction, AddPoints) always are.
  */
 //**************************************************************************************************
-bool PlotManager::IsDataSourceDefined(const string& dataSource) const
+bool PlotManager::Impl::IsDataSourceDefined(const string& dataSource) const
 {
   if (is_user_defined(dataSource)) return true;
   return mInputs.find(dataSource.substr(0, dataSource.find(':'))) != mInputs.end();
@@ -1241,7 +1275,7 @@ bool PlotManager::IsDataSourceDefined(const string& dataSource) const
  * How data is referred to in messages: dataSource:name, or dataSource:folder/name for a data source restricted to a folder.
  */
 //**************************************************************************************************
-string PlotManager::DataLocation(const string& dataSource, const string& name)
+string PlotManager::Impl::DataLocation(const string& dataSource, const string& name)
 {
   return dataSource + ((dataSource.find(':') == string::npos) ? ":" : "/") + name;
 }
@@ -1251,7 +1285,7 @@ string PlotManager::DataLocation(const string& dataSource, const string& name)
  * Add plot to the manager.
  */
 //**************************************************************************************************
-void PlotManager::AddPlot(Plot plot)
+void PlotManager::Impl::AddPlot(Plot plot)
 {
   if (plot.GetGroup().empty()) {
     logger::error("Cannot add plot ({}) that does not belong to a group.", plot.GetName());
@@ -1395,7 +1429,7 @@ Plot PlotManager::MakeBasePlot(const string& name, const PanelLayout& sizes, con
  * Add base plot to the manager.
  */
 //**************************************************************************************************
-void PlotManager::AddBasePlot(Plot basePlot)
+void PlotManager::Impl::AddBasePlot(Plot basePlot)
 {
   if (basePlot.GetName().empty()) {
     // the empty plot MakeBasePlot returns for a name it cannot make was reported there
@@ -1428,7 +1462,7 @@ void PlotManager::AddBasePlot(Plot basePlot)
  * The base plot of the name (null if there is none).
  */
 //**************************************************************************************************
-Plot* PlotManager::FindBasePlot(const string& name)
+Plot* PlotManager::Impl::FindBasePlot(const string& name)
 {
   auto basePlot = std::find_if(mBasePlots.begin(), mBasePlots.end(), [&](const Plot& curBasePlot) { return curBasePlot.GetName() == name; });
   return (basePlot != mBasePlots.end()) ? &*basePlot : nullptr;
@@ -1441,7 +1475,7 @@ Plot* PlotManager::FindBasePlot(const string& name)
  * A gradient is shown with its number of colours, or with 8 when that depends on the data.
  */
 //**************************************************************************************************
-void PlotManager::AddColorOverview(const string& name, const string& group, const string& basePlot, uint8_t padID)
+void PlotManager::Impl::AddColorOverview(const string& name, const string& group, const string& basePlot, uint8_t padID)
 {
   Plot* base = FindBasePlot(basePlot);
   if (!base) {
@@ -1473,7 +1507,7 @@ void PlotManager::AddColorOverview(const string& name, const string& group, cons
  * Add a plot showing the given colours, by default those SciRooPlot gives to data without a colour of its own, each with its name and index.
  */
 //**************************************************************************************************
-void PlotManager::AddColorOverview(const string& name, const string& group, const vector<color_t>& colors)
+void PlotManager::Impl::AddColorOverview(const string& name, const string& group, const vector<color_t>& colors)
 {
   const vector<color_t>& shown = colors.empty() ? PlotPainter::DefaultColors() : colors;
   Plot plot(name, group);
@@ -1527,7 +1561,7 @@ void PlotManager::AddColorOverview(const string& name, const string& group, cons
  * Whether a plot of the name and group matches the requested name and group regex (empty for an invalid expression, which is reported).
  */
 //**************************************************************************************************
-std::function<bool(const string&, const string&)> PlotManager::PlotMatcher(const string& name, const string& group)
+std::function<bool(const string&, const string&)> PlotManager::Impl::PlotMatcher(const string& name, const string& group)
 {
   // groups are stored without trailing slashes: in a group copied from a path (group/sub/) the slash says where the group name ends
   string groupPattern = group;
@@ -1555,7 +1589,7 @@ std::function<bool(const string&, const string&)> PlotManager::PlotMatcher(const
  * Hint for patterns written as shell wildcards (QA* instead of QA.*), empty if there are none.
  */
 //**************************************************************************************************
-string PlotManager::WildcardHint(const string& name, const string& group)
+string PlotManager::Impl::WildcardHint(const string& name, const string& group)
 {
   const string groupPattern = RegexMatcher::FromWildcards(group);
   const string namePattern = RegexMatcher::FromWildcards(name);
@@ -1570,7 +1604,7 @@ string PlotManager::WildcardHint(const string& name, const string& group)
  * Save plots matching name and group regex to file.
  */
 //**************************************************************************************************
-bool PlotManager::SavePlots(const string& name, const string& group, const optional<string>& file) const
+bool PlotManager::Impl::SavePlots(const string& name, const string& group, const optional<string>& file) const
 {
   ptree plotTree;
   const auto matches = PlotMatcher(name, group);
@@ -1591,7 +1625,7 @@ bool PlotManager::SavePlots(const string& name, const string& group, const optio
  * Function to load plots matching name and group regex from file.
  */
 //**************************************************************************************************
-bool PlotManager::LoadPlots(const string& name, const string& group, const optional<string>& file)
+bool PlotManager::Impl::LoadPlots(const string& name, const string& group, const optional<string>& file)
 {
   uint32_t nMatched{};
   uint32_t nLoaded{};
@@ -1697,7 +1731,7 @@ bool PlotManager::LoadPlots(const string& name, const string& group, const optio
  * Generates plots matching name and group regex.
  */
 //**************************************************************************************************
-bool PlotManager::GeneratePlots(const string& mode, const string& name, const string& group)
+bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, const string& group)
 {
   if (mode == "list") {
     logger::error("Mode 'list' exists only for the plot command: in a program, ListPlots() lists the plots.");
@@ -1961,7 +1995,7 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
  * files added since to a directory or wildcard input are not noticed); the data they could not read before is dropped.
  */
 //**************************************************************************************************
-void PlotManager::ForgetChangedInputs()
+void PlotManager::Impl::ForgetChangedInputs()
 {
   vector<string> rewritten;
   for (const auto& [dataSource, times] : mInputTimes) {
@@ -1988,7 +2022,7 @@ void PlotManager::ForgetChangedInputs()
  * be plotted directly).
  */
 //**************************************************************************************************
-void PlotManager::RequestData(const string& dataSource, const string& name, const Plot::Pad::Data::data_info_t& info)
+void PlotManager::Impl::RequestData(const string& dataSource, const string& name, const Plot::Pad::Data::data_info_t& info)
 {
   mDataBuffer[dataSource][name];
   auto& dataInfos = mDataInfoBuffer[dataSource][name];
@@ -2002,7 +2036,7 @@ void PlotManager::RequestData(const string& dataSource, const string& name, cons
  * The input data a plot needs.
  */
 //**************************************************************************************************
-void PlotManager::RequestDataOf(Plot& plot)
+void PlotManager::Impl::RequestDataOf(Plot& plot)
 {
   for (const auto& refFunc : RefFuncsDrawn(plot))
     mDataBuffer[refFunc->GetDataSource()][refFunc->GetName()];
@@ -2025,7 +2059,7 @@ void PlotManager::RequestDataOf(Plot& plot)
  * Whether a data source to read or one of the trees joined to its data has a remote input.
  */
 //**************************************************************************************************
-bool PlotManager::ReadsRemoteInputs(const set<string>& sourcesToRead) const
+bool PlotManager::Impl::ReadsRemoteInputs(const set<string>& sourcesToRead) const
 {
   auto isRemoteSource = [this](const string& dataSource) {
     auto inputs = mInputs.find(dataSource.substr(0, dataSource.find(':')));
@@ -2055,7 +2089,7 @@ bool PlotManager::ReadsRemoteInputs(const set<string>& sourcesToRead) const
  * The inputs of the data sources to read, with the times their files were written (to notice them rewritten); returns their number.
  */
 //**************************************************************************************************
-size_t PlotManager::ExpandInputsToRead(const set<string>& sourcesToRead)
+size_t PlotManager::Impl::ExpandInputsToRead(const set<string>& sourcesToRead)
 {
   size_t nInputs{};
   for (const auto& dataSource : sourcesToRead) {
@@ -2080,7 +2114,7 @@ size_t PlotManager::ExpandInputsToRead(const set<string>& sourcesToRead)
  * The summary of the data the plots cannot get, whether not found or failed to read (its details come with each plot).
  */
 //**************************************************************************************************
-void PlotManager::ReportMissingData(const vector<Plot*>& selectedPlots)
+void PlotManager::Impl::ReportMissingData(const vector<Plot*>& selectedPlots)
 {
   if (mFurtherMode) return;  // several modes at once: the data is read once, its report given with the first mode
   uint32_t nAffectedPlots{};
@@ -2104,7 +2138,7 @@ void PlotManager::ReportMissingData(const vector<Plot*>& selectedPlots)
  * A written file or folder as the messages name it: by its path within the output directory (users know where that is).
  */
 //**************************************************************************************************
-string PlotManager::InOutputFolder(const string& path) const
+string PlotManager::Impl::InOutputFolder(const string& path) const
 {
   return std::filesystem::path(path).lexically_relative(OutputFolder()).string();
 }
@@ -2116,7 +2150,7 @@ string PlotManager::InOutputFolder(const string& path) const
  * in a program without one), in the output directory. commonGroup: gets that group.
  */
 //**************************************************************************************************
-string PlotManager::JoinedFile(const vector<string>& groups, const string& ending, string* commonGroup) const
+string PlotManager::Impl::JoinedFile(const vector<string>& groups, const string& ending, string* commonGroup) const
 {
   optional<vector<string>> common;
   for (const auto& group : groups) {
@@ -2163,7 +2197,7 @@ string PlotManager::JoinedFile(const vector<string>& groups, const string& endin
  * defined; the last frame closes a gif (its file name tells ROOT how the animation repeats).
  */
 //**************************************************************************************************
-void PlotManager::SetUpJoinedFile(const string& mode, const vector<Plot*>& selectedPlots)
+void PlotManager::Impl::SetUpJoinedFile(const string& mode, const vector<Plot*>& selectedPlots)
 {
   mGifName.clear();
   mGifPendingFrame.reset();
@@ -2206,7 +2240,7 @@ void PlotManager::SetUpJoinedFile(const string& mode, const vector<Plot*>& selec
  * What a plot that could not be made misses, with names close to those not found.
  */
 //**************************************************************************************************
-void PlotManager::ReportFailedPlot(Plot& plot)
+void PlotManager::Impl::ReportFailedPlot(Plot& plot)
 {
   auto missingData = GetMissingData(plot);
   string message = fmt::format("Plot {} could not be created.", Plot::Label(plot));
@@ -2237,7 +2271,7 @@ void PlotManager::ReportFailedPlot(Plot& plot)
  * Modes root+ and data: the plots or their data in one ROOT file.
  */
 //**************************************************************************************************
-bool PlotManager::SaveOutputFile(const string& mode, const vector<Plot*>& selectedPlots)
+bool PlotManager::Impl::SaveOutputFile(const string& mode, const vector<Plot*>& selectedPlots)
 {
   bool saved = true;
   if (mode == "root+") {
@@ -2259,7 +2293,7 @@ bool PlotManager::SaveOutputFile(const string& mode, const vector<Plot*>& select
  * stored under the name with the suffix of the request, while the entry of the name itself stays empty.
  */
 //**************************************************************************************************
-bool PlotManager::IsBuffered(const string& dataSource, const string& name) const
+bool PlotManager::Impl::IsBuffered(const string& dataSource, const string& name) const
 {
   const auto& buffer = mDataBuffer.at(dataSource);
   if (buffer.at(name)) return true;
@@ -2280,7 +2314,7 @@ bool PlotManager::IsBuffered(const string& dataSource, const string& name) const
  * Fills all the nodes defined in buffer hash map with data read from files (what is not found is left empty, see GetMissingData).
  */
 //**************************************************************************************************
-void PlotManager::FillBuffer()
+void PlotManager::Impl::FillBuffer()
 {
   // data sources restricted to a folder (dataSource:some/folder) are read in the same pass as the data source they are part of,
   // so each input file is opened only once
@@ -2302,7 +2336,7 @@ void PlotManager::FillBuffer()
  * found is noted in mNotFoundData.
  */
 //**************************************************************************************************
-void PlotManager::ReadSourceGroup(const string& baseSource, const vector<string>& dataSources)
+void PlotManager::Impl::ReadSourceGroup(const string& baseSource, const vector<string>& dataSources)
 {
   required_data_t requiredData;
   for (const auto& dataSource : dataSources) {
@@ -2471,7 +2505,7 @@ void PlotManager::ReadSourceGroup(const string& baseSource, const vector<string>
  * collection in them (at most 100000 names per data source).
  */
 //**************************************************************************************************
-void PlotManager::FindSimilarNames(const string& baseSource, const vector<string>& dataSources)
+void PlotManager::Impl::FindSimilarNames(const string& baseSource, const vector<string>& dataSources)
 {
   constexpr size_t kMaxNames = 100000;
   // the inputs were read before: what cannot be opened or looked into has been reported
@@ -2550,7 +2584,7 @@ void PlotManager::FindSimilarNames(const string& baseSource, const vector<string
  * Names to suggest from: each upper-cased once, as a whole path and its last part.
  */
 //**************************************************************************************************
-PlotManager::name_candidates_t::name_candidates_t(vector<string> candidates) : names(std::move(candidates))
+PlotManager::Impl::name_candidates_t::name_candidates_t(vector<string> candidates) : names(std::move(candidates))
 {
   upper.reserve(names.size());
   leaves.reserve(names.size());
@@ -2567,7 +2601,7 @@ PlotManager::name_candidates_t::name_candidates_t(vector<string> candidates) : n
  * ones those whose whole path is closer (e.g. in the same folder) first.
  */
 //**************************************************************************************************
-vector<string> PlotManager::SimilarNames(const string& wanted, const name_candidates_t& candidates)
+vector<string> PlotManager::Impl::SimilarNames(const string& wanted, const name_candidates_t& candidates)
 {
   const string wantedUpper = str_upper(wanted);
   const string wantedLeaf = str_upper(split_path(wanted).second);
@@ -2604,7 +2638,7 @@ vector<string> PlotManager::SimilarNames(const string& wanted, const name_candid
  * Makes the functions and points defined in the plots (AddFunction, AddPoints): nothing is read for them.
  */
 //**************************************************************************************************
-void PlotManager::MakeUserData(const string& dataSource, const string& dataName, std::unique_ptr<TObject>& dataPtr)
+void PlotManager::Impl::MakeUserData(const string& dataSource, const string& dataName, std::unique_ptr<TObject>& dataPtr)
 {
   if (dataSource == kUserGraphs) {
     auto strs = split_string(dataName, ';');
@@ -2703,7 +2737,7 @@ void PlotManager::MakeUserData(const string& dataSource, const string& dataName,
  * where they were found.
  */
 //**************************************************************************************************
-void PlotManager::ChainTrees(required_data_t& requiredData)
+void PlotManager::Impl::ChainTrees(required_data_t& requiredData)
 {
   // what a chained tree is made of in words, e.g. "3 files" or "412 folders in 3 files" (empty if it has only one input)
   auto describeInputs = [](const vector<tree_input_t>& treeInputs) -> string {
@@ -2816,7 +2850,7 @@ void PlotManager::ChainTrees(required_data_t& requiredData)
  * means none and hides those further down the list.
  */
 //**************************************************************************************************
-shared_ptr<Plot::Pad::Data> PlotManager::RefFuncDrawnIn(Plot& plot, uint8_t padID)
+shared_ptr<Plot::Pad::Data> PlotManager::Impl::RefFuncDrawnIn(Plot& plot, uint8_t padID)
 {
   if (padID == 0) return nullptr;
   Plot* basePlot = (plot.GetBasePlotName()) ? FindBasePlot(*plot.GetBasePlotName()) : nullptr;
@@ -2838,7 +2872,7 @@ shared_ptr<Plot::Pad::Data> PlotManager::RefFuncDrawnIn(Plot& plot, uint8_t padI
  * with it its reference function, when the ranges of both axes are set for all pads).
  */
 //**************************************************************************************************
-vector<shared_ptr<Plot::Pad::Data>> PlotManager::RefFuncsDrawn(Plot& plot)
+vector<shared_ptr<Plot::Pad::Data>> PlotManager::Impl::RefFuncsDrawn(Plot& plot)
 {
   vector<shared_ptr<Plot::Pad::Data>> refFuncs;
   for (auto& [padID, pad] : plot.GetPads()) {
@@ -2858,7 +2892,7 @@ vector<shared_ptr<Plot::Pad::Data>> PlotManager::RefFuncsDrawn(Plot& plot)
  * The data a plot needs: reference functions, frames, data and the denominators of ratios.
  */
 //**************************************************************************************************
-vector<tuple<string, string, Plot::Pad::Data::data_info_t>> PlotManager::GetNeededData(Plot& plot)
+vector<tuple<string, string, Plot::Pad::Data::data_info_t>> PlotManager::Impl::GetNeededData(Plot& plot)
 {
   vector<tuple<string, string, Plot::Pad::Data::data_info_t>> needed;
   for (const auto& refFunc : RefFuncsDrawn(plot))
@@ -2884,7 +2918,7 @@ vector<tuple<string, string, Plot::Pad::Data::data_info_t>> PlotManager::GetNeed
  * Determine which of a plot's required data entries are missing from the buffer.
  */
 //**************************************************************************************************
-vector<tuple<string, string, Plot::Pad::Data::data_info_t>> PlotManager::GetMissingData(Plot& plot)
+vector<tuple<string, string, Plot::Pad::Data::data_info_t>> PlotManager::Impl::GetMissingData(Plot& plot)
 {
   vector<tuple<string, string, Plot::Pad::Data::data_info_t>> missing;
   for (auto& item : GetNeededData(plot)) {
@@ -2904,7 +2938,7 @@ vector<tuple<string, string, Plot::Pad::Data::data_info_t>> PlotManager::GetMiss
  * The plot on top of its base plot, with the log scales switched in its window (key l); nothing if its base plot is missing.
  */
 //**************************************************************************************************
-optional<Plot> PlotManager::FullPlot(const Plot& plot)
+optional<Plot> PlotManager::Impl::FullPlot(const Plot& plot)
 {
   Plot fullPlot;
   if (plot.GetBasePlotName()) {
@@ -2942,7 +2976,7 @@ optional<Plot> PlotManager::FullPlot(const Plot& plot)
  * only larger.
  */
 //**************************************************************************************************
-void PlotManager::WarnReshaped(const Plot& basePlot, const Plot& plot)
+void PlotManager::Impl::WarnReshaped(const Plot& basePlot, const Plot& plot)
 {
   if (!plot.GetBasePlotName() || (!plot.GetWidth() && !plot.GetHeight()) || !basePlot.GetWidth() || !basePlot.GetHeight()) return;
   const int32_t baseWidth = *basePlot.GetWidth(), baseHeight = *basePlot.GetHeight();
@@ -2977,7 +3011,7 @@ void PlotManager::WarnReshaped(const Plot& basePlot, const Plot& plot)
  * Generates plot. With repainted, a plot of an interactive mode is handed back instead of being shown.
  */
 //**************************************************************************************************
-bool PlotManager::GeneratePlot(Plot& plot, const string& mode, shared_ptr<TCanvas>* repainted)
+bool PlotManager::Impl::GeneratePlot(Plot& plot, const string& mode, shared_ptr<TCanvas>* repainted)
 {
   const bool isInteractiveMode = (mode == "show" || mode == "spread");
 
@@ -3064,7 +3098,7 @@ bool PlotManager::GeneratePlot(Plot& plot, const string& mode, shared_ptr<TCanva
  * Logs that the plot was made.
  */
 //**************************************************************************************************
-void PlotManager::LogCreated(const Plot& plot) const
+void PlotManager::Impl::LogCreated(const Plot& plot) const
 {
   if (!mFurtherMode) logger::log("Created plot {}.", Plot::Label(plot));
 }
@@ -3075,7 +3109,7 @@ void PlotManager::LogCreated(const Plot& plot) const
  * the keys move to other plots until the window is closed.
  */
 //**************************************************************************************************
-bool PlotManager::BrowseInteractively(const Plot& fullPlot, const string& mode, shared_ptr<TCanvas> canvas)
+bool PlotManager::Impl::BrowseInteractively(const Plot& fullPlot, const string& mode, shared_ptr<TCanvas> canvas)
 {
   LogCreated(fullPlot);
   if (mode == "spread") {
@@ -3222,7 +3256,7 @@ bool PlotManager::BrowseInteractively(const Plot& fullPlot, const string& mode, 
  * written at the end of the run, mode data writes no file per plot). mapPalettes: the pads drawing a map with the commands setting their palettes.
  */
 //**************************************************************************************************
-bool PlotManager::WriteOutput(Plot& fullPlot, const string& mode, const shared_ptr<TCanvas>& canvas, const map<uint8_t, string>& mapPalettes)
+bool PlotManager::Impl::WriteOutput(Plot& fullPlot, const string& mode, const shared_ptr<TCanvas>& canvas, const map<uint8_t, string>& mapPalettes)
 {
   if (!CreateOutputDirectory()) return false;
   const bool isMacroMode = (mode == "macro");
@@ -3461,7 +3495,7 @@ bool PlotManager::WriteOutput(Plot& fullPlot, const string& mode, const shared_p
  * Paints the plot; an exception while painting (thrown by ROOT for data it cannot paint) loses only this plot, not the rest of the run.
  */
 //**************************************************************************************************
-std::unique_ptr<TCanvas> PlotManager::Paint(PlotPainter& painter, Plot& toPaint)
+std::unique_ptr<TCanvas> PlotManager::Impl::Paint(PlotPainter& painter, Plot& toPaint)
 {
   try {
     return painter.GeneratePlot(toPaint, mDataBuffer);
@@ -3482,7 +3516,7 @@ std::unique_ptr<TCanvas> PlotManager::Paint(PlotPainter& painter, Plot& toPaint)
  * on their own, the plot is painted again with the common ones if a pad got another range (null if a paint failed).
  */
 //**************************************************************************************************
-std::unique_ptr<TCanvas> PlotManager::ApplySharedAxes(PlotPainter& painter, Plot& fullPlot, const map<char, vector<Plot::shared_group_t>>& sharedAxes)
+std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter, Plot& fullPlot, const map<char, vector<Plot::shared_group_t>>& sharedAxes)
 {
   const auto& pads = fullPlot.GetPads();
   // the colour axis shared by a z group is z, for a 3d histogram its contents (C): its range is shared, a log scale and time format are not
@@ -3697,7 +3731,7 @@ std::unique_ptr<TCanvas> PlotManager::ApplySharedAxes(PlotPainter& painter, Plot
  * style (black histograms came back blue). The added lines change nothing where ROOT restores both itself.
  */
 //**************************************************************************************************
-void PlotManager::RepairMacro(const string& path)
+void PlotManager::Impl::RepairMacro(const string& path)
 {
   vector<string> lines;
   {
@@ -3744,7 +3778,7 @@ void PlotManager::RepairMacro(const string& path)
  * (By default ROOT deletes a closed canvas itself.) The mark is the unique ID, which canvases do not use otherwise.
  */
 //**************************************************************************************************
-void PlotManager::KeepOnClose(TCanvas* canvas)
+void PlotManager::Impl::KeepOnClose(TCanvas* canvas)
 {
   canvas->SetUniqueID(0);
   if (auto rc = dynamic_cast<TRootCanvas*>(canvas->GetCanvasImp())) {
@@ -3753,32 +3787,32 @@ void PlotManager::KeepOnClose(TCanvas* canvas)
     rc->Connect("CloseWindow()", "TRootCanvas", rc, "UnmapWindow()");
   }
 }
-bool PlotManager::IsClosed(const TCanvas* canvas)
+bool PlotManager::Impl::IsClosed(const TCanvas* canvas)
 {
   return canvas->GetUniqueID() == 1;
 }
-void PlotManager::Close(TCanvas* canvas)
+void PlotManager::Impl::Close(TCanvas* canvas)
 {
   canvas->SetUniqueID(1);
   Hide(canvas);
 }
-void PlotManager::Hide(TCanvas* canvas)
+void PlotManager::Impl::Hide(TCanvas* canvas)
 {
   if (auto rc = dynamic_cast<TRootCanvas*>(canvas->GetCanvasImp())) rc->UnmapWindow();
 }
-void PlotManager::CloseOpenWindows()
+void PlotManager::Impl::CloseOpenWindows()
 {
   for (auto& window : mOpenWindows) {
     if (!IsClosed(window.canvas.get())) Close(window.canvas.get());
   }
 }
 // an event stays the canvas' current one until the next: comparing with the one handled tells whether there is a new one
-PlotManager::canvas_event_t PlotManager::CanvasEvent(const TCanvas* canvas)
+PlotManager::Impl::canvas_event_t PlotManager::Impl::CanvasEvent(const TCanvas* canvas)
 {
   return {canvas->GetEvent(), canvas->GetEventX(), canvas->GetEventY()};
 }
 // a key that was handled is no longer the canvas' current event: the same key pressed again is a new one
-PlotManager::canvas_event_t PlotManager::ConsumeEvent(TCanvas* canvas)
+PlotManager::Impl::canvas_event_t PlotManager::Impl::ConsumeEvent(TCanvas* canvas)
 {
   canvas->HandleInput(kNoEvent, 0, 0);
   return CanvasEvent(canvas);
@@ -3791,7 +3825,7 @@ PlotManager::canvas_event_t PlotManager::ConsumeEvent(TCanvas* canvas)
  * where it should be (at most three corrections, waiting at most 0.5 s for the window to be mapped).
  */
 //**************************************************************************************************
-void PlotManager::ShowAt(TCanvas* canvas, int32_t topX, int32_t topY) const
+void PlotManager::Impl::ShowAt(TCanvas* canvas, int32_t topX, int32_t topY) const
 {
   int32_t x = topX;
   int32_t y = topY - mWindowOffsetY;  // first guess, SetWindowPosition places the window frame
@@ -3828,7 +3862,7 @@ void PlotManager::ShowAt(TCanvas* canvas, int32_t topX, int32_t topY) const
  * where the windows actually are.
  */
 //**************************************************************************************************
-void PlotManager::OpenWindow(shared_ptr<TCanvas> canvas, optional<std::pair<int32_t, int32_t>> followTop, bool cascade)
+void PlotManager::Impl::OpenWindow(shared_ptr<TCanvas> canvas, optional<std::pair<int32_t, int32_t>> followTop, bool cascade)
 {
   KeepOnClose(canvas.get());
   constexpr int32_t step = 30;
@@ -3859,7 +3893,7 @@ void PlotManager::OpenWindow(shared_ptr<TCanvas> canvas, optional<std::pair<int3
  * Shows the plot detached last in its own window, one step right and down from where the browsing window was.
  */
 //**************************************************************************************************
-void PlotManager::ShowDetached()
+void PlotManager::Impl::ShowDetached()
 {
   if (!mDetached) return;
   auto [canvas, browseTop] = *mDetached;
@@ -3872,7 +3906,7 @@ void PlotManager::ShowDetached()
  * The plot browsing moves on to from plot index (circular, skipping detached plots and those that could not be made).
  */
 //**************************************************************************************************
-optional<size_t> PlotManager::NextBrowseIndex(size_t index, bool forward) const
+optional<size_t> PlotManager::Impl::NextBrowseIndex(size_t index, bool forward) const
 {
   const size_t nPlots = mBrowseSkip.size();
   for (size_t step = 1; step <= nPlots; ++step) {
@@ -3890,7 +3924,7 @@ optional<size_t> PlotManager::NextBrowseIndex(size_t index, bool forward) const
  * and shape, and the rows of each legend (labels with their placeholders filled in).
  */
 //**************************************************************************************************
-void PlotManager::LogReport(const Plot& plot, TCanvas* canvas, const PlotPainter& painter) const
+void PlotManager::Impl::LogReport(const Plot& plot, TCanvas* canvas, const PlotPainter& painter) const
 {
   const string plotLabel = Plot::Label(plot);
   auto colorText = [](Color_t index) {
@@ -3998,7 +4032,7 @@ void PlotManager::LogReport(const Plot& plot, TCanvas* canvas, const PlotPainter
  * Nothing for other objects (a click there browses).
  */
 //**************************************************************************************************
-optional<string> PlotManager::PositionReport(TObject* selected, TVirtualPad* pad) const
+optional<string> PlotManager::Impl::PositionReport(TObject* selected, TVirtualPad* pad) const
 {
   if (!selected || !pad) return nullopt;
   // an image is drawn in a sub-pad of the pad it belongs to
@@ -4188,7 +4222,7 @@ optional<string> PlotManager::PositionReport(TObject* selected, TVirtualPad* pad
  * it in the code (as key l does for the log scale). Nothing elsewhere, nor on the axes of a 3d view (a click there browses).
  */
 //**************************************************************************************************
-optional<string> PlotManager::ClickReport(TCanvas* canvas)
+optional<string> PlotManager::Impl::ClickReport(TCanvas* canvas)
 {
   TObject* selected = canvas->GetSelected();
   TVirtualPad* pad = canvas->GetSelectedPad();
@@ -4258,7 +4292,7 @@ optional<string> PlotManager::ClickReport(TCanvas* canvas)
  * Handles the pending events of the windows kept open ('q' closes one, 'x' all of them, a double-click reports a position or a range); returns whether any is still open.
  */
 //**************************************************************************************************
-bool PlotManager::HandleOpenWindows(bool& closeAll)
+bool PlotManager::Impl::HandleOpenWindows(bool& closeAll)
 {
   bool anyOpen = false;
   for (auto& window : mOpenWindows) {
@@ -4299,7 +4333,7 @@ bool PlotManager::HandleOpenWindows(bool& closeAll)
  * Lists the keys of the windows kept open (key h in such a window, or in the terminal while they are open).
  */
 //**************************************************************************************************
-void PlotManager::LogWindowKeys()
+void PlotManager::Impl::LogWindowKeys()
 {
   // asked for: shown at any verbosity
   logger::print("Keys: q closes the window, x closes all windows (q or x in the terminal: all), c copies the plot to the clipboard, p saves it (as pdf, or in the mode of srp plotmode), l with the pointer on an axis switches its log scale.");
@@ -4314,7 +4348,7 @@ void PlotManager::LogWindowKeys()
  * position). Pads sharing the axis switch together, and the line names the pad of them whose setting the code has to change.
  */
 //**************************************************************************************************
-shared_ptr<TCanvas> PlotManager::SwitchLog(TCanvas* canvas)
+shared_ptr<TCanvas> PlotManager::Impl::SwitchLog(TCanvas* canvas)
 {
   // the object the pointer is on: the axis of a histogram (the frame, or data drawn in a 3d view), or the colour scale of 2d data
   TObject* selected = canvas->GetSelected();
@@ -4403,7 +4437,7 @@ shared_ptr<TCanvas> PlotManager::SwitchLog(TCanvas* canvas)
  * tool of the system: osascript on macOS, wl-copy on Wayland, else xclip.
  */
 //**************************************************************************************************
-void PlotManager::CopyToClipboard(TCanvas* canvas)
+void PlotManager::Impl::CopyToClipboard(TCanvas* canvas)
 {
   const string uniqueName = canvas->GetTitle();  // <name>:<group>
   const size_t separator = uniqueName.rfind(':');
@@ -4445,7 +4479,7 @@ void PlotManager::CopyToClipboard(TCanvas* canvas)
  * switched in its window (key l), without zooms made by hand. What the plot reports was said when it was shown: only errors are given.
  */
 //**************************************************************************************************
-void PlotManager::SaveShown(TCanvas* canvas)
+void PlotManager::Impl::SaveShown(TCanvas* canvas)
 {
   const string uniqueName = canvas->GetTitle();  // <name>:<group>
   auto plot = std::find_if(mPlots.begin(), mPlots.end(), [&](const Plot& candidate) { return candidate.GetUniqueName() == uniqueName; });
@@ -4501,7 +4535,7 @@ void PlotManager::SaveShown(TCanvas* canvas)
  * Waits until the user has closed all windows kept open ('q' closes one, 'x' all of them).
  */
 //**************************************************************************************************
-void PlotManager::WaitForOpenWindows()
+void PlotManager::Impl::WaitForOpenWindows()
 {
   const bool anyOpen = std::any_of(mOpenWindows.begin(), mOpenWindows.end(), [](const auto& window) { return !IsClosed(window.canvas.get()); });
   if (!anyOpen) {
@@ -4530,7 +4564,7 @@ static termios sSavedTerminal{};  // the settings before the keys were switched 
 static bool sTerminalKeysOn{false};
 static std::array<struct sigaction, 4> sSavedSignalActions{};
 static constexpr std::array<int, 4> sTerminatingSignals{SIGINT, SIGTERM, SIGHUP, SIGQUIT};
-void PlotManager::SetTerminalKeys(bool on)
+void PlotManager::Impl::SetTerminalKeys(bool on)
 {
   if (!on) {
     if (!sTerminalKeysOn) return;
@@ -4563,7 +4597,7 @@ void PlotManager::SetTerminalKeys(bool on)
     sigaction(sTerminatingSignals[i], &restoreAndEnd, &sSavedSignalActions[i]);
   }
 }
-char PlotManager::TerminalKey()
+char PlotManager::Impl::TerminalKey()
 {
   char key{};
   if (!sTerminalKeysOn || tcgetpgrp(STDIN_FILENO) != getpgrp() || read(STDIN_FILENO, &key, 1) != 1) return 0;
@@ -4575,7 +4609,7 @@ char PlotManager::TerminalKey()
  * Show which plots are currently loaded in the framework.
  */
 //**************************************************************************************************
-void PlotManager::ListPlots() const
+void PlotManager::Impl::ListPlots() const
 {
   for (const auto& plot : mPlots) {
     logger::print(" - {}", Plot::Label(plot));
@@ -4588,7 +4622,7 @@ void PlotManager::ListPlots() const
  * Clear the data loaded for plots of previous GeneratePlots() calls.
  */
 //**************************************************************************************************
-void PlotManager::ClearDataBuffer()
+void PlotManager::Impl::ClearDataBuffer()
 {
   mDataBuffer.clear();
   mDataInfoBuffer.clear();
@@ -4600,7 +4634,7 @@ void PlotManager::ClearDataBuffer()
  * Clear the canvas registry of already produced canvases that would all be saved in mode root+.
  */
 //**************************************************************************************************
-void PlotManager::ClearCanvasRegistry()
+void PlotManager::Impl::ClearCanvasRegistry()
 {
   mCanvasRegistry.clear();
   mBrowseCanvases.clear();
@@ -4612,7 +4646,7 @@ void PlotManager::ClearCanvasRegistry()
  * (ROOT restores objects shared by several lists as shared), independent of the ownership settings of the collections.
  */
 //**************************************************************************************************
-void PlotManager::container_deleter_t::operator()(TObject* container) const
+void PlotManager::Impl::container_deleter_t::operator()(TObject* container) const
 {
   vector<TObject*> objects;
   set<TObject*> found;
@@ -4670,7 +4704,7 @@ void PlotManager::container_deleter_t::operator()(TObject* container) const
  * Lists and folders read from the file are deleted after searching them, unless they are in readCache (then they live as long as the input file).
  */
 //**************************************************************************************************
-void PlotManager::ReadData(TObject* folder, set<string>& dataNames, const string& prefix, const string& suffix, const string& dataSource, read_cache_t& readCache)
+void PlotManager::Impl::ReadData(TObject* folder, set<string>& dataNames, const string& prefix, const string& suffix, const string& dataSource, read_cache_t& readCache)
 {
   // store data found (owned: read from a file key, otherwise it belongs to an in-memory container and is copied)
   auto store = [&](TObject* obj, const string& dataName, bool isOwned) {
@@ -4794,7 +4828,7 @@ void PlotManager::ReadData(TObject* folder, set<string>& dataNames, const string
  * A function given by a formula has to compile: one calling C++ code unknown to ROOT's interpreter crashes when it is evaluated.
  */
 //**************************************************************************************************
-bool PlotManager::PrepareInput(TObject*& obj, const string& location)
+bool PlotManager::Impl::PrepareInput(TObject*& obj, const string& location)
 {
   // ROOT crashes making the histogram of a TGraphMultiErrors without y error sets (ROOT bug): its points are drawn as a TGraph
   if (auto* multi = dynamic_cast<TGraphMultiErrors*>(obj); multi && !multi->GetNYErrors()) {
@@ -4828,7 +4862,7 @@ bool PlotManager::PrepareInput(TObject*& obj, const string& location)
  * Read table data from file (how: util::table_options).
  */
 //**************************************************************************************************
-void PlotManager::ReadTableData(const string& inputFileName, const string& name, const string& dataSource)
+void PlotManager::Impl::ReadTableData(const string& inputFileName, const string& name, const string& dataSource)
 {
   const optional<ROOT::RDF::RCsvDS::ROptions> options = util::table_options(inputFileName);
   if (!options) return;
@@ -4842,7 +4876,7 @@ void PlotManager::ReadTableData(const string& inputFileName, const string& name,
  * lists and folders read from file keys are kept in readCache (shared by all paths into them while the file is read).
  */
 //**************************************************************************************************
-TObject* PlotManager::FindSubDirectory(TObject* folder, const vector<string>& subDirs, read_cache_t& readCache)
+TObject* PlotManager::Impl::FindSubDirectory(TObject* folder, const vector<string>& subDirs, read_cache_t& readCache)
 {
   for (const auto& subDir : subDirs) {
     TObject* subFolder{nullptr};
@@ -4878,7 +4912,7 @@ TObject* PlotManager::FindSubDirectory(TObject* folder, const vector<string>& su
  * latest key of the name, so nothing in the directory can be read. Reported once per reading of the inputs.
  */
 //**************************************************************************************************
-void PlotManager::WarnHiddenDirectory(TDirectory* directory, const string& name)
+void PlotManager::Impl::WarnHiddenDirectory(TDirectory* directory, const string& name)
 {
   TKey* latest = find_container_key(directory, name);
   if (!latest || key_inherits(latest, TDirectory::Class())) return;
@@ -4899,7 +4933,7 @@ void PlotManager::WarnHiddenDirectory(TDirectory* directory, const string& name)
  * draw it): each such text drawn on the canvas is reported once per run, pointing to ROOT's # syntax.
  */
 //**************************************************************************************************
-void PlotManager::WarnNonAsciiTexts(TVirtualPad* pad)
+void PlotManager::Impl::WarnNonAsciiTexts(TVirtualPad* pad)
 {
   auto check = [this](const char* text) {
     const bool isAscii = !text || std::all_of(text, text + strlen(text), [](char c) { return static_cast<unsigned char>(c) < 0x80; });
@@ -4940,7 +4974,7 @@ void PlotManager::WarnNonAsciiTexts(TVirtualPad* pad)
  * first, then the others beside it; inFolder: the path of the folder they are in, with a trailing '/').
  */
 //**************************************************************************************************
-void PlotManager::WarnTreeInOtherFolders(const string& dataSource, const string& fileName, const string& treeName, const string& inFolder, const vector<string>& folders)
+void PlotManager::Impl::WarnTreeInOtherFolders(const string& dataSource, const string& fileName, const string& treeName, const string& inFolder, const vector<string>& folders)
 {
   if (folders.size() < 2 || !mWarnedHiddenTrees.insert(dataSource + "\n" + fileName + "\n" + treeName).second) return;
   // the folders to name instead: the common start of their names and a wildcard (DF_*)
@@ -4957,7 +4991,7 @@ void PlotManager::WarnTreeInOtherFolders(const string& dataSource, const string&
  * Find a tree in the inputs of a data source (the same way as when reading the data source).
  */
 //**************************************************************************************************
-vector<PlotManager::tree_input_t> PlotManager::FindTreeInputs(const string& dataSource, const string& treeName)
+vector<PlotManager::Impl::tree_input_t> PlotManager::Impl::FindTreeInputs(const string& dataSource, const string& treeName)
 {
   vector<tree_input_t> treeInputs;
   string path;
@@ -5030,7 +5064,7 @@ vector<PlotManager::tree_input_t> PlotManager::FindTreeInputs(const string& data
  * column helpers of the join code).
  */
 //**************************************************************************************************
-struct PlotManager::join_match_t {
+struct PlotManager::Impl::join_match_t {
   string alias;                                                     // of a join keeping rows without a match (empty for requiredMatch)
   std::function<ROOT::RDF::RNode(ROOT::RDF::RNode)> defineMatched;  // defines SRP_MATCHED_<alias> (reads the input of a row from SRP_SAMPLE)
   // SRP_MATCHED_<alias> a row needs: a join without rows without a match reads its index from that joined tree
@@ -5087,7 +5121,7 @@ struct PlotManager::join_match_t {
  * Input file opened for reading: a remote one once per reading of the data.
  */
 //**************************************************************************************************
-shared_ptr<TFile> PlotManager::OpenInput(const string& fileName) const
+shared_ptr<TFile> PlotManager::Impl::OpenInput(const string& fileName) const
 {
   const bool remote = is_remote(fileName);
   auto opened = (remote) ? mRemoteFiles.find(fileName) : mRemoteFiles.end();
@@ -5113,7 +5147,7 @@ shared_ptr<TFile> PlotManager::OpenInput(const string& fileName) const
  * Joining a tree to a chain (AttachJoin): the trees joined beside each part of the chain, and the index that gives their rows.
  */
 //**************************************************************************************************
-struct PlotManager::join_attach_t {
+struct PlotManager::Impl::join_attach_t {
   // rows of the joined chain within the joined tree beside the chain's current tree: the row number an index column of the chain holds,
   // or the row with the same values of key columns (keys are unique only within one input, e.g. per AO2D DF_ folder; TTreeIndex can only
   // look up values in the whole chain); trees are recognised by file and path, since a multi-threaded RDataFrame rebuilds both chains
@@ -5258,7 +5292,7 @@ struct PlotManager::join_attach_t {
     TVirtualIndex* mIndex;
   };
 
-  PlotManager& manager;
+  Impl& manager;
   TChain& chain;
   const string treeName;
   const vector<tree_input_t>& treeInputs;
@@ -5625,9 +5659,9 @@ struct PlotManager::join_attach_t {
  * Returns why this is not possible (if so).
  */
 //**************************************************************************************************
-optional<string> PlotManager::AttachJoin(TChain& chain, const string& treeName, const vector<tree_input_t>& treeInputs,
-                                         const Plot::Pad::Data::data_info_t::join_t& join, vector<shared_ptr<TChain>>& joinedChains,
-                                         vector<shared_ptr<join_match_t>>& joinMatches, vector<string>& joinedFiles)
+optional<string> PlotManager::Impl::AttachJoin(TChain& chain, const string& treeName, const vector<tree_input_t>& treeInputs,
+                                               const Plot::Pad::Data::data_info_t::join_t& join, vector<shared_ptr<TChain>>& joinedChains,
+                                               vector<shared_ptr<join_match_t>>& joinMatches, vector<string>& joinedFiles)
 {
   if (const string treeAlias = split_path(treeName).second; join.GetAlias() == treeAlias) {
     return fmt::format("the columns of both would be called {}.column, please specify an alias", treeAlias);
@@ -5855,9 +5889,9 @@ vector<std::pair<string, string>> joined_values(ROOT::RDF::RNode& base, ROOT::RD
  * Requests that must be processed sequentially (scatter plots, entry ranges) share a separate single-threaded pass.
  */
 //**************************************************************************************************
-void PlotManager::ProcessDataRequests(const string& type, const string& dataSource, const string& name, const string& objNameSuffix,
-                                      const std::function<std::unique_ptr<ROOT::RDataFrame>()>& makeDataFrame, TTree* tree, const string& inputsDescription,
-                                      const optional<vector<Plot::Pad::Data::data_info_t::join_t>>& joins, const vector<shared_ptr<join_match_t>>& joinMatches)
+void PlotManager::Impl::ProcessDataRequests(const string& type, const string& dataSource, const string& name, const string& objNameSuffix,
+                                            const std::function<std::unique_ptr<ROOT::RDataFrame>()>& makeDataFrame, TTree* tree, const string& inputsDescription,
+                                            const optional<vector<Plot::Pad::Data::data_info_t::join_t>>& joins, const vector<shared_ptr<join_match_t>>& joinMatches)
 {
   using data_info_t = Plot::Pad::Data::data_info_t;
   auto start = std::chrono::steady_clock::now();
@@ -6071,33 +6105,33 @@ void PlotManager::ProcessDataRequests(const string& type, const string& dataSour
  * SaveProject saves the declarations, so that srp can check and complete the values.
  */
 //**************************************************************************************************
-bool PlotManager::Setting(const string& name, bool defaultValue, const string& description)
+bool PlotManager::Impl::Setting(const string& name, bool defaultValue, const string& description)
 {
   return DeclareSetting(name, "switch", defaultValue ? "on" : "off", description, {}) == "on";
 }
 
-int PlotManager::Setting(const string& name, int defaultValue, const string& description)
+int PlotManager::Impl::Setting(const string& name, int defaultValue, const string& description)
 {
   return Config::ParseInteger(DeclareSetting(name, "integer", std::to_string(defaultValue), description, {})).value_or(defaultValue);
 }
 
-double PlotManager::Setting(const string& name, double defaultValue, const string& description)
+double PlotManager::Impl::Setting(const string& name, double defaultValue, const string& description)
 {
   return Config::ParseNumber(DeclareSetting(name, "number", util::number_to_string(defaultValue), description, {})).value_or(defaultValue);
 }
 
-string PlotManager::Setting(const string& name, const string& defaultValue, const string& description, const vector<string>& choices)
+string PlotManager::Impl::Setting(const string& name, const string& defaultValue, const string& description, const vector<string>& choices)
 {
   return DeclareSetting(name, "text", defaultValue, description, choices);
 }
 
-string PlotManager::Setting(const string& name, const char* defaultValue, const string& description, const vector<string>& choices)
+string PlotManager::Impl::Setting(const string& name, const char* defaultValue, const string& description, const vector<string>& choices)
 {
   return Setting(name, string(defaultValue ? defaultValue : ""), description, choices);
 }
 
 // the value set for the project if the declaration allows it, otherwise the default; a declaration that is not valid is reported and not saved
-string PlotManager::DeclareSetting(const string& name, const string& type, const string& defaultValue, const string& description, const vector<string>& choices)
+string PlotManager::Impl::DeclareSetting(const string& name, const string& type, const string& defaultValue, const string& description, const vector<string>& choices)
 {
   if (auto illegal = find_illegal_name_char(name); illegal || name.empty()) {
     logger::error("Setting name '{}' {}: the setting is not declared.", name, illegal ? "contains illegal character '" + *illegal + "'" : "is empty");
@@ -6137,7 +6171,7 @@ string PlotManager::DeclareSetting(const string& name, const string& type, const
  * Saves all required plot definitions and input file locations of the project.
  */
 //**************************************************************************************************
-bool PlotManager::SaveProject() const
+bool PlotManager::Impl::SaveProject() const
 {
   if (mProjectName.empty()) {
     logger::error("No project given; cannot save the project.");
