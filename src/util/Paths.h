@@ -43,6 +43,14 @@ inline bool is_remote(const std::string& path)
   return std::all_of(path.begin(), path.begin() + schemeEnd, [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '+' || c == '-' || c == '.'; });
 }
 
+// the schemes of remote inputs that people use: is_remote takes any scheme, these tell a mistyped remote input (root:/host/file, one
+// slash) from a local path that contains ":/"
+inline bool is_common_remote_scheme(const std::string& scheme)
+{
+  static const std::vector<std::string> schemes = {"root", "roots", "xroot", "xroots", "http", "https", "davs", "alien", "s3"};
+  return std::find(schemes.begin(), schemes.end(), scheme) != schemes.end();
+}
+
 // the file name of an input without the query of a remote file (for its file type)
 inline std::string input_file_name(const std::string& filePart)
 {
