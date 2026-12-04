@@ -11,7 +11,7 @@ plot is loaded together with an unchanged one. Reference: what was written:
   legend, hold different keys).
 A file loaded group by group into one manager gives no messages (its base plots are read again with every call and replaced silently).
 (Text after a value on the same line is dropped by the reader of the format, before SciRooPlot sees it: not checked.)
-Covers: repeated parts holding different keys (legend rows), a file loaded group by group.
+Covers: repeated parts holding different keys (legend rows), a file loaded group by group, a key holding the name of a part after its start.
 """
 
 import os
@@ -106,6 +106,13 @@ for (kind, isNode), (name, n, key, value) in sorted(places.items()):
             ok = readAsWritten or (reported and plotName not in plots)  # reported: the plot is left out
         S.check(f"{key} ({kind}) {change}: read as written or reported naming it", ok, f"{line.strip()!r}: {printed.strip()[:300]!r}")
         S.check(f"{key} ({kind}) {change}: the unchanged plot loads", "intact" in plots, printed.strip()[:300])
+# a part is known by the start of its key: a key that holds the name of a part elsewhere is not read as that part, but named
+at = next(n for n, line in enumerate(intactBlock) if line.strip() == "DATA_1")
+dataBlock = intactBlock[at + 1 : intactBlock.index(intactBlock[at].replace("DATA_1", "}"), at)]
+for key in ("OLD_DATA_1", "MY_REF_FUNC"):
+    changed = intactBlock[:at] + [intactBlock[at].replace("DATA_1", key)] + dataBlock + [intactBlock[at].replace("DATA_1", "}")] + intactBlock[at:]
+    plots, printed = load([line.replace("intact", "renamed") for line in changed])
+    S.check(f"{key}, a key holding the name of a part: not read as that part, named", plots.get("renamed") == {**original["intact"], "name": "renamed"} and key in printed, f"{plots.get('renamed')} {printed.strip()[:300]!r}")
 unchanged = S.S.PlotManager("unchanged")
 _, printed = S.captured(lambda: unchanged.LoadPlots(file=path))
 unknown = [line for line in printed.splitlines() if "does not know" in line]

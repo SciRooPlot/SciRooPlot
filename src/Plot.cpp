@@ -1706,7 +1706,7 @@ Plot::Pad::Pad(const ptree& padTree)
 
   for (const auto& content : padTree) {
     // add data
-    if (str_contains(content.first, "DATA")) {
+    if (str_starts_with(content.first, "DATA_")) {
       string type = content.second.get<string>("type");
       if (type == "data") {
         mData.push_back(std::make_shared<Data>(content.second));
@@ -1715,7 +1715,7 @@ Plot::Pad::Pad(const ptree& padTree)
         mData.push_back(std::make_shared<Ratio>(content.second));
       }
     }
-    if (str_contains(content.first, "REF_FUNC")) {
+    if (content.first == "REF_FUNC") {
       mRefFunc = std::make_shared<Data>(content.second);
     }
     if (content.first == "FRAME") {
@@ -1723,24 +1723,24 @@ Plot::Pad::Pad(const ptree& padTree)
     }
 
     // add boxes
-    if (str_contains(content.first, "LEGEND")) {
+    if (str_starts_with(content.first, "LEGEND_")) {
       mLegendBoxes.push_back(std::make_shared<LegendBox>(content.second));
     }
-    if (str_contains(content.first, "TEXT")) {
+    if (str_starts_with(content.first, "TEXT_")) {
       mTextBoxes.push_back(std::make_shared<TextBox>(content.second));
     }
-    if (str_contains(content.first, "SHAPE")) {
+    if (str_starts_with(content.first, "SHAPE_")) {
       if (const string kind = content.second.get<string>("kind", ""); enum_from_name<Shape::kind_t>(kind)) {
         mShapes.push_back(std::make_shared<Shape>(content.second));
       } else {
         logger::throw_invalid_argument("Bad value '{}' of {}.kind: not a known shape kind", kind, content.first);
       }
     }
-    if (str_contains(content.first, "IMAGE")) {
+    if (str_starts_with(content.first, "IMAGE_")) {
       mImageBoxes.push_back(std::make_shared<ImageBox>(content.second));
     }
     // add axes
-    if (str_contains(content.first, "AXIS")) {
+    if (str_starts_with(content.first, "AXIS_")) {
       const auto axis = get_from_tree<char>(content.second, "name");
       if (!axis) logger::throw_invalid_argument("{} has no name", content.first);
       mAxes[*axis] = Axis(content.second);
