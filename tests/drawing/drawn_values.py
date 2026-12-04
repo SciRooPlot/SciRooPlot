@@ -261,6 +261,14 @@ for i, case in enumerate(texts):
     got = sorted((v, round(x, 6)) for v, x, _ in labels)
     want = sorted((float(f"{v:g}"), round(x, 6)) for v, x, _ in points)
     check(f"a value for every point drawn and no other: {what}", got == want, f"labels {got[:6]}, expected {want[:6]}")
+    if obj.InheritsFrom("TH1") and labels and case["setup"] in ("none", "data_x", "pad_x"):
+        # the automatic y range leaves the highest value its line of text below the top of the frame (digits are 0.7 of the text size high)
+        text = next(t for t in pad.GetListOfPrimitives() if t.IsA() == ROOT.TLatex.Class())
+        padHeight = pad.GetWh() * pad.GetAbsHNDC()
+        size = text.GetTextSize() if text.GetTextFont() % 10 == 3 else text.GetTextSize() * min(padHeight, pad.GetWw() * pad.GetAbsWNDC())
+        needed = 0.7 * size / (padHeight * (1.0 - pad.GetTopMargin() - pad.GetBottomMargin()))
+        free = (y1 - max(y for _, _, y in labels)) / (y1 - y0)
+        check(f"the highest value of a histogram is written below the top of the frame: {what}", free >= needed, f"{free:.4f} of the frame free above its base line, the text needs {needed:.4f}")
     if obj.InheritsFrom("TGraphPolar"):
         gap = 0.015 * (pad.GetUymax() - pad.GetUymin())
         at = sorted((round(x, 6), round(y, 6)) for _, x, y in labels)

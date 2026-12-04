@@ -489,6 +489,7 @@ struct PlotPainter::pad_state_t {
   // the range a function giving the frame is sampled over for it (x and y): it is drawn with the same samples
   optional<array<double_t, 4>> frameFuncRange;
   used_defaults_t usedDefaults{};  // entries of the pad's default lists taken so far
+  optional<double_t> valuesRoom;   // the part of the frame the values written above the bins of a histogram (points_text) need above them
 };
 
 //**************************************************************************************************
@@ -1319,7 +1320,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   auto& hbarFrame = padState.hbarFrame;
 
   const bool flatFrame = axisHist_ptr && !pad_ptr->GetView() && !polarFrame && !polargram;
-  if (flatFrame) AddAxisRoom(pad, padDefaults, padID, pad_ptr, axisHist_ptr, (hasRefFunc) ? drawData[1].get() : nullptr, padSetup);
+  if (flatFrame) AddAxisRoom(pad, padDefaults, padID, pad_ptr, axisHist_ptr, (hasRefFunc) ? drawData[1].get() : nullptr, padSetup, padState.valuesRoom);
   if (axisHist_ptr && !flatFrame) {
     for (char axisLabel : {'X', 'Y', 'Z'}) {
       for (const auto* axis : AxisSettings(pad, padDefaults, axisLabel)) {
@@ -2840,6 +2841,7 @@ void PlotPainter::DrawPointValues(item_state_t& state, T data_ptr)
     if (!logY || y > 0.) y = FromPad(ToPad(y, logY) + gapY, logY);
     label.DrawLatex(x, y, TString::Format(format.data(), value).Data());
   };
+  optional<std::pair<double_t, double_t>> highest;  // the top of the highest bin with a value, and that value
   // only drawn points get a value: the labels, unlike the markers, are not clipped at the frame
   const double_t frameMinX = FromPad(pad_ptr->GetUxmin(), pad_ptr->GetLogx());
   const double_t frameMaxX = FromPad(pad_ptr->GetUxmax(), pad_ptr->GetLogx());
@@ -2854,6 +2856,16 @@ void PlotPainter::DrawPointValues(item_state_t& state, T data_ptr)
       const double_t content = data_ptr->GetBinContent(bin);
       if ((content == 0. && data_ptr->GetBinError(bin) == 0.) || content < minY || content > maxY || !inFrame(data_ptr->GetBinCenter(bin), content)) continue;
       drawLabel(data_ptr->GetBinCenter(bin), content + data_ptr->GetBinError(bin), content);
+      if (!highest || content + data_ptr->GetBinError(bin) > highest->first) highest = {content + data_ptr->GetBinError(bin), content};
+    }
+    // ROOT's margin above a histogram is smaller than a line of text: the frame leaves room for the highest value (AddAxisRoom),
+    // which is the gap, the text as it is written (tilted) and the gap again
+    if (highest && !polargram) {
+      label.SetTitle(TString::Format(format.data(), highest->second).Data());
+      uint32_t width{}, height{};
+      label.GetBoundingBox(width, height, true);
+      const double_t frameHeight = pad_ptr->GetWh() * pad_ptr->GetAbsHNDC() * (1. - pad_ptr->GetTopMargin() - pad_ptr->GetBottomMargin());
+      if (frameHeight > 0.) padState.valuesRoom = std::max(padState.valuesRoom.value_or(0.), std::min(2 * 0.015 + height / frameHeight, 0.5));
     }
   } else if constexpr (is_graph_1d<data_type>()) {
     if (polargram && data_ptr->InheritsFrom(TGraphPolar::Class())) {
@@ -5920,9 +5932,12 @@ string PlotPainter::SymbolOption(const string& option)
  * Histograms, cut at the frame while they were drawn, are cut at the new one. The reference function is a guide, not data, and functions
  * given as formula span the frame: neither counts, both are stretched to a new frame. Functions from inputs and histograms drawn with a
  * clipped alias count as drawn (within the automatic frame).
+ * The values written above the bins of a histogram (points_text) get the room they need above the data (valuesRoom) where the automatic
+ * range of the y axis leaves less: ROOT's margin above a histogram is smaller than a line of text.
  */
 //**************************************************************************************************
-void PlotPainter::AddAxisRoom(const Plot::Pad& pad, const Plot::Pad& padDefaults, uint8_t padID, TPad* pad_ptr, TH1* frame, const Plot::Pad::Data* refFunc, string& padSetup)
+void PlotPainter::AddAxisRoom(const Plot::Pad& pad, const Plot::Pad& padDefaults, uint8_t padID, TPad* pad_ptr, TH1* frame, const Plot::Pad::Data* refFunc, string& padSetup,
+                              optional<double_t> valuesRoom)
 {
   const bool is2d = frame->GetDimension() > 1;
   const char valueAxis = (is2d) ? 'Z' : 'Y';
@@ -5934,6 +5949,7 @@ void PlotPainter::AddAxisRoom(const Plot::Pad& pad, const Plot::Pad& padDefaults
     char axisLabel;
     optional<double_t> below;
     optional<double_t> above;
+    bool atLeast{};  // the room of written values: only where the frame leaves less
   };
   vector<room_t> rooms;  // in the order X, Y, Z: the binned axes before the value axis
   for (char axisLabel : {'X', 'Y', 'Z'}) {
@@ -5944,6 +5960,10 @@ void PlotPainter::AddAxisRoom(const Plot::Pad& pad, const Plot::Pad& padDefaults
     for (const auto* axis : AxisSettings(pad, padDefaults, axisLabel)) {
       if (axis->GetRoomBelowMin()) room.below = axis->GetRoomBelowMin();
       if (axis->GetRoomAboveMax()) room.above = axis->GetRoomAboveMax();
+    }
+    if (valuesRoom && axisLabel == 'Y' && !is2d && !hbar && !room.above && !userMax) {
+      room.above = valuesRoom;
+      room.atLeast = true;
     }
     if (!room.below && !room.above) continue;
     if (axisLabel == 'Z' && !is2d) {
@@ -6076,6 +6096,7 @@ void PlotPainter::AddAxisRoom(const Plot::Pad& pad, const Plot::Pad& padDefaults
     } else {
       frameMin = (dataMin - *room.below * frameMax) / (1. - *room.below);
     }
+    if (room.atLeast && (!(frameMin < frameMax) || (!room.below && frameMax <= toFrame(curMax)))) continue;
     if (!(frameMin < frameMax)) {
       ReportIgnored(fmt::format("The room on the {} axis of pad {}", histLabel(axisLabel), padID), "the drawn data leave no valid range");
       continue;
