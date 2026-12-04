@@ -496,6 +496,8 @@ class PlotPainter
   bool ProfileMeans(data_ptr_t& data);
   void MoveRecords(const TObject* from, const TObject* to);
   void DropRecords(const TObject* obj);
+  void ReplaceData(TObject* data, const TObject* replacement);
+  void DropData(TObject* data);
   void DrawColorScaleCell(TCanvas* canvas, Plot& plot, uint8_t padID);
   static bool IsHBarFrame(TPad* pad, const TH1* frame);
   static bool IsViewFrame(TPad* pad, const TH1* frame);

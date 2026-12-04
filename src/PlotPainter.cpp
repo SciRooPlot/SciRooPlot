@@ -1987,8 +1987,7 @@ void PlotPainter::PrepareDrawnCopy(item_state_t& state, T& data_ptr, optional<dr
           polygon->SetPoint(i + 1, data_ptr->GetPointX(i), data_ptr->GetPointY(i));
         }
         polygon->SetPoint(data_ptr->GetN() + 1, data_ptr->GetPointX(data_ptr->GetN() - 1), 0.);
-        MoveRecords(data_ptr, polygon);
-        delete data_ptr;
+        ReplaceData(data_ptr, polygon);
         data_ptr = polygon;
       }
     }
@@ -3186,8 +3185,7 @@ void PlotPainter::MakePolargram(item_state_t& state, T data_ptr, const string& p
       axisHist_ptr = static_cast<TH1*>(data_ptr->GetHistogram()->Clone());
       axisHist_ptr->SetDirectory(nullptr);
       polarAxisHist.reset(axisHist_ptr);
-      DropRecords(data_ptr);
-      delete data_ptr;
+      DropData(data_ptr);
       if (!polargram) {  // no points: a grid of radius 1 over the full turn
         polargram = new TGraphPolargram("Polargram", 0., 1., 0., TMath::TwoPi(), drawOption.data());
       }
@@ -4901,8 +4899,7 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
         if (hadRange) cumulativeHist->GetXaxis()->SetRange(storedFirst, storedLast);
         cumulativeHist->SetDirectory(nullptr);
         cumulativeHist->SetBit(kCanDelete);
-        MoveRecords(ptr, cumulativeHist);
-        delete ptr;
+        ReplaceData(ptr, cumulativeHist);
         ptr = cumulativeHist;
       }
     }
@@ -5408,8 +5405,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
               withErrors->GetXaxis()->SetTitle(data_ptr->GetXaxis()->GetTitle());
               withErrors->SetBit(kCanDelete, data_ptr->TestBit(kCanDelete));
               CopyStyle(*data_ptr, *withErrors);
-              MoveRecords(data_ptr, withErrors);
-              delete data_ptr;
+              ReplaceData(data_ptr, withErrors);
               data_ptr = withErrors;
             }
           }
@@ -9327,7 +9323,7 @@ optional<float_t> PlotPainter::LayoutValue(const Plot::Pad& pad, const Plot::Pad
 /**
  * The records of data kept by its object while it is prepared (the histogram a graph is drawn from, the axis titles of the input of a
  * projection) go with the object that replaces it, and are dropped with an object that is deleted (a later object at its address is
- * another one): every replacement and deletion of data goes through these.
+ * another one): every replacement and deletion of data goes through these (ReplaceData and DropData, where the painter deletes it).
  */
 //**************************************************************************************************
 void PlotPainter::MoveRecords(const TObject* from, const TObject* to)
@@ -9347,6 +9343,17 @@ void PlotPainter::DropRecords(const TObject* obj)
   mPaint.flowContents.erase(obj);
   mPaint.projectionAxisTitles.erase(obj);
 }
+// data replaced by another object, which takes its records, and data that is not needed any more: deleted
+void PlotPainter::ReplaceData(TObject* data, const TObject* replacement)
+{
+  MoveRecords(data, replacement);
+  delete data;
+}
+void PlotPainter::DropData(TObject* data)
+{
+  DropRecords(data);
+  delete data;
+}
 
 //**************************************************************************************************
 /**
@@ -9360,8 +9367,7 @@ bool PlotPainter::ProfileMeans(data_ptr_t& data)
     means->SetBit(kCanDelete, profile->TestBit(kCanDelete));  // owned by the pad as the profile it replaces
     means->SetName(profile->GetName());
     CopyStyle(*profile, *means);  // the projections take labels and titles, not the style
-    MoveRecords(profile, means);
-    delete profile;
+    ReplaceData(profile, means);
     data = means;
     return true;
   };
