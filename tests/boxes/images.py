@@ -143,7 +143,7 @@ for i, case in enumerate(todo):
 special = p.plot("special")
 messages = lambda name: special.messages(name, "special")  # noqa: E731
 image = lambda name: special.pad(name, "special").GetPrimitive("ImageBox_1") if special.pad(name, "special") else None  # noqa: E731
-check("a missing file: warned, the plot made without it", special.canvas("missing", "special") and not image("missing") and any("nope.png does not exist" in m for m in messages("missing")), " | ".join(messages("missing")))
+check("a missing file: warned with the name of the plot, the plot made without it", special.canvas("missing", "special") and not image("missing") and any("Plot missing from group special: image" in m and "nope.png does not exist" in m for m in messages("missing")), " | ".join(messages("missing")))
 check(
     "a file that is no image: warned as such (not as a ROOT without images), the plot made without it",
     special.canvas("no_image", "special") and not image("no_image") and any("text.png could not be read: it is not an image ROOT can read" in m for m in messages("no_image")),

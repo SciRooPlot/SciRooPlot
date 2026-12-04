@@ -1379,7 +1379,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   // shapes need the final frame: behind the data right after the frame histogram, the others after the data (and before the boxes, which avoid them)
   const bool canDrawShapes = axisHist_ptr && !pad_ptr->GetView() && !polargram;
   if (!pad.GetShapes().empty() && !canDrawShapes) {
-    logger::warning("The shapes of pad {} are not drawn: they need a cartesian axis frame (no 3d view, no polar graphs).", padID);
+    logger::warning("Plot {}: the shapes of pad {} are not drawn: they need a cartesian axis frame (no 3d view, no polar graphs).", mPlotLabel, padID);
   } else if (!pad.GetShapes().empty()) {
     if (polarFrame) logger::warning("Plot {}: the shapes of pad {} are placed in the square frame around its polar map, whose x and y run over the ranges of angle and radius: not at that angle and radius of the map.", mPlotLabel, padID);
     DrawShapes(pad, padDefaults, padID, pad_ptr, Plot::Pad::Shape::layer_t::behind_data, axisHist_ptr);
@@ -1941,7 +1941,7 @@ void PlotPainter::PlaceStatsBox(pad_state_t& padState, unique_ptr<TPaveStats> st
   // named in messages as in show mode, with its pad
   const string boxName = fmt::format("statistics box of data {} of pad {}", string(stats->GetName()).substr(6), pad_ptr->GetNumber());
   const auto [upperLeftX, upperLeftY] = PlaceBox(statsBox, coordinates, pad_ptr, widthNDC, heightNDC, borderX, borderY, boxName);
-  if (!statsBox.IsAutoPlacement()) HintAtPlacedBox(pad_ptr, boxName, upperLeftX, upperLeftY, widthNDC, heightNDC);
+  if (!statsBox.IsAutoPlacement()) HintAtPlacedBox(pad_ptr, boxName, coordinates, upperLeftX, upperLeftY, widthNDC, heightNDC);
   stats->SetX1NDC(upperLeftX);
   stats->SetY1NDC(upperLeftY - heightNDC);
   stats->SetX2NDC(upperLeftX + widthNDC);
@@ -7090,7 +7090,7 @@ void PlotPainter::DrawShapes(const Plot::Pad& pad, const Plot::Pad& padDefaults,
     if (!object) continue;
     // a region reaching to or below zero on a log axis spans to the frame edge as meant; other positions put there are reported
     if (atFrameEdge && kind != kind_t::region && kind != kind_t::region_x && kind != kind_t::region_y) {
-      logger::warning("The {} of pad {} is put at the edge of the frame where a position is at or below zero: a log axis has no position for it.", shapeName, padID);
+      logger::warning("Plot {}: the {} of pad {} is put at the edge of the frame where a position is at or below zero: a log axis has no position for it.", mPlotLabel, shapeName, padID);
     }
 
     // line: black, the default line width of the pad; fill: regions light grey and translucent, arrow heads in the line colour, ellipses open
@@ -7310,7 +7310,7 @@ void PlotPainter::AddLegendRows(TLegend* legend, const Plot::Pad::LegendBox& box
     for (uint16_t dataID : entry.GetSymbolOf()) {
       const auto [other_ptr, otherDrawnWith] = FindDrawn(pad, dataID, entry.GetRefPadID());
       if (!other_ptr) {
-        logger::warning("Legend row '{}': there is no data {} drawn in pad {}.", label, dataID, entry.GetRefPadID().value_or(static_cast<uint8_t>(pad->GetNumber())));
+        logger::warning("Plot {}: legend row '{}': there is no data {} drawn in pad {}.", mPlotLabel, label, dataID, entry.GetRefPadID().value_or(static_cast<uint8_t>(pad->GetNumber())));
         continue;
       }
       parts.push_back(symbolPart(dataID, other_ptr, otherDrawnWith, ""));
@@ -7485,7 +7485,7 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
           if (TNamed* data_ptr = findPlaceholderData(*entry.GetRefDataID(), entry.GetRefPadID())) {
             ReplacePlaceholders(line, data_ptr);
           } else {
-            logger::warning("Legend row '{}': there is no data {} drawn in pad {}.", line, *entry.GetRefDataID(), entry.GetRefPadID().value_or(static_cast<uint8_t>(pad->GetNumber())));
+            logger::warning("Plot {}: legend row '{}': there is no data {} drawn in pad {}.", mPlotLabel, line, *entry.GetRefDataID(), entry.GetRefPadID().value_or(static_cast<uint8_t>(pad->GetNumber())));
           }
         } else if (line.find('<') != string::npos) {
           ReplacePlaceholders(line, nullptr, findPlaceholderData);
@@ -7627,7 +7627,7 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
     if (!box->IsAutoPlacement()) {
       mBoxesAtSetPosition.emplace_back(pad, upperLeftX, upperLeftY);
       const bool hasBorder = box->GetBorderWidth().value_or(0.) > 0.;
-      HintAtPlacedBox(pad, boxName, upperLeftX, upperLeftY, totalWidthNDC, totalHeightNDC, (hasBorder) ? 0. : marginNDC, (hasBorder) ? 0. : 0.5 * lineSpacing * lineHeightNDC);
+      HintAtPlacedBox(pad, boxName, coordinates, upperLeftX, upperLeftY, totalWidthNDC, totalHeightNDC, (hasBorder) ? 0. : marginNDC, (hasBorder) ? 0. : 0.5 * lineSpacing * lineHeightNDC);
     }
 
     if constexpr (isLegend) {
@@ -7691,7 +7691,7 @@ void PlotPainter::DrawImage(const Plot::Pad::ImageBox& box, const Plot::Pad& pad
   if (!path) return;
   std::error_code existsError;
   if (!std::filesystem::exists(*path, existsError)) {
-    logger::warning("Image {} does not exist.", *path);
+    logger::warning("Plot {}: image {} does not exist.", mPlotLabel, *path);
     return;
   }
   TImage* image = TImage::Open(path->data());
@@ -7700,9 +7700,9 @@ void PlotPainter::DrawImage(const Plot::Pad::ImageBox& box, const Plot::Pad& pad
     // without asimage ROOT has no image class at all
     std::unique_ptr<TImage> any(TImage::Create());
     if (any) {
-      logger::warning("Image {} could not be read: it is not an image ROOT can read (png, jpg, gif, bmp, xpm, tiff, …).", *path);
+      logger::warning("Plot {}: image {} could not be read: it is not an image ROOT can read (png, jpg, gif, bmp, xpm, tiff, …).", mPlotLabel, *path);
     } else {
-      logger::warning("Image {} could not be read (ROOT needs to be built with asimage for images).", *path);
+      logger::warning("Plot {}: image {} could not be read (ROOT needs to be built with asimage for images).", mPlotLabel, *path);
     }
     return;
   }
@@ -7717,11 +7717,11 @@ void PlotPainter::DrawImage(const Plot::Pad::ImageBox& box, const Plot::Pad& pad
   const string boxName = fmt::format("image {} of pad {}", name.substr(name.find('_') + 1), pad_ptr->GetNumber());
   const auto [upperLeftX, upperLeftY] = PlaceBox(box, coordinates, pad_ptr, widthNDC, heightNDC, 0., 0., boxName);
   if (widthNDC <= 0. || heightNDC <= 0. || BeyondPad(upperLeftX, upperLeftY, widthNDC, heightNDC)) {
-    logger::warning("Image {} of pad {} is not drawn: it does not fit into its pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}).", name.substr(name.find('_') + 1), pad_ptr->GetNumber(), upperLeftX, upperLeftY, widthNDC, heightNDC);
+    logger::warning("Plot {}: image {} of pad {} is not drawn: it does not fit into its pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}).", mPlotLabel, name.substr(name.find('_') + 1), pad_ptr->GetNumber(), upperLeftX, upperLeftY, widthNDC, heightNDC);
     delete image;
     return;
   }
-  if (!box.IsAutoPlacement()) HintAtPlacedBox(pad_ptr, boxName, upperLeftX, upperLeftY, widthNDC, heightNDC);
+  if (!box.IsAutoPlacement()) HintAtPlacedBox(pad_ptr, boxName, coordinates, upperLeftX, upperLeftY, widthNDC, heightNDC);
   pad_ptr->cd();
   auto* imagePad = new TPad(name.data(), path->data(), std::max(upperLeftX, 0.), std::max(upperLeftY - heightNDC, 0.), std::min(upperLeftX + widthNDC, 1.), std::min(upperLeftY, 1.));
   imagePad->SetFillStyle(0);
@@ -7801,7 +7801,7 @@ std::pair<double_t, double_t> PlotPainter::PlaceBox(const BoxType& box, coordina
     // pad coordinates are log10 of the axis values on a log axis (XtoPad/YtoPad, as ROOT places objects in user coordinates);
     // a value at or below zero has none: ROOT puts it at the frame edge
     if ((pad->GetLogx() && box.GetXPosition() <= 0.) || (pad->GetLogy() && box.GetYPosition() <= 0.)) {
-      logger::warning("The {} at ({}, {}) in user coordinates is put at the edge of the frame: a log axis has no position for values at or below zero.", boxType, box.GetXPosition(), box.GetYPosition());
+      logger::warning("Plot {}: the {} at ({}, {}) in user coordinates is put at the edge of the frame: a log axis has no position for values at or below zero.", mPlotLabel, boxType, box.GetXPosition(), box.GetYPosition());
     }
     return {(pad->XtoPad(box.GetXPosition()) - pad->GetX1()) / (pad->GetX2() - pad->GetX1()), (pad->YtoPad(box.GetYPosition()) - pad->GetY1()) / (pad->GetY2() - pad->GetY1())};
   }
@@ -7847,11 +7847,12 @@ std::array<double_t, 4> PlotPainter::FreeAreaInFrame(TPad* pad, double_t distanc
  * outside is cut off) or lies on drawn data. The hints only when they are printed: the look at the data costs the occupancy grid of the pad.
  */
 //**************************************************************************************************
-void PlotPainter::HintAtPlacedBox(TPad* pad, const string& boxType, double_t upperLeftX, double_t upperLeftY, double_t widthNDC, double_t heightNDC, double_t insetX, double_t insetY)
+void PlotPainter::HintAtPlacedBox(TPad* pad, const string& boxType, coordinates_t coordinates, double_t upperLeftX, double_t upperLeftY, double_t widthNDC, double_t heightNDC, double_t insetX, double_t insetY)
 {
   // a box wholly outside of its pad is not visible at all (e.g. a position given in pixels)
   if (upperLeftX >= 1. || upperLeftY <= 0. || upperLeftX + widthNDC <= 0. || upperLeftY - heightNDC >= 1.) {
-    logger::warning("Plot {}: the {} lies wholly outside of its pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad) and is not visible. Positions in pad or frame coordinates are fractions from 0 to 1.", mPlotLabel, boxType, upperLeftX, upperLeftY, widthNDC, heightNDC);
+    logger::warning("Plot {}: the {} lies wholly outside of its pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}, in units of the pad) and is not visible. {}", mPlotLabel, boxType, upperLeftX, upperLeftY, widthNDC, heightNDC,
+                    (coordinates == user_coordinates) ? "Its position in user coordinates is beyond the ranges of the axes." : "Positions in pad or frame coordinates are fractions from 0 to 1.");
     return;
   }
   if (logger::muted() || logger::detail::verbosity() < logger::detail::level::hint) return;
