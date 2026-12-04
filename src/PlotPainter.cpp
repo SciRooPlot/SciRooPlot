@@ -7836,8 +7836,12 @@ std::array<double_t, 4> PlotPainter::FreeAreaInFrame(TPad* pad, double_t distanc
     }
     return (axis) ? axis->GetTickLength() : gStyle->GetTickLength(std::string(1, axisLabel).data());
   };
-  const double_t tickLengthX = tickLength('X', (axisHist) ? axisHist->GetXaxis() : nullptr);  // ticks on the x axis (vertical)
-  const double_t tickLengthY = tickLength('Y', (axisHist) ? axisHist->GetYaxis() : nullptr);  // ticks on the y axis (horizontal)
+  // the axes as the pad shows them: a frame of horizontal bars has the x axis of its histogram at the left
+  const bool hbar = axisHist && IsHBarFrame(pad, axisHist);
+  const TAxis* histX = (axisHist) ? axisHist->GetXaxis() : nullptr;
+  const TAxis* histY = (axisHist) ? axisHist->GetYaxis() : nullptr;
+  const double_t tickLengthX = tickLength('X', (hbar) ? histY : histX);  // ticks on the x axis (vertical)
+  const double_t tickLengthY = tickLength('Y', (hbar) ? histX : histY);  // ticks on the y axis (horizontal)
   const auto [frameX1, frameY1, frameX2, frameY2] = FrameInPad(pad);
   constexpr double_t kDistanceToPadEdge{0.015};  // without ticks: a small gap to the edge of the pad
   const double_t distanceX = (polarGrid) ? kDistanceToPadEdge : distanceToFrame * tickLengthY * (frameX2 - frameX1);

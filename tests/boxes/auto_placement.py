@@ -15,7 +15,7 @@ steps, lines and bands of histograms through the bin centres, graphs without err
 by their largest errors, the edges of bands between the cells of the placement, 2d graphs and functions drawn as maps, the frame of 3d
 views of functions, boxes on top of each other when there is no room, a box asked for a corner placed before one taking the best corner, the
 hint for a box placed by hand on the data or on another box (covering more than half of the smaller one; neighbours touching get none),
-room beside the angle labels of a polar grid, turned along the radius (O) and as values of an angle range (the label ink from the grid
+the distance from long ticks in a frame of horizontal bars, room beside the angle labels of a polar grid, turned along the radius (O) and as values of an angle range (the label ink from the grid
 painted with and without labels), and the named cases.
 """
 
@@ -443,4 +443,31 @@ for name in POLAR_LABELS:
         ink.any() and len(texts) == nTexts and not crowded and onLabels <= 10,
         f"{len(texts)} texts, {len(crowded)} without room, {onLabels} label pixels under them, {int(ink.sum())} label pixels",
     )
+# the distance a box keeps from the frame follows the ticks of the pad's axes: long ticks of the x axis (they stand at the bottom and top)
+# move it down, those of the y axis sideways, in a frame of horizontal bars as in an upright one
+t = Project("tick_distance")
+bars = ROOT.TH1D("bars", "", 5, 0.0, 5.0)
+for i in range(5):
+    bars.SetBinContent(i + 1, 1.0 + i)
+t.source("s", {"bars": bars})
+for option, contents in (("bars", "Y"), ("hbars", "X")):
+    for ticks in ("X", "Y", "none"):
+        plot = S.Plot(f"{option}_{ticks}", "ticks", "1d")
+        plot[1].AddData("bars", "s", "data").SetDrawOption(getattr(S, option))
+        plot[1][contents].SetRange(0.0, 50.0)
+        if ticks != "none":
+            plot[1][ticks].SetTickLength(0.15)
+        plot[1].AddLegend()
+        t.pm.AddPlot(plot)
+ticked = t.plot("ticks")
+
+
+def corner(name):
+    legend = next(o for o in ticked.canvas(name, "ticks").GetPrimitive("Pad_1").GetListOfPrimitives() if o.InheritsFrom("TLegend"))
+    return round(legend.GetX2NDC(), 3), round(legend.GetY2NDC(), 3)
+
+
+for option in ("bars", "hbars"):
+    (x0, y0), (xX, yX), (xY, yY) = (corner(f"{option}_{ticks}") for ticks in ("none", "X", "Y"))
+    check(f"long ticks of the x axis move an automatically placed box down, those of the y axis sideways ({option})", xX == x0 and yX < y0 - 0.05 and yY == y0 and abs(xY - x0) > 0.05, f"default {x0, y0}, long x ticks {xX, yX}, long y ticks {xY, yY}")
 finish()
