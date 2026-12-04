@@ -21,7 +21,6 @@
 
 #include "SciRooPlot/PlotManager.h"
 
-#include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
@@ -29,25 +28,16 @@
 #include <set>
 #include <string>
 #include <tuple>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
 #include "DataReader.h"
+#include "OutputWriter.h"
 #include "WindowBrowser.h"
 
 class TCanvas;
-class TDirectory;
-class TFile;
-class TChain;
-class TKey;
 class TObject;
-class TTree;
 class TVirtualPad;
-namespace ROOT
-{
-class RDataFrame;
-}
 
 namespace SciRooPlot
 {
@@ -83,12 +73,11 @@ class PlotManager::Impl
   double Setting(const std::string& name, double defaultValue, const std::string& description = "");
   std::string Setting(const std::string& name, const std::string& defaultValue, const std::string& description = "", const std::vector<std::string>& choices = {});
   std::string Setting(const std::string& name, const char* defaultValue, const std::string& description = "", const std::vector<std::string>& choices = {});
-  void SetOutputDirectory(const std::string& path);
-  void SetDataRootFile(const std::string& fileName);
 
  private:
   friend class PlotManager;
   friend class WindowBrowser;
+  friend class OutputWriter;
   std::string DeclareSetting(const std::string& name, const std::string& type, const std::string& defaultValue, const std::string& description, const std::vector<std::string>& choices);
   std::optional<Plot> FullPlot(const Plot& plot);
   void WarnReshaped(const Plot& basePlot, const Plot& plot);
@@ -97,66 +86,35 @@ class PlotManager::Impl
   std::unique_ptr<TCanvas> ApplySharedAxes(PlotPainter& painter, Plot& fullPlot, const std::map<char, std::vector<Plot::shared_group_t>>& sharedAxes);
   Plot* FindBasePlot(const std::string& name);
   void LogCreated(const Plot& plot) const;
-  bool WriteOutput(Plot& fullPlot, const std::string& mode, const std::shared_ptr<TCanvas>& canvas, const std::map<uint8_t, std::string>& mapPalettes);
   std::optional<std::string> PositionReport(TObject* selected, TVirtualPad* pad) const;
   void LogReport(const Plot& plot, TCanvas* canvas, const PlotPainter& painter) const;
-  bool SavePlotsToRootFile();
-  bool CreateOutputDirectory() const;
   static std::function<bool(const std::string&, const std::string&)> PlotMatcher(const std::string& name, const std::string& group);
   static std::string WildcardHint(const std::string& name, const std::string& group);
   static std::map<const TObject*, uint64_t>& PaintedCanvases();
-  struct canvas_deleter_t;
+  // deletes a canvas painted unless ROOT deleted it already (see PaintedCanvases)
+  struct canvas_deleter_t {
+    uint64_t painting;  // the number of the painting of the canvas
+    void operator()(TCanvas* canvas) const;
+    static bool Exists(const std::shared_ptr<TCanvas>& canvas);
+  };
   void RequestDataOf(Plot& plot);
+  std::shared_ptr<Plot::Pad::Data> RefFuncDrawnIn(Plot& plot, uint8_t padID);
+  std::vector<std::shared_ptr<Plot::Pad::Data>> RefFuncsDrawn(Plot& plot);
+  std::vector<std::tuple<std::string, std::string, Plot::Pad::Data::data_info_t>> GetNeededData(Plot& plot);
+  std::vector<std::tuple<std::string, std::string, Plot::Pad::Data::data_info_t>> GetMissingData(Plot& plot);
   void ReportMissingData(const std::vector<Plot*>& selectedPlots);
-  void SetUpJoinedFile(const std::string& mode, const std::vector<Plot*>& selectedPlots);
-  std::string InOutputFolder(const std::string& path) const;
-  std::string JoinedFile(const std::vector<std::string>& groups, const std::string& ending, std::string* commonGroup = nullptr) const;
   void ReportFailedPlot(Plot& plot);
-  bool SaveOutputFile(const std::string& mode, const std::vector<Plot*>& selectedPlots);
-  bool SaveDataToRootFile(const std::set<std::pair<std::string, std::string>>& keys) const;
-  static bool ReplaceOutputFile(const std::string& tmpPath, const std::string& filePath, bool writeError);
 
   std::string mProjectName;
   DataReader mReader;
+  OutputWriter mWriter;
   WindowBrowser mBrowser{*this};
-  std::string mDataRootFile{"Data.root"};
-  std::map<std::string, std::shared_ptr<TCanvas>> mCanvasRegistry;
-  std::string mOutputDirectory;
-  const std::string& OutputFolder() const;  // where the files go: SCIROOPLOT_OUTDIR of the process, else mOutputDirectory
   std::vector<Plot> mPlots;
   std::vector<Plot> mBasePlots;
   boost::property_tree::ptree mSettings;    // declared with Setting, in their order
   std::set<std::string> mMissingBasePlots;  // reported once each
   std::set<std::string> mReshapedPlots;     // plots whose dimensions change the proportions of their base plot: warned once each
-  std::set<std::string> mNonAsciiTexts;     // reported once each (bitmap modes)
-  // the animated gif of mode gif+: its file, the suffixes ROOT reads from the file name of a frame and of the one closing it, and the frame
-  // painted last (written once the next one is painted, or at the end closing the gif, so a frame that fails cannot leave it unclosed)
-  std::string mGifName;
-  std::string mGifFrameSuffix;
-  std::string mGifLastFrameSuffix;
-  std::shared_ptr<TCanvas> mGifPendingFrame;
-  // canvas size of the first frame of a gif (the size of the gif), and whether a frame of another size was reported (once per gif)
-  std::optional<std::pair<uint32_t, uint32_t>> mGifSize;
-  bool mGifSizeReported{};
-  size_t mGifFrames{};
-  // the pdf of mode pdf+, a page per plot: its file, the group its pages share (left out of their bookmarks), the number of pages and
-  // the canvas of the last one (which closes the file)
-  std::string mPdfName;
-  std::string mPdfGroup;
-  size_t mPdfPages{};
-  std::shared_ptr<TCanvas> mPdfLastPage;
-  std::map<std::string, std::string> mWrittenFiles;  // output file (lower case) -> group:name of the plot written to it, in the current GeneratePlots call
-  // the file of a plot written last (key p reports it)
-  std::string mLastWrittenFile;
-  bool mFurtherMode{};  // a mode after the first of several given at once (pdf,png): the log lines of the first are not repeated
-
-  std::shared_ptr<Plot::Pad::Data> RefFuncDrawnIn(Plot& plot, uint8_t padID);
-  std::vector<std::shared_ptr<Plot::Pad::Data>> RefFuncsDrawn(Plot& plot);
-  std::vector<std::tuple<std::string, std::string, Plot::Pad::Data::data_info_t>> GetNeededData(Plot& plot);
-  std::vector<std::tuple<std::string, std::string, Plot::Pad::Data::data_info_t>> GetMissingData(Plot& plot);
-  static void ReserveColorIndices(TCanvas* canvas);
-  static void RepairMacro(const std::string& path);
-  void WarnNonAsciiTexts(TVirtualPad* pad);
+  bool mFurtherMode{};                      // a mode after the first of several given at once (pdf,png): the log lines of the first are not repeated
 };
 
 }  // end namespace SciRooPlot

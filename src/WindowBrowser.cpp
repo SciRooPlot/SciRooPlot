@@ -760,7 +760,7 @@ void PlotManager::WindowBrowser::SaveShown(TCanvas* canvas)
   auto plot = std::find_if(mManager.mPlots.begin(), mManager.mPlots.end(), [&](const Plot& candidate) { return candidate.GetUniqueName() == uniqueName; });
   if (plot == mManager.mPlots.end()) return;
   const string label = Plot::Label(*plot);
-  if (mManager.OutputFolder().empty() && !Config::Get().OutputDirOverride()) {
+  if (mManager.mWriter.OutputFolder().empty() && !Config::Get().OutputDirOverride()) {
     const string how = (mManager.mProjectName.empty()) ? "SetOutputDirectory" : fmt::format("srp set {} outdir <folder> (or SetOutputDirectory in the program)", mManager.mProjectName);
     logger::error("Plot {} was not saved: no output directory was specified (set one with {}).", label, how);
     return;
@@ -794,8 +794,8 @@ void PlotManager::WindowBrowser::SaveShown(TCanvas* canvas)
   mManager.mFurtherMode = true;  // no "Created plot"
   vector<string> files;
   for (const auto& mode : modes) {
-    mManager.mLastWrittenFile.clear();
-    if (mManager.GeneratePlot(*plot, mode) && !mManager.mLastWrittenFile.empty()) files.push_back(mManager.InOutputFolder(mManager.mLastWrittenFile));
+    mManager.mWriter.ForgetLastWrittenFile();
+    if (mManager.GeneratePlot(*plot, mode) && !mManager.mWriter.LastWrittenFile().empty()) files.push_back(mManager.mWriter.InOutputFolder(mManager.mWriter.LastWrittenFile()));
   }
   canvas->cd();
   if (files.empty()) {

@@ -1,0 +1,884 @@
+/*
+ ******************************************************************************************
+ * --------------------------------------- SciRooPlot -------------------------------------
+ * Copyright (c) 2019-2026 Mario Krüger
+ * Contact: mario.kruger@cern.ch
+ * For a full list of contributors please see CONTRIBUTORS.md.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation in version 3 (or later) of the License.
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ * The GNU General Public License can be found here: <https://www.gnu.org/licenses/>.
+ ******************************************************************************************
+ */
+
+#include "SciRooPlot/Logger.h"
+#include "SciRooPlot/PanelLayout.h"
+
+#include <ROOT/RCsvDS.hxx>
+#include <ROOT/RDFHelpers.hxx>
+#include <ROOT/RDataFrame.hxx>
+#if __has_include(<ROOT/RVersion.hxx>)  // RVersion.h is deprecated where it exists
+#include <ROOT/RVersion.hxx>
+#else
+#include <RVersion.h>
+#endif
+#include <TCanvas.h>
+#include <TColor.h>
+#include <TExec.h>
+#include <TFile.h>
+#include <TGaxis.h>
+#include <TH1.h>
+#include <TLegend.h>
+#include <TLegendEntry.h>
+#include <TNamed.h>
+#include <TPaveText.h>
+#include <TROOT.h>
+#include <TStyle.h>
+#include <TSystem.h>
+#include <TText.h>
+#include <termios.h>
+
+#include <boost/property_tree/info_parser.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <chrono>
+#include <clocale>
+#include <cmath>
+#include <csignal>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fnmatch.h>
+#include <fstream>
+#include <functional>
+#include <glob.h>
+#include <iostream>
+#include <iterator>
+#include <limits>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <regex>
+#include <set>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <sys/stat.h>
+#include <tuple>
+#include <unistd.h>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#include "Config.h"
+#include "DataFrameRequest.h"
+#include "DataReader.h"
+#include "OutputWriter.h"
+#include "PlotManagerImpl.h"
+#include "PlotPainter.h"
+#include "Validation.h"
+#include "util/HepData.h"
+#include "util/Paths.h"
+#include "util/PropertyTree.h"
+#include "util/Regex.h"
+#include "util/RootContainers.h"
+#include "util/ScopeGuard.h"
+#include "util/Strings.h"
+#include "util/Tables.h"
+
+using boost::property_tree::ptree;
+using std::map;
+using std::optional;
+using std::set;
+using std::shared_ptr;
+using std::string;
+using std::tuple;
+using std::unordered_map;
+using std::vector;
+
+namespace SciRooPlot
+{
+using util::expand_path;
+using util::filter_root_messages;
+using util::is_blank;
+using util::join_strings;
+using util::make_scope_guard;
+using util::plural;
+using util::split_string;
+using util::str_contains;
+using util::str_starts_with;
+
+//**************************************************************************************************
+/**
+ * The gif of mode gif+ and the pdf of mode pdf+ are closed once all plots are painted: the last frame or page written then.
+ */
+//**************************************************************************************************
+bool PlotManager::OutputWriter::CloseJoinedFile()
+{
+  bool closed = true;
+  if (mGifPendingFrame) {
+    mGifPendingFrame->SaveAs((mGifName + mGifLastFrameSuffix).data());
+    mGifPendingFrame.reset();
+    std::error_code gifError;
+    closed = std::filesystem::is_regular_file(mGifName, gifError);
+    if (closed) {
+      logger::log("Saved {} to {}.", plural(mGifFrames, "plot"), InOutputFolder(mGifName));
+    } else {
+      logger::error("Could not write {}.", mGifName);
+    }
+  } else if (mPdfLastPage) {
+    mPdfLastPage->Print((mPdfName + "]").data());  // closes the file without another page
+    mPdfLastPage.reset();
+    std::error_code pdfError;
+    closed = std::filesystem::is_regular_file(mPdfName, pdfError);
+    if (closed) {
+      logger::log("Saved {} to {}.", plural(mPdfPages, "plot"), InOutputFolder(mPdfName));
+    } else {
+      logger::error("Could not write {}.", mPdfName);
+    }
+  }
+  return closed;
+}
+
+//**************************************************************************************************
+/**
+ * Save stored plots to .root file.
+ */
+//**************************************************************************************************
+bool PlotManager::OutputWriter::SavePlotsToRootFile()
+{
+  if (!mCanvasRegistry.empty()) {
+    if (!CreateOutputDirectory()) return false;
+    vector<string> groups;
+    for (const auto& [uniqueName, canvas] : mCanvasRegistry) {
+      groups.push_back(uniqueName.substr(uniqueName.find(":") + 1));
+    }
+    string filePath = JoinedFile(groups, ".root");
+    // plots of a group named as the file of mode data would replace that file
+    // compared as on a case-insensitive file system (macOS): data.root is the file Data.root there
+    if (util::str_lower(std::filesystem::path(filePath).lexically_normal().string()) == util::str_lower(std::filesystem::path(OutputFolder() + "/" + mDataRootFile).lexically_normal().string())) {
+      filePath.insert(filePath.size() - 5, "_plots");
+      logger::warning("The plots are saved to {}: {} is the file of mode data.", InOutputFolder(filePath), mDataRootFile);
+    }
+    const string fileName = std::filesystem::path(filePath).filename().string();
+    std::error_code folderError;
+    std::filesystem::create_directories(std::filesystem::path(filePath).parent_path(), folderError);
+    const string tmpPath = util::temporary_file(filePath);
+    TFile outputFile(tmpPath.data(), "RECREATE");
+    if (outputFile.IsZombie()) {
+      logger::error("Could not create output file {}.", filePath);
+      return false;
+    }
+    outputFile.cd();
+    // the custom colours a canvas uses are defined by its first TExec, which also reserves the colour indices of all canvases of the file;
+    // ROOT's own colour list is saved with the first canvas as usual
+    auto joinPath = [](const string& folder, const string& name) { return (folder.empty()) ? name : folder + "/" + name; };
+    // a ROOT directory cannot hold an object and a subdirectory of the same name: a plot named like a subgroup of its group gets a suffix
+    set<string> directories;
+    set<string> plotPaths;
+    // a canvas ROOT deleted (another one of its name was drawn, e.g. one read back from the file) is lost: said once, then forgotten
+    for (auto it = mCanvasRegistry.begin(); it != mCanvasRegistry.end();) {
+      if (Impl::canvas_deleter_t::Exists(it->second)) {
+        ++it;
+        continue;
+      }
+      const size_t delimiterPos = it->first.find(":");
+      logger::warning("Plot {} is left out of {}: ROOT deleted its canvas when another one of its name was drawn; plot it again to store it.",
+                      Plot::Label(it->first.substr(0, delimiterPos), it->first.substr(delimiterPos + 1)), fileName);
+      it = mCanvasRegistry.erase(it);
+    }
+    for (const auto& [uniqueName, canvas] : mCanvasRegistry) {
+      const size_t delimiterPos = uniqueName.find(":");
+      const string subfolder = uniqueName.substr(delimiterPos + 1);
+      plotPaths.insert(joinPath(subfolder, uniqueName.substr(0, delimiterPos)));
+      for (size_t pos = subfolder.find('/');; pos = subfolder.find('/', pos + 1)) {
+        directories.insert(subfolder.substr(0, pos));
+        if (pos == string::npos) break;
+      }
+    }
+    uint32_t nPlots{0u};
+    for (const auto& [uniqueName, canvas] : mCanvasRegistry) {
+      size_t delimiterPos = uniqueName.find(":");
+      string plotName = uniqueName.substr(0, delimiterPos);
+      string subfolder = uniqueName.substr(delimiterPos + 1);
+      string keyName = plotName;
+      while (directories.count(joinPath(subfolder, keyName)) || (keyName != plotName && plotPaths.count(joinPath(subfolder, keyName)))) {
+        keyName += "_plot";
+      }
+      if (keyName != plotName) {
+        logger::warning("Plot {} is stored as {} in {}, since the group has a subgroup of the same name.", Plot::Label(plotName, subfolder), keyName, fileName);
+      }
+      if (!outputFile.GetDirectory(subfolder.data(), kFALSE, "cd")) {
+        outputFile.mkdir(subfolder.data());
+      }
+      outputFile.cd(subfolder.data());
+      ReserveColorIndices(canvas.get());
+      canvas->Write(keyName.data());
+      ++nPlots;
+    }
+    outputFile.Close();
+    if (!ReplaceOutputFile(tmpPath, filePath, outputFile.TestBit(TFile::kWriteError))) return false;
+    logger::log("Saved {} to {}.", plural(nPlots, "plot"), InOutputFolder(filePath));
+  }
+  return true;
+}
+
+//**************************************************************************************************
+/**
+ * Lets a canvas read back from a file reserve the colour indices of the session that wrote it: all colours it (and every canvas
+ * written before it) uses have indices up to the highest one existing now. The first TExec of the canvas creates a colour at this
+ * index if there is none, so that whatever canvas of the file is drawn first, the colours the reading session creates afterwards
+ * (e.g. for a palette) get higher indices and are not overwritten by the colour definitions of the canvases drawn later.
+ */
+//**************************************************************************************************
+void PlotManager::OutputWriter::ReserveColorIndices(TCanvas* canvas)
+{
+  const int32_t highestColor = gROOT->GetListOfColors()->GetLast();
+  const string reservation = fmt::format("if (!gROOT->GetColor({0})) new TColor({0}, 1, 1, 1);", highestColor);
+  auto* colorExec = dynamic_cast<TExec*>(canvas->GetListOfPrimitives()->FindObject("define_colors"));
+  if (!colorExec) {
+    colorExec = new TExec("define_colors", "");
+    colorExec->SetBit(kCanDelete);
+    canvas->GetListOfPrimitives()->AddFirst(colorExec);
+  }
+  const string action = colorExec->GetTitle();
+  if (str_starts_with(action, "if (!gROOT->GetColor(")) {
+    colorExec->SetAction((reservation + action.substr(action.find(';') + 1)).data());  // written before: replace the reservation
+  } else {
+    colorExec->SetAction((reservation + action).data());
+  }
+}
+
+//**************************************************************************************************
+/**
+ * Save the buffered data of the selected plots (keys: data source and name with the suffix of its request) to the data .root file.
+ */
+//**************************************************************************************************
+bool PlotManager::OutputWriter::SaveDataToRootFile(const set<std::pair<string, string>>& keys) const
+{
+  // none of the data was read (every plot lacks its data): nothing is written, an earlier file of the name stays (as for the file of mode root+)
+  const bool anyData = std::any_of(keys.begin(), keys.end(), [&](const auto& key) {
+    auto source = mManager.mReader.Buffer().find(key.first);
+    if (source == mManager.mReader.Buffer().end()) return false;
+    auto data = source->second.find(key.second);
+    return data != source->second.end() && data->second;
+  });
+  if (!anyData) return true;
+  if (!CreateOutputDirectory()) return false;
+  const string filePath = OutputFolder() + "/" + mDataRootFile;
+  const string tmpPath = util::temporary_file(filePath);
+  TFile outputFile(tmpPath.data(), "RECREATE");
+  if (outputFile.IsZombie()) {
+    logger::error("Could not create output file {}.", filePath);
+    return false;
+  }
+  // written in a fixed order (by name), so the same data always gives the same file
+  auto sorted = [](const auto& unorderedMap) {
+    map<string, const typename std::decay_t<decltype(unorderedMap)>::mapped_type*> view;
+    for (const auto& [key, value] : unorderedMap)
+      view.emplace(key, &value);
+    return view;
+  };
+  set<string> written;  // an object asked for with its folder in the name and in the data source (src:folder) is one key
+  for (const auto& [dataSource, buffer] : sorted(mManager.mReader.Buffer())) {
+    // the folder of a restricted data source (dataSource:some/folder) becomes subdirectories (an empty or trailing folder adds none)
+    string sourcePath = dataSource;
+    std::replace(sourcePath.begin(), sourcePath.end(), ':', '/');
+    while (!sourcePath.empty() && sourcePath.back() == '/')
+      sourcePath.pop_back();
+    TDirectory* sourceDir = nullptr;
+    const bool isUserDefined = is_user_defined(dataSource);
+    for (const auto& [dataName, dataPtr] : sorted(*buffer)) {
+      if (!*dataPtr || !keys.count({dataSource, dataName}) || !written.insert(sourcePath + "/" + dataName).second) continue;
+      if (!sourceDir) {
+        sourceDir = outputFile.mkdir(sourcePath.data(), "", true);
+        if (!sourceDir) {
+          logger::error("Could not create directory {} in {}.", sourcePath, mDataRootFile);
+          break;
+        }
+      }
+      // the name is the path of the data within its source, for tree projections followed by the request {...};
+      // only that path becomes subdirectories, since request expressions and user-defined functions may contain '/' and ':'
+      const size_t pathEnd = (isUserDefined) ? string::npos : dataName.rfind('/', dataName.find('{'));
+      TDirectory* dir = sourceDir;
+      if (pathEnd != string::npos) {
+        dir = sourceDir->mkdir(dataName.substr(0, pathEnd).data(), "", true);
+        if (!dir) {
+          logger::error("Could not create directory {} for {} in {}.", dataName.substr(0, pathEnd), dataName, mDataRootFile);
+          continue;
+        }
+      }
+      dir->cd();
+      const string keyName = (pathEnd == string::npos) ? dataName : dataName.substr(pathEnd + 1);
+      // the object is written under the key's name as well (its name in memory carries the internal index and data source)
+      if (auto* named = dynamic_cast<TNamed*>(dataPtr->get())) {
+        const string internalName = named->GetName();
+        named->SetName(keyName.data());
+        named->Write(keyName.data());
+        named->SetName(internalName.data());
+      } else {
+        (*dataPtr)->Write(keyName.data());
+      }
+    }
+  }
+  outputFile.Close();
+  if (!ReplaceOutputFile(tmpPath, filePath, outputFile.TestBit(TFile::kWriteError))) return false;
+  logger::info("Saved data to {}.", InOutputFolder(filePath));
+  return true;
+}
+
+//**************************************************************************************************
+/**
+ * Moves a ROOT file written to a temporary path into place (an earlier file of that name stays if writing failed).
+ */
+//**************************************************************************************************
+bool PlotManager::OutputWriter::ReplaceOutputFile(const string& tmpPath, const string& filePath, bool writeError)
+{
+  std::error_code ec;
+  if (writeError) {
+    std::filesystem::remove(tmpPath, ec);
+    logger::error("Could not write output file {}.", filePath);
+    return false;
+  }
+  if (!util::replace_file(tmpPath, filePath, ec)) {
+    logger::error("Could not write output file {}: {}.", filePath, ec.message());
+    return false;
+  }
+  return true;
+}
+
+//**************************************************************************************************
+/**
+ * Create the output directory if needed; like for the other output modes, its parent must already exist.
+ */
+//**************************************************************************************************
+bool PlotManager::OutputWriter::CreateOutputDirectory() const
+{
+  if (Config::Get().OutputDirOverride() && OutputFolder().empty()) {
+    if (const string& unset = Config::Get().OutputDirUnsetVariable(); unset.empty()) {
+      logger::error("No files are written: SCIROOPLOT_OUTDIR ({}) names no folder.", gSystem->Getenv("SCIROOPLOT_OUTDIR"));
+    } else {
+      logger::error("No files are written: SCIROOPLOT_OUTDIR ({}) uses the variable {}, which is not set.", gSystem->Getenv("SCIROOPLOT_OUTDIR"), unset);
+    }
+    return false;
+  }
+  if (OutputFolder().empty()) {
+    logger::error("No output directory was specified: set one with {}.", (mManager.mProjectName.empty()) ? "SetOutputDirectory" : fmt::format("srp set {} outdir <folder> (or SetOutputDirectory in the program)", mManager.mProjectName));
+    return false;
+  }
+  std::filesystem::path outputDir = std::filesystem::path(OutputFolder()).lexically_normal();
+  if (!outputDir.has_filename()) outputDir = outputDir.parent_path();  // strip trailing slash
+  std::error_code ec;
+  if (!std::filesystem::exists(outputDir.parent_path(), ec)) {
+    logger::error("Parent path {} of output directory does not exist{}.", outputDir.parent_path().string(), ec ? " or cannot be read (" + ec.message() + ")" : "");
+    return false;
+  }
+  std::filesystem::create_directory(outputDir, ec);
+  if (ec) {
+    logger::error("Could not create output directory {}: {}.", outputDir.string(), ec.message());
+    return false;
+  }
+  return true;
+}
+
+//**************************************************************************************************
+/**
+ * The folder the files are written to: SCIROOPLOT_OUTDIR of the process if set (a check that must not overwrite the user's files),
+ * else the output directory (stored with the project or set by the program).
+ */
+//**************************************************************************************************
+const string& PlotManager::OutputWriter::OutputFolder() const
+{
+  const auto& processFolder = Config::Get().OutputDirOverride();
+  return (processFolder) ? *processFolder : mOutputDirectory;
+}
+
+//**************************************************************************************************
+/**
+ * Sets path for output files. Plots will be stored in hierarchical structure according to defined groups.
+ */
+//**************************************************************************************************
+void PlotManager::OutputWriter::SetOutputDirectory(const string& path)
+{
+  const auto expandedPath = expand_path(path);
+  if (!expandedPath) return;
+  // a relative path is taken relative to the current directory, so that it can be stored with the project
+  mOutputDirectory = (expandedPath->empty()) ? "" : std::filesystem::absolute(*expandedPath).lexically_normal().string();
+}
+
+//**************************************************************************************************
+/**
+ * Set the name of the ROOT file that mode data writes to the output directory (default: Data.root).
+ */
+//**************************************************************************************************
+void PlotManager::OutputWriter::SetDataRootFile(const string& fileName)
+{
+  if (is_blank(fileName) || fileName.find('/') != string::npos) {
+    logger::warning("The file name '{}' of the data is ignored: it must be a name within the output directory.", fileName);
+    return;
+  }
+  mDataRootFile = fileName;
+}
+
+//**************************************************************************************************
+/**
+ * A written file or folder as the messages name it: by its path within the output directory (users know where that is).
+ */
+//**************************************************************************************************
+string PlotManager::OutputWriter::InOutputFolder(const string& path) const
+{
+  return std::filesystem::path(path).lexically_relative(OutputFolder()).string();
+}
+
+//**************************************************************************************************
+/**
+ * The file of a mode joining plots (pdf+, gif+, root+): named after the deepest group all its plots are in, next to the folder of that
+ * group (plots of animations/legoRotation: animations/legoRotation.gif); plots without a common group: named after the project (plots
+ * in a program without one), in the output directory. commonGroup: gets that group.
+ */
+//**************************************************************************************************
+string PlotManager::OutputWriter::JoinedFile(const vector<string>& groups, const string& ending, string* commonGroup) const
+{
+  optional<vector<string>> common;
+  for (const auto& group : groups) {
+    const vector<string> parts = split_string(group, '/');
+    if (!common) {
+      common = parts;
+      continue;
+    }
+    common->erase(std::mismatch(common->begin(), common->end(), parts.begin(), parts.end()).first, common->end());
+  }
+  if (!common) common.emplace();
+  string folder = OutputFolder();
+  for (size_t i = 0; i + 1 < common->size(); ++i)
+    folder += "/" + (*common)[i];
+  if (commonGroup) *commonGroup = join_strings(*common, "/");
+  const string base = common->empty() ? (mManager.mProjectName.empty() ? string("plots") : mManager.mProjectName) : common->back();
+  const string file = folder + "/" + base + ending;
+  // another output at that path (compared as on a case-insensitive file system): the file of a plot named like the common group in its
+  // parent group (plot sub of group g: g/sub.pdf) in the mode writing a file per plot
+  // the plots of the project (plot loads only those selected: the others from the list of the tab completion) and those defined here
+  set<std::pair<string, string>> plots;
+  for (const auto& plot : mManager.mPlots)
+    plots.emplace(plot.GetName(), plot.GetGroup());
+  if (!mManager.mProjectName.empty()) {
+    std::ifstream tabComp(Config::Get().ProjectPath(mManager.mProjectName) / "tabcomp.csv");
+    for (string line; std::getline(tabComp, line);) {
+      if (const size_t comma = line.find(','); comma != string::npos) {
+        plots.emplace(line.substr(0, comma), line.substr(comma + 1));
+      }
+    }
+  }
+  for (const auto& [name, group] : plots) {
+    if (util::str_lower(OutputFolder() + "/" + group + "/" + name + ending) == util::str_lower(file)) {
+      logger::warning("{} is also the file of plot {} in mode {}: the later run replaces the other.", InOutputFolder(file), Plot::Label(name, group), ending.substr(1));
+      break;
+    }
+  }
+  return file;
+}
+
+//**************************************************************************************************
+/**
+ * The frames of the gif of mode gif+ and the pages of the pdf of mode pdf+ are the plots that can be made, in the order they were
+ * defined; the last frame closes a gif (its file name tells ROOT how the animation repeats).
+ */
+//**************************************************************************************************
+void PlotManager::OutputWriter::SetUpJoinedFile(const string& mode, const vector<Plot*>& selectedPlots)
+{
+  mGifName.clear();
+  mGifPendingFrame.reset();
+  mGifSize.reset();
+  mGifSizeReported = false;
+  mGifFrames = 0;
+  mPdfName.clear();
+  mPdfGroup.clear();
+  mPdfPages = 0;
+  mPdfLastPage.reset();
+  const bool isPdf = (mode == "pdf+");
+  const bool isGif = str_starts_with(mode, "gif+");
+  if (!isGif && !isPdf) return;
+  // plots that cannot be made are left out of the name here already (missing data, a missing base plot)
+  auto hasBasePlot = [this](const Plot& plot) {
+    return !plot.GetBasePlotName() || mManager.FindBasePlot(*plot.GetBasePlotName());
+  };
+  vector<string> groups;
+  for (auto plot : selectedPlots) {
+    if (!mManager.GetMissingData(*plot).empty() || plot->GetGroup().empty() || !hasBasePlot(*plot)) continue;
+    groups.push_back(plot->GetGroup());
+  }
+  if (groups.empty()) return;
+  if (isPdf) {
+    mPdfName = JoinedFile(groups, ".pdf", &mPdfGroup);
+    return;
+  }
+  // ROOT's syntax: +<centiseconds a frame is shown>; the last frame +NN plays the animation once, ++NN++ loops endlessly, +NN++RR repeats
+  // it RR times (mode gif+[<centiseconds>[++[<repeats>]]], checked by is_valid_plot_mode)
+  const size_t loopPos = mode.find("++");
+  const string delay = (mode.size() > 4) ? mode.substr(4, (loopPos == string::npos) ? string::npos : loopPos - 4) : "50";
+  const string repeats = (loopPos == string::npos) ? "" : mode.substr(loopPos + 2);
+  mGifFrameSuffix = "+" + delay;
+  mGifLastFrameSuffix = (loopPos == string::npos) ? mGifFrameSuffix : (repeats.empty() ? "++" + delay + "++" : "+" + delay + "++" + repeats);
+  mGifName = JoinedFile(groups, ".gif");
+}
+
+//**************************************************************************************************
+/**
+ * Modes root+ and data: the plots or their data in one ROOT file.
+ */
+//**************************************************************************************************
+bool PlotManager::OutputWriter::SaveOutputFile(const string& mode, const vector<Plot*>& selectedPlots)
+{
+  bool saved = true;
+  if (mode == "root+") {
+    saved = SavePlotsToRootFile();
+  } else if (mode == "data") {
+    set<std::pair<string, string>> keys;
+    for (auto plot : selectedPlots) {
+      for (const auto& [dataSource, name, dataInfo] : mManager.GetNeededData(*plot))
+        keys.emplace(dataSource, name + dataInfo.GetNameSuffix());
+    }
+    saved = SaveDataToRootFile(keys);
+  }
+  return saved;
+}
+
+//**************************************************************************************************
+/**
+ * Writes the plot to its file in the output directory, or a frame of the gif or a page of the pdf being made (mode root+ keeps the canvas for the ROOT file
+ * written at the end of the run, mode data writes no file per plot). mapPalettes: the pads drawing a map with the commands setting their palettes.
+ */
+//**************************************************************************************************
+bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const string& mode, const shared_ptr<TCanvas>& canvas, const map<uint8_t, string>& mapPalettes)
+{
+  if (!CreateOutputDirectory()) return false;
+  const bool isMacroMode = (mode == "macro");
+  const bool isGifMode = str_starts_with(mode, "gif+");
+
+  // a histogram drawn more than once in a pad (the axis histogram for the axes and again for the grid) is one object with several
+  // entries in the pad: where the canvas itself is stored, each entry gets its own copy, since a macro would declare the object twice
+  // (for 2D histograms this does not compile) and a canvas read back from a file and deleted without being drawn would delete it twice
+  if (mode == "root+" || mode == "macro" || mode == "root" || mode == "xml") {
+    std::function<void(TPad*)> cloneRedrawnHistograms;
+    cloneRedrawnHistograms = [&](TPad* pad) {
+      set<TObject*> drawnObjects;
+      int32_t nClones{};
+      for (auto link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
+        TObject* object = link->GetObject();
+        if (auto subPad = dynamic_cast<TPad*>(object)) {
+          cloneRedrawnHistograms(subPad);
+        } else if (!drawnObjects.insert(object).second && object->InheritsFrom(TH1::Class())) {
+          auto clone = static_cast<TH1*>(object->Clone((string(object->GetName()) + "_" + std::to_string(++nClones)).data()));
+          clone->SetDirectory(nullptr);
+          clone->SetBit(kCanDelete);
+          clone->SetBit(kCannotPick);  // only repaints axes or grid: a click goes to the objects below it
+          link->SetObject(clone);
+        }
+      }
+    };
+    cloneRedrawnHistograms(canvas.get());
+  }
+  // the setup of a pad (palette, text format, kept axis ranges ...) is a TExec before its frame; a macro draws them in that order, and the
+  // frame drawn without SAME clears the pad, setup included: a copy drawn right before the pad in the pad holding it runs before it is painted
+  if (isMacroMode) {
+    std::function<void(TPad*)> copySetups;
+    copySetups = [&](TPad* pad) {
+      for (auto link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
+        auto subPad = dynamic_cast<TPad*>(link->GetObject());
+        if (!subPad) continue;
+        copySetups(subPad);
+        // not always the first primitive: a colour-scale cell gets it once its scale is drawn, and painting on a display puts the frame in front
+        TExec* setup{nullptr};
+        for (auto* primitive : *subPad->GetListOfPrimitives()) {
+          if (primitive->InheritsFrom(TExec::Class()) && str_starts_with(primitive->GetName(), "setup_pad_")) {
+            setup = static_cast<TExec*>(primitive);
+            break;
+          }
+        }
+        if (!setup) continue;
+        auto copy = new TExec(setup->GetName(), setup->GetTitle());
+        copy->SetBit(kCanDelete);
+        pad->GetListOfPrimitives()->AddBefore(link, copy);
+      }
+    };
+    copySetups(canvas.get());
+  }
+
+  if (mode == "root+") {
+    mCanvasRegistry[fullPlot.GetUniqueName()] = canvas;
+    mManager.LogCreated(fullPlot);
+    return true;
+  }
+  if (isGifMode && !mGifName.empty()) {
+    // ROOT appends every frame at its own size, but the gif has the size of the first: viewers cut larger frames
+    const std::pair<uint32_t, uint32_t> size{canvas->GetWw(), canvas->GetWh()};
+    if (!mGifSize) {
+      const string folderName = std::filesystem::path(mGifName).parent_path().string();
+      std::error_code ec;
+      std::filesystem::create_directories(folderName, ec);
+      if (ec) {
+        logger::error("Could not create output directory {}: {}.", folderName, ec.message());
+        return false;
+      }
+      // the frames are appended to the file: a gif of an earlier run goes now that there is a first frame (it stays if no plot can be made)
+      gSystem->Unlink(mGifName.data());
+      mGifSize = size;
+    } else if (size != *mGifSize && !mGifSizeReported) {
+      logger::warning("The frames of {} differ in size: plot {} is {}x{}, the first frame {}x{}. Viewers show every frame in the size of the first.", InOutputFolder(mGifName), Plot::Label(fullPlot), size.first, size.second, mGifSize->first, mGifSize->second);
+      mGifSizeReported = true;
+    }
+    // the frame before is written now that this one is painted; this one waits for the next (or closes the gif at the end)
+    if (mGifPendingFrame) mGifPendingFrame->SaveAs((mGifName + mGifFrameSuffix).data());
+    mGifPendingFrame = canvas;
+    ++mGifFrames;
+    mManager.LogCreated(fullPlot);
+    return true;
+  }
+
+  float_t previousLineScalePS = gStyle->GetLineScalePS();
+  auto lineScaleGuard = make_scope_guard([previousLineScalePS]() { gStyle->SetLineScalePS(previousLineScalePS); });
+  if ((mode == "pdf") || (mode == "pdf+") || (mode == "eps") || (mode == "ps")) {
+    float_t paperWidthCm{};
+    float_t paperHeightCm{};
+    gStyle->GetPaperSize(paperWidthCm, paperHeightCm);
+    double_t canvasWidthPx = canvas->GetWw();
+    double_t canvasHeightPx = canvas->GetWh();
+    double_t aspectRatio = canvasHeightPx / canvasWidthPx;
+    double_t pageWidthCm = (aspectRatio <= paperHeightCm / paperWidthCm) ? paperWidthCm : paperHeightCm / aspectRatio;
+    double_t pageWidthPt = pageWidthCm / 2.54 * 72.;
+    gStyle->SetLineScalePS(4. * pageWidthPt / canvasWidthPx);
+  }
+  // ROOT writes images into PDF files only from version 6.42 on: before, they are missing there. Said once per run (a logo is usually
+  // on every plot), instead of ROOT's own warning for every image, which is silenced when the file is written
+  bool silenceNoPdfImages = false;
+  if constexpr (ROOT_VERSION_CODE < ROOT_VERSION(6, 42, 0)) {
+    static bool warnedNoPdfImages = false;
+    auto hasImages = [](auto& pad) {
+      return pad.first != 0 && !pad.second.GetImageBoxes().empty();  // pad 0 is not drawn
+    };
+    silenceNoPdfImages = (mode == "pdf" || mode == "pdf+") && std::any_of(fullPlot.GetPads().begin(), fullPlot.GetPads().end(), hasImages);
+    if (silenceNoPdfImages && !warnedNoPdfImages) {
+      logger::warning("Images are missing in the pdf files: ROOT {} cannot write them there (from 6.42 on it can). Use eps or png for plots with images.", gROOT->GetVersion());
+      warnedNoPdfImages = true;
+    }
+  }
+  // only ROOT's "PDF not implemented yet" of TASImage::Paint is dropped (SciRooPlot warned above), every other message passes
+  auto noPdfImagesGuard = filter_root_messages([silenceNoPdfImages](Int_t, Bool_t, const char* location, const char* msg) {
+    return silenceNoPdfImages && TString(location) == "TASImage::Paint" && TString(msg).Contains("PDF");
+  });
+  if (mode == "pdf+") {
+    if (mPdfName.empty()) return false;
+    // the first page opens the file ('[' writes no page); every plot is a page with a bookmark: its name, with the groups below the one all share
+    if (!mPdfPages) {
+      const string folderName = std::filesystem::path(mPdfName).parent_path().string();
+      std::error_code ec;
+      std::filesystem::create_directories(folderName, ec);
+      if (ec) {
+        logger::error("Could not create output directory {}: {}.", folderName, ec.message());
+        return false;
+      }
+      std::error_code writtenError;
+      if (std::filesystem::is_regular_file(mPdfName, writtenError) && gSystem->AccessPathName(mPdfName.data(), kWritePermission)) {
+        logger::error("Could not write {}.", mPdfName);
+        mPdfName.clear();  // said once
+        return false;
+      }
+      canvas->Print((mPdfName + "[").data());
+    }
+    const string& group = fullPlot.GetGroup();
+    const string below = (group.size() > mPdfGroup.size()) ? group.substr(mPdfGroup.empty() ? 0 : mPdfGroup.size() + 1) + "/" : "";
+    canvas->Print(mPdfName.data(), ("Title:" + below + fullPlot.GetName()).data());
+    mPdfLastPage = canvas;
+    ++mPdfPages;
+    mManager.LogCreated(fullPlot);
+    return true;
+  }
+
+  // names that become C++ identifiers in macros must not contain special characters and must not be keywords (a plot named "auto")
+  auto sanitize = [](string s) {
+    for (auto& c : s) {
+      if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_') c = '_';
+    }
+    if (!s.empty() && std::isdigit(static_cast<unsigned char>(s.front()))) s = "_" + s;
+    static const set<string> keywords = {
+      "alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor", "bool", "break", "case", "catch", "char", "char8_t", "char16_t", "char32_t", "class", "compl", "concept", "const", "consteval", "constexpr", "constinit", "const_cast", "continue", "co_await", "co_return", "co_yield", "decltype", "default", "delete", "do", "double", "dynamic_cast", "else", "enum", "explicit", "export", "extern", "false", "float", "for", "friend", "goto", "if", "inline", "int", "long", "mutable", "namespace", "new", "noexcept", "not", "not_eq", "nullptr", "operator", "or", "or_eq", "private", "protected", "public", "register", "reinterpret_cast", "requires", "return", "short", "signed", "sizeof", "static", "static_assert", "static_cast", "struct", "switch", "template", "this", "thread_local", "throw", "true", "try", "typedef", "typeid", "typename", "union", "unsigned", "using", "virtual", "void", "volatile", "wchar_t", "while", "xor", "xor_eq"};
+    // nor names ROOT's interpreter knows as a type (std::ratio, std::vector, TH1, ...) or a function of the C library (rand, abort, ...):
+    // the macro function would be ambiguous; nor main, which must return int
+    if (keywords.count(s) || s == "main" || gInterpreter->CheckClassInfo(s.data(), false, false) || gInterpreter->CheckClassTemplate(s.data()) ||
+        gROOT->GetGlobalFunction(s.data(), nullptr, false)) {
+      s += "_";
+    }
+    return s;
+  };
+
+  // the ending is the mode (the modes without a file per plot returned before)
+  const string fileEnding = (isMacroMode) ? ".C" : ((isGifMode) ? ".gif" : "." + mode);
+  // ROOT converts the names of all drawn objects to valid variable names, but not the one of the canvas itself
+  if (isMacroMode) canvas->SetName(sanitize(canvas->GetName()).data());
+
+  string fileName = fullPlot.GetName();
+  // ROOT names the macro function after the file, so it must be a valid identifier as well
+  if (isMacroMode) fileName = sanitize(fileName);
+
+  // create output folders and files
+  string folderName = OutputFolder() + "/" + fullPlot.GetGroup();
+  string fullName = folderName + "/" + fileName + fileEnding;
+  // names that would give the same file, as the sanitised macro names (eff-pi and eff_pi) or names differing only in case on a
+  // case-insensitive file system (Eff and eff, the default of macOS): the later plot gets a number, so it does not replace the earlier one
+  const string plotID = Plot::Label(fullPlot);
+  auto fileKey = [&](const string& name) {
+    return util::str_lower(folderName + "/" + name + fileEnding);
+  };
+  string uniqueName = fileName;
+  for (int32_t n = 2; mWrittenFiles.count(fileKey(uniqueName)) && mWrittenFiles[fileKey(uniqueName)] != plotID; ++n) {
+    uniqueName = fileName + "_" + std::to_string(n);
+  }
+  if (uniqueName != fileName) {
+    logger::warning("Plot {} is saved as {}{}, since plot {} has the same file name.", plotID, uniqueName, fileEnding, mWrittenFiles[fileKey(fileName)]);
+    fileName = uniqueName;
+    fullName = folderName + "/" + fileName + fileEnding;
+  }
+  mWrittenFiles[fileKey(fileName)] = plotID;
+
+  std::error_code ec;
+  std::filesystem::create_directories(folderName, ec);
+  if (ec) {
+    logger::error("Could not create output directory {}: {}.", folderName, ec.message());
+    return false;
+  }
+  if (mode == "root" || mode == "xml") ReserveColorIndices(canvas.get());
+  // JSROOT runs no TExec: a json file holds the colours and one palette, the one current when it is written, with which JSROOT colours
+  // every map: that of the first pad drawing a map. ROOT stores both with a canvas only if colours were defined since the canvas it wrote
+  // last: they are stored with every json file
+  const bool setsJsonPalette = (mode == "json" && !mapPalettes.empty());
+  auto jsonColorsGuard = make_scope_guard([&mode, setsJsonPalette]() {
+    if (mode == "json") TColor::DefinedColors(-1);
+    if (setsJsonPalette) gStyle->SetPalette(kBird);  // as after painting
+  });
+  if (mode == "json") TColor::DefinedColors(1);
+  if (setsJsonPalette) {
+    const auto& [firstPad, firstPalette] = *mapPalettes.begin();
+    vector<string> otherPads;
+    for (const auto& [padID, palette] : mapPalettes) {
+      if (palette != firstPalette) otherPads.push_back(std::to_string(padID));
+    }
+    if (!otherPads.empty()) {
+      logger::warning("Plot {}: a json file holds one palette, the maps of {} {} are coloured with the palette of pad {} in JSROOT.", Plot::Label(fullPlot),
+                      (otherPads.size() > 1) ? "pads" : "pad", util::join_strings(otherPads, ", "), firstPad);
+    }
+    gROOT->ProcessLine(firstPalette.data());
+  }
+  // written: the file exists and, if one was there before, it could be written over (a failed write leaves the earlier file; its time
+  // cannot tell, file systems with timestamps in seconds keep it for a picture written again within the same second)
+  std::error_code writtenError;
+  const bool writable = !std::filesystem::is_regular_file(fullName, writtenError) || !gSystem->AccessPathName(fullName.data(), kWritePermission);
+  canvas->SaveAs(fullName.data());
+  if (!writable || !std::filesystem::is_regular_file(fullName, writtenError)) {
+    logger::error("Could not write {}.", fullName);
+    return false;
+  }
+  mLastWrittenFile = fullName;
+  if (isMacroMode) RepairMacro(fullName);
+  mManager.LogCreated(fullPlot);
+  return true;
+}
+
+//**************************************************************************************************
+/**
+ * Adds to a macro written by ROOT what its SavePrimitive leaves out: the max digits of an axis, which ROOT writes into SetNdivisions
+ * (n / 1000000) but drops when the macro calls it, so the divisions are no longer scaled by the pad width (crowded labels in narrow
+ * panels), and line colour 1 of histograms, which ROOT leaves out as default while a histogram made by the macro takes the colour of the
+ * style (black histograms came back blue). The added lines change nothing where ROOT restores both itself.
+ */
+//**************************************************************************************************
+void PlotManager::OutputWriter::RepairMacro(const string& path)
+{
+  vector<string> lines;
+  {
+    std::ifstream in(path);
+    for (string line; std::getline(in, line);)
+      lines.push_back(line);
+  }
+  static const std::regex newHist(R"(^\s*(TH[123][A-Z]\w*|TProfile\w*)\s*\*\s*(\w+)\s*=\s*new\s)");
+  static const std::regex divisions(R"(^(\s*)(\S+->Get[XYZ]axis\(\))->SetNdivisions\((\d+)\);\s*$)");
+  auto indent = [](const string& line) { return line.substr(0, line.find_first_not_of(' ')); };
+  set<string> withoutColor;
+  std::smatch match;
+  for (const auto& line : lines) {
+    if (str_contains(line, " = new ") && std::regex_search(line, match, newHist)) withoutColor.insert(match[2]);
+  }
+  for (const auto& line : lines) {
+    const size_t call = line.find("->SetLineColor(");
+    if (call != string::npos) withoutColor.erase(line.substr(indent(line).size(), call - indent(line).size()));
+  }
+  std::ofstream out(path);
+  string made;  // a histogram without line colour, whose constructor statement has not ended yet
+  string madeIndent;
+  for (const auto& line : lines) {
+    out << line << '\n';
+    if (str_contains(line, " = new ") && std::regex_search(line, match, newHist) && withoutColor.count(match[2])) {
+      made = match[2];
+      madeIndent = indent(line);
+    }
+    // right after the statement making it: ROOT writes loops without braces, so not before the first call on it
+    if (!made.empty() && !line.empty() && line.back() == ';' && indent(line) == madeIndent) {
+      out << madeIndent << made << "->SetLineColor(1);\n";
+      made.clear();
+    }
+    if (str_contains(line, "->SetNdivisions(") && std::regex_match(line, match, divisions) && std::stoll(match[3]) >= 1000000) {
+      out << match[1] << match[2] << "->SetMaxDigits(" << std::stoll(match[3]) / 1000000 << ");\n";
+    }
+  }
+  if (!out) logger::warning("Could not complete the macro {}.", path);
+}
+
+//**************************************************************************************************
+/**
+ * ROOT's bitmap output (png, jpg, gif) draws a character beyond ASCII (ü, Δφ, π⁰) as its bytes, one wrong glyph each (vector formats
+ * draw it): each such text drawn on the canvas is reported once per run, pointing to ROOT's # syntax.
+ */
+//**************************************************************************************************
+void PlotManager::OutputWriter::WarnNonAsciiTexts(TVirtualPad* pad)
+{
+  auto check = [this](const char* text) {
+    const bool isAscii = !text || std::all_of(text, text + strlen(text), [](char c) { return static_cast<unsigned char>(c) < 0x80; });
+    if (isAscii || !mNonAsciiTexts.insert(text).second) return;
+    logger::warning("The text \"{}\" has characters beyond ASCII, which ROOT draws wrongly in png, jpg and gif files: write them with ROOT's # syntax (#Delta#phi, #pi^{{0}}, #ddot{{u}}).", text);
+  };
+  TIter next(pad->GetListOfPrimitives());
+  while (TObject* obj = next()) {
+    if (auto* subPad = dynamic_cast<TVirtualPad*>(obj)) {
+      WarnNonAsciiTexts(subPad);
+    } else if (auto* legend = dynamic_cast<TLegend*>(obj)) {
+      for (TObject* entry : *legend->GetListOfPrimitives()) {
+        check(static_cast<TLegendEntry*>(entry)->GetLabel());
+      }
+    } else if (auto* pave = dynamic_cast<TPaveText*>(obj)) {
+      for (TObject* line : *pave->GetListOfLines()) {
+        check(line->GetTitle());
+      }
+    } else if (auto* text = dynamic_cast<TText*>(obj)) {
+      check(text->GetTitle());
+    } else if (auto* axis = dynamic_cast<TGaxis*>(obj)) {
+      check(axis->GetTitle());
+    } else if (auto* hist = dynamic_cast<TH1*>(obj); hist && !TString(next.GetOption()).Contains("same", TString::kIgnoreCase)) {
+      // the axes drawn with the frame: titles and alphanumeric labels
+      for (TAxis* histAxis : {hist->GetXaxis(), hist->GetYaxis(), hist->GetZaxis()}) {
+        check(histAxis->GetTitle());
+        for (int32_t bin = 1; histAxis->IsAlphanumeric() && bin <= histAxis->GetNbins(); ++bin) {
+          check(histAxis->GetBinLabel(bin));
+        }
+      }
+    }
+  }
+}
+
+}  // end namespace SciRooPlot

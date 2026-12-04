@@ -8,7 +8,7 @@ import sys
 
 ROOT = sys.argv[1]
 AREA = {"Config.cpp": "Projects and settings", "Paths.cpp": "Projects and settings", "PanelLayout.cpp": "Layouts",
-        "Plot.cpp": "Plot definitions", "PythonBindings.cpp": "Plot definitions", "PlotManager.cpp": "Data, files and plotting", "WindowBrowser.cpp": "Data, files and plotting", "DataReader.cpp": "Data, files and plotting",
+        "Plot.cpp": "Plot definitions", "PythonBindings.cpp": "Plot definitions", "PlotManager.cpp": "Data, files and plotting", "OutputWriter.cpp": "Data, files and plotting", "WindowBrowser.cpp": "Data, files and plotting", "DataReader.cpp": "Data, files and plotting",
         "DataFrameRequest.h": "Data, files and plotting", "HepData.cpp": "Data, files and plotting", "Tables.cpp": "Data, files and plotting",
         "Grid.cpp": "Data, files and plotting", "PropertyTree.h": "Projects and settings", "Strings.h": "Plot definitions",
         "PlotPainter.cpp": "Drawing", "DataTransforms.cpp": "Drawing", "BoxPlacer.h": "Drawing", "BoxPlacer.cpp": "Drawing", "PlotHints.cpp": "Drawing", "Placeholders.cpp": "Drawing", "SciRooPlotApp.cpp": "Command line", "PlotApp.cpp": "Command line", "env.sh.in": "Command line"}
