@@ -65,7 +65,8 @@ DECLARED = [
     ("yy", "", "", None),
 ]
 config = config_folder("config")
-define(config, "comp", PLOTS, "\n".join(f"pm.Setting({n!r}, {d!r}, {t!r}{'' if c is None else f', {c!r}'})" for n, d, t, c in DECLARED))
+SOURCES = ["inputs", "more_inputs"]
+define(config, "comp", PLOTS, "\n".join([f"pm.Setting({n!r}, {d!r}, {t!r}{'' if c is None else f', {c!r}'})" for n, d, t, c in DECLARED] + [f"pm.AddDataSource({n!r}, 'none.root')" for n in SOURCES]))
 # the reference for group words: one plot in every group and in every main group
 refConfig = config_folder("config_reference")
 groups = sorted({g for _, g in PLOTS})
@@ -254,6 +255,66 @@ check("srp cache offers the values of srp help", set(got) == cacheValues == {"on
 for sh in SHELLS[1:]:  # the lists zsh offers come from the same helper
     out = shell('_scirooplot_helper load_srp_lists; printf "%s\\n" "${general_commands[@]}" "${project_commands[@]}" "${file_commands[@]}"', sh, config=config, interactive=True)
     check(f"{sh}: srp offers the commands of srp help", set(out.stdout.split()) == commands, f"{sorted(set(out.stdout.split()) ^ commands)}")
+
+
+def zsh_tab(*lines, cfg=config):
+    """what zsh in a terminal shows after each typed line when Tab is pressed twice at its end (what it inserts and the matches it lists),
+    all in one session (each line is cleared before the next)"""
+    home = os.path.join(WORK, "home_zsh_tab")
+    os.makedirs(home, exist_ok=True)
+    with open(os.path.join(home, ".zshrc"), "w") as f:
+        f.write(f'autoload -Uz compinit\ncompinit -u -d {home}/.zcompdump\nsource "{ENV_SCRIPT}"\nPS1="> "\n')
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execvpe("zsh", ["zsh", "-i"], dict(os.environ, ZDOTDIR=home, HOME=home, SCIROOPLOT_CONFIG_PATH=cfg, TERM="dumb"))
+
+    def read(seconds):
+        out, end = b"", time.time() + seconds
+        while time.time() < end:
+            if select.select([fd], [], [], 0.1)[0]:
+                try:
+                    out += os.read(fd, 4096)
+                except OSError:
+                    break
+        return out.decode(errors="replace")
+
+    read(3)
+    shown = []
+    for line in lines:
+        os.write(fd, line.encode())
+        read(1)
+        os.write(fd, b"\t")
+        text = read(2)
+        os.write(fd, b"\t")
+        shown.append((text + read(2)).replace("\x07", ""))
+        os.write(fd, b"\x05\x15")
+        read(0.5)
+    os.kill(pid, signal.SIGKILL)
+    os.waitpid(pid, 0)
+    os.close(fd)
+    return shown
+
+
+# zsh in a terminal: the modes of srp plotmode after a comma, and for srp print the data sources of the current project and table files
+filesFolder = os.path.join(WORK, "print_files")
+os.makedirs(os.path.join(filesFolder, "sub"))
+for name in ("a.root", "t.csv", "u.txt", "v.png"):
+    open(os.path.join(filesFolder, name), "w").close()
+if "zsh" in SHELLS:
+    several, single, source, files, rootFiles = zsh_tab("srp plotmode pdf,p", "srp plotmode pdf,pn", "srp print inp", f"srp print {filesFolder}/", f"srp open {filesFolder}/")
+    check("zsh lists the modes that can follow pdf, and start with p", "pdf,png" in several and "pdf,ps" in several, repr(several))
+    check("zsh inserts the single mode that completes pdf,pn", single.startswith("g "), repr(single))
+    check("zsh completes a data source of the current project for srp print", source.startswith("uts "), repr(source))
+    check("zsh offers ROOT files, table files and folders for srp print", all(n in files for n in ("a.root", "t.csv", "u.txt", "sub/")) and "v.png" not in files, repr(files))
+    check("zsh offers ROOT files and folders for srp open", "a.root" in rootFiles and "sub/" in rootFiles and "t.csv" not in rootFiles, repr(rootFiles))
+got, out = bash_complete("srp", "print", "")
+check("bash offers the data sources of the current project for srp print", set(SOURCES) <= set(got), f"{got}")
+got, out = bash_complete("srp", "print", "inp")
+check("bash completes a data source of the current project for srp print", got == ["inputs"], f"{got}")
+got, out = bash_complete("srp", "print", filesFolder + "/")
+check("bash offers ROOT files, table files and folders for srp print", sorted(os.path.basename(g.rstrip("/")) for g in got) == ["a.root", "sub", "t.csv", "u.txt"], f"{got}")
+got, out = bash_complete("srp", "open", filesFolder + "/")
+check("bash offers ROOT files and folders for srp open", sorted(os.path.basename(g.rstrip("/")) for g in got) == ["a.root", "sub"], f"{got}")
 
 # the projects offered: the registered ones and @current, also with braces in a setting value
 run(SRP, "add", "second", "/tmp/second/def.py", config=config)
