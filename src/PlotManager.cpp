@@ -703,6 +703,7 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
       return false;
     }
   }
+  const plot_mode_t plotMode(mode);
   // numbers are read (tables) and written (axis labels, values drawn as text, statistics boxes) by C functions following LC_NUMERIC:
   // in a program that set a locale with a decimal comma (Python's locale.setlocale) ROOT writes "0,5" beside "0.5" of fmt, and the
   // label "0," at the end of an axis; the plots are made with the C locale, the program keeps its own
@@ -710,17 +711,17 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
   std::setlocale(LC_NUMERIC, "C");
   auto localeGuard = make_scope_guard([&numericLocale]() { std::setlocale(LC_NUMERIC, numericLocale.data()); });
   if (!mFurtherMode) mMissingBasePlots.clear();  // a missing base plot is reported once per call
-  const bool isInteractiveMode = (mode == "show" || mode == "spread");
-  const bool needsDisplay = isInteractiveMode || mode == "macro";
+  const bool isInteractiveMode = plotMode.IsInteractive();
+  const bool needsDisplay = plotMode.NeedsDisplay();
   // said once for all plots (a program plotting in memory has no project directory unless it sets one); print writes nothing
-  if (!isInteractiveMode && mode != "print" && mWriter.OutputFolder().empty() && !Config::Get().OutputDirOverride()) {
+  if (!isInteractiveMode && plotMode != plot_mode_t::print && mWriter.OutputFolder().empty() && !Config::Get().OutputDirOverride()) {
     // in a project (the plot command) the folder is set with srp, in a program with SetOutputDirectory
     const string how = (mProjectName.empty()) ? "SetOutputDirectory" : fmt::format("srp set {} outdir <folder> (or SetOutputDirectory in the program)", mProjectName);
     logger::error("No output directory was specified: set one with {} before writing plots in mode '{}'.", how, mode);
     return false;
   }
   // likewise a missing parent of the output directory, before anything is painted
-  if (!isInteractiveMode && mode != "print" && !mWriter.CreateOutputDirectory()) return false;
+  if (!isInteractiveMode && plotMode != plot_mode_t::print && !mWriter.CreateOutputDirectory()) return false;
   // plotting uses multi-threading, the classic canvas and fewer ROOT messages; the settings of the calling program are restored afterwards
   const bool wasMTEnabled = ROOT::IsImplicitMTEnabled();
   const bool wasWebDisplay = gROOT->IsWebDisplay();
@@ -772,7 +773,7 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
   for (auto& plot : mPlots) {
     if (!matches(plot.GetName(), plot.GetGroup())) continue;
     selectedPlots.push_back(&plot);
-    if (mode == "print") continue;  // printing the definitions needs no data
+    if (plotMode == plot_mode_t::print) continue;  // printing the definitions needs no data
 
     RequestDataOf(plot);
   }
@@ -781,10 +782,10 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
     logger::error("No plots were created: found no plots matching the request {}{}{} in {}{}{}{}.", logger::begin_color(logger::Color::Green), name, logger::end_color(), logger::begin_color(logger::Color::Yellow), group, logger::end_color(), WildcardHint(name, group));
     return false;
   }
-  if (mode == "print") {
+  if (plotMode == plot_mode_t::print) {
     bool allPrinted = true;
     for (auto plot : selectedPlots) {
-      allPrinted = GeneratePlot(*plot, mode) && allPrinted;
+      allPrinted = GeneratePlot(*plot, plotMode) && allPrinted;
     }
     return allPrinted;
   }
@@ -816,7 +817,7 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
   try {
     if (!mFurtherMode) mReader.FillBuffer();
     ReportMissingData(selectedPlots);
-    mWriter.SetUpJoinedFile(mode, selectedPlots);
+    mWriter.SetUpJoinedFile(plotMode, selectedPlots);
     mBrowser.Start();
     if (isInteractiveMode) WindowBrowser::SetTerminalKeys(true);
     auto terminalKeysGuard = make_scope_guard([]() { WindowBrowser::SetTerminalKeys(false); });
@@ -827,17 +828,17 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
       ReportFailedPlot(*plot);
       allCreated = false;
     };
-    if (mode == "show") {
-      mBrowser.Browse(selectedPlots, mode, reportFailure);
+    if (plotMode == plot_mode_t::show) {
+      mBrowser.Browse(selectedPlots, plotMode, reportFailure);
     } else {
       for (auto plot : selectedPlots) {
-        if (!GeneratePlot(*plot, mode)) reportFailure(plot);
+        if (!GeneratePlot(*plot, plotMode)) reportFailure(plot);
         if (mBrowser.ExitRequested()) break;
       }
     }
     if (isInteractiveMode) mBrowser.Finish();
     const bool closed = mWriter.CloseJoinedFile();
-    const bool saved = mWriter.SaveOutputFile(mode, selectedPlots);
+    const bool saved = mWriter.SaveOutputFile(plotMode, selectedPlots);
     return allCreated && saved && closed;
   } catch (const std::exception& e) {
     logger::error("An unexpected error occurred: {}.", util::without_final_period(e.what()));
@@ -1074,19 +1075,19 @@ void PlotManager::Impl::WarnReshaped(const Plot& basePlot, const Plot& plot)
  * Generates plot. With repainted, a plot of an interactive mode is handed back instead of being shown.
  */
 //**************************************************************************************************
-bool PlotManager::Impl::GeneratePlot(Plot& plot, const string& mode, shared_ptr<TCanvas>* repainted)
+bool PlotManager::Impl::GeneratePlot(Plot& plot, const plot_mode_t& mode, shared_ptr<TCanvas>* repainted)
 {
-  const bool isInteractiveMode = (mode == "show" || mode == "spread");
+  const bool isInteractiveMode = mode.IsInteractive();
 
   if (plot.GetGroup().empty()) {
     logger::error("No group was specified for plot {}.", plot.GetName());
     return false;
   }
-  if (mode == "data") return GetMissingData(plot).empty();  // the input data is written as read: nothing is painted, no base plot needed
+  if (mode == plot_mode_t::data) return GetMissingData(plot).empty();  // the input data is written as read: nothing is painted, no base plot needed
   auto withBasePlot = FullPlot(plot);
   if (!withBasePlot) return false;
   Plot& fullPlot = *withBasePlot;
-  if (mode == "print") {
+  if (mode == plot_mode_t::print) {
     logger::print("Settings of plot {}:", Plot::Label(fullPlot));
     Plot::Print(fullPlot.GetPropertyTree(), "");
     return true;
@@ -1112,9 +1113,9 @@ bool PlotManager::Impl::GeneratePlot(Plot& plot, const string& mode, shared_ptr<
   }
 
   // the personal scale settings only change the number of pixels of plots on screen and of bitmap files, vector files do not depend on them
-  const bool isBitmapMode = (mode == "png") || (mode == "jpg") || str_starts_with(mode, "gif");
+  const bool isBitmapMode = mode.IsBitmap();
   PlotPainter painter(isInteractiveMode ? Config::Get().ScreenScale() : (isBitmapMode ? Config::Get().BitmapScale() : 1.), isInteractiveMode);
-  gROOT->SetBatch(!isInteractiveMode && mode != "macro");
+  gROOT->SetBatch(!isInteractiveMode && mode != plot_mode_t::macro);
   auto sharedAxes = fullPlot.GetSharedAxes();
   // a pad named by ShareAxis that the plot does not define is left out (it would otherwise be created, covering the whole canvas)
   for (auto& [axisLabel, axisGroups] : sharedAxes) {

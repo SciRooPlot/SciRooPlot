@@ -31,6 +31,8 @@
 #include <utility>
 #include <vector>
 
+#include "Validation.h"
+
 class TCanvas;
 
 namespace SciRooPlot
@@ -50,9 +52,9 @@ class PlotManager::WindowBrowser
   // a GeneratePlots call in a mode with windows begins: nothing browsed or switched yet
   void Start();
   // mode show: the plots are made when browsing reaches them (each failure reported, browsing goes on in its direction)
-  void Browse(const std::vector<Plot*>& selectedPlots, const std::string& mode, const std::function<void(Plot*)>& reportFailure);
+  void Browse(const std::vector<Plot*>& selectedPlots, const plot_mode_t& mode, const std::function<void(Plot*)>& reportFailure);
   // the canvas of a plot made: browsed (mode show) or kept open (mode spread); false if the user ended browsing
-  bool BrowseInteractively(const Plot& fullPlot, const std::string& mode, std::shared_ptr<TCanvas> canvas);
+  bool BrowseInteractively(const Plot& fullPlot, const plot_mode_t& mode, std::shared_ptr<TCanvas> canvas);
   bool ExitRequested() const { return mExitInteractiveBrowsing; }
   // browsing has ended: the browsing window is hidden, windows kept open stay until the user closes them
   void Finish();

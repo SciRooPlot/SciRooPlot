@@ -30,6 +30,8 @@
 #include <utility>
 #include <vector>
 
+#include "Validation.h"
+
 class TCanvas;
 class TVirtualPad;
 
@@ -57,13 +59,13 @@ class PlotManager::OutputWriter
   bool CreateOutputDirectory() const;
   // a GeneratePlots call begins: no file written yet
   void Start() { mWrittenFiles.clear(); }
-  void SetUpJoinedFile(const std::string& mode, const std::vector<Plot*>& selectedPlots);
+  void SetUpJoinedFile(const plot_mode_t& mode, const std::vector<Plot*>& selectedPlots);
   void WarnNonAsciiTexts(TVirtualPad* pad);
-  bool WriteOutput(Plot& fullPlot, const std::string& mode, const std::shared_ptr<TCanvas>& canvas, const std::map<uint8_t, std::string>& mapPalettes);
+  bool WriteOutput(Plot& fullPlot, const plot_mode_t& mode, const std::shared_ptr<TCanvas>& canvas, const std::map<uint8_t, std::string>& mapPalettes);
   // the end of a GeneratePlots call: the gif or pdf of several plots is closed (false if it could not be written), the plots or their
   // data written to the ROOT file of modes root+ and data
   bool CloseJoinedFile();
-  bool SaveOutputFile(const std::string& mode, const std::vector<Plot*>& selectedPlots);
+  bool SaveOutputFile(const plot_mode_t& mode, const std::vector<Plot*>& selectedPlots);
   // the file of the plot written last (key p reports it)
   const std::string& LastWrittenFile() const { return mLastWrittenFile; }
   void ForgetLastWrittenFile() { mLastWrittenFile.clear(); }

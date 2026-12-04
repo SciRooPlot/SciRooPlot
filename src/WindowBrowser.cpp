@@ -149,7 +149,7 @@ void PlotManager::WindowBrowser::Start()
  * needed).
  */
 //**************************************************************************************************
-void PlotManager::WindowBrowser::Browse(const vector<Plot*>& selectedPlots, const string& mode, const std::function<void(Plot*)>& reportFailure)
+void PlotManager::WindowBrowser::Browse(const vector<Plot*>& selectedPlots, const plot_mode_t& mode, const std::function<void(Plot*)>& reportFailure)
 {
   mBrowseCanvases.assign(selectedPlots.size(), nullptr);
   mBrowseSkip.assign(selectedPlots.size(), false);
@@ -204,10 +204,10 @@ void PlotManager::WindowBrowser::ApplyLogScales(Plot& fullPlot) const
  * the keys move to other plots until the window is closed.
  */
 //**************************************************************************************************
-bool PlotManager::WindowBrowser::BrowseInteractively(const Plot& fullPlot, const string& mode, shared_ptr<TCanvas> canvas)
+bool PlotManager::WindowBrowser::BrowseInteractively(const Plot& fullPlot, const plot_mode_t& mode, shared_ptr<TCanvas> canvas)
 {
   mManager.LogCreated(fullPlot);
-  if (mode == "spread") {
+  if (mode == plot_mode_t::spread) {
     OpenWindow(canvas);
     gSystem->ProcessEvents();  // draws the window, and the windows already open react while the next plot is made
     const char terminalKey = TerminalKey();
@@ -673,7 +673,7 @@ shared_ptr<TCanvas> PlotManager::WindowBrowser::SwitchLog(TCanvas* canvas)
     switched[{member, axisLabel}] = isLog;
   }
   shared_ptr<TCanvas> repainted;
-  if (!mManager.GeneratePlot(*plot, "show", &repainted) || !repainted) {
+  if (!mManager.GeneratePlot(*plot, plot_mode_t("show"), &repainted) || !repainted) {
     mManager.ReportFailedPlot(*plot);
     mWindowLogScales[uniqueName] = switchedBefore;  // the plot shown stays
     return nullptr;
@@ -795,7 +795,7 @@ void PlotManager::WindowBrowser::SaveShown(TCanvas* canvas)
   vector<string> files;
   for (const auto& mode : modes) {
     mManager.mWriter.ForgetLastWrittenFile();
-    if (mManager.GeneratePlot(*plot, mode) && !mManager.mWriter.LastWrittenFile().empty()) files.push_back(mManager.mWriter.InOutputFolder(mManager.mWriter.LastWrittenFile()));
+    if (mManager.GeneratePlot(*plot, plot_mode_t(mode)) && !mManager.mWriter.LastWrittenFile().empty()) files.push_back(mManager.mWriter.InOutputFolder(mManager.mWriter.LastWrittenFile()));
   }
   canvas->cd();
   if (files.empty()) {

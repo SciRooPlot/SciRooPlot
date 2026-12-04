@@ -81,7 +81,7 @@ class PlotManager::Impl
   std::string DeclareSetting(const std::string& name, const std::string& type, const std::string& defaultValue, const std::string& description, const std::vector<std::string>& choices);
   std::optional<Plot> FullPlot(const Plot& plot);
   void WarnReshaped(const Plot& basePlot, const Plot& plot);
-  bool GeneratePlot(Plot& plot, const std::string& mode = "pdf", std::shared_ptr<TCanvas>* repainted = nullptr);
+  bool GeneratePlot(Plot& plot, const plot_mode_t& mode, std::shared_ptr<TCanvas>* repainted = nullptr);
   std::unique_ptr<TCanvas> Paint(PlotPainter& painter, Plot& toPaint);
   std::unique_ptr<TCanvas> ApplySharedAxes(PlotPainter& painter, Plot& fullPlot, const std::map<char, std::vector<Plot::shared_group_t>>& sharedAxes);
   Plot* FindBasePlot(const std::string& name);

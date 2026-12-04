@@ -492,7 +492,7 @@ string PlotManager::OutputWriter::JoinedFile(const vector<string>& groups, const
  * defined; the last frame closes a gif (its file name tells ROOT how the animation repeats).
  */
 //**************************************************************************************************
-void PlotManager::OutputWriter::SetUpJoinedFile(const string& mode, const vector<Plot*>& selectedPlots)
+void PlotManager::OutputWriter::SetUpJoinedFile(const plot_mode_t& mode, const vector<Plot*>& selectedPlots)
 {
   mGifName.clear();
   mGifPendingFrame.reset();
@@ -503,8 +503,8 @@ void PlotManager::OutputWriter::SetUpJoinedFile(const string& mode, const vector
   mPdfGroup.clear();
   mPdfPages = 0;
   mPdfLastPage.reset();
-  const bool isPdf = (mode == "pdf+");
-  const bool isGif = str_starts_with(mode, "gif+");
+  const bool isPdf = (mode == plot_mode_t::pdf_joined);
+  const bool isGif = (mode == plot_mode_t::gif_joined);
   if (!isGif && !isPdf) return;
   // plots that cannot be made are left out of the name here already (missing data, a missing base plot)
   auto hasBasePlot = [this](const Plot& plot) {
@@ -522,11 +522,9 @@ void PlotManager::OutputWriter::SetUpJoinedFile(const string& mode, const vector
   }
   // ROOT's syntax: +<centiseconds a frame is shown>; the last frame +NN plays the animation once, ++NN++ loops endlessly, +NN++RR repeats
   // it RR times (mode gif+[<centiseconds>[++[<repeats>]]], checked by is_valid_plot_mode)
-  const size_t loopPos = mode.find("++");
-  const string delay = (mode.size() > 4) ? mode.substr(4, (loopPos == string::npos) ? string::npos : loopPos - 4) : "50";
-  const string repeats = (loopPos == string::npos) ? "" : mode.substr(loopPos + 2);
+  const string& delay = mode.gifDelay;
   mGifFrameSuffix = "+" + delay;
-  mGifLastFrameSuffix = (loopPos == string::npos) ? mGifFrameSuffix : (repeats.empty() ? "++" + delay + "++" : "+" + delay + "++" + repeats);
+  mGifLastFrameSuffix = (!mode.gifLoops) ? mGifFrameSuffix : (mode.gifRepeats.empty() ? "++" + delay + "++" : "+" + delay + "++" + mode.gifRepeats);
   mGifName = JoinedFile(groups, ".gif");
 }
 
@@ -535,12 +533,12 @@ void PlotManager::OutputWriter::SetUpJoinedFile(const string& mode, const vector
  * Modes root+ and data: the plots or their data in one ROOT file.
  */
 //**************************************************************************************************
-bool PlotManager::OutputWriter::SaveOutputFile(const string& mode, const vector<Plot*>& selectedPlots)
+bool PlotManager::OutputWriter::SaveOutputFile(const plot_mode_t& mode, const vector<Plot*>& selectedPlots)
 {
   bool saved = true;
-  if (mode == "root+") {
+  if (mode == plot_mode_t::root_joined) {
     saved = SavePlotsToRootFile();
-  } else if (mode == "data") {
+  } else if (mode == plot_mode_t::data) {
     set<std::pair<string, string>> keys;
     for (auto plot : selectedPlots) {
       for (const auto& [dataSource, name, dataInfo] : mManager.GetNeededData(*plot))
@@ -557,16 +555,16 @@ bool PlotManager::OutputWriter::SaveOutputFile(const string& mode, const vector<
  * written at the end of the run, mode data writes no file per plot). mapPalettes: the pads drawing a map with the commands setting their palettes.
  */
 //**************************************************************************************************
-bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const string& mode, const shared_ptr<TCanvas>& canvas, const map<uint8_t, string>& mapPalettes)
+bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& mode, const shared_ptr<TCanvas>& canvas, const map<uint8_t, string>& mapPalettes)
 {
   if (!CreateOutputDirectory()) return false;
-  const bool isMacroMode = (mode == "macro");
-  const bool isGifMode = str_starts_with(mode, "gif+");
+  const bool isMacroMode = (mode == plot_mode_t::macro);
+  const bool isGifMode = (mode == plot_mode_t::gif_joined);
 
   // a histogram drawn more than once in a pad (the axis histogram for the axes and again for the grid) is one object with several
   // entries in the pad: where the canvas itself is stored, each entry gets its own copy, since a macro would declare the object twice
   // (for 2D histograms this does not compile) and a canvas read back from a file and deleted without being drawn would delete it twice
-  if (mode == "root+" || mode == "macro" || mode == "root" || mode == "xml") {
+  if (mode == plot_mode_t::root_joined || mode == plot_mode_t::macro || mode == plot_mode_t::root || mode == plot_mode_t::xml) {
     std::function<void(TPad*)> cloneRedrawnHistograms;
     cloneRedrawnHistograms = [&](TPad* pad) {
       set<TObject*> drawnObjects;
@@ -612,7 +610,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const string& mode, 
     copySetups(canvas.get());
   }
 
-  if (mode == "root+") {
+  if (mode == plot_mode_t::root_joined) {
     mCanvasRegistry[fullPlot.GetUniqueName()] = canvas;
     mManager.LogCreated(fullPlot);
     return true;
@@ -645,7 +643,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const string& mode, 
 
   float_t previousLineScalePS = gStyle->GetLineScalePS();
   auto lineScaleGuard = make_scope_guard([previousLineScalePS]() { gStyle->SetLineScalePS(previousLineScalePS); });
-  if ((mode == "pdf") || (mode == "pdf+") || (mode == "eps") || (mode == "ps")) {
+  if (mode.IsPdf() || mode == plot_mode_t::eps || mode == plot_mode_t::ps) {
     float_t paperWidthCm{};
     float_t paperHeightCm{};
     gStyle->GetPaperSize(paperWidthCm, paperHeightCm);
@@ -664,7 +662,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const string& mode, 
     auto hasImages = [](auto& pad) {
       return pad.first != 0 && !pad.second.GetImageBoxes().empty();  // pad 0 is not drawn
     };
-    silenceNoPdfImages = (mode == "pdf" || mode == "pdf+") && std::any_of(fullPlot.GetPads().begin(), fullPlot.GetPads().end(), hasImages);
+    silenceNoPdfImages = mode.IsPdf() && std::any_of(fullPlot.GetPads().begin(), fullPlot.GetPads().end(), hasImages);
     if (silenceNoPdfImages && !warnedNoPdfImages) {
       logger::warning("Images are missing in the pdf files: ROOT {} cannot write them there (from 6.42 on it can). Use eps or png for plots with images.", gROOT->GetVersion());
       warnedNoPdfImages = true;
@@ -674,7 +672,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const string& mode, 
   auto noPdfImagesGuard = filter_root_messages([silenceNoPdfImages](Int_t, Bool_t, const char* location, const char* msg) {
     return silenceNoPdfImages && TString(location) == "TASImage::Paint" && TString(msg).Contains("PDF");
   });
-  if (mode == "pdf+") {
+  if (mode == plot_mode_t::pdf_joined) {
     if (mPdfName.empty()) return false;
     // the first page opens the file ('[' writes no page); every plot is a page with a bookmark: its name, with the groups below the one all share
     if (!mPdfPages) {
@@ -720,7 +718,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const string& mode, 
   };
 
   // the ending is the mode (the modes without a file per plot returned before)
-  const string fileEnding = (isMacroMode) ? ".C" : ((isGifMode) ? ".gif" : "." + mode);
+  const string fileEnding = (isMacroMode) ? ".C" : ((isGifMode) ? ".gif" : "." + mode.name);
   // ROOT converts the names of all drawn objects to valid variable names, but not the one of the canvas itself
   if (isMacroMode) canvas->SetName(sanitize(canvas->GetName()).data());
 
@@ -754,16 +752,16 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const string& mode, 
     logger::error("Could not create output directory {}: {}.", folderName, ec.message());
     return false;
   }
-  if (mode == "root" || mode == "xml") ReserveColorIndices(canvas.get());
+  if (mode == plot_mode_t::root || mode == plot_mode_t::xml) ReserveColorIndices(canvas.get());
   // JSROOT runs no TExec: a json file holds the colours and one palette, the one current when it is written, with which JSROOT colours
   // every map: that of the first pad drawing a map. ROOT stores both with a canvas only if colours were defined since the canvas it wrote
   // last: they are stored with every json file
-  const bool setsJsonPalette = (mode == "json" && !mapPalettes.empty());
+  const bool setsJsonPalette = (mode == plot_mode_t::json && !mapPalettes.empty());
   auto jsonColorsGuard = make_scope_guard([&mode, setsJsonPalette]() {
-    if (mode == "json") TColor::DefinedColors(-1);
+    if (mode == plot_mode_t::json) TColor::DefinedColors(-1);
     if (setsJsonPalette) gStyle->SetPalette(kBird);  // as after painting
   });
-  if (mode == "json") TColor::DefinedColors(1);
+  if (mode == plot_mode_t::json) TColor::DefinedColors(1);
   if (setsJsonPalette) {
     const auto& [firstPad, firstPalette] = *mapPalettes.begin();
     vector<string> otherPads;

@@ -24,6 +24,7 @@
 #include <regex>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace SciRooPlot
@@ -77,6 +78,57 @@ inline std::string invalid_plot_mode_message(const std::string& mode)
   }
   return "Invalid plot mode '" + mode + "' (srp help lists the modes).";
 }
+
+// one mode of GeneratePlots (a valid one, not several given together), parsed once
+struct plot_mode_t {
+  enum kind_t { show,
+                spread,
+                print,
+                data,
+                macro,
+                pdf,
+                pdf_joined,
+                eps,
+                ps,
+                svg,
+                png,
+                jpg,
+                gif,
+                gif_joined,
+                html,
+                json,
+                xml,
+                root,
+                root_joined };
+  std::string name;  // as given (gif+20++3 with its timing)
+  kind_t kind{pdf};
+  // gif+[<centiseconds>[++[<repeats>]]]: how long a frame is shown, whether the animation is played more than once, how often ("" endlessly)
+  std::string gifDelay{"50"};
+  bool gifLoops{};
+  std::string gifRepeats;
+
+  explicit plot_mode_t(const std::string& mode) : name(mode)
+  {
+    static const std::vector<std::pair<std::string, kind_t>> kinds{
+      {"show", show}, {"spread", spread}, {"print", print}, {"data", data}, {"macro", macro}, {"pdf", pdf}, {"pdf+", pdf_joined}, {"eps", eps}, {"ps", ps}, {"svg", svg}, {"png", png}, {"jpg", jpg}, {"gif", gif}, {"html", html}, {"json", json}, {"xml", xml}, {"root", root}, {"root+", root_joined}};
+    for (const auto& [modeName, modeKind] : kinds) {
+      if (modeName != mode) continue;
+      kind = modeKind;
+      return;
+    }
+    kind = gif_joined;  // gif+<centiseconds>[++[<repeats>]]
+    const size_t loopPos = mode.find("++");
+    if (mode.size() > 4) gifDelay = mode.substr(4, (loopPos == std::string::npos) ? std::string::npos : loopPos - 4);
+    gifLoops = (loopPos != std::string::npos);
+    if (gifLoops) gifRepeats = mode.substr(loopPos + 2);
+  }
+  bool operator==(kind_t other) const { return kind == other; }
+  bool operator!=(kind_t other) const { return kind != other; }
+  bool IsInteractive() const { return kind == show || kind == spread; }  // the plots are shown in windows
+  bool NeedsDisplay() const { return IsInteractive() || kind == macro; }
+  bool IsBitmap() const { return kind == png || kind == jpg || kind == gif || kind == gif_joined; }
+  bool IsPdf() const { return kind == pdf || kind == pdf_joined; }
+};
 
 // returns the first illegal character (for non-ASCII characters the complete UTF-8 sequence, so it can be printed)
 inline std::optional<std::string> find_illegal_name_char(const std::string& name, bool allowSlash = false)
