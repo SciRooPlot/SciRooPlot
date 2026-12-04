@@ -28,6 +28,8 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
+          # the notes GitHub generates list pull requests only: the changes for users are in the table of interface changes
+          body: "What changed for users since the last release: [docs/api-changes.md](https://github.com/SciRooPlot/SciRooPlot/blob/${{ github.ref_name }}/docs/api-changes.md)"
           generate_release_notes: true
 
       - name: Compute SHA256
