@@ -22,6 +22,7 @@ Covers: joins (row by row, by key, by an index column, inner join, shuffled trac
 """
 
 import random
+import re
 
 import numpy as np
 from srptest import ROOT, CStrings, Project, S, check, drawn_diff, finish, missing, write_csv, write_tree
@@ -487,7 +488,8 @@ for i, (what, (_, reason)) in enumerate(FAILING.items()):
     lost = not failed.canvas(f"f{i}", "failing")
     given = [line for line in failed.errors() if reason in line]
     check(f"a join that is not possible is reported and loses the plot: {what}", lost and len(given) == 1, f"plot {'lost' if lost else 'made'}, reason given {len(given)} times: {given or failed.errors()[:3]}")
-check("data of a failed join is reported missing", len(missing(failed)) >= 5, str(sorted(missing(failed))))
+nMissing = len(re.findall(r"^\s*- missing ", failed.log, re.M))
+check("the data of every failed join is reported missing, once", nMissing == len(FAILING), f"{nMissing} lines for {len(FAILING)} joins: {sorted(missing(failed))}")
 try:
     S.Data("events", "A").Join("scores", [], "", True)
     refused = ""

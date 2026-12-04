@@ -30,6 +30,8 @@ SELECTIONS = {
     "whole_axis": [(1, 0, -1, False)],
     "edges": [(1, 3.0, 6.0, True), (2, 2.0, 8.0, True)],
     "inside": [(1, 2.5, 6.5, True), (2, 4.2, 4.3, True)],
+    "edges_y": [(1, 3.0, 6.0, True)],  # y alone: what a 2d histogram can select
+    "inside_y": [(1, 2.5, 6.5, True)],
 }
 TARGETS = {"x": [0], "y": [1], "xy": [0, 1], "yx": [1, 0], "xyz": [0, 1, 2], "zxy": [2, 0, 1], "profile_x": [0], "profile_xy": [0, 1]}  # profiles: the mean of the next axis (named for x, the only one left for xy)
 INPUTS = ("TH3D", "THnD", "THnSparseD", "TH2D", "tree")
@@ -133,6 +135,7 @@ todo = cases(
     named=[
         {"input": "TH2D", "target": "x", "selection": "single_bin", "why": "a single bin"},
         {"input": "TH2D", "target": "x", "selection": "last_bin", "why": "the last bin, by its number"},
+        {"input": "TH2D", "target": "x", "selection": "inside_y", "why": "a 2d histogram projected over a range of axis values"},
         {"input": "THnSparseD", "target": "x", "selection": "edges", "why": "a THnSparse with a range"},
         {"input": "THnD", "target": "profile_x", "selection": "with_flows", "why": "a THn profile with the flows of the averaged axis"},
         {"input": "THnD", "target": "zxy", "selection": "none", "why": "a THn onto three axes in another order"},

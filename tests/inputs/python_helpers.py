@@ -14,7 +14,7 @@ Covers: histo, histo2d, graph, table and their checks.
 import math
 
 import numpy as np
-from srptest import ROOT, Project, S, captured, check, finish, skip
+from srptest import ROOT, Project, S, auto_axis, captured, check, finish, skip
 
 try:
     import pandas as pd
@@ -30,20 +30,13 @@ y = rng.normal(size=N)
 w = rng.uniform(0.5, 1.5, size=N)
 
 
-def auto_range(values):
-    """the range of a number of bins without range: that of the values, 1% beyond both ends (util/Binning.h)"""
-    lo, hi = float(np.min(values)), float(np.max(values))
-    pad = 0.01 * ((hi - lo) if hi > lo else max(abs(hi), 1.0))
-    return lo - pad, max(hi + pad, math.nextafter(hi, math.inf))
-
-
 def diff_1d(h, values, bins, rng_=None, weights=None):
     """differences of a histogram from numpy.histogram of the same values: inner bins (contents, errors from the squared weights), flows"""
     if not h:
         return f"{h}"
     values = np.asarray(values, dtype=np.float64)
     if isinstance(bins, (int, np.integer)):
-        rng_ = rng_ or (auto_range(values) if len(values) else (0.0, 1.0))
+        rng_ = rng_ or auto_axis(values, False, int(bins))[1:]
         edges = np.linspace(rng_[0], rng_[1], int(bins) + 1)
     else:
         edges = np.asarray(bins, dtype=np.float64)
@@ -172,7 +165,7 @@ h = S.histo2d("h", x, y, 10, ((-4.0, 4.0), (-4.0, 4.0)), weights=w)
 diff = diff_2d(h, x, y, 10, ((-4.0, 4.0), (-4.0, 4.0)), w)
 check("histo2d with weights: as numpy.histogram2d", not diff, diff)
 h = S.histo2d("h", x, y)
-xr, yr = auto_range(x), auto_range(y)
+xr, yr = auto_axis(x, False, 1)[1:], auto_axis(y, False, 1)[1:]
 check("histo2d: 50 x 50 bins over the ranges of the values by default", h.GetNbinsX() == 50 and h.GetNbinsY() == 50 and not diff_2d(h, x, y, 50, (xr, yr)), diff_2d(h, x, y, 50, (xr, yr)))
 h = S.histo2d("h", x, y, (8, [-4.0, 0.0, 4.0]), ((-4.0, 4.0), None))
 check("histo2d: a number of bins beside edges is evenly spaced", not h.GetXaxis().IsVariableBinSize() or np.allclose([h.GetXaxis().GetBinLowEdge(i) for i in range(1, 10)], np.linspace(-4, 4, 9)), "")

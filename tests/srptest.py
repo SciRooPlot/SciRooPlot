@@ -2133,6 +2133,30 @@ def ratio_input(kind, source, variant):
     return d
 
 
+def stand_in(kind, variant, inputs):
+    """an empty graph is not drawn alone (see frames/robust_frames.py): the input instead (no points either), of inputs[variant][kind]"""
+    dim, cls, _ = DATA_KINDS[kind]
+    if variant != "empty" or not (cls.startswith("TGraph") or (cls == "TEfficiency" and dim == 1)):
+        return None
+    return ROOT.TGraphAsymmErrors() if cls == "TEfficiency" else inputs[variant][kind]
+
+
+def auto_axis(values, integer, nBins):
+    """the automatic binning of the finite values (util/Binning.h: 1% beyond both ends, bins of whole-number width for integers)"""
+    finite = values[np.isfinite(values)]
+    lo, hi = (float(finite.min()), float(finite.max())) if len(finite) else (math.inf, -math.inf)
+    if integer and lo <= hi:
+        nValues = round(hi) - round(lo) + 1.0
+        width = math.ceil(nValues / max(nBins, 1))
+        n = math.ceil(nValues / width)
+        low = round(lo) - 0.5
+        return n, low, max(low + n * width, math.nextafter(hi, math.inf))
+    if not lo <= hi:
+        return nBins, 0.0, 1.0
+    pad = 0.01 * ((hi - lo) if hi > lo else max(abs(hi), 1.0))
+    return nBins, lo - pad, max(hi + pad, math.nextafter(hi, math.inf))
+
+
 def message_name(kind, variant="normal", source=None, label=None):
     """the name of data of a kind in messages: name:source (by default the source Project.inputs makes for the variant), a formula of
     the plot definition by itself, points of the plot definition by their legend label or else their number and x range"""
@@ -2175,9 +2199,9 @@ JOINED_MODES = ("pdf+", "gif+", "root+")  # the selected plots joined into one f
 BITMAP_MODES = ("png", "jpg", "gif")  # sized by bitmapscale
 
 
-def display(own=False):
+def display(own=False, screen="3200x2400"):
     """a graphical display for the programs the test starts: the caller's (DISPLAY), else a virtual one (Xvfb) for the rest of the test;
-    own: a virtual one in any case, of 3200 x 2400 pixels (a screenshot needs a known screen); False if there is none (the checks that need
+    own: a virtual one in any case, of screen pixels (a screenshot needs a known screen); False if there is none (the checks that need
     one are left out)"""
     if os.environ.get("DISPLAY") and not own:
         return True
@@ -2192,7 +2216,7 @@ def display(own=False):
         if os.path.exists(f"/tmp/.X{number}-lock") or os.path.exists(f"/tmp/.X11-unix/X{number}"):
             continue
         with open(os.path.join(WORK, "xvfb.log"), "a") as log:
-            server = subprocess.Popen(["Xvfb", f":{number}", "-screen", "0", "3200x2400x24", "-nolisten", "tcp"], stdout=log, stderr=log)
+            server = subprocess.Popen(["Xvfb", f":{number}", "-screen", "0", f"{screen}x24", "-nolisten", "tcp"], stdout=log, stderr=log)
         deadline = time.time() + 10
         while server.poll() is None and not os.path.exists(f"/tmp/.X11-unix/X{number}") and time.time() < deadline:
             time.sleep(0.1)

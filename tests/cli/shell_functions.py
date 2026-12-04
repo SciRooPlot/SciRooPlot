@@ -106,6 +106,9 @@ grep note "$SCIROOPLOT_CONFIG_PATH/projects.info" """,
     said = [line for line in out.stderr.splitlines() if line.strip()]
     check(f"{sh}: srp cd of an unknown project fails with one message", "status 1" in lines[1:2] and len(said) == 2 and "Cannot find project nosuch" in said[0], out.tail())
     check(f"{sh}: srp out without an output folder fails with a message", lines[2:3] == ["status 1"] and "has no output folder" in out.stderr, out.tail())
+    out = shell("srp out nosuch; echo status $?; pwd", sh, config=config, cwd=folder)
+    said = [line for line in out.stderr.splitlines() if line.strip()]
+    check(f"{sh}: srp out of an unknown project fails with one message, the folder kept", out.stdout.splitlines() == ["status 1", os.path.realpath(folder)] and len(said) == 1 and "Cannot find project nosuch" in said[0], out.tail())
     for command in ("cd", "edit", "out"):
         out = shell(f"srp {command} proj junk; echo status $?", sh, config=config, cwd=folder)
         check(f"{sh}: srp {command} with a word after the project is refused", "status 1" in out.stdout and f"Too many arguments for srp {command}" in out.stderr, out.tail())

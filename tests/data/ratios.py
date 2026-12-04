@@ -47,6 +47,7 @@ from srptest import (
     match_messages,
     ratio_input,
     source_of,
+    stand_in,
     values_diff,
 )
 
@@ -151,19 +152,11 @@ for name, (num, den) in {"same_x_asymm": ("asymm", "symm"), "same_x_symm": ("sym
 run = chunks.plot(p)
 
 
-def stand_in(kind, variant):
-    """an empty graph is not drawn alone (see frames/robust_frames.py): the input instead (no points either)"""
-    dim, cls, _ = DATA_KINDS[kind]
-    if variant != "empty" or not (cls.startswith("TGraph") or (cls == "TEfficiency" and dim == 1)):
-        return None
-    return ROOT.TGraphAsymmErrors() if cls == "TEfficiency" else inputs[variant][kind]
-
-
 expectedWarnings, expectedErrors = [], []
 for kind, variant in bases:
     if variant in ("nan", "inf"):
         expectedWarnings.append((f" {message_name(kind, variant, bases[(kind, variant)])} has", "NaN or infinite"))
-    if stand_in(kind, variant) is not None:
+    if stand_in(kind, variant, inputs) is not None:
         expectedWarnings.append((f"Graph {kind}:{bases[(kind, variant)]} ", "has no points: it is not drawn"))
 
 
@@ -193,7 +186,7 @@ def compare(i, case):
     objs = []
     for k in ("num", "den"):
         drawnAlone = run.drawn(bases[(case[k], case[f"{k}_variant"])])
-        objs.append(drawnAlone[0][0] if drawnAlone else stand_in(case[k], case[f"{k}_variant"]))
+        objs.append(drawnAlone[0][0] if drawnAlone else stand_in(case[k], case[f"{k}_variant"], inputs))
     numObj, denObj = objs
     if not numObj or not denObj:
         check(f"data drawn alone: {what}", False, " | ".join(run.errors()[:2]))

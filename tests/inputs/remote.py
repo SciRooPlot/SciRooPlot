@@ -6,7 +6,7 @@ opened, a wildcard matching nothing and a remote table are reported and the othe
 Needs the xrootd server and ROOT's XRootD plugin (skipped without them); the server runs on a free local port, serving a temporary directory.
 With srp cache on a remote file is read from a local copy, copied again once it changed on the server; no cache folder is made while
 only local inputs are read.
-Covers: a wildcard level whose match is a directory without the file, a query before a folder, a cached remote file changed on the server.
+Covers: a wildcard level whose match is a directory without the file, a query before a folder, srp print of a tree in an input with a query, a cached remote file changed on the server.
 """
 
 import atexit
@@ -198,6 +198,11 @@ for what, text in (
     check(f"{what}, once", len(lines) == 1, f"{len(lines)} lines: {lines[:2]}")
 errors = [line for line in run.errors() if "nothing.root" not in line]  # ROOT reports the file it cannot open too
 check("no other errors", not errors, " | ".join(errors[:5]))
+
+# srp print of a tree in a remote input, also one with a query: its entries and columns
+for target in ("file:t", "query:t", URL + "/a.root?xrd.wantprot=unix:t"):
+    out = srptest.run(SRP, "print", target, config=os.environ["SCIROOPLOT_CONFIG_PATH"], env={"HOME": home}, timeout=120)
+    check(f"srp print of a tree in a remote input ({target.replace(URL, '<url>')})", out.rc == 0 and "entries 10" in out.stdout and "x (Double_t)" in out.stdout and not out.errors(), out.tail())
 
 # srp cache on: no cache folder made while only local inputs are read; a remote file read from its local copy, copied again once it
 # changed on the server

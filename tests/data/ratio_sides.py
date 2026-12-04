@@ -45,6 +45,7 @@ from srptest import (
     profile_means,
     ratio_input,
     source_of,
+    stand_in,
     values_diff,
 )
 
@@ -134,17 +135,9 @@ def name_of(kind, variant, source):
     return message_name(kind, variant, source)
 
 
-def stand_in(kind, variant):
-    """an empty graph is not drawn alone (see frames/robust_frames.py): the input instead (no points either)"""
-    dim, cls, _ = DATA_KINDS[kind]
-    if variant != "empty" or not (cls.startswith("TGraph") or (cls == "TEfficiency" and dim == 1)):
-        return None
-    return ROOT.TGraphAsymmErrors() if cls == "TEfficiency" else inputs[variant][kind]
-
-
 def alone(name, kind, variant):
     """the data drawn alone, or what stands in for an empty graph"""
-    return drawn(name) or stand_in(kind, variant)
+    return drawn(name) or stand_in(kind, variant, inputs)
 
 
 def operand(kind, variant, source, plot, mods, warnings):
@@ -190,7 +183,7 @@ def input_warnings(kind, variant, source, drawnAlone):
     found = []
     if variant in ("nan", "inf") and not DATA_KINDS[kind][1].startswith("TF"):
         found.append((f" {message_name(kind, variant, source)} has", "NaN or infinite"))
-    if drawnAlone and stand_in(kind, variant) is not None:
+    if drawnAlone and stand_in(kind, variant, inputs) is not None:
         found.append((f"Graph {message_name(kind, variant, source)} ", "has no points: it is not drawn"))
     return found
 

@@ -34,7 +34,7 @@ def table(file_name, text, raw=b""):
 
 late = "".join(f"{i},{i}\n" for i in range(200))
 manyComments = "a,b\n" + "".join(f"{i},{2 * i}\n" for i in range(150)) + "# a comment after the first lines\n150,300\n"
-TABLES = {  # file: (content, raw prefix, {column: values}, columns of a scatter)
+TABLES = {  # file: (content, raw prefix, {column: values})
     "comma.csv": ("a,b\n1,2.5\n2,3.5\n-3,+4.5\n", b"", {"a": [1, 2, -3], "b": [2.5, 3.5, 4.5]}),
     "semicolon.csv": ("a;b\n1;2.5\n2;3.5\n", b"", {"a": [1, 2], "b": [2.5, 3.5]}),
     "tabs.tsv": ("a\tb\n1\t2.5\n2\t3.5\n", b"", {"a": [1, 2], "b": [2.5, 3.5]}),
@@ -187,7 +187,8 @@ pm.AddBasePlot(PlotManager.MakeBasePlot("1d"))
 pm.SetOutputDirectory({localeFolder!r})
 pm.AddDataSource("t", {os.path.join(localeFolder, "points.csv")!r})
 plot = Plot("p", "g", "1d")
-plot[1].AddData("points", "t").Project1D(("y", 4, [2.0, 4.0])).SetDrawOption(points_text).SetTextFormat(".2f")
+plot[1].AddData("points", "t", "mean <mean[.2f]>").Project1D(("y", 4, [2.0, 4.0])).SetDrawOption(points_text).SetTextFormat(".2f")
+plot[1].AddLegend()
 pm.AddPlot(plot)
 pm.GeneratePlots("root+")
 print("DECIMAL", locale.localeconv()["decimal_point"])
@@ -200,5 +201,8 @@ else:
     canvas = f.Get("g/p")
     hist = next((o for o in canvas.GetPrimitive("Pad_1").GetListOfPrimitives() if o.InheritsFrom("TH1") and ":" in o.GetName()), None) if canvas else None
     check("a decimal-comma locale: the table read as numbers", hist is not None and math.isclose(hist.GetMean(), 3.0) and not out.errors(), out.tail())
+    legend = next((o for o in canvas.GetPrimitive("Pad_1").GetListOfPrimitives() if o.InheritsFrom("TLegend")), None) if canvas else None
+    labels = [entry.GetLabel() for entry in legend.GetListOfPrimitives()] if legend else []
+    check("a decimal-comma locale: a number written into the plot has a point", labels == ["mean 3.00"], str(labels))
     check("a decimal-comma locale: the program keeps its locale", "DECIMAL ," in out.text, out.tail())
 finish()

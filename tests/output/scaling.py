@@ -107,6 +107,9 @@ one = files.get(1)
 for scale, found in files.items():
     for i, style in enumerate(STYLES):
         dash, gap = found["dashes"][i]
+        if scale == 1:  # what the other scales are compared with
+            check(f"bitmapscale 1: line style {style} has dashes and gaps", dash > 0 and gap > 0, f"{(dash, gap)}")
+            continue
         check(f"bitmapscale {scale}: dashes and gaps of line style {style} {scale} times as long", one and dash > 0 and (dash, gap) == (scale * one["dashes"][i][0], scale * one["dashes"][i][1]), f"{(dash, gap)}, at scale 1 {one['dashes'][i] if one else None}")
     check(f"bitmapscale {scale}: open marker outline {scale} pixels wide", found["ring"] == [scale, scale], f"{found['ring']}")
     check(f"bitmapscale {scale}: kCircle outline {scale} pixels wide", found["circle"] == [scale, scale], f"{found['circle']}")

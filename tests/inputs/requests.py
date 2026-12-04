@@ -26,6 +26,7 @@ import re
 
 import numpy as np
 from srptest import (
+    auto_axis,
     FULL,
     ROOT,
     Chunks,
@@ -203,22 +204,6 @@ def fixed_range(values):
     finite = values[np.isfinite(values)]
     lo, hi = np.percentile(finite, [5, 95])
     return (float(lo), float(hi)) if hi > lo else (float(lo) - 0.5, float(lo) + 1.5)
-
-
-def auto_axis(values, integer, nBins):
-    """the automatic binning of the finite values (util/Binning.h: 1% beyond both ends, bins of whole-number width for integers)"""
-    finite = values[np.isfinite(values)]
-    lo, hi = (float(finite.min()), float(finite.max())) if len(finite) else (math.inf, -math.inf)
-    if integer and lo <= hi:
-        nValues = round(hi) - round(lo) + 1.0
-        width = math.ceil(nValues / max(nBins, 1))
-        n = math.ceil(nValues / width)
-        low = round(lo) - 0.5
-        return n, low, max(low + n * width, math.nextafter(hi, math.inf))
-    if not lo <= hi:
-        return nBins, 0.0, 1.0
-    pad = 0.01 * ((hi - lo) if hi > lo else max(abs(hi), 1.0))
-    return nBins, lo - pad, max(hi + pad, math.nextafter(hi, math.inf))
 
 
 def filled(h, columns, weights):

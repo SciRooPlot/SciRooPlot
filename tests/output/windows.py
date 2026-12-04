@@ -12,9 +12,9 @@ Also: show after a plot that could not be made opens one window, for the plot ma
 usage: SRP_PREFIX=<build or install> SRP_TESTS_WORK=<folder> PYTHONPATH=tests python3 tests/output/windows.py [--wait 1]
 """
 
+import atexit
 import os
 import pty
-import random
 import re
 import select
 import shutil
@@ -30,13 +30,12 @@ from srptest import check, finish  # noqa: E402
 missingTools = [tool for tool in ("Xvfb", "openbox", "xdotool", "wmctrl", "xwininfo", "xclip") if not shutil.which(tool)]
 if missingTools:
     S.skip(f"needs {', '.join(missingTools)}")
-number = random.randrange(100, 30000)
-server = subprocess.Popen(["Xvfb", f":{number}", "-screen", "0", "1920x1080x24", "-nolisten", "tcp"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-os.environ["DISPLAY"] = f":{number}"
-time.sleep(1)
+if not S.display(own=True, screen="1920x1080"):  # a display of its own, ended with the test
+    S.skip("no virtual display could be started")
 managerLog = os.path.join(S.WORK, "openbox.log")
 with open(managerLog, "w") as log:
     manager = subprocess.Popen(["openbox", "--sm-disable"], stdout=log, stderr=subprocess.STDOUT)  # without --sm-disable it fails
+atexit.register(manager.terminate)  # also when the test ends on an exception
 # wmctrl answers only through a running window manager; without one no window would be found and no key would reach a window
 for _ in range(20):
     if subprocess.run(["wmctrl", "-m"], capture_output=True, check=False).returncode == 0:
@@ -45,8 +44,6 @@ for _ in range(20):
 else:
     with open(managerLog) as log:
         check("the window manager runs on the virtual display", False, f"openbox exit status {manager.poll()}: {log.read()[-500:]}")
-    manager.terminate()
-    server.terminate()
     finish()
 
 p = S.Project("windows")
@@ -97,12 +94,8 @@ p.plot("ref", ".+", "png")
 
 
 def picture(file):
-    """the pixels of a png file (None if it is no picture)"""
-    image = S.ROOT.TASImage.Open(file) if os.path.getsize(file) else None
-    if not image or not image.IsValid():
-        return None
-    width, height = image.GetWidth(), image.GetHeight()
-    return np.frombuffer(image.GetArgbArray(), dtype=np.uint32, count=width * height).reshape(height, width).copy()
+    """the pixels of a png file (None if it is no picture, as an empty file)"""
+    return S.bitmap(file) if os.path.getsize(file) else None
 
 
 REFERENCE = {name: picture(p.path("out", "ref", f"{name}.png")) for name in ("p1", "p1_log")}
@@ -462,6 +455,4 @@ check("show after a plot that could not be made: one viewable window, for the pl
 os.write(fd, b"x")
 pump(4 * wait)
 step("x closes the window of the plot made after the failing one", set())
-manager.terminate()
-server.terminate()
 finish()
