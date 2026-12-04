@@ -645,6 +645,7 @@ class PlotPainter
   std::set<uint8_t> mScalesInCells;                  // pads whose colour scale a ColorScale() cell shows instead of the pad
   // axes labelled with SetLabels: the tick length of their pieces (the frame axis has none), for the placement of boxes
   std::map<std::pair<const TVirtualPad*, char>, double_t> mLabelTickLengths;
+  std::set<const TVirtualPad*> mPolarMaps;  // the pads whose frame is the square around a flat polar map
   // the pads drawing a map: the command setting their palette
   std::map<uint8_t, std::string> mMapPalettes;
   // per pad, the shapes behind the data that the web canvas moves into the layer of the data (their drawn IDs)

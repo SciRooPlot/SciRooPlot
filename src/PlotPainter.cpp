@@ -629,6 +629,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   mScaleHists.clear();
   mContentScales.clear();
   mLabelTickLengths.clear();
+  mPolarMaps.clear();
   mMapPalettes.clear();
   mWebBehindShapes.clear();
   // the panels of a z group whose colour scale a ColorScale() cell shows draw none of their own (a panel in no z group: its own scale is shown)
@@ -3286,7 +3287,10 @@ void PlotPainter::SetUpFrame(item_state_t& state, T data_ptr, const string& pola
     }
   }
   if constexpr (is_2d<data_type>()) polarFrame = IsFlatPolar(drawOption);
-  if (polarFrame) MakePolarFrame(state);
+  if (polarFrame) {
+    MakePolarFrame(state);
+    mPolarMaps.insert(padState.pad_ptr);
+  }
   MakePolargram(state, data_ptr, polarGridOption);
   if constexpr (is_hist_3d<data_type>()) {
     // the colour boxes of a TH3 fill the pad behind the 3d box with the frame fill colour (TView3D::PadRange), but in the colour
@@ -7754,6 +7758,10 @@ std::pair<double_t, double_t> PlotPainter::PlaceBox(const BoxType& box, coordina
     return {x1 + box.GetXPosition() * (x2 - x1), y1 + box.GetYPosition() * (y2 - y1)};
   }
   if (coordinates == user_coordinates) {
+    if (mPolarMaps.count(pad)) {
+      logger::warning("Plot {}: the {} at ({}, {}) in user coordinates is placed in the square frame around the polar map of its pad, whose x and y run over the ranges of angle and radius: not at that angle and radius of the map.", mPlotLabel, boxType,
+                      box.GetXPosition(), box.GetYPosition());
+    }
     // pad coordinates are log10 of the axis values on a log axis (XtoPad/YtoPad, as ROOT places objects in user coordinates);
     // a value at or below zero has none: ROOT puts it at the frame edge
     if ((pad->GetLogx() && box.GetXPosition() <= 0.) || (pad->GetLogy() && box.GetYPosition() <= 0.)) {
