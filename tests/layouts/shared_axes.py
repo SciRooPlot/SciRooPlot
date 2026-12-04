@@ -13,7 +13,8 @@ panel spacing still share. The title of a row (x) or column (y) of touching pane
 all of them (centred if the axis says so); panels with titles of their own keep them, and SetCommonTitles(false) keeps all titles.
 Covers: shared axes, common titles, colour-scale cells, undoing the axes of touching panels warns, a
 colour-scale cell naming its panel, 3d histograms in z groups, flat panels
-beside 3d views keeping their labels hidden; a plot painted again for the union of the ranges gives the errors of its first paint once.
+beside 3d views keeping their labels hidden; a plot painted again for the union of the ranges gives the errors of its first paint once, and
+leaves a second mode of the run quiet for the plots after it; the hints for a pad touching panels of another size on two sides.
 """
 
 from srptest import ROOT, Chunks, DATA_1D, DATA_KINDS, DATA_2D, DATA_3D, DATA_POLAR, Project, S, add_data, cases, check, close, data_objects, describe, finish, has_variant, hist_diff, python, source_of
@@ -438,15 +439,29 @@ spectrum = ROOT.TH1D("spectrum", "", 10, 0.0, 10.0)
 for b in range(1, 11):
     spectrum.SetBinContent(b, b)
 painted.source("s", {"spectrum": spectrum})
-for name, scale in (("once", 1.0), ("again", 2.0)):
+for name, scale in (("once", 1.0), ("again", 2.0), ("later", 1.0)):  # later: made after the plot painted again
     plot = S.Plot(name, "errors", "1d_2x1")
     plot[1].AddData("spectrum", "s").Scale(scale)
     plot[2].AddData("spectrum", "s")
     plot[2].AddText(0.3, 0.5, "#frac{a}{")  # an unbalanced brace: ROOT's errors at every paint of the text
+    plot[2].AddText(1.5, 1.5, "outside").SetPadCoordinates()  # a warning at every paint that is not muted
     painted.pm.AddPlot(plot)
 paintedRun = painted.plot()
 said = {name: [line for line in paintedRun.messages(name, "errors") if "Error in <" in line] for name in ("once", "again")}
 check("the errors of the first paint are not repeated by the second", said["once"] and said["again"] == said["once"], f"{len(said['once'])} errors painted once, {len(said['again'])} painted again")
+# with a second mode in the run, which repeats nothing the first one said: the second paint of a plot leaves the later mode as quiet as
+# it was for the plots after it
+severalModes = painted.plot(mode="root,png")
+saidModes = {name: [line for line in severalModes.log.splitlines() if f"Plot {name} from group errors" in line and "lies wholly outside of its pad" in line] for name in ("once", "again", "later")}
+check("a warning of each plot is given once in a run of two modes, also for the plot made after one painted again", [len(lines) for lines in saidModes.values()] == [1, 1, 1], str({name: len(lines) for name, lines in saidModes.items()}))
+# touching panels of another size share no axis: hinted at for each side of a pad, the side and its axis named
+LAYOUTS = {"both": "[[P().Span(1, 2), P(), P()], [P().Span(2, 1)]]", "grid": "[[P(), P()], [P(), P()]]"}
+hinted = {}
+for name, rows in LAYOUTS.items():
+    out = python(f"import SciRooPlot as S\nP = S.Panel\nS.Plot({name!r}, S.PanelLayout({rows}))\n", env={"SCIROOPLOT_VERBOSITY": "hint"})
+    hinted[name] = [line.split("Layout: ")[1].split(":")[0] for line in out.text.splitlines() if "touches a panel of another" in line]
+wanted = ["pad 2 touches a panel of another height left of it", "pad 2 touches a panel of another width below it", "pad 3 touches a panel of another width below it", "pad 4 touches a panel of another height left of it"]
+check("a pad touching panels of another size left of it and below it: a hint for each side; none in a plain grid", hinted == {"both": wanted, "grid": []}, str(hinted))
 # a panel whose own range is a small part of the range it shares is hinted at; panels with alike ranges are not
 out = python(
     f"""

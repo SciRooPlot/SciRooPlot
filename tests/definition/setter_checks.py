@@ -331,6 +331,14 @@ for case in S.setter_cases()[0]:
     result, printed = S.captured(lambda code=host.replace("{call}", S.call(case["method"], given, "py")): exec(code, namespace))  # noqa: S102
     lines = [line for line in printed.splitlines() if line.strip()]
     S.check(f"{case['cls']}.{case['method']}({', '.join(case['params'])}) on {case['host']} with {', '.join(bad)} invalid: each named", not isinstance(result, Exception) and len(lines) == len(bad), str(lines)[:300])
+# the same for values the lists above do not pair: both sizes of a plot, two marker styles of a list
+for what, call, named in (
+    ("Plot.SetDimensions(width, height) with both invalid", lambda: S.S.Plot("both_sizes", "g").SetDimensions(-1, -2, True), ("The width of plot", "The height of plot")),
+    ("Pad.SetDefaultMarkerStyles(styles) with two invalid styles", lambda: S.S.Plot("two_styles", "g")[1].SetDefaultMarkerStyles([-1, 20, 999]), ("marker style (-1)", "marker style (999)")),
+):
+    result, printed = S.captured(call)
+    lines = [line for line in printed.splitlines() if line.strip()]
+    S.check(f"{what}: each named", not isinstance(result, Exception) and len(lines) == 2 and all(text in line for text, line in zip(named, lines)), str(lines)[:300])
 widened = [line for case in cases for phase in ("defined", "loaded", "made") for line in case.get(phase) or [] if re.search(r"\d\.\d{12,}", line)]
 S.check("values in the messages as given (a float not widened to double: 1.2, not 1.2000000476837158)", not widened, " | ".join(widened[:3]))
 pad = run.pad("margins_order", "g")

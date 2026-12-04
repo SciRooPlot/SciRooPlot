@@ -1252,7 +1252,13 @@ COMBINATIONS = (  # set in this order, applied in the fixed one
     ("scale", "scale_x", "norm_max"),
     ("divide_width", "norm_columns"),  # a density along each column
     ("norm_rows", "scale"),
+    ("normalize_range", "density"),  # the later call counts: Density normalizes over everything
 )
+
+
+def in_normalize_range(mods):
+    """whether the range of Normalize(False, min, max) counts: a Density() set after it (as in COMBINATIONS) normalizes over everything"""
+    return "normalize_range" in mods and "density" not in mods
 
 
 def family(obj):
@@ -1435,7 +1441,7 @@ def reference_hist(base, mods, exp):
         else:
             h.Smooth(smooth)
     if any(m.startswith("normalize") for m in mods) or "density" in mods:
-        cells = bins_in_range_x(h) if "normalize_range" in mods else inner_cells(h)
+        cells = bins_in_range_x(h) if in_normalize_range(mods) else inner_cells(h)
         integral = sum_in_order(h.GetBinContent(c) * (cell_width(h, c) if density else 1.0) for c in cells)
         if not cells:
             exp.warn(f"Normalize of {exp.name} is ignored: its range contains no bins")
@@ -1535,7 +1541,7 @@ def reference_graph(base, mods, exp):
             v["y"] = [graph.GetPointY(i) for i in range(n)]
     factor = None
     if any(m.startswith("normalize") for m in mods) or "density" in mods:
-        inside = [y for x, y in zip(v["x"], v["y"]) if "normalize_range" not in mods or RANGE[0] <= x <= RANGE[1]]
+        inside = [y for x, y in zip(v["x"], v["y"]) if not in_normalize_range(mods) or RANGE[0] <= x <= RANGE[1]]
         if not inside and n:
             exp.warn(f"Normalize of {exp.name} is ignored: its range contains no points")
         elif not n:

@@ -8,7 +8,7 @@ with that reason). A TGraphMultiErrors without y error sets (ROOT crashes on it)
 (a graph, a 1d TEfficiency without events) first in its pad is not drawn and leaves the frame to the data after it.
 Covers: crashes on NaN points of TGraphMultiErrors and on empty 2d graphs, misplaced errors of
 2d graphs after removing NaN points, the whole run lost to one plot ROOT could not paint, a map of one value painted in the lowest
-colour (its scale had equal ends), a function NaN in part of its range drawn as an empty plot (NaN frame), a function NaN at one point
+colour (its scale had equal ends), the reasons given for a function NaN everywhere and for an efficiency of three dimensions, a function NaN in part of its range drawn as an empty plot (NaN frame), a function NaN at one point
 (a removable singularity) taken for one ROOT cannot draw, the frame of an empty TEfficiency (0 to 1.1) hiding the data after it.
 """
 
@@ -62,6 +62,17 @@ p.pm.AddPlot(plot)
 # a removable singularity (one point where the formula is NaN, sin(x)/x at 0, hit by a sample): ROOT draws over it
 plot = S.Plot("a_removable", "robust", "1d")
 plot[1].AddFunction("sin(x)/x").SetRangeX(-10.0, 10.0)
+p.pm.AddPlot(plot)
+
+# a function that is NaN everywhere in its range, and an efficiency of three dimensions: not drawn, each with the reason
+plot = S.Plot("a_nowhere", "robust", "1d")
+plot[1].AddFunction("sqrt(-1-x*x)").SetRangeX(0.0, 2.0)
+p.pm.AddPlot(plot)
+eff3d = ROOT.TEfficiency("eff3d", "", 2, 0.0, 1.0, 2, 0.0, 1.0, 2, 0.0, 1.0)
+eff3d.Fill(True, 0.2, 0.2, 0.2)
+p.source("eff3d", {"eff3d": eff3d})
+plot = S.Plot("a_eff3d", "robust", "1d")
+plot[1].AddData("eff3d", "eff3d")
 p.pm.AddPlot(plot)
 
 # an axis spanning less than about 1e-196 (ROOT's axis throws) and a TGraphMultiErrors without y error sets (ROOT crashes making its histogram)
@@ -136,7 +147,11 @@ check("contents too small for a linear axis of ROOT are drawn on a log axis", bo
 noErrorSetsDrawn = run.objects("a_noy", "robust")
 check("a TGraphMultiErrors without y error sets is drawn as a TGraph", [o.ClassName() for o in noErrorSetsDrawn] == ["TGraph"], str([o.ClassName() for o in noErrorSetsDrawn]))
 check("a TGraphMultiErrors without y error sets is reported", bool(run.warnings("rootbugs:noy is a TGraphMultiErrors without y errors")), " | ".join(run.warnings()[:3]))
-errors = [line for line in run.errors() if "a_unpaintable" not in line and "a_tiny" not in line]
+nowhere = [line for line in run.warnings() if "sqrt(-1-x*x)" in line]
+check("a function NaN in all of its range is reported with the range", len(nowhere) == 1 and "is NaN in all of [0, 2]: ROOT cannot draw it" in nowhere[0], " | ".join(nowhere) or " | ".join(run.warnings()[:3]))
+threeDim = [line for line in run.errors() if "eff3d" in line and "Input data" in line]
+check("an efficiency of three dimensions is refused with the reason", len(threeDim) == 1 and "is an efficiency of three dimensions: efficiencies are drawn in one or two" in threeDim[0], " | ".join(line for line in run.errors() if "eff3d" in line))
+errors = [line for line in run.errors() if "a_unpaintable" not in line and "a_tiny" not in line and "eff3d" not in line]
 check("no ROOT errors", not errors, " | ".join(errors[:5]))
 undefined = sorted({case["kind"] for case in todo if case["variant"] == "undefined"})
 unreportedUndefined = [kind for kind in undefined if not any("is NaN in " in line and (f"Function {kind}:" in line or formula(kind, "undefined") in line) for line in run.warnings())]

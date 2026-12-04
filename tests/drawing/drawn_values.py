@@ -10,9 +10,9 @@
   data, polar graphs at their points on the polar grid;
 - the colours of the 2d data of a flat pad span the values of all of it: the colour axis covers the range each data item has alone (for
   2d graphs with errors the range of their values, which ROOT's frame of such a graph widens by the errors), at each end the user did not
-  set (Z SetMinRange or SetMaxRange alone).
+  set (Z SetMinRange or SetMaxRange alone), also in a frame that a range on x makes wider than the maps.
 Covers: the smooth curve of a graph with gaps between its x errors dipping to zero in each gap, graphs with overlapping x errors and with a point within the bin of the one before, converted histograms losing their statistics box and placeholders, points_text writing values of points outside the frame and
-ranges, and a single value at the wrong place for polar graphs, 2d functions drawn after other data cut at the colour axis of the frame.
+ranges, and a single value at the wrong place for polar graphs, 2d functions drawn after other data cut at the colour axis of the frame, the colour axis of two maps and of a map of one value under a range on x beyond their bins.
 """
 
 import math
@@ -118,6 +118,22 @@ for i, case in enumerate(pairs):
             plot[1]["Z"].SetMinRange(userMin)
         if suffix == "" and userMax is not None:
             plot[1]["Z"].SetMaxRange(userMax)
+        p.pm.AddPlot(plot)
+# a range on x beyond the bins of the maps (the frame is wider than they are): the colour axis as without it
+maps = {}
+for name, contents in (("up", lambda i: 1.0 + i), ("down", lambda i: -20.0 + i), ("level", lambda i: 3.0)):
+    maps[name] = own(ROOT.TH2D(name, "", 4, 0.0, 4.0, 4, 0.0, 4.0))
+    for i in range(16):
+        maps[name].SetBinContent(1 + i % 4, 1 + i // 4, contents(i))
+p.source("maps", maps)
+WIDER = {"two maps": ("up", "down"), "a map of one value": ("level",), "a map of one value and another": ("level", "up")}
+for i, names in enumerate(WIDER.values()):
+    for suffix in ("", "_ref"):
+        plot = S.Plot(f"w{i}{suffix}", "wider", "2d")
+        for name in names:
+            plot[1].AddData(name, "maps")
+        if not suffix:
+            plot[1]["X"].SetRange(-2.0, 6.0)
         p.pm.AddPlot(plot)
 # graphs whose x errors overlap (bins split in the middle) or put a point within the bin of the one before (bins half way between the points)
 OVERLAPS = {"overlapping": ([1.0, 2.0, 3.0], [0.6, 0.6, 0.6]), "inside": ([1.0, 1.2, 3.0], [0.5, 0.1, 0.5])}
@@ -291,6 +307,10 @@ for i, case in enumerate(pairs):
     userMin, userMax = USER_Z[case["user"]]
     want = (min(first[0], second[0]) if userMin is None else userMin, max(first[1], second[1]) if userMax is None else userMax)
     check(f"the colour axis covers the values of all 2d data: {what}", close(both[0], want[0], 1e-9) and close(both[1], want[1], 1e-9), f"{both}, expected {want}")
+for i, what in enumerate(WIDER):
+    wide, ref = (run.frame_hist(f"w{i}{suffix}", "wider") for suffix in ("", "_ref"))
+    got, want = ((h.GetMinimum(), h.GetMaximum()) if h else None for h in (wide, ref))
+    check(f"the colour axis with a range on x beyond the bins is the one without it: {what}", got is not None and want is not None and close(got[0], want[0], 1e-9) and close(got[1], want[1], 1e-9), f"{got}, expected {want}")
 for name, g in overlapGraphs.items():
     got = run.drawn(name, "overlaps")
     obj = got[0][0] if got else None

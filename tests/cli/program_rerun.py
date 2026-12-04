@@ -1,6 +1,6 @@
 """plot (the shell function of env.sh) runs the program of the current project before plotting exactly when its stored definitions are
 older than the program, than a Python file next to it or one folder below (a module it imports), or, for a C++ program in a CMake build
-folder, than the program rebuilt from changed sources, or when srp set gave a setting the program declares another value; never when
+folder, than the program rebuilt from changed sources, or when srp set gave a setting the program declares another value or the project another program; never when
 nothing changed, only other files did or a setting was set to the value it had. It then plots what the program
 saved. A failing program stops plot with a non-zero exit status before anything is plotted; a program that saved another project's
 definitions is named in a warning (once: the plot program run by plot does not warn again); a missing program is named in a warning
@@ -40,6 +40,7 @@ CHANGES = {
     "module_two_below": ("sub/subsub/unused.py", False),
     "setting": ("srp set level high", True),
     "setting_same_value": ("srp set level low", False),
+    "program_set": ("srp set program other.py", True),  # another program, older than the stored definitions
 }
 
 
@@ -57,6 +58,7 @@ def touch(folder, plotsInfo, changed=None):
 def python_project(config, folder, project):
     os.makedirs(os.path.join(folder, "sub", "subsub"))
     files = {"def.py": PYTHON.format(project=project), "helper.py": 'LABEL = "first"\n', "sub/__init__.py": "", "sub/deeper.py": 'EXTRA = ""\n', "sub/subsub/unused.py": "", "notes.txt": "x\n"}
+    files["other.py"] = files["def.py"].replace("LABEL + EXTRA", '"other" + EXTRA')
     for name, text in files.items():
         with open(os.path.join(folder, name), "w") as f:
             f.write(text)
@@ -70,7 +72,11 @@ def plots_info(config, project):
 
 todo = cases(
     {"shell": list(SHELLS), "change": list(CHANGES)},
-    named=[{"shell": "bash", "change": "module", "why": "a changed module re-runs the program"}, {"shell": "bash", "change": "setting", "why": "a setting set to another value re-runs the program"}],
+    named=[
+        {"shell": "bash", "change": "module", "why": "a changed module re-runs the program"},
+        {"shell": "bash", "change": "setting", "why": "a setting set to another value re-runs the program"},
+        {"shell": "bash", "change": "program_set", "why": "another program set for the project is run, also one older than the stored definitions"},
+    ],
 )
 for i, case in enumerate(todo):
     what = describe(case)
@@ -86,11 +92,11 @@ for i, case in enumerate(todo):
             f.write("LABEL = 'second'\n" if path == "helper.py" else "\n")
     touch(folder, os.path.join(config, "proj", "plots.info"), os.path.join(folder, path) if path and not srpArgs else None)
     if srpArgs:
-        run(SRP, srpArgs[0], "proj", *srpArgs[1:], config=config)
+        run(SRP, srpArgs[0], "proj", *(os.path.join(folder, arg) if arg.endswith(".py") else arg for arg in srpArgs[1:]), config=config)
     stamp = os.stat(os.path.join(config, "proj", "plots.info")).st_mtime
     direct = run(PLOT, "g", "p", "list", config=config)
-    warns = case["change"] in ("program", "setting")  # the program itself newer than the definitions (a setting dates them back)
-    reason = "a setting or the program was set" if case["change"] == "setting" else "its program changed"  # the warning names what changed
+    warns = case["change"] in ("program", "setting", "program_set")  # the program itself newer than the definitions (a setting dates them back)
+    reason = "a setting or the program was set" if case["change"] in ("setting", "program_set") else "its program changed"  # the warning names what changed
     said = any(f"may be outdated: {reason} after they were saved" in w for w in direct.warnings())
     # (it compares the program file only: a changed module the program imports is not looked for)
     check(f"plot called directly warns of outdated definitions only when the program file is newer, runs nothing: {what}", said == warns and direct.rc == 0 and os.stat(os.path.join(config, "proj", "plots.info")).st_mtime == stamp, direct.tail())
@@ -98,8 +104,8 @@ for i, case in enumerate(todo):
     stamp2, text = plots_info(config, "proj")
     check(f"first plot runs the program: {what}", first.rc == 0 and stamp is not None and " - p from group g" in first.stdout, first.tail())
     check(f"program run {'again' if reruns else 'not again'}: {what}", (stamp2 != stamp) == reruns and out.rc == 0 and " - p from group g" in out.stdout and not out.warnings(), out.tail())
-    if case["change"] in ("module", "setting"):
-        check(f"plots what the re-run program saved: {what}", ("second" if case["change"] == "module" else "high") in text, text[-200:])
+    if case["change"] in ("module", "setting", "program_set"):
+        check(f"plots what the re-run program saved: {what}", {"module": "second", "setting": "high", "program_set": "other"}[case["change"]] in text, text[-200:])
 
 # a program run by hand says what it saved and how the plots are made; run by plot it does not
 config = config_folder("config_by_hand")

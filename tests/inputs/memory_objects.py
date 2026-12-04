@@ -11,7 +11,7 @@ both (in UserData.root of the project once one of them saves it). The objects re
 (without an output directory, or with its parent missing, one error for every mode that writes files, before painting; print, which
 writes none, shows the definitions; list, a mode of the plot command, is refused naming ListPlots).
 A PlotManager without project keeps them only while the program runs: its file is removed at the end of the process and SaveDataSources leaves them out, with a warning.
-Covers: lists, directories and files handed over; trees in lists copied; same-name folders merged; the replace warning also across
+Covers: a missing base plot reported by every GeneratePlots call of a program; lists, directories and files handed over; trees in lists copied; same-name folders merged; the replace warning also across
 calls; the caller's lists and files unchanged, two PlotManagers of one project keep both in-memory sources; an object whose name has a
 line break, drawn with settings ROOT gets through the interpreter (the contour levels of a 2d graph).
 """
@@ -310,6 +310,18 @@ pm.SetOutputDirectory({p.path("line_break")!r})
 pm.GeneratePlots("png")
 """)
 check("an object whose name has a line break: drawn with its contour levels, no interpreter error", out.rc == 0 and "error:" not in out.text and "Created plot" in out.text, out.text[-500:])
+# a plot on a base plot the program does not add: reported by every GeneratePlots call of the program
+out = python(f"""
+import SciRooPlot as S
+pm = S.PlotManager("")
+pm.SetOutputDirectory({p.path("no_base")!r})
+plot = S.Plot("p", "g", "nosuch")
+plot[1].AddFunction("x")
+pm.AddPlot(plot)
+for call in range(3):
+    print("CALL", call, pm.GeneratePlots("png"))
+""")
+check("a missing base plot is reported by every GeneratePlots call of a program", out.text.count("Could not find base plot nosuch") == 3 and out.stdout.count("CALL") == 3, out.tail())
 # a manager without project keeps the objects in a file of its own, gone with it: they are not saved with its data sources (said), and the
 # file is removed when the process ends, also where Python does not destroy the manager (kept by a module)
 out = python(f"""

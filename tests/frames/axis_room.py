@@ -1,7 +1,7 @@
 """The room above the maximum and below the minimum of an axis (Axis::SetRoomAboveMax, Axis::SetRoomBelowMin) is that fraction of the
 frame left free beyond everything drawn in the pad, for every data kind drawn flat, on every axis of the pad (x and y; the z of a map),
 linear and log. Where it cannot apply it is ignored with a warning: a range set on that side, a z axis on a pad without one, room
-below and above adding up to the whole frame, a binned axis with bin labels.
+below and above adding up to the whole frame, a binned axis with bin labels, a 3d view or polar frame.
 Cases: every 1d and 2d data kind (not polar) × axis X, Y, Z (maps only) × room above, below or both × linear or log axis, and the
 ignored settings.
 Reference: the extent of the drawn objects read back (bin edges, contents with the errors drawn, points with their errors, functions
@@ -35,6 +35,8 @@ IGNORED = {
     "range above": ("graph", lambda pad: (pad["X"].SetRoomAboveMax(0.1), pad["X"].SetMaxRange(12.0)), "The room above the maximum (0.1) of the X axis of pad 1 is ignored: its maximum is set explicitly"),
     "z on a 1d pad": ("hist", lambda pad: pad["Z"].SetRoomAboveMax(0.1), "The room on the Z axis of pad 1 is ignored: the pad has no z axis"),
     "the whole frame": ("hist2d", lambda pad: (pad["Z"].SetRoomAboveMax(0.6), pad["Z"].SetRoomBelowMin(0.4)), "The room on the Z axis of pad 1 is ignored: room below and above add up to 1 of the frame"),
+    "a 3d view": ("hist2d", lambda pad: (pad.GetData(1).SetDrawOption(S.lego), pad["Z"].SetRoomAboveMax(0.1)), "The room on the Z axis of pad 1 is ignored: a 3d view or polar frame keeps the range of its data"),
+    "a polar frame": ("graph_polar", lambda pad: pad["Y"].SetRoomAboveMax(0.1), "The room on the Y axis of pad 1 is ignored: a 3d view or polar frame keeps the range of its data"),
     "bin labels": ("hist_labels", lambda pad: pad["X"].SetRoomAboveMax(0.1), "The room on the X axis of pad 1 is ignored: an axis with bin labels cannot be widened"),
 }
 

@@ -15,7 +15,7 @@ steps, lines and bands of histograms through the bin centres, graphs without err
 by their largest errors, the edges of bands between the cells of the placement, 2d graphs and functions drawn as maps, the frame of 3d
 views of functions, boxes on top of each other when there is no room, a box asked for a corner placed before one taking the best corner, the
 hint for a box placed by hand on the data or on another box (covering more than half of the smaller one; neighbours touching get none),
-the distance from long ticks in a frame of horizontal bars, room beside the angle labels of a polar grid, turned along the radius (O) and as values of an angle range (the label ink from the grid
+the same room on both sides of a contour line, the distance from long ticks in a frame of horizontal bars, room beside the angle labels of a polar grid, turned along the radius (O) and as values of an angle range (the label ink from the grid
 painted with and without labels), and the named cases.
 """
 
@@ -443,6 +443,34 @@ for name in POLAR_LABELS:
         ink.any() and len(texts) == nTexts and not crowded and onLabels <= 10,
         f"{len(texts)} texts, {len(crowded)} without room, {onLabels} label pixels under them, {int(ink.sum())} label pixels",
     )
+# a box finds the same room on either side of a contour line: a text too wide for the room left of a vertical line, asked for the bottom
+# left corner, and its mirror image (the line as far from the right edge, the bottom right corner) are placed as mirror images, the line
+# moved step by step over where the room beside it runs out
+mirrored = Project("contour_sides", bases=("2d",))
+LINES = [round(0.30 + 0.01 * i, 2) for i in range(21)]
+for at in LINES:
+    for side, formula, placement in (("left", "x+0*y", S.box_placement_t.bottom_left), ("right", "1-x+0*y", S.box_placement_t.bottom_right)):
+        plot = S.Plot(f"{side}{round(100 * at)}", "sides", "2d")
+        plot[1].AddFunction(formula).SetRangeX(0.0, 1.0).SetRangeY(0.0, 1.0).SetDrawOption(S.cont).SetContours([at])
+        plot[1].AddText("a text of some width here").SetAutoPlacement(placement)
+        mirrored.pm.AddPlot(plot)
+sides = mirrored.plot("sides")
+
+
+def in_frame(name):
+    """the x range of the text in units of the frame"""
+    pad = sides.canvas(name, "sides").GetPrimitive("Pad_1")
+    text = next(o for o in pad.GetListOfPrimitives() if o.InheritsFrom("TPaveText"))
+    x0, width = pad.GetLeftMargin(), 1.0 - pad.GetLeftMargin() - pad.GetRightMargin()
+    return (text.GetX1NDC() - x0) / width, (text.GetX2NDC() - x0) / width
+
+
+uneven = []
+for at in LINES:
+    (l1, l2), (r1, r2) = in_frame(f"left{round(100 * at)}"), in_frame(f"right{round(100 * at)}")
+    if max(abs(l1 - (1.0 - r2)), abs(l2 - (1.0 - r1))) > 0.03:  # two cells of the placement
+        uneven.append(f"line at {at}: {l1:.3f} to {l2:.3f}, mirrored {1.0 - r2:.3f} to {1.0 - r1:.3f}")
+check("a box beside a contour line and its mirror image are placed as mirror images", not uneven, "; ".join(uneven))
 # the distance a box keeps from the frame follows the ticks of the pad's axes: long ticks of the x axis (they stand at the bottom and top)
 # move it down, those of the y axis sideways, in a frame of horizontal bars as in an upright one
 t = Project("tick_distance")
