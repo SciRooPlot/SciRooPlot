@@ -224,8 +224,9 @@ for i, case in enumerate(todo):
         cut = sum(y > y1 or y < y0 for y in values)
         said = [m for m in run.messages(f"c{i}", "ranges") if "within the x range of the frame of pad 1 lie" in m]
         counts = [tuple(int(n) for n in re.search(r": (\d+) of the (\d+) ", m).groups()) for m in said]
-        if cut and cut < len(values):
-            check(f"values cut off at the frame: a hint with their number: {what}", counts == [(cut, len(values))], f"{cut} of {len(values)}; " + " | ".join(said))
+        if cut:  # data wholly on one side of the frame gets a warning instead
+            entirely = [m for m in run.messages(f"c{i}", "ranges") if "lies entirely" in m and "nothing of it is visible" in m]
+            check(f"values cut off at the frame: a hint with their number: {what}", counts == [(cut, len(values))] or (cut == len(values) and not said and len(entirely) == 1), f"{cut} of {len(values)}; " + " | ".join(said + entirely))
         elif not cut:
             check(f"no value cut off at the frame: no hint: {what}", not said, " | ".join(said))
 

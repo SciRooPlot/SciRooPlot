@@ -11123,7 +11123,8 @@ void PlotPainter::ReportOutsideFrame(TPad* pad) const
     }
     auto definition = mDataDefinitions.find(obj);
     const string dataName = (definition != mDataDefinitions.end()) ? DataName(*definition->second) : name.substr(colon + 1);
-    if (inside && (counted.above || counted.below)) {
+    // (data wholly on one side of the frame gets the warning below instead)
+    if ((inside || (left + right + below + above) != 1) && (counted.above || counted.below)) {
       string where = (counted.above) ? "above it" : "below it";
       if (counted.above && counted.below) where = fmt::format("above and below it ({} above)", counted.above);
       // how far they reach: the range that shows them
