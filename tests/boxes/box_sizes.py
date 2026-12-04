@@ -88,6 +88,17 @@ for name, position in (("too_long", ()), ("too_long_fixed", (0.2, 0.9)), ("pixel
     plot[1].AddLegend(*position)
     plot[1].AddText(*position, "#it{p}_{T} " * 30)
     p.pm.AddPlot(plot)
+# a box in user coordinates beyond the axes is told so, not that positions are fractions
+plot = S.Plot("user_outside", "long", "1d")
+plot[1].AddData("h", "s")
+plot[1].AddText(5000.0, 5000.0, "far away").SetUserCoordinates()
+p.pm.AddPlot(plot)
+# a plot of a few pixels: its sizes are those of the base plot, nothing the user set is wrong
+plot = S.Plot("tiny", "long", "1d")
+plot.SetDimensions(20, 20)
+plot[1].AddData("h", "s")
+plot[1]["Y"].SetTitle("y")
+p.pm.AddPlot(plot)
 
 # texts with a backslash (drawn by TMathText) and an empty group, on which ROOT crashes: in every kind of text, and plots after it
 EMPTY_GROUPS = {"legend row": "\\alpha {} row", "legend title": "\\LaTeX{} title", "text": "{{ }}\\beta text", "axis title": "\\gamma{} axis", "stats title": "\\delta {} stats"}
@@ -227,6 +238,13 @@ for name in ("pixels", "above", "left"):
             len(quiet.warnings(f"Plot {name} from group long: the {box} 1 of pad 1 lies wholly outside of its pad")) == 1,
             " | ".join(quiet.warnings(name)),
         )
+outside = {name: quiet.warnings(f"Plot {name} from group long: the text 1 of pad 1 lies wholly outside of its pad") for name in ("above", "user_outside")}
+check(
+    "a box wholly outside of its pad: fractions are named for pad and frame coordinates, the ranges of the axes for user coordinates",
+    len(outside["above"]) == 1 and "are fractions from 0 to 1" in outside["above"][0] and len(outside["user_outside"]) == 1 and "fractions" not in outside["user_outside"][0] and "beyond the ranges of the axes" in outside["user_outside"][0],
+    str(outside),
+)
+check("a plot of a few pixels gets no warning about the text sizes of its base plot", not quiet.warnings("implies a text size"), " | ".join(quiet.warnings("implies a text size")))
 check("a box only reaching beyond its pad gives no such warning", not quiet.warnings("too_long_fixed"), " | ".join(quiet.warnings("too_long_fixed")))
 
 groups = p.plot("groups")

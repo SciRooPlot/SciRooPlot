@@ -4189,10 +4189,14 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
   // read as a fraction of the pad width (see TGaxis::PaintAxis), i.e. it grows for pads that are wider than high.
   // With a pixel font the gap is the title height in every pad, so relative fonts are converted for the automatic placement.
   // Pixel sizes are stored unscaled (ApplyScale multiplies them by mScale), while the canvas already has its scaled size.
+  // (not in a pad so small that the title is no higher than a pixel: such a size is no pixel size for ROOT, see CheckFontSizes)
   if (axisLabel == 'Y' && axis_ptr->GetTitleOffset() == 0.f && axis_ptr->GetTitleFont() % 10 <= 2 && axis_ptr->GetTitleSize() > 0.f && axis_ptr->GetTitleSize() < 1.f) {
     const auto [padWidthPixel, padHeightPixel] = PadSizePixel(pad_ptr);
-    axis_ptr->SetTitleFont(axis_ptr->GetTitleFont() / 10 * 10 + 3);
-    axis_ptr->SetTitleSize(static_cast<float_t>(axis_ptr->GetTitleSize() * std::min(padWidthPixel, padHeightPixel) / mScale));
+    const auto pixelSize = static_cast<float_t>(axis_ptr->GetTitleSize() * std::min(padWidthPixel, padHeightPixel) / mScale);
+    if (pixelSize > 1.f) {
+      axis_ptr->SetTitleFont(axis_ptr->GetTitleFont() / 10 * 10 + 3);
+      axis_ptr->SetTitleSize(pixelSize);
+    }
   }
 }
 
