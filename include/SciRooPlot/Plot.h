@@ -1195,9 +1195,6 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   const auto& GetNpy() const { return mNpy; }
   const auto& GetDataInfo() const { return mDataInfo; }
   const auto& GetProjInfo() const { return mProjInfo; }
-  const auto& GetRebinGroupX() const { return mModify.rebinGroupX; }
-  const auto& GetRebinGroupY() const { return mModify.rebinGroupY; }
-  const auto& GetRebinGroupZ() const { return mModify.rebinGroupZ; }
   const auto& GetDivideBinWidth() const { return mModify.divideBinWidth; }
   const auto& GetShowOverflowBins() const { return mModify.showOverflowBins; }
   const auto& GetCumulative() const { return mModify.cumulative; }
