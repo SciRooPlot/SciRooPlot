@@ -1147,10 +1147,13 @@ vector<string> PlotManager::ExpandInputs(const string& dataSource) const
       glob_t matches{};
       const bool found = (glob(expand_path(filePart).value_or("").data(), 0, nullptr, &matches) == 0);
       if (!found) logger::warning("No files match {} (data source {}).", filePart, dataSource);
-      for (size_t i = 0; found && i < matches.gl_pathc; ++i) {
-        addEntry(string(matches.gl_pathv[i]) + ((fileAndFolder.size() > 1) ? ":" + folderPart : ""), true);
-      }
+      // in the order of the bytes, as the files of a directory (glob orders by the collation of the locale the program set)
+      vector<string> matchedPaths(matches.gl_pathv, matches.gl_pathv + ((found) ? matches.gl_pathc : 0));
       globfree(&matches);
+      std::sort(matchedPaths.begin(), matchedPaths.end());
+      for (const auto& matchedPath : matchedPaths) {
+        addEntry(matchedPath + ((fileAndFolder.size() > 1) ? ":" + folderPart : ""), true);
+      }
       return;
     }
     if (str_ends_with(filePart, ".root") || str_ends_with(entry, util::kTableFileEndings)) {

@@ -1,5 +1,6 @@
 """A tree or RNTuple found in several inputs of a data source is read as one chain, its rows in the documented order (skill, Data sources):
-the inputs in the order given, the files of a directory and of a wildcard alphabetically (also a wildcard in a directory of the path),
+the inputs in the order given, the files of a directory and of a wildcard alphabetically (also a wildcard in a directory of the path; by
+the bytes of their names, whatever locale the program set),
 the folders of a wildcard in a file (file.root:DF_*) in the order of the file, also in every file of a directory (dir/:DF_*, also of a
 wildcard in the directory); a whole file contributes its first match of the name (the search: its folder first, then its sub-folders;
 other folders beside the one found that hold the tree too are reported, once per file), a data source restricted to a folder (src:DF_1, src:DF_[45]) that folder of every file
@@ -15,7 +16,7 @@ Entries, the first match per whole file, schema problems), RNTuple chains.
 import os
 
 import numpy as np
-from srptest import ROOT, Project, S, check, finish, missing, write_tree
+from srptest import ROOT, Project, S, check, finish, missing, python, write_tree
 
 p = Project("chains")
 blocks = {}  # block number: its row ids
@@ -174,4 +175,29 @@ for source, (_, name, text) in failing.items():
     check(f"{source}: inputs that cannot be chained are reported, the plot is lost", lost and reported, f"plot {'lost' if lost else 'made'}; errors {failed.errors()[:3]}")
     check(f"{source}: reported as missing", f"{source}:{name}" in missing(failed), str(sorted(missing(failed))))
 check("the reason of ROOT's tree reader is in the error, not a line of its own", not [line for line in failed.log.splitlines() if "Error in <TTreeReader" in line], failed.log[-400:])
+
+# a program that set a locale (Python's locale.setlocale): the files of a wildcard stay in the order of their bytes, as those of a directory
+for name in ("a_1", "B_2", "c_3"):
+    tree(p.path("cases", f"{name}.root"), 31, 3)
+code = f"""import locale
+try:
+    locale.setlocale(locale.LC_ALL, "en_US.UTF-8")
+except locale.Error:
+    print("NO_LOCALE")
+    raise SystemExit
+import os
+from SciRooPlot import *
+pm = PlotManager("")
+pm.AddDataSource("wildcard", {p.path("cases", "*.root")!r})
+pm.AddDataSource("directory", {p.path("cases")!r})
+for source in ("wildcard", "directory"):
+    print(source.upper(), " ".join(os.path.basename(str(path)) for path in pm.ExpandInputs(source)))
+"""
+out = python(code)
+if "NO_LOCALE" in out.text:
+    print("[SKIP] the locale en_US.UTF-8 is not installed: the order of a wildcard under a locale is not checked")
+else:
+    for source in ("WILDCARD", "DIRECTORY"):
+        got = next((line.split()[1:] for line in out.text.splitlines() if line.startswith(source)), None)
+        check(f"a program with a locale, {source.lower()} input: the files in the order of their bytes", got == ["B_2.root", "a_1.root", "c_3.root"], f"{got}")
 finish()
