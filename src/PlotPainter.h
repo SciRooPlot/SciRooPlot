@@ -300,6 +300,7 @@ class PlotPainter
   const std::map<uint8_t, std::string>& GetMapPalettes() const { return mResult.mapPalettes; }
 
  private:
+  friend class BoxPlacer;
   struct pad_state_t;   // the locals of GeneratePlot for one pad (PlotPainter.cpp)
   struct item_state_t;  // and those for the data item drawn
   void MakePad(pad_state_t& padState, TCanvas* canvas, const Plot& plot);
@@ -554,26 +555,9 @@ class PlotPainter
   std::pair<TObject*, std::string> FindDrawn(TPad* pad, uint16_t dataID, const std::optional<uint8_t>& padID) const;
   std::pair<int16_t, float_t> EntryText(const Plot::Pad::LegendEntry& entry, int16_t textFont, float_t textSize, const TVirtualPad* pad) const;
   void DrawShapes(const Plot::Pad& pad, const Plot::Pad& padDefaults, uint8_t padID, TPad* pad_ptr, Plot::Pad::Shape::layer_t layer, TObject* insertAfter);
-  // the cells of a grid over a pad occupied by what is drawn, by kind: bit 1 for objects, bit 2 for filled bins of maps (a box goes on top
-  // of a map only if there is no other room), bit 3 for boxes placed before (avoided also by a box that has to go on top of the data),
-  // bit 4 for shapes (avoided like objects, but no data a box covers)
-  struct occupancy_t {
-    static constexpr uint8_t kObject{1u}, kMap{2u}, kBox{4u}, kShape{8u};
-    int32_t nx{};
-    int32_t ny{};
-    std::vector<uint8_t> blocked;
-  };
-  struct occupancy_marker_t;  // the grid of OccupiedCells and how it is marked (PlotPainter.cpp)
-  occupancy_t OccupiedCells(TPad* pad);
-  bool CoversData(TPad* pad, double_t lowerLeftX, double_t lowerLeftY, double_t width, double_t height, bool touching = false);
-  std::array<double_t, 4> FreeAreaInFrame(TPad* pad, double_t distanceToFrame = 1.9) const;
-  bool FindFreeSpace(TPad* pad, const std::array<double_t, 4>& freeArea, double_t width, double_t height, box_placement_t placement, double_t& lowerLeftX, double_t& lowerLeftY, bool& coversData);
-  void FindBoxPosition(TPad* pad, double_t width, double_t height, box_placement_t placement, const std::string& boxType, double_t& lowerLeftX, double_t& lowerLeftY);
-  static std::pair<double_t, double_t> SizeUnit(coordinates_t coordinates, const TVirtualPad* pad);  // the NDC of a size of 1 set for a box
   template <typename BoxType>
-  std::pair<double_t, double_t> PlaceBox(const BoxType& box, coordinates_t coordinates, TPad* pad, double_t widthNDC, double_t heightNDC, double_t borderX, double_t borderY, const std::string& boxType);
+  std::pair<double_t, double_t> PlaceBox(const BoxType& box, coordinates_t coordinates, TPad* pad, double_t widthNDC, double_t heightNDC, double_t borderX, double_t borderY, const std::string& boxType) const;
   void HintAtPlacedBox(TPad* pad, const std::string& boxType, coordinates_t coordinates, double_t upperLeftX, double_t upperLeftY, double_t widthNDC, double_t heightNDC, double_t insetX = 0., double_t insetY = 0.);
-  static bool BeyondPad(double_t upperLeftX, double_t upperLeftY, double_t widthNDC, double_t heightNDC);
   template <typename BoxType>
   static void ApplyBoxStyle(const BoxType& box, TPave* pave);
   static Color_t ColorWithAlpha(Color_t current, const std::optional<color_t>& color, const std::optional<float_t>& alpha);
