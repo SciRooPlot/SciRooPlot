@@ -715,8 +715,8 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   if (!anyView && (padDefaults.GetViewTheta() || padDefaults.GetViewPhi())) ReportIgnored("The view of pad 0", "no pad of the plot draws in 3d");
 
   // the setup has to be the first primitive of each pad, so that it runs before anything of the pad is painted: added once all pads are
-  // painted, since every update while the later pads are made repaints the earlier ones, and each run of a setup goes through the
-  // interpreter, which keeps about 30 kB of memory per run (ROOT bug 15); the pads paint with their final setups at the last update
+  // painted, since each run of a setup goes through the interpreter, which keeps about 30 kB of memory per run (ROOT bug 15); the pads
+  // paint with their final setups at the last update
   for (auto& [setupPad, setup] : padSetups) {
     TExec* padSetupExec = new TExec(fmt::format("setup_pad_{}", setupPad->GetNumber()).data(), setup.data());
     padSetupExec->SetBit(kCanDelete);
@@ -1335,8 +1335,8 @@ void PlotPainter::FinishPad(pad_state_t& padState)
     }
   }
   // the placement of the boxes below relies on the painted data (painting creates e.g. the palette of a colour plot):
-  // the pad is updated once for all data, since every update repaints everything drawn so far
-  pad_ptr->Update();
+  // the pad is painted once for all data, since every paint repaints everything drawn in it so far
+  pad_ptr->PaintModified();
   FinishClippedSteps(padState);
   // z titles with offset 0 next to their labels: the z axis of a 3D view and the colour scales (the range of the frame is final now)
   if (axisHist_ptr && axisHist_ptr->GetDimension() == 3) {
@@ -1863,7 +1863,7 @@ void PlotPainter::StyleContentScale(pad_state_t& padState)
   // only the scale (FUNC: none of the histogram); as a lego, since ROOT deletes the 3d view when it paints a flat 2d histogram
   scale->Draw("LEGO FUNC Z SAME");
   pad_ptr->Modified();
-  pad_ptr->Update();
+  pad_ptr->PaintModified();
   // at the place of the scale ROOT made for the frame; linear, as ROOT colours the boxes (also on a log z axis, the binned one)
   if (auto* palette = static_cast<TPave*>(scale->GetListOfFunctions()->FindObject("palette"))) {
     if (place) {
@@ -2772,7 +2772,7 @@ void PlotPainter::DrawStatsBox(item_state_t& state, T data_ptr, TH1* statsHist)
   setOptStat((*data->GetStatsFormat() + ((data->GetStatsTitle()) ? "n" : "")).data());
   statsHist->SetStats(true);
   pad_ptr->Modified();
-  pad_ptr->Update();
+  pad_ptr->PaintModified();
   setOptStat(userOptStat);
   if constexpr (!is_hist<data_type>()) pad_ptr->GetListOfPrimitives()->Remove(statsHist);
   // the box becomes a plain object of the pad with fixed content: so it does not depend on the global setting when painted again
@@ -3329,7 +3329,9 @@ void PlotPainter::SetUpFrame(item_state_t& state, T data_ptr, const string& pola
 
   if (polargram) ApplyPolargramAxes(state);
   if (frameDim > 1) EmptyMapFrame<data_type>(state, graphRangeZ, graphStoredZ);
-  pad_ptr->Update();
+  // only this pad is painted while it is made (here and below): an update of the canvas paints every transparent pad again, the
+  // finished ones too, so that the paints of a plot would grow with the square of its number of pads
+  pad_ptr->PaintModified();
 }
 
 //**************************************************************************************************
@@ -3592,7 +3594,7 @@ string PlotPainter::FrameOption(item_state_t& state, T data_ptr)
   auto& drawOption = padState.drawOption;
   using data_type = std::decay_t<decltype(data_ptr)>;
   string drawOptAxis = "AXIS";
-  pad_ptr->Update();
+  pad_ptr->PaintModified();
   if constexpr (is_graph_2d<data_type>()) {
     // the options that paint the triangles or the points of the graph in 3d (the rule of TGraph2D::Paint: TRI..., P except POL, SPH
     // and PSR, LINE, ERR) need the Delaunay triangulation, which the copy of its histogram that draws the frame does not have
@@ -3689,7 +3691,7 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
     // the scale is applied first, so the extended frame keeps the log range (one extra paint, only for extended frames with log y)
     if (frameDim == 1 && logY.value_or(false) && !((hbarFrame) ? pad_ptr->GetLogx() : pad_ptr->GetLogy()) && axisHist_ptr->GetMaximum() > 0.) {
       (hbarFrame) ? pad_ptr->SetLogx(true) : pad_ptr->SetLogy(true);
-      pad_ptr->Update();
+      pad_ptr->PaintModified();
     }
     // the added empty bins must not change the automatic range of the dependent axis: keep the one of the original frame for each end not stored
     // (for 1d the range ROOT determined when drawing it, for 2d the extremes of the contents, which define the colour scale, EmptyMapFrame);
@@ -3710,7 +3712,7 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
       if (valueMin) axisHist_ptr->SetMinimum(*valueMin);
       if (valueMax) axisHist_ptr->SetMaximum(*valueMax);
       pad_ptr->Modified();
-      pad_ptr->Update();
+      pad_ptr->PaintModified();
       if (valueMin) axisHist_ptr->SetMinimum();
       if (valueMax) axisHist_ptr->SetMaximum();
     }
@@ -10775,7 +10777,7 @@ void PlotPainter::DrawColorScaleCell(TCanvas* canvas, Plot& plot, uint8_t padID)
   }
   scale->Draw("COLZ");
   if (cellSetup) cellPad->GetListOfPrimitives()->AddFirst(cellSetup);
-  cellPad->Update();
+  cellPad->PaintModified();
   PlaceZTitle(cellPad, zAxis, {{scale->GetMinimum(), scale->GetMaximum(), static_cast<bool>(cellPad->GetLogz())}});
   if (auto* palette = dynamic_cast<TPave*>(scale->GetListOfFunctions()->FindObject("palette"))) {
     palette->SetX1NDC(scaleOffset.value_or(0.005f));
