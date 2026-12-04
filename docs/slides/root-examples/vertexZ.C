@@ -94,7 +94,7 @@ void vertexZ(const char* dataDir = "ExampleData", const char* output = "vertexZ.
   ratio->GetYaxis()->SetTitle("data / sim.");
   ratio->GetYaxis()->CenterTitle();
   ratio->GetYaxis()->SetTitleOffset(1.27);
-  ratio->GetYaxis()->SetRangeUser(0.5, 2.5);
+  ratio->GetYaxis()->SetRangeUser(0.5, 3.5);
   ratio->GetYaxis()->SetNdivisions(305);
   ratio->GetYaxis()->ChangeLabel(-1, -1, 0);  // no label at the upper edge, where the upper pad begins
   ratio->SetMarkerStyle(kFullCircle);
@@ -104,9 +104,8 @@ void vertexZ(const char* dataDir = "ExampleData", const char* output = "vertexZ.
   ratio->SetLineWidth(5);
   ratio->Draw("AXIS");
   TF1 one("one", "1", ratio->GetXaxis()->GetXmin(), ratio->GetXaxis()->GetXmax());
-  one.SetLineStyle(kDashed);
   one.SetLineWidth(2);
-  one.SetLineColor(kGray + 2);
+  one.SetLineColor(TColor::GetColor("#d6403a"));
   one.Draw("SAME");
   ratio->DrawCopy("E X0 SAME")->GetXaxis()->SetRangeUser(-20.0, 20.0);  // where both have enough events
 

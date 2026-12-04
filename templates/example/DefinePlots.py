@@ -133,6 +133,7 @@ def DefineHiggsPlots(pm: PlotManager):
     plot[1].AddText(0.52, 0.95, [EXPERIMENT, COLLISIONS, "140 fb^{-1}, H #rightarrow #gamma#gamma"])  # clear of the signal window
     plot[1].AddLegend(0.52, 0.65)  # upper left corner of the box, as fractions of the frame
     plot[2].AddRatio(["diphoton/mgg_data", "higgs"], ["diphoton/mgg_bkgFit"])  # histogram / function
+    plot[2].SetRefFunc("1").SetLine(kDashed, 3.0, "#2f4fb0")  # the line at unity is the background fit: in its look
     plot[2]['Y'].SetTitle("data / bkg.").SetRange(0.9, 1.15)
     for pad in [1, 2]:  # the signal window as a shape behind the data: not data, so no legend row and not in the axis ranges
         plot[pad].AddRegionX(120.0, 130.0).SetBehindData()
@@ -188,14 +189,15 @@ def DefineSpectraPlots(pm: PlotManager):
     ratioPlot = Plot(plot, "ptSpectrumRatio", "spectra")
     ratioPlot.SetBasePlot("1d_ratio")
     ratioPlot[2].AddRatio(["ptSpec", "data"], ["ptSpec", "mc"]).SetRangeX(0.15, 6.0)  # where the data still have statistics
-    ratioPlot[2]['Y'].SetTitle("data / sim.").SetRange(0.7, 1.3)
+    ratioPlot[2].SetRefFunc("1").SetLine(kSolid, 2.0, "#d6403a")  # the line at unity is the simulation: in its look
+    ratioPlot[2]['Y'].SetTitle("data / sim.").SetRange(0.8, 1.6)
     ratioPlot[0]['X'].SetLog().SetRange(0.15, 10.0)  # pad 0 holds settings shared by all pads
     pm.AddPlot(ratioPlot)
 
     # table columns become a graph; any C++ expression of the columns can be used -----------------
     plot = Plot("ptSpectrumPublished", "spectra", "1d")
     plot[1].AddData(measured("ptSpec"), "this analysis").SetRangeX(0.15, 10.0)  # where this analysis has the statistics
-    plot[1].AddData("ptSpec_published", "published", "published (stat. #oplus syst.)").Scatter("pt", "value", "pt_err", "sqrt(stat*stat + syst*syst)").SetColor("#3a78c2").SetMarkerStyle(kOpenSquare).SetMarkerSize(1.6)
+    plot[1].AddData("ptSpec_published", "published", "published (stat. #oplus syst.)").Scatter("pt", "value", "pt_err", "sqrt(stat*stat + syst*syst)").SetColor("#3a78c2").SetMarkerStyle(kOpenSquare).SetMarkerSize(1.3)
     plot[1].AddLegend()
     plot[1]['X'].SetLog().SetRange(0.1, 20.0)  # room for every published point
     plot[1]['Y'].SetLog().SetRange(1e-5, 15.0)
@@ -215,9 +217,9 @@ def DefineSpectraPlots(pm: PlotManager):
 
     # projections of a 2d histogram in a loop, each divided by the lowest class -------------------
     plot = Plot("ptInMultClasses", "spectra", "1d_ratio")
-    classes = [(1, 10), (11, 20), (21, 30), (31, 45), (46, 60)]
-    # one colour per class, set on the spectrum and on its ratio: the ratios start with the second class
-    colors = [kBlue + 2, kAzure + 7, kGreen + 2, kOrange + 7, kRed + 1]
+    classes = [(46, 60), (31, 45), (21, 30), (11, 20), (1, 10)]  # from the hardest spectrum down: the legend rows in the order of the curves
+    # one colour per class, set on the spectrum and on its ratio (the lowest class has none), and on the line at unity for the lowest class
+    colors = [kRed + 1, kOrange + 7, kGreen + 2, kAzure + 7, kBlue + 2]
     for (low, high), color in zip(classes, colors):
         label = f"{low} #leq #it{{N}}_{{ch}} #leq {high}"
         # ProjectY(from, to, True): project onto y for x in [from, to] (in axis units, not bins)
@@ -226,9 +228,10 @@ def DefineSpectraPlots(pm: PlotManager):
             # Numer() / Denom() / Both(): the following settings act on numerator, denominator or both
             plot[2].AddRatio(["ptVsMult", "data"], ["ptVsMult"]).Numer().ProjectY(low, high, True).Denom().ProjectY(1, 10, True).Both().Normalize().Result().SetRangeX(0.0, 2.6).SetColor(color)
     plot[1].AddLegend()
+    plot[2].SetRefFunc("1").SetLine(kSolid, 2.0, kBlue + 2)
     plot[0]['X'].SetRange(0.0, 2.6)
-    plot[1]['Y'].SetLog().SetTitle("normalised counts")
-    plot[2]['Y'].SetTitle("ratio to lowest").SetRange(0.0, 4.5)
+    plot[1]['Y'].SetLog().SetRange(2e-5, 0.4).SetTitle("normalised counts")  # the first data would set the range: the lowest class reaches further down
+    plot[2]['Y'].SetLog().SetTitle("ratio to lowest").SetRange(0.2, 100.0)  # the ratios grow over two orders of magnitude
     pm.AddPlot(plot)
 
     # Normalize().Cumulative() sums the normalised distribution from the left: the probability to find at most N_ch particles,
@@ -325,7 +328,8 @@ def DefineDetectorPlots(pm: PlotManager):
     # the first data defines the frame: leave room for the simulation, which peaks higher
     plot[1]['Y'].SetTitle("normalised counts").SetMaxRange(0.036)
     plot[2].AddRatio(["hVtxZ", "EventQA"], ["hVtxZ", "EventQA_MC"]).Both().Normalize().Result().SetRangeX(-20.0, 20.0)
-    plot[2]['Y'].SetTitle("data / sim.").SetRange(0.5, 2.5)
+    plot[2].SetRefFunc("1").SetLine(kSolid, 2.0, "#d6403a")  # the line at unity is the simulation: in its colour
+    plot[2]['Y'].SetTitle("data / sim.").SetRange(0.5, 3.5)
     pm.AddPlot(plot)
 
     # labelled bins, with the bin contents printed on top
@@ -422,10 +426,10 @@ def DefineDetectorPlots(pm: PlotManager):
         plot[pad].AddPoints([0.0], [0.0], "primary vertex").SetColor(kBlack).SetMarkerStyle(kFullCircle).SetMarkerSize(1.8)
         plot[pad].AddPoints([24.0], [12.0], "decay vertex").SetColor(kBlack).SetMarkerStyle(kOpenCircle).SetMarkerSize(2.2)
         plot[pad].AddText(0.13, 0.95, topology)
-    plot[1].AddText(0.47, 0.06, "#it{B} out of the page")
+    plot[1].AddText(0.47, 0.12, "#it{B} out of the page")
     plot[1].AddLegend(0.05, 0.85)
     plot[0]['X'].SetRange(-10.0, 130.0).SetNumDivisions(505).SetTitle("#it{x} (cm)")
-    plot[0]['Y'].SetRange(-30.0, 120.0).SetTitle("#it{y} (cm)")
+    plot[0]['Y'].SetRange(-45.0, 120.0).SetTitle("#it{y} (cm)")
     pm.AddPlot(plot)
 
     # ---- particle identification ----------------------------------------------------------------
@@ -449,9 +453,9 @@ def DefineDetectorPlots(pm: PlotManager):
         plot[1].AddData("pid/" + name, "detector", label).SetColor(color).SetMarker(marker, size, color)
     plot[1].AddHorizontalLine(1.0).SetLine(kDashed, 2.0, kGray + 1).SetBehindData()
     plot[1].AddLegend(0.33, 0.49)
-    plot[1].AddText(0.33, 0.19, [EXPERIMENT + " simulation", "#pi^{#pm}, |#it{#eta}| < 0.8"])
+    plot[1].AddText(0.33, 0.29, [EXPERIMENT, "simulation", "#pi^{#pm}, |#it{#eta}| < 0.8"])
     plot[1]['X'].SetLog().SetRange(0.04, 25.0).SetNoExponent().SetTitle("#it{p}_{T} (GeV/#it{c})")
-    plot[1]['Y'].SetRange(0.0, 1.3).SetTitle("efficiency")
+    plot[1]['Y'].SetRange(0.0, 1.36).SetTitle("efficiency")
     pm.AddPlot(plot)
 
     # ---- calorimetry ----------------------------------------------------------------------------
@@ -474,7 +478,7 @@ def DefineDetectorPlots(pm: PlotManager):
     plot[1].AddText(0.16, 0.96, "#pi^{0}")  # text at a fixed position (fractions of the frame)
     plot[1].AddText(0.7, 0.21, "#eta")
     plot[1]['X'].SetRange(20.0, 750.0).SetTitle("#it{m}_{#gamma#gamma} (MeV/#it{c}^{2})")
-    plot[1]['Y'].SetRange(0.0, 15e3)
+    plot[1]['Y'].SetRange(0.0, 16e3)
     pm.AddPlot(plot)
 
     # the pi0 peak in six bins of pair pT, each panel with its own axes (_gap); ProjectX(from, to, True) takes the mass of the
@@ -630,9 +634,9 @@ def DefineCollisionPlots(pm: PlotManager):
     # DivideBinWidth() turns counts in logarithmic bins into a density ---------------------------
     plot = Plot("massSpectrum", "collisions/dimuon", "1d")
     plot[1].AddData("mMuMu", "dimuon").DivideBinWidth().SetDrawOption(hist).SetLine(kSolid, 3.0, "#3a78c2")
-    plot[1].AddText(0.12, 0.85, "#omega #phi")
+    plot[1].AddText(0.1, 0.78, "#omega #phi")
     plot[1].AddText(0.28, 0.94, "J/#psi")
-    plot[1].AddText(0.4, 0.83, "#psi'")
+    plot[1].AddText(0.41, 0.87, "#psi'")
     plot[1].AddText(0.57, 0.75, "#Upsilon(1S,2S,3S)")
     plot[1].AddText(0.9, 0.63, "Z")
     plot[1]['X'].SetLog()
@@ -656,8 +660,8 @@ def DefineCollisionPlots(pm: PlotManager):
     plot = Plot("energyResponse", "collisions/jets", "2d_logz")
     plot[1].AddData("hJESResponse", "jets")
     plot[1].AddData("hJESResponse", "jets", "mean response").ProfileX().SetMarker(kFullCircle, 1.0, kBlack).SetLineColor(kBlack)
-    plot[1].AddLegend(0.53, 0.1)
-    plot[1]['X'].SetLog()
+    plot[1].AddLegend(0.53, 0.13)
+    plot[1]['X'].SetLog().SetMoreLogLabels()  # one power of ten in the range: the labels in between say where it lies
     pm.AddPlot(plot)
 
     # Armenteros-Podolanski plot of V0 candidates from a tree: each two-body decay is an arc, texts in axis units -------
@@ -666,7 +670,7 @@ def DefineCollisionPlots(pm: PlotManager):
     plot[1].AddText(-0.1, 0.235, "K^{0}_{S}").SetUserCoordinates()
     plot[1].AddText(0.64, 0.05, "#Lambda").SetUserCoordinates()
     plot[1].AddText(-0.78, 0.05, "#bar{#Lambda}").SetUserCoordinates()
-    plot[1].AddText(0.9, 0.025, "#gamma").SetUserCoordinates()
+    plot[1].AddText(0.84, 0.025, "#gamma").SetUserCoordinates()
     plot[1]['X'].SetTitle("#it{#alpha} = (#it{p}_{L}^{+} #minus #it{p}_{L}^{#minus}) / (#it{p}_{L}^{+} + #it{p}_{L}^{#minus})")
     plot[1]['Y'].SetTitle("#it{q}_{T} (GeV/#it{c})")
     plot[1]['Z'].SetTitle("candidates")
@@ -703,17 +707,17 @@ def DefineQCDPlots(pm: PlotManager):
     green, blue, red = "#4c9a2a", "#3a78c2", "#e0453a"
     addResult(plot[1], "pp", green, kFullSquare, "#bar{p}p + pp")
     addResult(plot[1], "dp", kBlack, kFullCircle, "#bar{d}p + dp")
-    plot[1].AddLegend(0.05, 0.87, "0.6 < #it{p}_{T}/#it{A} < 1.0 GeV/#it{c}")
-    plot[1].AddText(0.05, 0.98, EXPERIMENT + ", " + COLLISIONS)
-    addResult(plot[2], "dp_lowPt", blue, kFullCircle, "0.6 < #it{p}_{T} < 1.0 GeV/#it{c}")
-    addResult(plot[2], "dp", kBlack, kFullCross, "0.6 < #it{p}_{T}/#it{A} < 1.0 GeV/#it{c}")
+    plot[1].AddLegend(0.05, 0.83, "0.6 < #it{p}_{T}/#it{A} < 1.0 GeV/#it{c}")
+    plot[1].AddText(0.05, 0.94, EXPERIMENT + ", " + COLLISIONS)
+    addResult(plot[2], "dp_lowPt", blue, kFullCross, "0.6 < #it{p}_{T} < 1.0 GeV/#it{c}")
+    addResult(plot[2], "dp", kBlack, kFullCircle, "0.6 < #it{p}_{T}/#it{A} < 1.0 GeV/#it{c}")  # the reference: as in the left panel
     addResult(plot[2], "dp_highPt", red, kFullSquare, "1.2 < #it{p}_{T} < 2.0 GeV/#it{c}")
     plot[2].AddLegend(0.08, 0.95, "#bar{d}p + dp")
     addResultRatio(plot[3], "pp", "dp", green, kFullSquare)
-    addResultRatio(plot[4], "dp_lowPt", "dp", blue, kFullCircle)
+    addResultRatio(plot[4], "dp_lowPt", "dp", blue, kFullCross)
     addResultRatio(plot[4], "dp_highPt", "dp", red, kFullSquare)
     plot[0]['X'].SetRange(-0.5 * math.pi, 1.5 * math.pi).SetTitle("#Delta#it{#varphi} (rad)")
-    plot[1]['Y'].SetRange(0.6, 1.7).SetTitle("#it{C}(#Delta#it{#varphi})")
+    plot[1]['Y'].SetRange(0.6, 1.9).SetTitle("#it{C}(#Delta#it{#varphi})")  # room for the legends above the peaks
     plot[0]['Y'].SetRange(0.8, 1.2)  # the panels of the lower row share their y axis and title
     plot[3]['Y'].SetTitle("ratio to #bar{d}p+dp")
     pm.AddPlot(plot)
@@ -743,8 +747,8 @@ def DefineQCDPlots(pm: PlotManager):
     for pad in [2, 3]:
         addResultRatio(plot[pad], "pi0", "pi0_fit", kBlack, kFullCircle, True)
     # the data in the free upper right, the calculations in the free lower left corner
-    plot[1].AddText(0.11, 0.98, EXPERIMENT + ", " + COLLISIONS)
-    plot[1].AddLegend(0.56, 0.9, "#pi^{0}, |#it{y}| < 0.8")
+    plot[1].AddText(0.11, 0.94, EXPERIMENT + ", " + COLLISIONS)
+    plot[1].AddLegend(0.56, 0.86, "#pi^{0}, |#it{y}| < 0.8")
     plot[1].AddLegend(0.06, 0.48)
     plot[0]['X'].SetLog().SetRange(0.3, 45.0).SetNoExponent().SetTitle("#it{p}_{T} (GeV/#it{c})")
     # a grid on both logarithmic axes of the spectrum (lines at the major ticks: every decade)
@@ -785,8 +789,8 @@ def DefineQCDPlots(pm: PlotManager):
             for pad, denom in [(toLO, "_LO_central"), (toNLO, "_NLO_central")]:
                 plot[pad].AddRatio([name, "qcd"], [parton + denom]).SetDrawOption(band).SetFill(fill, color, alpha)
                 plot[pad].AddRatio([name, "qcd"], [parton + denom]).SetDrawOption(line).SetLine(kSolid, 3.0, color)
-        plot[mainPad].AddText(0.91, 0.94, label + " #rightarrow h^{#pm}").SetTextAlign(32)
-        plot[mainPad]['Y'].SetLog().SetRange(4e-3, 2.0).SetTitle("#it{z} #it{D}(#it{z})")
+        plot[mainPad].AddText(0.91, 0.88, label + " #rightarrow h^{#pm}").SetTextAlign(32)
+        plot[mainPad]['Y'].SetLog().SetRange(1e-4, 2.0).SetTitle("#it{z} #it{D}(#it{z})")  # down to the last points of the gluon
         plot[toLO]['Y'].SetRange(0.65, 1.35).SetNumDivisions(305).SetTitle("/ LO").SetTitleCenter()
         plot[toNLO]['Y'].SetRange(0.75, 1.3).SetNumDivisions(305).SetTitle("/ NLO").SetTitleCenter()
         for pad in [mainPad, toLO, toNLO]:
@@ -809,7 +813,7 @@ def DefineHeavyIonPlots(pm: PlotManager):
 
     # vertical lines marking the centrality classes (shapes: over the height of the frame, not data) ---
     plot = Plot("centrality", "heavyion", "1d")
-    plot[1].AddData("hV0M", "heavyion")
+    plot[1].AddData("hV0M", "heavyion").SetMarkerSize(1.0)  # 232 bins: small markers keep them apart
     for boundary in [2700.0, 6800.0, 14000.0]:
         plot[1].AddVerticalLine(boundary).SetLine(kDashed, 3.0, "#d6403a")
     plot[1].AddText(0.68, 0.43, "0-10%")
@@ -819,16 +823,14 @@ def DefineHeavyIonPlots(pm: PlotManager):
     pm.AddPlot(plot)
 
     # the in-memory graphs defined with the data sources: N_coll grows faster than N_part towards central collisions, so hard
-    # processes (scaling with N_coll) gain on soft ones (scaling with N_part); the classes of the R_AA plots below shaded (labels: centrality in %) -
+    # processes (scaling with N_coll) gain on soft ones (scaling with N_part); two of the classes of the R_AA plots below shaded
     plot = Plot("ncoll", "heavyion", "1d")
     for low, high in [(0.0, 10.0), (30.0, 50.0)]:  # every other class, so that the three can be told apart
         plot[1].AddRegionX(low, high).SetFill(1001, kGray, 0.5).SetBehindData()
-    for x, cent in [(1.0, "0-10"), (15.0, "10-30"), (35.0, "30-50")]:
-        plot[1].AddText(x, 4.0, cent).SetUserCoordinates()
     plot[1].AddData("ncoll", "glauber", "#LT#it{N}_{coll}#GT").SetDrawOption(points_xerr).SetMarker(kFullCircle, 1.4, "#d6403a").SetLineColor("#d6403a")
     plot[1].AddData("npart", "glauber", "#LT#it{N}_{part}#GT").SetDrawOption(points_xerr).SetMarker(kFullSquare, 1.3, "#3a78c2").SetLineColor("#3a78c2")
-    plot[1].AddText(0.49, 0.95, ["Pb-Pb, #sqrt{#it{s}_{NN}} = 5.02 TeV", "Glauber model"])
-    plot[1].AddLegend(0.7, 0.78)
+    plot[1].AddText(0.42, 0.95, ["Pb-Pb, #sqrt{#it{s}_{NN}} = 5.02 TeV", "Glauber model", "shaded: 0-10, 30-50%"])
+    plot[1].AddLegend(0.66, 0.7)
     plot[1]['X'].SetRange(0.0, 90.0).SetTitle("centrality (%)")
     plot[1]['Y'].SetLog().SetRange(2.0, 8000.0).SetTitle("nucleons or collisions")
     pm.AddPlot(plot)
@@ -840,13 +842,13 @@ def DefineHeavyIonPlots(pm: PlotManager):
         label = "Pb-Pb / pp" if i == 0 else None  # one legend entry is enough
         panel.AddRatio(["cent_" + cent + "/ptSpec", "heavyion"], ["ptSpec", "data"], label).Numer().Scale(1.0 / ncoll[cent]).Result().SetRangeX(0.15, 6.0).SetColor(centColors[cent])
         panel.SetRefFunc("1").SetLine(kDashed, 3.0, kGray + 1)
-        panel.AddText(0.48, 0.93, cent + "%")
+        panel.AddText(0.72, 0.95, cent + "%")
     # the published values in the first panel: systematic uncertainties as boxes, statistical as bars,
     # both from the same table; they get their own (second) legend
     plot[1].AddData("raa_published", "heavyion", "published, syst.").Scatter("pt", "raa", "pt_err", "pt_err", "syst_low", "syst_high").SetDrawOption(boxes).SetColor("#f28e2b").SetFill(1001, "#fbd5a5").SetLegend(2).SetLegendEntry(LegendEntry().SetSymbolElements("F"))
     plot[1].AddData("raa_published", "heavyion", "published, stat.").Scatter("pt", "raa", "0.", "stat").SetColor("#f28e2b").SetMarkerStyle(kOpenCircle).SetMarkerSize(1.2).SetLegend(2)
     plot[1].AddLegend(0.05, 0.19)
-    plot[1].AddLegend(0.05, 0.78)
+    plot[1].AddLegend(0.05, 0.95)  # above the line at unity
     # a legend row that belongs to no data: a note on the normalisation
     plot[3].AddLegend(0.11, 0.19).AddEntry("norm. unc. 5%").SetSymbolElements("F").SetFill(1001, kGray)
     plot[0]['X'].SetLog().SetRange(0.15, 10.0)
@@ -881,7 +883,7 @@ def DefineHeavyIonPlots(pm: PlotManager):
         plot[1].AddData("hPtEtaCent", "heavyion", label).Project([0], [(2, low, high)], True).Normalize()
     plot[1].AddLegend()
     plot[1]['X'].SetRange(0.0, 4.0)
-    plot[1]['Y'].SetLog().SetTitle("normalised counts")
+    plot[1]['Y'].SetLog().SetRange(2e-5, 0.5).SetTitle("normalised counts")  # the first data would set the range: the peripheral classes reach further down
     pm.AddPlot(plot)
 
     # two centrality classes side by side, each with the R_AA below: the panels of a row share the y axis,
@@ -924,7 +926,7 @@ def DefineHeavyIonPlots(pm: PlotManager):
         plot[1].AddData(f"flow/v2_{name}", "heavyion", label).SetMarker(marker, 1.4, color).SetLineColor(color)
     plot[1].AddLegend(0.06, 0.93, "Pb-Pb 30-40%, #it{v}_{2}{SP}")
     plot[1]['X'].SetRange(0.0, 6.0).SetTitle("#it{p}_{T} (GeV/#it{c})")
-    plot[1]['Y'].SetRange(0.0, 0.32).SetTitle("#it{v}_{2}")
+    plot[1]['Y'].SetRange(0.0, 0.4).SetTitle("#it{v}_{2}")  # room for the legend above the protons
     pm.AddPlot(plot)
 
     # the same per constituent quark against the kinetic energy per quark: one common curve -----------------------------
@@ -959,7 +961,7 @@ def DefineHeavyIonPlots(pm: PlotManager):
     plot = Plot("meanPtVsNch", "heavyion", "1d")
     systems = [
         ("PbPb_5TeV", "Pb-Pb, 5.02 TeV", "#2b7bab"),
-        ("PbPb_2.76TeV", "Pb-Pb, 2.76 TeV", "#4fb3f0"),
+        ("PbPb_2.76TeV", "Pb-Pb, 2.76 TeV", "#62c2ff"),
         ("XeXe_5.44TeV", "Xe-Xe, 5.44 TeV", "#1a1f8c"),
         ("pPb_8.16TeV", "p-Pb, 8.16 TeV", "#7e2fd0"),
         ("pPb_5TeV", "p-Pb, 5.02 TeV", "#cc1f6a"),
@@ -974,7 +976,7 @@ def DefineHeavyIonPlots(pm: PlotManager):
     for system, label, hexColor in systems:
         plot[1].AddData(f"meanPt/{system}", "heavyion", label).SetMarker(kFullCircle, 0.6, hexColor).SetLineColor(hexColor).SetLegend(2 if system.startswith("pp") else 1)
     plot[1].AddText(0.04, 0.96, [f"{EXPERIMENT}, charged particles", "|#eta| < 0.8, 0.15 GeV/#it{c} < #it{p}_{T} < 10 GeV/#it{c}"])
-    plot[1].AddLegend(0.04, 0.8).SetDefaultMarkerSize(1.2)
+    plot[1].AddLegend(0.04, 0.82).SetDefaultMarkerSize(1.2)
     plot[1].AddLegend(0.62, 0.37).SetDefaultMarkerSize(1.2)
     plot[1]['X'].SetLog().SetRange(0.6, 4000.0).SetTitle("#it{N}_{ch}")
     plot[1]['Y'].SetRange(0.38, 1.08).SetTitle("#LT#it{p}_{T}#GT (GeV/#it{c})")
@@ -1003,7 +1005,7 @@ def DefineHeavyIonPlots(pm: PlotManager):
     plot[1].AddData("correlations/ridge", "heavyion", "2 < #Delta#eta < 4").ProjectX(2.0, 4.0, True).SetColor(kBlack)
     plot[1].AddData("correlations/fourier_longRange", "heavyion", "<title>").SetLine(kSolid, 3.0, "#d6403a")
     plot[1].AddLegend(0.06, 0.95)
-    plot[1]['Y'].SetTitle("pairs per trigger (a.u.)").SetRange(7.92, 8.2)  # room for the legend
+    plot[1]['Y'].SetTitle("pairs per trigger (a.u.)").SetRange(7.92, 8.23)  # room for the legend
     pm.AddPlot(plot)
 
     # femtoscopy: the width of the Bose-Einstein peak measures the size of the source, larger for central collisions ---
@@ -1023,7 +1025,7 @@ def DefineHeavyIonPlots(pm: PlotManager):
         plot[pad].AddHorizontalLine(1.0).SetLine(kDashed, 1.0, kGray + 1).SetBehindData()
         plot[pad].AddData("femtoscopy/photons_cf", "heavyion", "same / mixed events").SetColor(kBlack).SetMarkerStyle(kFullCircle).SetMarkerSize(0.8)
         plot[pad].AddData("femtoscopy/photons_fit", "heavyion", "<title>").SetLine(kSolid, 3.0, "#d6403a")
-    plot[1].AddText(0.13, 1.13, "#pi^{0} #rightarrow #gamma#gamma").SetUserCoordinates()
+    plot[1].AddText(0.148, 1.12, "#pi^{0} #rightarrow #gamma#gamma").SetUserCoordinates()  # beside the peak
     plot[1].AddText(0.06, 0.95, ["#gamma#gamma, Pb-Pb 0-10%", "0.1 < #it{k}_{T} < 0.3 GeV/#it{c}"])
     plot[1]['X'].SetRange(0.0, 0.2)
     plot[1]['Y'].SetRange(0.98, 1.16)
@@ -1042,18 +1044,19 @@ def DefineHeavyIonPlots(pm: PlotManager):
         ("proton", "p + #bar{p} (#times6)", 6.0, 0.28, "#cf3d96"),
         ("K0S", "2K^{0}_{S}", 2.0, 0.134, kBlack),
         ("phi", "2#phi (#times2)", 4.0, 0.074, "#f28e2b"),
-        ("Lambda", "#Lambda + #bar{#Lambda} (#times2)", 2.0, 0.052, "#2f5fbf"),
-        ("Xi", "#Xi^{#minus} + #bar{#Xi}^{+} (#times4)", 4.0, 0.018, "#3f9b45"),
-        ("Omega", "#Omega^{#minus} + #bar{#Omega}^{+} (#times10)", 10.0, 0.007, "#d6403a"),
+        ("Lambda", "#Lambda + #bar{#Lambda}", 1.0, 0.026, "#2f5fbf"),
+        ("Xi", "#Xi^{#minus} + #bar{#Xi}^{+} (#times2)", 2.0, 0.009, "#3f9b45"),
+        ("Omega", "#Omega^{#minus} + #bar{#Omega}^{+} (#times4)", 4.0, 0.0028, "#d6403a"),
     ]  # name, label, factor, scaled ratio at high multiplicity, colour
-    systems = [("pp7", "pp, 7 TeV", kOpenCircle), ("pp13", "pp, 13 TeV", kFullCircle), ("pPb5", "p-Pb, 5.02 TeV", kOpenDiamond), ("pPb8", "p-Pb, 8.16 TeV", kFullDiamond), ("XeXe", "Xe-Xe, 5.44 TeV", kFullStar), ("PbPb", "Pb-Pb, 5.02 TeV", kFullSquare)]
+    # name, label, marker and its size: ROOT draws diamonds and stars smaller than circles and squares of the same size
+    systems = [("pp7", "pp, 7 TeV", kOpenCircle, 1.5), ("pp13", "pp, 13 TeV", kFullCircle, 1.5), ("pPb5", "p-Pb, 5.02 TeV", kOpenDiamond, 2.2), ("pPb8", "p-Pb, 8.16 TeV", kFullDiamond, 2.2), ("XeXe", "Xe-Xe, 5.44 TeV", kFullStar, 2.4), ("PbPb", "Pb-Pb, 5.02 TeV", kFullSquare, 1.3)]
     for name, label, factor, value, color in species:
-        for system, systemLabel, marker in systems:
-            plot[1].AddData(f"strangeness/{name}_{system}", "heavyion").Scale(factor).SetMarker(marker, 1.6, color).SetLineColor(color)
+        for system, systemLabel, marker, size in systems:
+            plot[1].AddData(f"strangeness/{name}_{system}", "heavyion").Scale(factor).SetMarker(marker, size, color).SetLineColor(color)
         plot[1].AddText(2.6e3, 1.3 * value, label).SetUserCoordinates()  # at the right of the curve
     legend = plot[1].AddLegend(0.02, 0.15).SetNumColumns(3)
-    for system, systemLabel, marker in systems:
-        legend.AddEntry(systemLabel).SetSymbolElements("P").SetMarker(marker, 1.6, kGray + 2)
+    for system, systemLabel, marker, size in systems:
+        legend.AddEntry(systemLabel).SetSymbolElements("P").SetMarker(marker, size, kGray + 2)
     plot[1].AddText(0.02, 0.96, EXPERIMENT)
     plot[1]['X'].SetLog().SetRange(1.0, 3e4).SetTitle("#LTd#it{N}_{ch}/d#it{#eta}#GT_{|#it{#eta}| < 0.5}")
     plot[1]['Y'].SetLog().SetRange(1e-4, 1.0).SetTitle("ratio of yields to (#pi^{+} + #pi^{#minus})")
@@ -1069,7 +1072,7 @@ def DefineMLPlots(pm: PlotManager):
     plot[1].AddData("hBDT_sig_test", "ml", "signal, test").Normalize().SetColor("#3a78c2").SetMarkerStyle(kFullCircle)
     plot[1].AddData("hBDT_bkg_test", "ml", "background, test").Normalize().SetColor("#d6403a").SetMarkerStyle(kFullSquare)
     plot[1].AddLegend(top_left).SetNumColumns(2)
-    plot[1]['Y'].SetLog().SetRange(1e-4, 1.0).SetTitle("normalised counts")
+    plot[1]['Y'].SetLog().SetRange(2e-5, 1.0).SetTitle("normalised counts")
     pm.AddPlot(plot)
 
     # efficiency of a cut on the score: Normalize().Cumulative(False) sums from the right, i.e. the fraction above the cut
@@ -1078,7 +1081,7 @@ def DefineMLPlots(pm: PlotManager):
     plot[1].AddData("hBDT_bkg_test", "ml", "background").Normalize().Cumulative(False).SetDrawOption(line).SetLine(kSolid, 3.0, "#d6403a")
     plot[1].AddLegend(bottom_left)
     plot[1]['X'].SetTitle("cut on the BDT score")
-    plot[1]['Y'].SetLog().SetRange(1e-3, 2.0).SetTitle("efficiency (score > cut)")
+    plot[1]['Y'].SetLog().SetRange(1e-4, 2.0).SetTitle("efficiency (score > cut)")
     pm.AddPlot(plot)
 
     # ROC curves of two classifiers; <title> puts the title of each graph (with its AUC) into the label --------------
@@ -1107,10 +1110,10 @@ def DefineMLPlots(pm: PlotManager):
         plot[1].AddData("points", "clustering", f"cluster {k}").Filter(f"cluster == {k}").Scatter("x", "y").SetColor(color).SetMarkerStyle(kFullCircle).SetMarkerSize(0.7)
         plot[1].AddData(f"ellipse_{k}", "clustering").SetDrawOption(line).SetLine(kDashed, 3.0, color)
     plot[1].AddData("clusterMap", "clustering", "borders").SetDrawOption(cont).SetContours([1.5, 2.5]).SetLine(kSolid, 3.0, kBlack)
-    plot[1].AddData("centres", "clustering", "centres").SetColor(kBlack).SetMarkerStyle(kFullStar).SetMarkerSize(2.5)
+    plot[1].AddData("centres", "clustering", "centres").SetColor(kBlack).SetMarkerStyle(kFullStar).SetMarkerSize(1.8)
     plot[1].AddLegend(0.04, 0.95).SetNumColumns(2)
     plot[1]['X'].SetRange(-4.0, 4.0).SetTitle("feature 1")
-    plot[1]['Y'].SetRange(-4.0, 6.0).SetTitle("feature 2")
+    plot[1]['Y'].SetRange(-4.0, 7.2).SetTitle("feature 2")  # room for the legend above the border
     pm.AddPlot(plot)
 
     # a mixture density network for the electron pT resolution: bremsstrahlung in the material gives a tail to negative values. The
@@ -1137,7 +1140,7 @@ def DefineMLPlots(pm: PlotManager):
     plot[1].AddData("electrons", "mdn", "simulated electrons").Filter("ptGen > 2.0 && ptGen < 2.5").Project1D(("deltaPt", 115, [-1.0, 0.15])).Normalize(True).SetColor(kBlack).SetMarkerStyle(kFullCircle).SetMarkerSize(0.9)
     for k, (label, color) in enumerate(components, 1):
         plot[1].AddData(f"slice_component_{k}", "mdn", f"{label}, weight <title>").SetDrawOption(area).SetFill(1001, color, 0.3).SetLineColor(color)
-    plot[1].AddData("slice_total", "mdn", "mixture").SetDrawOption(line).SetLine(kSolid, 3.0, "#d6403a")
+    plot[1].AddData("slice_total", "mdn", "mixture").SetDrawOption(line).SetLine(kSolid, 3.0, "#d6403a").SetRangeX(-0.648, 0.1235)  # where it lies in the frame
     plot[1].AddText(0.06, 0.95, ["electrons, |#eta| < 0.9", "2 < #it{p}_{T}^{gen} < 2.5 GeV/#it{c}"])
     plot[1].AddLegend(0.06, 0.78)
     plot[1]['X'].SetRange(-1.0, 0.15).SetTitle("(#it{p}_{T}^{rec} #minus #it{p}_{T}^{gen}) / #it{p}_{T}^{gen}")
@@ -1161,8 +1164,8 @@ def DefineMedicalPlots(pm: PlotManager):
     plot = Plot("protonVsCarbon", "medical", "1d")
     plot[1].AddData("depthDose/proton_150MeV", "medical", "protons, 150 MeV").SetDrawOption(curve).SetColor("#3a78c2")
     plot[1].AddData("depthDose/carbon_280MeVu", "medical", "^{12}C, 280 MeV/#it{u}").SetDrawOption(curve).SetColor("#d6403a")
-    plot[1].AddLegend(0.06, 0.86)
-    plot[1]['Y'].SetLog().SetRange(1.0, 300.0)
+    plot[1].AddLegend(0.06, 0.95)
+    plot[1]['Y'].SetLog().SetRange(0.5, 500.0)  # down to the end of the proton range, room for the legend above the peaks
     pm.AddPlot(plot)
 
     # dose map of a two-field plan with isodose lines on top: the same histogram drawn twice ------------------------
@@ -1179,12 +1182,13 @@ def DefineAtomicPlots(pm: PlotManager):
     """Atomic physics: laser spectroscopy, strong-field ionisation, hydrogen orbitals and the photoelectric effect."""
     # the fit stored with the data, and the data divided by it below ---------------------------------------------------
     plot = Plot("hyperfineScan", "atomic", "1d_ratio")
-    plot[1].AddData("hScan", "atomic", "data")
-    plot[1].AddData("fitScan", "atomic", "fit: 4 Voigt profiles").SetLine(kSolid, 3.0, "#d6403a")
+    plot[1].AddData("hScan", "atomic", "data").SetMarkerSize(0.8)  # 300 points: small markers keep them apart
+    plot[1].AddData("fitScan", "atomic", "fit: 4 Voigt profiles").SetLine(kSolid, 2.0, "#d6403a")
     plot[1].AddLegend(0.06, 0.89)
     plot[1].AddText(0.06, 0.74, ["laser spectroscopy", "hyperfine structure of ^{A}X"])
     plot[1]['Y'].SetRange(0.0, 69000.0)  # room for the texts above the lines
-    plot[2].AddRatio(["hScan", "atomic"], ["fitScan"])
+    plot[2].AddRatio(["hScan", "atomic"], ["fitScan"]).SetMarkerSize(0.8)
+    plot[2].SetRefFunc("1").SetLine(kSolid, 2.0, "#d6403a")  # the line at unity is the fit: in its colour
     plot[2]['Y'].SetTitle("data / fit").SetRange(0.95, 1.05)
     pm.AddPlot(plot)
 
@@ -1198,8 +1202,9 @@ def DefineAtomicPlots(pm: PlotManager):
     # the lines (F') and the strongest crossover, halfway between F' = 2 and 3; a text box hangs from its upper left corner
     for x, label in [(-179.0, "1"), (-22.0, "2"), (115.0, "c"), (245.0, "3")]:
         plot[2].AddText(x, 1.43, label).SetUserCoordinates()
-    plot[2].AddText(0.06, 0.77, "c: crossover 2-3")
-    plot[2]['Y'].SetTitle("ratio").SetRange(0.97, 1.45)
+    plot[2].AddText(0.06, 0.55, "c: crossover 2-3")
+    plot[2].SetRefFunc("")  # no line at unity: the ratio lies there wherever the pump burns no dip
+    plot[2]['Y'].SetTitle("ratio").SetRange(0.97, 1.52)
     plot[0]['X'].SetRange(-700.0, 700.0).SetTitle("detuning from #it{F}' = 2 (MHz)")
     pm.AddPlot(plot)
 
@@ -1220,8 +1225,8 @@ def DefineAtomicPlots(pm: PlotManager):
     plot[0].SetDefaultColors([(0.1, 0.3, 0.8, 0.0), (0.8, 0.1, 0.1, 1.0)], None, len(intensities))
     for intensity in intensities:
         plot[1].AddData(f"strongField/xenon_{intensity}e13", "atomic", f"{intensity} #times 10^{{13}} W/cm^{{2}}").SetDrawOption(hist)
-    plot[1].AddText(0.6, 3.0e5, "4f").SetUserCoordinates()  # the first-order Freeman peaks of two states
-    plot[1].AddText(0.93, 3.0e5, "5f").SetUserCoordinates()
+    plot[1].AddText(0.6, 6.0e5, "4f").SetUserCoordinates()  # the first-order Freeman peaks of two states
+    plot[1].AddText(0.93, 6.0e5, "5f").SetUserCoordinates()
     plot[1].AddLegend(0.43, 0.95, "Xe, 800 nm")
     plot[1]['X'].SetRange(0.0, 5.0)
     plot[1]['Y'].SetLog().SetRange(1.0, 1.0e7)  # room for the legend above the peaks
@@ -1230,9 +1235,9 @@ def DefineAtomicPlots(pm: PlotManager):
     # above-threshold ionisation at high intensity: direct electrons up to 2 U_p, rescattered ones up to 10 U_p --------
     plot = Plot("atiPlateau", "atomic", "1d")
     plot[1].AddData("strongField/argon_1e14", "atomic", "Ar, 800 nm, 10^{14} W/cm^{2}").SetDrawOption(hist).SetColor("#3a78c2")
-    plot[1].AddPoints([11.9, 11.9], [1.0, 1.0e6], "2#it{U}_{p}").SetDrawOption(line).SetLine(kDashed, 3.0, kGray + 2)
-    plot[1].AddPoints([59.7, 59.7], [1.0, 1.0e6], "10#it{U}_{p}").SetDrawOption(line).SetLine(kDashed, 3.0, "#d6403a")
-    plot[1].AddText(1.0, 1.0e7, "direct").SetUserCoordinates()
+    plot[1].AddPoints([11.9, 11.9], [1.0, 1.0e5], "2#it{U}_{p}").SetDrawOption(line).SetLine(kDashed, 3.0, kGray + 2)
+    plot[1].AddPoints([59.7, 59.7], [1.0, 1.0e5], "10#it{U}_{p}").SetDrawOption(line).SetLine(kDashed, 3.0, "#d6403a")
+    plot[1].AddText(3.5, 2.0e7, "direct").SetUserCoordinates()
     plot[1].AddText(28.0, 5.0e3, "rescattered").SetUserCoordinates()
     plot[1].AddLegend(0.37, 0.93)
     plot[1]['Y'].SetLog().SetRange(1.0, 1.0e8)
@@ -1264,7 +1269,7 @@ def DefineAtomicPlots(pm: PlotManager):
     for name, label, color in [("he1s", "He 1s, #beta = 2", "#3a78c2"), ("ar3p", "Ar 3p, #beta = 0.88", "#d6403a")]:
         plot[1].AddData(f"angular/{name}_model", "atomic").SetDrawOption(line).SetLine(kSolid, 3.0, color)
         plot[1].AddData(f"angular/{name}", "atomic", label).SetDrawOption(points).SetColor(color).SetDefinesFrame()
-    plot[1].AddLegend(0.02, 0.985).SetPadCoordinates()  # in the corner above the grid, which fills the pad
+    plot[1].AddLegend(0.015, 0.985).SetPadCoordinates()  # in the corner above the grid, which fills the pad
     plot[1].AddText(bottom_left, "1 + #beta #it{P}_{2}(cos #theta)")
     plot[1]['Y'].SetRange(0.0, 3.3)
     pm.AddPlot(plot)
@@ -1306,17 +1311,18 @@ def DefineAtomicPlots(pm: PlotManager):
         plot[1].AddData(f"photoeffect/current_{wavelength}nm", "atomic", f"{wavelength} nm").SetColor(color)
     plot[1].AddLegend(0.06, 0.93, "Hg lamp")
     plot[1]['X'].SetTitle("voltage #it{U} (V)")
-    plot[1]['Y'].SetTitle("photocurrent (nA)").SetRange(0.0, 15.0)
+    plot[1]['Y'].SetTitle("photocurrent (nA)").SetRange(-0.6, 15.0)  # from below zero: the points without current stay clear of the axis
     pm.AddPlot(plot)
 
     # how photons are absorbed in lead: photoeffect with its absorption edges, Compton scattering, pair production ----
     plot = Plot("photonAttenuation", "atomic", "1d")
     plot[1].AddData("photoeffect/lead_total", "atomic", "total").SetDrawOption(line).SetLine(kSolid, 3.0, kBlack)
-    plot[1].AddData("photoeffect/lead_photo", "atomic", "photoeffect").SetDrawOption(line).SetLine(kSolid, 3.0, "#d6403a")
+    # the two curves that leave the frame at the bottom end there: the points below it are left out
+    plot[1].AddData("photoeffect/lead_photo", "atomic", "photoeffect").SetDrawOption(line).SetLine(kSolid, 3.0, "#d6403a").SetRangeX(0.01, 6.6)
     plot[1].AddData("photoeffect/lead_compton", "atomic", "Compton scattering").SetDrawOption(line).SetLine(kSolid, 3.0, "#3a78c2")
-    plot[1].AddData("photoeffect/lead_pair", "atomic", "pair production").SetDrawOption(line).SetLine(kSolid, 3.0, "#3f9b45")
-    plot[1].AddText(0.075, 18.0, "K edge").SetUserCoordinates()
-    plot[1].AddText(0.0115, 350.0, "L edges").SetUserCoordinates()
+    plot[1].AddData("photoeffect/lead_pair", "atomic", "pair production").SetDrawOption(line).SetLine(kSolid, 3.0, "#3f9b45").SetRangeX(1.55, 100.0)
+    plot[1].AddText(0.075, 30.0, "K edge").SetUserCoordinates()
+    plot[1].AddText(0.021, 300.0, "L edges").SetUserCoordinates()
     plot[1].AddLegend(0.49, 0.93, "lead")
     plot[1]['X'].SetLog().SetRange(0.01, 100.0).SetTitle("photon energy (MeV)")
     plot[1]['Y'].SetLog().SetRange(1.0e-3, 1.0e3).SetTitle("#mu/#rho (cm^{2}/g)")
@@ -1460,9 +1466,9 @@ def DefineSearchPlots(pm: PlotManager):
     for variation in ["observed_theoryUp", "observed_theoryDown"]:
         plot[1].AddData(f"stop/{variation}", "searches").SetDrawOption(line).SetLine(kSolid, 1.0, kBlack)
     plot[1].AddPoints([200.0, 973.0], [27.0, 800.0], "#it{m}(#tilde{t}) = #it{m}(t) + #it{m}(#tilde{#chi}^{0}_{1})").SetDrawOption(line).SetLine(kDotted, 3.0, kGray + 2)
-    plot[1].AddText(0.06, 0.99, "#tilde{t} #tilde{t}*, #tilde{t} #rightarrow t #tilde{#chi}^{0}_{1}")
-    plot[1].AddLegend(0.06, 0.91).SetNumColumns(2).SetColumnSpacing(0.3)
-    plot[1]['Y'].SetRoomAboveMax(0.25).SetNoExponent().SetTitleOffset(1.2)  # a quarter of the frame free above the data, for the legend; labels with four digits
+    plot[1].AddText(0.6, 0.95, "#tilde{t} #tilde{t}*, #tilde{t} #rightarrow t #tilde{#chi}^{0}_{1}")
+    plot[1].AddLegend(0.04, 0.95)  # in the corner above the diagonal, where no decay is possible
+    plot[1]['Y'].SetRoomAboveMax(0.25).SetNoExponent().SetTitleOffset(1.2)  # a quarter of the frame free above the data; labels with four digits
     plot[1]['Z'].SetTitle("95% CL upper limit on #sigma (pb)").SetRange(3.0e-3, 0.1)
     pm.AddPlot(plot)
 
@@ -1477,7 +1483,7 @@ def DefineSearchPlots(pm: PlotManager):
         plot[2].AddData(f"dijet/significance_{mass}TeV", "searches").SetRangeX(0.79 * mass, 1.21 * mass).SetDrawOption(hist).SetLine(kSolid, 3.0, color)  # 3 sigma
     plot[1].AddText(0.37, 0.95, [EXPERIMENT, COLLISIONS + ", 140 fb^{-1}", "|#it{y}*| < 0.6"])
     plot[1].AddLegend(0.37, 0.71)
-    plot[1]['Y'].SetLog().SetRange(0.2, 1.0e7)
+    plot[1]['Y'].SetLog().SetRange(0.2, 3.0e8)  # room for the legend above the spectrum
     plot[2].SetRefFunc("0")
     plot[2]['Y'].SetRange(-3.5, 4.5).SetTitle("signif.")
     plot[0]['X'].SetRange(1.5, 7.0)
@@ -1494,7 +1500,7 @@ def DefineNeutronStarPlots(pm: PlotManager):
         plot[1].AddData(f"structure/eos_{name}", "neutronstars", name).SetDrawOption(line).SetLine(kSolid, 3.0, color)
     plot[1].AddLegend(0.06, 0.93, "polytropes")
     plot[1]['X'].SetLog().SetRange(60.0, 2000.0).SetTitle("energy density #varepsilon (MeV/fm^{3})")
-    plot[1]['Y'].SetLog().SetTitle("pressure #it{p} (MeV/fm^{3})")
+    plot[1]['Y'].SetLog().SetRange(0.3, 2500.0).SetTitle("pressure #it{p} (MeV/fm^{3})")  # the first data would set the range: the stiff one reaches higher
     pm.AddPlot(plot)
 
     # the mass-radius relations they give, against measurements: a heavy pulsar rules out the soft one ---------------
@@ -1506,7 +1512,7 @@ def DefineNeutronStarPlots(pm: PlotManager):
     plot[1].AddData("structure/nicer_J0740", "neutronstars", "NICER J0740").SetDrawOption(line).SetLine(kSolid, 3.0, "#e8743b")
     plot[1].AddLegend(0.04, 0.95).SetNumColumns(2)
     plot[1]['X'].SetRange(8.0, 16.0).SetTitle("radius (km)")
-    plot[1]['Y'].SetRange(0.0, 3.6).SetTitle("mass (#it{M}_{#odot})")  # room for the legend
+    plot[1]['Y'].SetRange(0.0, 3.9).SetTitle("mass (#it{M}_{#odot})")  # room for the legend
     pm.AddPlot(plot)
 
     # the chirp of the last tenth of a second before the merger: detector data and the template found in it -----------------
@@ -1544,7 +1550,7 @@ def DefineBiophysicsPlots(pm: PlotManager):
     plot = Plot("ramachandran", "biophysics", "2d_logz")
     plot[1].AddData("dihedrals", "biophysics").Project2D(("phi", 120, [-180.0, 180.0]), ("psi", 120, [-180.0, 180.0]))
     plot[1].AddText(-95.0, -15.0, "#alpha_{R}").SetUserCoordinates().SetTextColor(kWhite)
-    plot[1].AddText(-150.0, 175.0, "#beta").SetUserCoordinates().SetTextColor(kWhite)
+    plot[1].AddText(-150.0, 155.0, "#beta").SetUserCoordinates().SetTextColor(kWhite)
     plot[1].AddText(80.0, 30.0, "#alpha_{L}").SetUserCoordinates()
     plot[1].SetPalette(kViridis)
     plot[1]['X'].SetTitle("#varphi (deg)")
@@ -1559,7 +1565,7 @@ def DefineBiophysicsPlots(pm: PlotManager):
     plot[1].AddPoints([16.4, 16.4], [0.0, 100.0], "contour length").SetDrawOption(line).SetLine(kDashed, 3.0, kGray + 2)
     plot[1].AddLegend(0.06, 0.95)
     plot[1]['X'].SetRange(0.0, 32.0).SetTitle("extension (#mum)")
-    plot[1]['Y'].SetRange(0.0, 120.0).SetTitle("force (pN)")
+    plot[1]['Y'].SetRange(0.0, 180.0).SetTitle("force (pN)")  # up to the last point, the molecule about to break
     pm.AddPlot(plot)
 
     # single-molecule FRET: folded and unfolded molecules as two peaks, the fractions from the fit --------------------
@@ -1586,10 +1592,10 @@ def DefineBiophysicsPlots(pm: PlotManager):
     # a single ion channel opening and closing -----------------------------------------------------------------------
     plot = Plot("ionChannel", "biophysics", "1d_wide")
     plot[1].AddData("current", "biophysics").SetDrawOption(line).SetLine(kSolid, 1.0, "#3a78c2")
-    plot[1].AddText(0.06, 0.19, "open")
-    plot[1].AddText(0.06, 0.86, "closed")
+    plot[1].AddText(0.06, 0.17, "open")  # below and above the two levels of the trace
+    plot[1].AddText(0.06, 0.95, "closed")
     plot[1]['X'].SetRange(0.0, 300.0).SetTitle("time (ms)")
-    plot[1]['Y'].SetRange(-7.5, 2.5).SetTitle("current (pA)")
+    plot[1]['Y'].SetRange(-8.5, 2.5).SetTitle("current (pA)")
     pm.AddPlot(plot)
 
     # its open times in logarithmic bins: one exponential is one peak at its time constant ----------------------------
@@ -1611,7 +1617,7 @@ def DefineElectronicsPlots(pm: PlotManager):
         plot[1].AddData(f"pixelChip/fit_{pixel}", "electronics").SetLine(kSolid, 3.0, color)  # no label: no legend row
     plot[1].AddLegend(0.06, 0.95, "threshold and noise, 50 injections per charge")
     plot[1]['X'].SetRange(0.0, 2000.0).SetNumDivisions(505).SetTitle("injected charge (e^{#minus})")
-    plot[1]['Y'].SetRange(0.0, 1.45).SetTitle("hit efficiency")  # room for the legend above the plateau
+    plot[1]['Y'].SetRange(0.0, 1.55).SetTitle("hit efficiency")  # room for the legend above the plateau
     pm.AddPlot(plot)
 
     # the thresholds of all pixels before and after tuning the trim DAC of each pixel; masked pixels left out ---------------
@@ -1621,9 +1627,9 @@ def DefineElectronicsPlots(pm: PlotManager):
     plot[1].AddData("pixelChip/fitTuned", "electronics", "<title>").SetLine(kDashed, 3.0, "#d6403a")
     plot[1].AddVerticalLine(1000.0).SetLine(kDotted, 3.0, kGray + 2).SetBehindData()
     plot[1].AddText(0.06, 0.95, ["128 #times 64 pixels", "target 1000 e^{#minus}"])
-    plot[1].AddLegend(0.53, 0.95)
+    plot[1].AddLegend(0.47, 0.95)
     plot[1]['X'].SetRange(550.0, 1500.0).SetNumDivisions(505).SetTitle("threshold (e^{#minus})")
-    plot[1]['Y'].SetLog().SetRange(0.5, 2.0e4).SetTitle("pixels per 10 e^{#minus}")  # room for the legend above the peak
+    plot[1]['Y'].SetLog().SetRange(0.5, 1.0e5).SetTitle("pixels per 10 e^{#minus}")  # room for the legend above the peak
     pm.AddPlot(plot)
 
     # the same as maps of the matrix sharing one colour scale: a weight puts the threshold into the cell of its pixel; the
@@ -1632,8 +1638,8 @@ def DefineElectronicsPlots(pm: PlotManager):
     for pad, (column, label) in enumerate([("thresholdUntuned", "before tuning"), ("threshold", "after tuning")], 1):
         plot[pad].AddData("pixelChip/pixels", "electronics").Filter("!masked").Project2D(("col", 128, [-0.5, 127.5]), ("row", 64, [-0.5, 63.5]), column)
         plot[pad].AddText(0.07, 0.93, label).SetTextColor(kWhite)
-    plot[2].AddText(86.0, 8.0, ["masked", "double column"]).SetUserCoordinates().SetTextColor(kWhite)
-    plot[2].AddArrow((100.0, 12.0), (89.0, 24.0)).SetLine(kSolid, 3.0, kWhite).SetFill(1001, 10).SetArrowSize(0.02).SetOnTop()  # 10: white (0 leaves the head open)
+    plot[2].AddText(42.0, 12.0, ["masked", "double column"]).SetUserCoordinates().SetTextColor(kWhite)
+    plot[2].AddArrow((74.0, 14.0), (85.0, 26.0)).SetLine(kSolid, 3.0, kWhite).SetFill(1001, 10).SetArrowSize(0.02).SetOnTop()  # 10: white (0 leaves the head open)
     plot[0].SetPalette(kViridis)
     plot[0]['X'].SetTitle("column")
     plot[0]['Y'].SetTitle("row")
@@ -1646,18 +1652,18 @@ def DefineElectronicsPlots(pm: PlotManager):
     for charge, color in [(2, "#3a78c2"), (5, "#3f9b45"), (10, "#d6403a")]:
         plot[1].AddData(f"frontEnd/pulse_{charge}ke", "electronics", f"{charge}000 e^{{#minus}}").SetDrawOption(line).SetLine(kSolid, 3.0, color)
     plot[1].AddHorizontalLine(25.0).SetLine(kDashed, 3.0, kGray + 2).SetBehindData()
-    plot[1].AddText(172.0, 52.0, "threshold").SetUserCoordinates()
-    # where the smallest and the largest pulse cross the threshold
-    plot[1].AddLine((19.0, 25.0), (19.0, 60.0)).SetLine(kDotted, 3.0, "#3a78c2")
-    plot[1].AddLine((6.6, 60.0), (6.6, -30.0)).SetLine(kDotted, 3.0, "#d6403a")
-    plot[1].AddLine((168.2, 25.0), (168.2, -30.0)).SetLine(kDotted, 3.0, "#d6403a")
-    plot[1].AddArrow((6.6, 55.0), (19.0, 55.0)).SetArrowHead("<|>").SetLine(kSolid, 3.0, kBlack).SetFill(1001, kBlack).SetArrowSize(0.012)
-    plot[1].AddText(22.0, 70.0, "time walk").SetUserCoordinates()
-    plot[1].AddArrow((6.6, -20.0), (168.2, -20.0)).SetArrowHead("<|>").SetLine(kSolid, 3.0, "#d6403a").SetFill(1001, "#d6403a").SetArrowSize(0.012)
-    plot[1].AddText(50.0, -28.0, "time over threshold").SetUserCoordinates()
+    plot[1].AddText(157.0, 75.0, "threshold").SetUserCoordinates()
+    # where the smallest and the largest pulse cross the threshold, measured below the pulses
+    plot[1].AddLine((19.0, 25.0), (19.0, -25.0)).SetLine(kDotted, 3.0, "#3a78c2")
+    plot[1].AddLine((6.6, 25.0), (6.6, -55.0)).SetLine(kDotted, 3.0, "#d6403a")
+    plot[1].AddLine((168.2, 25.0), (168.2, -55.0)).SetLine(kDotted, 3.0, "#d6403a")
+    plot[1].AddArrow((6.6, -25.0), (19.0, -25.0)).SetArrowHead("<|>").SetLine(kSolid, 3.0, kBlack).SetFill(1001, kBlack).SetArrowSize(0.012)
+    plot[1].AddText(22.0, -13.0, "time walk").SetUserCoordinates()
+    plot[1].AddArrow((6.6, -55.0), (168.2, -55.0)).SetArrowHead("<|>").SetLine(kSolid, 3.0, "#d6403a").SetFill(1001, "#d6403a").SetArrowSize(0.012)
+    plot[1].AddText(50.0, -62.0, "time over threshold").SetUserCoordinates()
     plot[1].AddLegend(0.56, 0.95, "injected charge")
     plot[1]['X'].SetRange(-10.0, 220.0).SetTitle("time (ns)")
-    plot[1]['Y'].SetRange(-60.0, 300.0).SetTitle("shaper output (mV)")
+    plot[1]['Y'].SetRange(-100.0, 300.0).SetTitle("shaper output (mV)")
     pm.AddPlot(plot)
 
     # a Bode plot: gain and phase of the shaper at two peaking times, in two panels sharing the logarithmic frequency axis; the
@@ -1729,7 +1735,7 @@ def DefineTheoryPlots(pm: PlotManager):
     plot[1].AddData("lyapunov", "theory").SetDrawOption(line).SetLine(kSolid, 1.0, "#3a78c2")
     plot[1].SetRefFunc("0").SetLine(kDashed, 3.0, kGray + 1)
     plot[1]['X'].SetRange(2.8, 4.0).SetTitle("#it{r}")
-    plot[1]['Y'].SetRange(-2.5, 1.0).SetTitle("Lyapunov exponent #lambda")
+    plot[1]['Y'].SetRange(-2.7, 1.0).SetTitle("Lyapunov exponent #lambda")  # the lowest label clear of the first x label
     pm.AddPlot(plot)
 
     # the Mandelbrot set, black inside: around it the number of iterations until the orbit escapes, on a log scale --------
@@ -1748,18 +1754,18 @@ def DefineTheoryPlots(pm: PlotManager):
     plot[1].AddPoints([2.269, 2.269], [0.0, 0.7], "#it{T}_{c} (Onsager)").SetDrawOption(line).SetLine(kDashed, 3.0, kGray + 2)
     plot[1].AddLegend(0.04, 0.43)
     plot[1]['X'].SetTitle("#it{T} (#it{J}/#it{k}_{B})")
-    plot[1]['Y'].SetRange(0.0, 0.9).SetTitle("#it{U}_{4} = 1 #minus #LT#it{m}^{4}#GT / 3#LT#it{m}^{2}#GT^{2}")
+    plot[1]['Y'].SetRange(-0.03, 0.9).SetTitle("#it{U}_{4} = 1 #minus #LT#it{m}^{4}#GT / 3#LT#it{m}^{2}#GT^{2}")  # from below zero: the points at zero stay clear of the axis
     pm.AddPlot(plot)
 
     # the magnetisation of finite lattices approaches the exact solution ---------------------------------------------
     plot = Plot("isingMagnetisation", "theory", "1d")
-    plot[0].SetDefaultColors([(0.1, 0.3, 0.8, 0.0), (0.8, 0.1, 0.1, 1.0)], None, len(sizes) + 1)
+    plot[0].SetDefaultColors([(0.1, 0.3, 0.8, 0.0), (0.8, 0.1, 0.1, 1.0)], None, len(sizes))
     for size in sizes:
         plot[1].AddData(f"magnetisation_L{size}", "theory", f"#it{{L}} = {size}")
     plot[1].AddData("onsager", "theory", "Onsager, #it{L} #rightarrow #infty").SetLine(kSolid, 3.0, kBlack)
     plot[1].AddLegend(0.56, 0.95)
     plot[1]['X'].SetRange(1.5, 3.5).SetTitle("#it{T} (#it{J}/#it{k}_{B})")
-    plot[1]['Y'].SetRange(0.0, 1.2).SetTitle("#LT|#it{m}|#GT")
+    plot[1]['Y'].SetRange(-0.03, 1.2).SetTitle("#LT|#it{m}|#GT")  # from below zero: the points at zero stay clear of the axis
     pm.AddPlot(plot)
 
 
@@ -1840,7 +1846,7 @@ def DefineOtherSciencePlots(pm: PlotManager):
     # texts placed in the units of the axes
     plot[1].AddText(0.1, 3.3, "main sequence").SetUserCoordinates()
     plot[1].AddText(1.1, 3.3, "red giants").SetUserCoordinates()
-    plot[1].AddText(0.65, -3.25, "white dwarfs").SetUserCoordinates()
+    plot[1].AddText(0.65, -2.9, "white dwarfs").SetUserCoordinates()
     plot[1]['X'].SetTitle("colour index #it{B}#minus#it{V} (mag)")
     plot[1]['Y'].SetTitle("log_{10}(#it{L} / #it{L}_{#odot})")
     plot[1]['Z'].SetTitle("stars")
@@ -1983,13 +1989,13 @@ def DefineAnimations(pm: PlotManager):
         plot[1].AddText(0.06, 0.92, [EXPERIMENT, COLLISIONS])
         plot[1]['Y'].SetLog().SetRange(1e-5, 3.0).SetTitle("normalised counts")
         plot[2].AddRatio(["ptVsMult", "data"], ["ptVsMult"]).Numer().ProjectY(low, high, True).Denom().ProjectY(1, 60, True).Both().Normalize().Result().SetRangeX(0.0, 2.6).SetColor("#d6403a")
-        plot[2]['Y'].SetRange(0.0, 4.0).SetTitle("class / all")
+        plot[2]['Y'].SetLog().SetRange(0.05, 60.0).SetTitle("class / all")
         plot[0]['X'].SetRange(0.0, 2.6)  # fixed ranges: the frames differ only in the data
         pm.AddPlot(plot)
 
     # the Higgs peak growing out of the background while the data come in: each frame takes the events up to a luminosity -----
     # plot animations/higgsDiscovery .+ gif+40++ makes them one gif, 0.4 s per frame, looping endlessly
-    for lumi in range(10, 150, 10):
+    for lumi in range(20, 150, 10):
         plot = Plot(f"lumi{lumi:03d}", "animations/higgsDiscovery", "1d")
         plot[1].AddData("diphoton", "timeline", "data").Filter(f"lumi < {lumi}").Project1D(("mass", 60, [100.0, 160.0])).SetColor(kBlack).SetMarkerStyle(kFullCircle).SetMarkerSize(1.0)
         background = f"{lumi / 140.0 * 5350.0:g} * exp(-(x - 100) / 22)"  # the shape the background was drawn from, per GeV

@@ -97,8 +97,8 @@ void nuclearModification(const char* dataDir = "ExampleData", const char* output
     one->SetLineWidth(3);
     one->Draw("SAME");
     ratio->DrawCopy("E X0 SAME")->GetXaxis()->SetRangeUser(0.15, 6.0);  // where the spectra have the statistics
-    const double textX[3] = {0.568, 0.489, 0.466};
-    auto text = new TLatex(textX[i], 0.877, (cent + "%").data());
+    const double textX[3] = {0.774, 0.729, 0.694};
+    auto text = new TLatex(textX[i], 0.893, (cent + "%").data());
     keep.push_back(text);
     text->SetNDC();
     text->SetTextAlign(12);
@@ -117,7 +117,7 @@ void nuclearModification(const char* dataDir = "ExampleData", const char* output
       statistical.SetLineColor(orange);
       statistical.SetLineWidth(5);
       statistical.Draw("P Z");
-      auto published = new TLegend(0.198, 0.677, 0.527, 0.781);
+      auto published = new TLegend(0.198, 0.815, 0.527, 0.919);
       published->SetMargin(0.17);
       keep.push_back(published);
       published->AddEntry(&syst, "published, syst.", "f");

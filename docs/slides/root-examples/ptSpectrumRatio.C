@@ -93,7 +93,7 @@ void ptSpectrumRatio(const char* dataDir = "ExampleData", const char* output = "
   ratio->GetYaxis()->SetTitle("data / sim.");
   ratio->GetYaxis()->CenterTitle();
   ratio->GetYaxis()->SetTitleOffset(1.27);
-  ratio->GetYaxis()->SetRangeUser(0.7, 1.3);
+  ratio->GetYaxis()->SetRangeUser(0.8, 1.6);
   ratio->GetYaxis()->SetNdivisions(305);
   ratio->SetMarkerStyle(kFullCircle);
   ratio->SetMarkerSize(1.4);
@@ -102,9 +102,8 @@ void ptSpectrumRatio(const char* dataDir = "ExampleData", const char* output = "
   ratio->SetLineWidth(5);
   ratio->Draw("AXIS");
   TF1 one("one", "1", 0.15, 10.0);
-  one.SetLineStyle(kDashed);
   one.SetLineWidth(2);
-  one.SetLineColor(kGray + 2);
+  one.SetLineColor(TColor::GetColor("#d6403a"));
   one.Draw("SAME");
   // the points only up to 6 GeV/c, where the data still have statistics
   ratio->DrawCopy("E X0 SAME")->GetXaxis()->SetRangeUser(0.15, 6.0);

@@ -64,7 +64,7 @@ void ptSpectrumPublished(const char* dataDir = "ExampleData", const char* output
   data->SetLineColor(kBlack);
   data->SetLineWidth(5);
   published.SetMarkerStyle(kOpenSquare);
-  published.SetMarkerSize(1.6);
+  published.SetMarkerSize(1.3);
   const int blue = TColor::GetColor("#3a78c2");
   published.SetMarkerColor(blue);
   published.SetLineColor(blue);

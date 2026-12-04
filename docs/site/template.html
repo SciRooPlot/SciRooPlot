@@ -2488,8 +2488,8 @@ plot[1].AddText(["Example Experiment",
                  "pp, #sqrt{#it{s}} = 13.6 TeV", "|#eta| < 0.8"])
 plot[1]['Y'].SetLog()
 plot[2].AddRatio(["ptSpec", "data"], ["ptSpec", "mc"]).SetRangeX(0.15, 6.0)
-plot[2].SetRefFunc("1").SetLine(kDashed, 2.0, kGray + 2)
-plot[2]['Y'].SetTitle("data / sim.").SetRange(0.7, 1.3)
+plot[2].SetRefFunc("1").SetLine(kSolid, 2.0, "#d6403a")
+plot[2]['Y'].SetTitle("data / sim.").SetRange(0.8, 1.6)
 plot[0]['X'].SetLog().SetRange(0.15, 10.0)
 pm.AddPlot(plot)
 pm.SaveProject()`,
@@ -2508,8 +2508,8 @@ plot[1].AddText({"Example Experiment",
                  "pp, #sqrt{#it{s}} = 13.6 TeV", "|#eta| < 0.8"});
 plot[1]['Y'].SetLog();
 plot[2].AddRatio({"ptSpec", "data"}, {"ptSpec", "mc"}).SetRangeX(0.15, 6.0);
-plot[2].SetRefFunc("1").SetLine(kDashed, 2.0, kGray + 2);
-plot[2]['Y'].SetTitle("data / sim.").SetRange(0.7, 1.3);
+plot[2].SetRefFunc("1").SetLine(kSolid, 2.0, "#d6403a");
+plot[2]['Y'].SetTitle("data / sim.").SetRange(0.8, 1.6);
 plot[0]['X'].SetLog().SetRange(0.15, 10.0);
 pm.AddPlot(plot);
 pm.SaveProject();` },
@@ -2528,8 +2528,8 @@ plot[1].AddData("hVtxZ", "EventQA_MC", "simulation").Normalize() \\
 plot[1].AddLegend(0.05, 0.94)
 plot[1]['Y'].SetTitle("normalised counts").SetMaxRange(0.036)
 plot[2].AddRatio(["hVtxZ", "EventQA"], ["hVtxZ", "EventQA_MC"]).Both().Normalize().Result().SetRangeX(-20.0, 20.0)
-plot[2].SetRefFunc("1").SetLine(kDashed, 2.0, kGray + 2)
-plot[2]['Y'].SetTitle("data / sim.").SetRange(0.5, 2.5)
+plot[2].SetRefFunc("1").SetLine(kSolid, 2.0, "#d6403a")
+plot[2]['Y'].SetTitle("data / sim.").SetRange(0.5, 3.5)
 pm.AddPlot(plot)
 pm.SaveProject()`,
     cpp: `PlotManager pm("myProject");
@@ -2544,8 +2544,8 @@ plot[1].AddData("hVtxZ", "EventQA_MC", "simulation").Normalize()
 plot[1].AddLegend(0.05, 0.94);
 plot[1]['Y'].SetTitle("normalised counts").SetMaxRange(0.036);
 plot[2].AddRatio({"hVtxZ", "EventQA"}, {"hVtxZ", "EventQA_MC"}).Both().Normalize().Result().SetRangeX(-20.0, 20.0);
-plot[2].SetRefFunc("1").SetLine(kDashed, 2.0, kGray + 2);
-plot[2]['Y'].SetTitle("data / sim.").SetRange(0.5, 2.5);
+plot[2].SetRefFunc("1").SetLine(kSolid, 2.0, "#d6403a");
+plot[2]['Y'].SetTitle("data / sim.").SetRange(0.5, 3.5);
 pm.AddPlot(plot);
 pm.SaveProject();` },
   { id: "ptSpectrumPublished", tab: "ROOT file and a CSV table", title: "Your measurement next to published values from a CSV table",
@@ -2560,7 +2560,7 @@ plot = Plot("ptSpectrumPublished", "spectra", "1d")
 plot[1].AddData("ptSpec", "data", "this analysis").SetMarker(kFullCircle, 1.0, kBlack).SetRangeX(0.15, 10.0)
 plot[1].AddData("ptSpec_published", "published", "published (stat. #oplus syst.)") \\
        .Scatter("pt", "value", "pt_err", "sqrt(stat*stat + syst*syst)") \\
-       .SetMarker(kOpenSquare, 1.6, "#3a78c2")
+       .SetMarker(kOpenSquare, 1.3, "#3a78c2")
 plot[1].AddLegend()
 plot[1]['X'].SetLog().SetRange(0.1, 20.0)
 plot[1]['Y'].SetLog().SetRange(1e-5, 15.0)
@@ -2575,7 +2575,7 @@ Plot plot("ptSpectrumPublished", "spectra", "1d");
 plot[1].AddData("ptSpec", "data", "this analysis").SetMarker(kFullCircle, 1.0, kBlack).SetRangeX(0.15, 10.0);
 plot[1].AddData("ptSpec_published", "published", "published (stat. #oplus syst.)")
        .Scatter("pt", "value", "pt_err", "sqrt(stat*stat + syst*syst)")
-       .SetMarker(kOpenSquare, 1.6, "#3a78c2");
+       .SetMarker(kOpenSquare, 1.3, "#3a78c2");
 plot[1].AddLegend();
 plot[1]['X'].SetLog().SetRange(0.1, 20.0);
 plot[1]['Y'].SetLog().SetRange(1e-5, 15.0);
@@ -2730,12 +2730,12 @@ for i, cent in enumerate(centralities):
     pad.AddRatio(["cent_" + cent + "/ptSpec", "heavyion"], ["ptSpec", "data"], label).Numer().Scale(1.0 / ncoll[cent]) \\
        .Result().SetRangeX(0.15, 6.0).SetColor(colors[cent])
     pad.SetRefFunc("1").SetLine(kDashed, 3.0, kGray + 1)
-    pad.AddText(0.48, 0.93, cent + "%")
+    pad.AddText(0.72, 0.95, cent + "%")
 plot[1].AddData("raa_published", "heavyion", "published, syst.").Scatter("pt", "raa", "pt_err", "pt_err", "syst_low", "syst_high") \\
        .SetDrawOption(boxes).SetColor("#f28e2b").SetFill(1001, "#fbd5a5").SetLegend(2).SetLegendEntry(LegendEntry().SetSymbolElements("F"))
 plot[1].AddData("raa_published", "heavyion", "published, stat.").Scatter("pt", "raa", "0.", "stat").SetColor("#f28e2b").SetMarkerStyle(kOpenCircle).SetMarkerSize(1.2).SetLegend(2)
 plot[1].AddLegend(0.05, 0.19)
-plot[1].AddLegend(0.05, 0.78)
+plot[1].AddLegend(0.05, 0.95)
 plot[3].AddLegend(0.11, 0.19).AddEntry("norm. unc. 5%").SetSymbolElements("F").SetFill(1001, kGray)
 plot[0]['X'].SetLog().SetRange(0.15, 10.0)
 plot[0]['Y'].SetRange(0.0, 1.4).SetTitle("#it{R}_{AA}").SetTitleCenter()
@@ -2757,13 +2757,13 @@ for (size_t i = 0; i < centralities.size(); ++i) {
   pad.AddRatio({"cent_" + cent + "/ptSpec", "heavyion"}, {"ptSpec", "data"}, label).Numer().Scale(1.0 / ncoll[cent])
      .Result().SetRangeX(0.15, 6.0).SetColor(colors[cent]);
   pad.SetRefFunc("1").SetLine(kDashed, 3.0, kGray + 1);
-  pad.AddText(0.48, 0.93, cent + "%");
+  pad.AddText(0.72, 0.95, cent + "%");
 }
 plot[1].AddData("raa_published", "heavyion", "published, syst.").Scatter("pt", "raa", "pt_err", "pt_err", "syst_low", "syst_high")
        .SetDrawOption(boxes).SetColor("#f28e2b").SetFill(1001, "#fbd5a5").SetLegend(2).SetLegendEntry(LegendEntry().SetSymbolElements("F"));
 plot[1].AddData("raa_published", "heavyion", "published, stat.").Scatter("pt", "raa", "0.", "stat").SetColor("#f28e2b").SetMarkerStyle(kOpenCircle).SetMarkerSize(1.2).SetLegend(2);
 plot[1].AddLegend(0.05, 0.19);
-plot[1].AddLegend(0.05, 0.78);
+plot[1].AddLegend(0.05, 0.95);
 plot[3].AddLegend(0.11, 0.19).AddEntry("norm. unc. 5%").SetSymbolElements("F").SetFill(1001, kGray);
 plot[0]['X'].SetLog().SetRange(0.15, 10.0);
 plot[0]['Y'].SetRange(0.0, 1.4).SetTitle("#it{R}_{AA}").SetTitleCenter();
