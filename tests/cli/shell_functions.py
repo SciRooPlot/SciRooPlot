@@ -5,7 +5,7 @@ used for that plot only (also in a pipeline). srp makes relative program and out
 keeps other values and paths starting with ~ or a variable as written; srp cd goes to the program folder; srp edit opens the sources of
 the program (a C++ program: of its CMake source folder, else of its own folder), and fails with a message without any; srp cd and srp out of an
 unknown project, srp out without an output folder or before it exists fail with a message; srp update of a build configured for
-another prefix fails naming srp reinstall; plot shows why srp cannot give the program of the current project. The srp program alone refuses the
+another prefix fails naming srp reinstall, srp update and srp reinstall of an aliBuild installation naming aliBuild; plot shows why srp cannot give the program of the current project. The srp program alone refuses the
 commands that need env.sh, unknown commands, a missing command and too many arguments, with exit status 1. In zsh without a terminal, env.sh registers the
 completion silently also with an insecure directory in fpath. srp info names the version, the installation of the env.sh sourced, the
 configuration folder, the current project and the ROOT version. The messages of the shell functions take the colours of srp color, also
@@ -132,6 +132,12 @@ grep note "$SCIROOPLOT_CONFIG_PATH/projects.info" """,
     os.makedirs(os.path.join(fake, "prefix"))
     out = shell(f"SCIROOPLOT_SOURCE_DIR={fake}; SCIROOPLOT_ROOT={fake}/prefix; srp update; echo status $?", sh, config=config_folder(f"fake_update_{sh}"), cwd=folder)
     check(f"{sh}: srp update into another prefix than configured: fails, naming srp reinstall", "status 1" in out.stdout and "srp reinstall" in out.text, out.tail())
+    # an installation made by aliBuild (the module file of the alidist recipe in it) is left to aliBuild
+    os.makedirs(os.path.join(fake, "alibuild", "etc", "modulefiles"))
+    open(os.path.join(fake, "alibuild", "etc", "modulefiles", "SciRooPlot"), "w").close()
+    for command in ("update", "reinstall"):
+        out = shell(f"SCIROOPLOT_SOURCE_DIR={fake}; SCIROOPLOT_ROOT={fake}/alibuild; srp {command}; echo status $?", sh, config=config_folder(f"alibuild_{command}_{sh}"), cwd=folder)
+        check(f"{sh}: srp {command} of an aliBuild installation: fails, naming aliBuild, the installer not run", "status 1" in out.stdout and "aliBuild build SciRooPlot" in out.text and "srp reinstall" not in out.text, out.tail())
     # plot of a project whose program path names a variable not set in this shell: srp's reason is shown, not only plot's
     cfg = config_folder(f"unset_variable_{sh}")
     open(os.path.join(folder, "var_def.py"), "w").close()
