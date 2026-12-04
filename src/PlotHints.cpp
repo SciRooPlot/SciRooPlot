@@ -228,17 +228,12 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
     string unit;
     if (auto* hist = dynamic_cast<TH1*>(obj); hist && hist->GetDimension() == 1) {
       unit = "bins";
-      const bool filled = hist->GetFillStyle() != 0 && hist->GetFillColor() != 0;
+      const optional<double_t> base = FillBase(pad, hist, link->GetOption());
       for (int32_t bin = hist->GetXaxis()->GetFirst(); bin <= hist->GetXaxis()->GetLast() && (!inside || countCut); ++bin) {  // the bins drawn
         const double_t content = hist->GetBinContent(bin);
         if (!std::isfinite(content)) continue;
         if (countCut && content != 0.) count(hist->GetXaxis()->GetBinCenter(bin), content);
-        double_t low = content - hist->GetBinErrorLow(bin);
-        double_t high = content + hist->GetBinErrorUp(bin);
-        if (filled) {
-          low = std::min(low, 0.);
-          high = std::max(high, 0.);
-        }
+        const auto [low, high] = VerticalExtent(hist, bin, base);
         add(hist->GetXaxis()->GetBinLowEdge(bin), hist->GetXaxis()->GetBinUpEdge(bin), low, high);
       }
     } else if (auto* graph = dynamic_cast<TGraph*>(obj)) {
@@ -249,8 +244,8 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
         const double_t x = graph->GetPointX(i);
         const double_t y = graph->GetPointY(i);
         if (countCut) count(x, y);
-        const double_t low = y - std::max(graph->GetErrorYlow(i), 0.), high = y + std::max(graph->GetErrorYhigh(i), 0.);
-        add(x - std::max(graph->GetErrorXlow(i), 0.), x + std::max(graph->GetErrorXhigh(i), 0.), (base) ? std::min(low, *base) : low, (base) ? std::max(high, *base) : high);
+        const auto [low, high] = VerticalExtent(graph, i, base);
+        add(x - std::max(graph->GetErrorXlow(i), 0.), x + std::max(graph->GetErrorXhigh(i), 0.), low, high);
       }
     } else {
       continue;
@@ -309,13 +304,35 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
  * polygon drawn for it starts there), zero for bars; none for a graph without such a fill.
  */
 //**************************************************************************************************
-optional<double_t> PlotHints::FillBase(const TVirtualPad* pad, const TGraph* graph, TString option)
+optional<double_t> PlotHints::FillBase(const TVirtualPad* pad, const TObject* obj, TString option)
 {
-  if (graph->GetFillStyle() == 0 || graph->GetFillColor() == 0) return nullopt;
+  const auto* fill = dynamic_cast<const TAttFill*>(obj);
+  if (!fill || fill->GetFillStyle() == 0 || fill->GetFillColor() == 0) return nullopt;
+  const auto* graph = dynamic_cast<const TGraph*>(obj);
+  if (!graph) return 0.;  // a filled histogram
   option.ToUpper();
   if (option.Contains("B")) return 0.;
   const auto* area = dynamic_cast<TGraph*>(pad->GetListOfPrimitives()->FindObject((string("fill_") + graph->GetName()).data()));
   return (area && area->GetN() == graph->GetN() + 2) ? optional<double_t>{area->GetPointY(0)} : nullopt;
+}
+
+std::pair<double_t, double_t> PlotHints::VerticalExtent(const TObject* obj, int32_t i, const optional<double_t>& fillBase)
+{
+  double_t low{}, high{};
+  if (const auto* hist = dynamic_cast<const TH1*>(obj)) {
+    const double_t content = hist->GetBinContent(i);
+    low = content - hist->GetBinErrorLow(i);
+    high = content + hist->GetBinErrorUp(i);
+  } else if (const auto* graph = dynamic_cast<const TGraph*>(obj)) {
+    const double_t y = graph->GetPointY(i);
+    low = y - std::max(graph->GetErrorYlow(i), 0.);  // -1 for graphs without errors
+    high = y + std::max(graph->GetErrorYhigh(i), 0.);
+  }
+  if (fillBase) {
+    low = std::min(low, *fillBase);
+    high = std::max(high, *fillBase);
+  }
+  return {low, high};
 }
 
 //**************************************************************************************************
@@ -392,19 +409,17 @@ void PlotHints::HintSqueezedData(TPad* pad) const
       extent = (extent) ? std::pair{std::min(extent->first, low), std::max(extent->second, high)} : std::pair{low, high};
     };
     if (auto* hist = dynamic_cast<TH1*>(obj); hist && hist->GetDimension() == 1) {
-      const bool filled = hist->GetFillStyle() != 0 && hist->GetFillColor() != 0;
+      const optional<double_t> base = FillBase(pad, hist, link->GetOption());
       for (int32_t bin = hist->GetXaxis()->GetFirst(); bin <= hist->GetXaxis()->GetLast(); ++bin) {  // the bins drawn
-        const double_t content = hist->GetBinContent(bin);
-        if (content == 0. && !filled) continue;
-        const double_t low = content - hist->GetBinErrorLow(bin), high = content + hist->GetBinErrorUp(bin);
-        add(hist->GetXaxis()->GetBinCenter(bin), (filled) ? std::min(low, 0.) : low, (filled) ? std::max(high, 0.) : high);
+        if (hist->GetBinContent(bin) == 0. && !base) continue;
+        const auto [low, high] = VerticalExtent(hist, bin, base);
+        add(hist->GetXaxis()->GetBinCenter(bin), low, high);
       }
     } else if (auto* graph = dynamic_cast<TGraph*>(obj)) {
       const optional<double_t> base = FillBase(pad, graph, link->GetOption());  // a filled area or bars reach to it
       for (int32_t i = 0; i < graph->GetN(); ++i) {
-        const double_t y = graph->GetPointY(i);
-        const double_t low = y - std::max(graph->GetErrorYlow(i), 0.), high = y + std::max(graph->GetErrorYhigh(i), 0.);
-        add(graph->GetPointX(i), (base) ? std::min(low, *base) : low, (base) ? std::max(high, *base) : high);
+        const auto [low, high] = VerticalExtent(graph, i, base);
+        add(graph->GetPointX(i), low, high);
       }
     } else if (auto* func = dynamic_cast<TF1*>(obj); func && func->GetNdim() == 1) {
       const double_t xLow = std::max(frame[0], func->GetXmin()), xHigh = std::min(frame[2], func->GetXmax());

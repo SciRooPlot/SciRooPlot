@@ -53,7 +53,11 @@ class PlotHints
   void HintAtPlacedBox(TPad* pad, const std::string& boxType, coordinates_t coordinates, double_t upperLeftX, double_t upperLeftY, double_t widthNDC, double_t heightNDC, double_t insetX = 0., double_t insetY = 0.) const;
 
  private:
-  static std::optional<double_t> FillBase(const TVirtualPad* pad, const TGraph* graph, TString option);
+  // the value the fill of a 1d histogram or graph reaches to (none if it is not filled): zero for a filled histogram or bars, the base of
+  // the polygon below a filled graph (DrawFillBelow); option: what the object is drawn with
+  static std::optional<double_t> FillBase(const TVirtualPad* pad, const TObject* obj, TString option);
+  // how far bin or point i of a 1d histogram or graph reaches along y: its error bars, and to the base of its fill
+  static std::pair<double_t, double_t> VerticalExtent(const TObject* obj, int32_t i, const std::optional<double_t>& fillBase);
   static Color_t BackgroundColor(TPad* pad);
   static std::vector<std::pair<double_t, double_t>> PointsInFrame(TPad* pad, const TObject* obj);
 
