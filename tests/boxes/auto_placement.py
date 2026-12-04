@@ -341,7 +341,11 @@ disc = ROOT.TH2D("disc", "", 36, -math.pi, math.pi, 10, 0.0, 4.0)
 for i in range(1, 37):
     for j in range(1, 11):
         disc.SetBinContent(i, j, 1.0 + 0.3 * math.cos(2 * disc.GetXaxis().GetBinCenter(i)))
-q.source("clear", {"steep": steep, "polar": polarGraph, "disc": disc})
+limit = ROOT.TGraph(2)
+limit.SetPoint(0, 0.0, 1.0)
+limit.SetPoint(1, 10.0, 1.0)
+limit.SetName("limit")
+q.source("clear", {"steep": steep, "polar": polarGraph, "disc": disc, "limit": limit})
 plot = S.Plot("beyond_frame", "order", "1d")
 plot[1].AddData("steep", "clear").SetDrawOption("hist")
 plot[1]["Y"].SetRange(0.0, 45.0)
@@ -359,6 +363,11 @@ plot = S.Plot("on_map", "order", "2d")
 plot[1].AddData("disc", "clear")
 plot[1].AddText(0.3, 0.6, "label on the map").SetFrameCoordinates()
 q.pm.AddPlot(plot)
+plot = S.Plot("hatched", "order", "1d")
+plot[1].AddData("limit", "clear").SetDrawOption(S.line).SetLine(S.kSolid, 803.0, S.kBlack).SetFill(3354, S.kBlack)
+plot[1]["Y"].SetRange(0.0, 10.0)
+plot[1].AddText(0.1, 0.5, "far from the line")
+q.pm.AddPlot(plot)
 q.pm.AddColorOverview("tiles", "order")
 order = q.plot("order")
 with order.held():
@@ -372,7 +381,13 @@ check("a text placed by hand on the data gets a hint", any("text 1 of pad 1" in 
 said = [m for m in order.messages("on_each_other", "order") if "lies on another box" in m]
 check("a box placed by hand on another box gets a hint, neighbours touching none", len(said) == 1 and "text 2 of pad 1" in said[0], " | ".join(said))
 check("a text and a legend placed by hand in free space get none", not any("text 2 of pad 1" in h or "legend 1 of pad 1" in h for h in order.messages("by_hand", "order")), " | ".join(hints))
-for name, what in (("beyond_frame", "above data ROOT clips at the frame"), ("polar_grid", "on the empty part of a polar grid"), ("polar_map", "beside the disc of a polar map"), ("on_map", "on the filled bins of a map")):
+for name, what in (
+    ("beyond_frame", "above data ROOT clips at the frame"),
+    ("polar_grid", "on the empty part of a polar grid"),
+    ("polar_map", "beside the disc of a polar map"),
+    ("on_map", "on the filled bins of a map"),
+    ("hatched", "far from a line with the hatches of an exclusion (line width 803)"),
+):
     said = [m for m in order.messages(name, "order") if "lies on drawn data" in m]
     check(f"a box placed by hand {what} gets no hint", not said, " | ".join(said))
 # a pad without axes has no ticks a box could lie on: the corner beside the disc of a polar map, a pad of boxes only

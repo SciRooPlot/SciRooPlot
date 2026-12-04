@@ -8330,7 +8330,7 @@ struct PlotPainter::occupancy_marker_t {
     // lines between consecutive points only with L or C, or without any option (TGraphPainter::PaintGraph): markers alone leave the space between them free
     const bool hasLine = option.Contains("L") || option.Contains("C") || option.Strip(TString::kBoth).IsNull();
     const float_t markerSize = (option.Contains("P") || option.Contains("*")) ? graph->GetMarkerSize() : 0.f;
-    const double_t lineWidth = graph->GetLineWidth();
+    const double_t lineWidth = std::abs(graph->GetLineWidth()) % 100;  // the hundreds are the width of the hatches of an exclusion graph
     // ticks across the ends of the error bars (TGraphPainter: not with Z, nor with arrows)
     const bool hasEndTicks = !option.Contains("Z") && !option.Contains(">");
     const int32_t n = graph->GetN();
