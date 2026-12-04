@@ -412,6 +412,7 @@ bool PlotManager::SaveDataToRootFile(const set<std::pair<string, string>>& keys)
       view.emplace(key, &value);
     return view;
   };
+  set<string> written;  // an object asked for with its folder in the name and in the data source (src:folder) is one key
   for (const auto& [dataSource, buffer] : sorted(mDataBuffer)) {
     // the folder of a restricted data source (dataSource:some/folder) becomes subdirectories (an empty or trailing folder adds none)
     string sourcePath = dataSource;
@@ -421,7 +422,7 @@ bool PlotManager::SaveDataToRootFile(const set<std::pair<string, string>>& keys)
     TDirectory* sourceDir = nullptr;
     const bool isUserDefined = is_user_defined(dataSource);
     for (const auto& [dataName, dataPtr] : sorted(*buffer)) {
-      if (!*dataPtr || !keys.count({dataSource, dataName})) continue;
+      if (!*dataPtr || !keys.count({dataSource, dataName}) || !written.insert(sourcePath + "/" + dataName).second) continue;
       if (!sourceDir) {
         sourceDir = outputFile.mkdir(sourcePath.data(), "", true);
         if (!sourceDir) {

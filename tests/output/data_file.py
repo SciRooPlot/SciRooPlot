@@ -6,7 +6,7 @@ coordinates. Keys are written in a fixed order: the same plots give the
 same file. The plots themselves are not painted. Only the data of the selected plots is written, also when the process read other data
 before; a plot whose data is missing is reported with its reasons and the run fails, as in the other modes; when no plot has its data,
 nothing is written (an earlier Data.root stays).
-Covers: a data source restricted to a folder (also given with a trailing slash, or empty), a path in a name, functions and points of the plot
+Covers: a data source restricted to a folder (also given with a trailing slash, or empty), a path in a name, one object asked for in both ways, functions and points of the plot
 definition, the fixed key order, missing data, data read by earlier calls in the same process, a canvas of the file of mode root+ drawn in the
 process that wrote it (a plot whose canvas ROOT deleted that way and that is not plotted again is left out, with a warning), a name of Data.root outside of the output directory (refused with a warning where set), plots of a group
 named as that file, a picture that cannot be written over an earlier one (reported, not logged as created), a picture written again within the
@@ -125,6 +125,7 @@ check("a folder given with a trailing slash or empty: no errors", not run.errors
 written = ROOT.TFile.Open(p.path("out", "Data.root"))
 names = keys(p.path("out", "Data.root")) if written else []
 check("a folder given with a trailing slash or empty: written below the data source", bool(written) and "folders/a/h" in names, names)
+check("an object asked for with its folder in the name and in the data source: one key", names.count("folders/a/h") == 1, names)
 if written:
     written.Close()
 
