@@ -39,6 +39,7 @@ setenv SCIROOPLOT_BIN \$PKG_ROOT/bin
 setenv SCIROOPLOT_LIB \$PKG_ROOT/lib
 setenv SCIROOPLOT_DATA_DIR \$PKG_ROOT/share/scirooplot
 setenv SCIROOPLOT_ENV \$PKG_ROOT/share/scirooplot/env.sh
+puts stderr {For SciRooPlot tab completion: source \$SCIROOPLOT_ENV}
 EoF
 
 PYTHON_SITE_DIR=$(cd "$INSTALLROOT" && compgen -G "lib/python*/site-packages" | head -1)
