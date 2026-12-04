@@ -7831,8 +7831,19 @@ void PlotPainter::HintAtPlacedBox(TPad* pad, const string& boxType, double_t upp
   }
   // a box inside the frame whose content (insetX, insetY: the margin around it, none for a box with a border) reaches into the ticks of
   // the frame, or across the axis and its labels; or keeps less room to the ticks than the automatic placement although a small shift
-  // away from them is free: squeezed where it need not be
-  if (!pad->GetView()) {
+  // away from them is free: squeezed where it need not be. A pad without axes has no ticks to keep away from: one without data (boxes
+  // only), and the square around the disc of a polar map, where a text sits in a corner or across the edge of that square
+  bool hasTicks{};
+  for (TObject* obj : *pad->GetListOfPrimitives()) {
+    auto* hist = dynamic_cast<TH1*>(obj);
+    if (!hist) continue;
+    if (TString(hist->GetName()).BeginsWith("axis_hist")) hasTicks = true;
+    if (hist->GetDimension() == 2 && str_upper(DrawOption(pad, hist)).find("POL") != string::npos) {
+      hasTicks = false;
+      break;
+    }
+  }
+  if (!pad->GetView() && hasTicks) {
     constexpr double_t kOnTicks{0.5};       // in tick lengths: texts beside the tips of the ticks are common and look fine
     constexpr double_t kCloseToTicks{1.2};  // in tick lengths: less than a fifth of a tick beyond their tips
     constexpr double_t kVisibleShift{5.};   // pixels of the plot at scale 1: a smaller shift is not worth a hint

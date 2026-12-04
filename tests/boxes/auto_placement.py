@@ -359,6 +359,7 @@ plot = S.Plot("on_map", "order", "2d")
 plot[1].AddData("disc", "clear")
 plot[1].AddText(0.3, 0.6, "label on the map").SetFrameCoordinates()
 q.pm.AddPlot(plot)
+q.pm.AddColorOverview("tiles", "order")
 order = q.plot("order")
 with order.held():
     pad = order.pad("corner_first", "order")
@@ -374,6 +375,10 @@ check("a text and a legend placed by hand in free space get none", not any("text
 for name, what in (("beyond_frame", "above data ROOT clips at the frame"), ("polar_grid", "on the empty part of a polar grid"), ("polar_map", "beside the disc of a polar map"), ("on_map", "on the filled bins of a map")):
     said = [m for m in order.messages(name, "order") if "lies on drawn data" in m]
     check(f"a box placed by hand {what} gets no hint", not said, " | ".join(said))
+# a pad without axes has no ticks a box could lie on: the corner beside the disc of a polar map, a pad of boxes only
+for name, what in (("polar_map", "in the corner of a polar map"), ("tiles", "in a pad without data")):
+    said = [m for m in order.messages(name, "order") if "ticks" in m]
+    check(f"a box placed by hand {what} gets no hint about ticks", not said, " | ".join(said[:2]))
 quiet = q.plot("order", env={"SCIROOPLOT_VERBOSITY": None})
 check("at the default verbosity the look at boxes placed by hand gives nothing", quiet.file and not quiet.hints(), " | ".join(quiet.hints()))
 
