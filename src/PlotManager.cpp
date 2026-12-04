@@ -1401,7 +1401,8 @@ Plot PlotManager::MakeBasePlot(const string& name, const PanelLayout& sizes, con
 void PlotManager::AddBasePlot(Plot basePlot)
 {
   if (basePlot.GetName().empty()) {
-    logger::error("Cannot add base plot without a name.");
+    // the empty plot MakeBasePlot returns for a name it cannot make was reported there
+    if (!basePlot.GetPads().empty()) logger::error("Cannot add base plot without a name.");
     return;
   }
   // base plots are found by their name alone
