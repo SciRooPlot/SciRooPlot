@@ -8582,8 +8582,9 @@ PlotPainter::occupancy_t PlotPainter::OccupiedCells(TPad* pad)
 
 //**************************************************************************************************
 /**
- * Whether a box (lower left corner and size in NDC) lies on drawn data (objects or filled bins of maps; shapes, polar grids and other boxes
- * do not count), or with touching reaches into a grid cell with data (less than a cell, 10 pixels, away from it).
+ * Whether a box (lower left corner and size in NDC) lies on drawn data (curves, points and bars; maps, where a label is put on purpose
+ * and the automatic placement goes without a word, shapes, polar grids and other boxes do not count), or with touching reaches into a
+ * grid cell with data (less than a cell, 10 pixels, away from it).
  */
 //**************************************************************************************************
 bool PlotPainter::CoversData(TPad* pad, double_t lowerLeftX, double_t lowerLeftY, double_t width, double_t height, bool touching)
@@ -8604,7 +8605,7 @@ bool PlotPainter::CoversData(TPad* pad, double_t lowerLeftX, double_t lowerLeftY
   const int32_t j2 = std::clamp(static_cast<int32_t>((touching) ? std::ceil(y2 * ny) : std::floor(y2 * ny)), 0, ny);
   for (int32_t i = i1; i < i2; ++i) {
     for (int32_t j = j1; j < j2; ++j) {
-      if (occupancy.blocked[i + static_cast<size_t>(j) * nx] & (occupancy_t::kObject | occupancy_t::kMap)) return true;
+      if (occupancy.blocked[i + static_cast<size_t>(j) * nx] & occupancy_t::kObject) return true;
     }
   }
   return false;

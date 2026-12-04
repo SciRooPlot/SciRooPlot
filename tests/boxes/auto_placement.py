@@ -301,7 +301,8 @@ in_chunks(todo, compare)
 
 # a box asked for a corner gets it before a box free to take any corner: with a rising graph the best corner is the top left, which the
 # text asks for, so the legend added before it goes elsewhere; a box at a position set for it that lies on the data gets a hint (verbosity
-# hint), one in free space, beside the frame, above data clipped at the frame or on the empty part of a polar grid or beside a polar map none
+# hint), one in free space, beside the frame, above data clipped at the frame, on the empty part of a polar grid, beside a polar map or on
+# the filled bins of a map (where labels are put on purpose) none
 rising = ROOT.TGraph(20)
 for i in range(20):
     rising.SetPoint(i, i + 0.5, 1.0 + i)
@@ -354,6 +355,10 @@ plot = S.Plot("polar_map", "order", "2d")
 plot[1].AddData("disc", "clear").SetDrawOption(S.colz_polar)
 plot[1].AddText(0.02, 0.98, "corner text").SetPadCoordinates()
 q.pm.AddPlot(plot)
+plot = S.Plot("on_map", "order", "2d")
+plot[1].AddData("disc", "clear")
+plot[1].AddText(0.3, 0.6, "label on the map").SetFrameCoordinates()
+q.pm.AddPlot(plot)
 order = q.plot("order")
 with order.held():
     pad = order.pad("corner_first", "order")
@@ -366,7 +371,7 @@ check("a text placed by hand on the data gets a hint", any("text 1 of pad 1" in 
 said = [m for m in order.messages("on_each_other", "order") if "lies on another box" in m]
 check("a box placed by hand on another box gets a hint, neighbours touching none", len(said) == 1 and "text 2 of pad 1" in said[0], " | ".join(said))
 check("a text and a legend placed by hand in free space get none", not any("text 2 of pad 1" in h or "legend 1 of pad 1" in h for h in order.messages("by_hand", "order")), " | ".join(hints))
-for name, what in (("beyond_frame", "above data ROOT clips at the frame"), ("polar_grid", "on the empty part of a polar grid"), ("polar_map", "beside the disc of a polar map")):
+for name, what in (("beyond_frame", "above data ROOT clips at the frame"), ("polar_grid", "on the empty part of a polar grid"), ("polar_map", "beside the disc of a polar map"), ("on_map", "on the filled bins of a map")):
     said = [m for m in order.messages(name, "order") if "lies on drawn data" in m]
     check(f"a box placed by hand {what} gets no hint", not said, " | ".join(said))
 quiet = q.plot("order", env={"SCIROOPLOT_VERBOSITY": None})
