@@ -301,6 +301,7 @@ class PlotPainter
 
  private:
   friend class BoxPlacer;
+  friend class PlotHints;
   struct pad_state_t;   // the locals of GeneratePlot for one pad (PlotPainter.cpp)
   struct item_state_t;  // and those for the data item drawn
   void MakePad(pad_state_t& padState, TCanvas* canvas, const Plot& plot);
@@ -422,6 +423,7 @@ class PlotPainter
   static void Warn(warn_at_t at, const item_state_t& state, Args&&... args);
   static std::string DataName(const std::string& name, const std::string& dataSource, const std::optional<std::string>& label = std::nullopt);
   static std::string DataName(const Plot::Pad::Data& data);
+  static std::string DenominatorKey(const Plot::Pad::Ratio& ratio);  // the input of a denominator: name with the suffixes of its data and projection, and source
   template <typename ObjT>
   void DropStoredFunctions(item_state_t& state, ObjT* ptr, const char* reason);
   template <typename PtrT>
@@ -512,18 +514,6 @@ class PlotPainter
   // a setting that has no meaning where it is set: said once per plot (settings of pad 0 reach every pad)
   void ReportIgnored(const std::string& setting, const std::string& reason, bool plural = false);
   void ReportIgnored(const item_state_t& state, const std::string& setting, const std::string& reason);
-  // 1d histograms and graphs of a flat pad that lie entirely beyond one edge of its frame (the first data decides the frame): warned
-  void ReportOutsideFrame(TPad* pad) const;
-  static std::optional<double_t> FillBase(const TVirtualPad* pad, const TGraph* graph, TString option);
-  void HintAlikeData(TPad* pad) const;
-  void HintSqueezedData(TPad* pad) const;
-  static Color_t BackgroundColor(TPad* pad);
-  void HintInvisibleData(TPad* pad) const;
-  void HintBoxAlignment(TPad* pad) const;
-  void HintBoxTexts(TPad* pad) const;
-  void HintMarkers(TPad* pad) const;
-  static std::vector<std::pair<double_t, double_t>> PointsInFrame(TPad* pad, const TObject* obj);
-  void HintLooksAcrossPads(TCanvas* canvas) const;
   // the outline of a fill symbol: the line of the data (as TLegend draws it), none, or thin and solid in the line colour (boxes)
   enum class outline_t { line,
                          none,
@@ -557,7 +547,6 @@ class PlotPainter
   void DrawShapes(const Plot::Pad& pad, const Plot::Pad& padDefaults, uint8_t padID, TPad* pad_ptr, Plot::Pad::Shape::layer_t layer, TObject* insertAfter);
   template <typename BoxType>
   std::pair<double_t, double_t> PlaceBox(const BoxType& box, coordinates_t coordinates, TPad* pad, double_t widthNDC, double_t heightNDC, double_t borderX, double_t borderY, const std::string& boxType) const;
-  void HintAtPlacedBox(TPad* pad, const std::string& boxType, coordinates_t coordinates, double_t upperLeftX, double_t upperLeftY, double_t widthNDC, double_t heightNDC, double_t insetX = 0., double_t insetY = 0.);
   template <typename BoxType>
   static void ApplyBoxStyle(const BoxType& box, TPave* pave);
   static Color_t ColorWithAlpha(Color_t current, const std::optional<color_t>& color, const std::optional<float_t>& alpha);

@@ -201,6 +201,7 @@ add_library(SciRooPlot SHARED
   src/PlotPainter.cpp
   src/DataTransforms.cpp
   src/BoxPlacer.cpp
+  src/PlotHints.cpp
   src/Config.cpp
   src/util/Strings.cpp
   src/util/Paths.cpp
@@ -215,6 +216,7 @@ add_library(SciRooPlot SHARED
   src/PlotPainter.h
   src/DataTransforms.h
   src/BoxPlacer.h
+  src/PlotHints.h
   src/DataFrameRequest.h
   src/Validation.h
   src/util/Strings.h
