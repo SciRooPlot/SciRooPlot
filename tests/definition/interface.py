@@ -51,6 +51,21 @@ for cls, method, params in sorted(py - cpp, key=str):
     reason = PYTHON_ONLY.get((cls, method, params)) or PYTHON_ONLY.get(("*", method, params))
     S.check(f"Python {cls}.{method}({params}) is a method of the headers" + (f" (by design: {reason})" if reason else ""), bool(reason), "no method of these parameter names")
 S.check("every method of the headers is compared", len(cpp & py) > 400, f"{len(cpp & py)} in both")
+# every setter of Data is one of Ratio too: Ratio's bindings take it from the C++ Ratio, which compiles only if Ratio returns itself from it
+NOT_RATIO = {
+    ("__init__", ()): "the constructors of a Ratio take its two sides",
+    ("__init__", ("name", "dataSource", "label")): "the constructors of a Ratio take its two sides",
+    ("__init__", ("nameAndSource",)): "the constructors of a Ratio take its two sides",
+    ("__call__", ("name", "dataSource")): "makes new data from the appearance",
+    ("GetDataSource", ()): "a getter",
+    ("AsRatio", ()): "the ratio a Data is",
+    ("Scatter", ("x", "y", "z")): "a 2d graph cannot be divided",
+}
+dataMethods = {(method, tuple(p[0] for p in params)) for cls, method, params in pyInterface if cls == "Data"}
+ratioMethods = {(method, tuple(p[0] for p in params)) for cls, method, params in pyInterface if cls == "Ratio"}
+for method, params in sorted(dataMethods - ratioMethods - set(NOT_RATIO)):
+    S.check(f"Data.{method}({', '.join(params)}) is a method of Ratio too", False, "a Ratio would return its Data part: add it to Ratio and to its bindings")
+S.check("the setters of Data are compared with those of Ratio", len(dataMethods & ratioMethods) > 80 and set(NOT_RATIO) <= dataMethods - ratioMethods, f"{len(dataMethods & ratioMethods)} in both, not in Data or in Ratio: {sorted(set(NOT_RATIO) - (dataMethods - ratioMethods))}")
 
 
 def default(text, lang):
