@@ -10987,7 +10987,7 @@ void PlotPainter::ReportIgnored(const item_state_t& state, const string& setting
 //**************************************************************************************************
 /**
  * Warns about 1d histograms and graphs that lie entirely beyond one edge of the frame of a flat pad (called once the pad is updated,
- * so that its ranges are final): every bin or point with its error bars, a filled histogram down to zero. Data beyond two edges is
+ * so that its ranges are final): every bin or point with its error bars, a filled histogram, the area filled below a graph and its bars down to zero. Data beyond two edges is
  * not warned about, since its lines may cross the frame. At verbosity hint, for data partly in the frame: a hint at the bins (not empty)
  * or points within the x range of the frame whose values lie above or below it, cut off. One pass over the bins or points of each item.
  */
@@ -11004,7 +11004,8 @@ void PlotPainter::ReportOutsideFrame(TPad* pad) const
   vector<double_t> values;
   bool hasReferenceLine{};
   constexpr double_t kStartOfAxis{0.1};  // of the x range of the frame
-  for (TObject* obj : *pad->GetListOfPrimitives()) {
+  for (TObjLink* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
+    TObject* obj = link->GetObject();
     hasReferenceLine = hasReferenceLine || TString(obj->GetName()).BeginsWith("0:");
     // the data of the pad: named <number>:<name>
     const string name = obj->GetName();
@@ -11043,7 +11044,7 @@ void PlotPainter::ReportOutsideFrame(TPad* pad) const
     string unit;
     if (auto* hist = dynamic_cast<TH1*>(obj); hist && hist->GetDimension() == 1) {
       unit = "bins";
-      const bool filled = hist->GetFillStyle() != 0;
+      const bool filled = hist->GetFillStyle() != 0 && hist->GetFillColor() != 0;
       for (int32_t bin = hist->GetXaxis()->GetFirst(); bin <= hist->GetXaxis()->GetLast() && (!inside || countCut); ++bin) {  // the bins drawn
         const double_t content = hist->GetBinContent(bin);
         if (!std::isfinite(content)) continue;
@@ -11056,21 +11057,16 @@ void PlotPainter::ReportOutsideFrame(TPad* pad) const
         }
         add(hist->GetXaxis()->GetBinLowEdge(bin), hist->GetXaxis()->GetBinUpEdge(bin), low, high);
       }
-    } else if (auto* graph = dynamic_cast<TGraph*>(obj); graph && graph->GetFillStyle() == 0) {
+    } else if (auto* graph = dynamic_cast<TGraph*>(obj)) {
+      // a band or boxes lie within the error bars of the points, a filled area or bars reach from the points to their base
       unit = "points";
+      const optional<double_t> base = FillBase(pad, graph, link->GetOption());
       for (int32_t i = 0; i < graph->GetN() && (!inside || countCut); ++i) {
         const double_t x = graph->GetPointX(i);
         const double_t y = graph->GetPointY(i);
         if (countCut) count(x, y);
-        add(x - std::max(graph->GetErrorXlow(i), 0.), x + std::max(graph->GetErrorXhigh(i), 0.), y - std::max(graph->GetErrorYlow(i), 0.), y + std::max(graph->GetErrorYhigh(i), 0.));
-      }
-    } else if (auto* band = dynamic_cast<TGraph*>(obj); countCut && band && (band->InheritsFrom(TGraphErrors::Class()) || band->InheritsFrom(TGraphAsymmErrors::Class()))) {
-      // a filled graph with errors (a band): its central values are counted for the hint; where it lies as a whole is not judged
-      unit = "points";
-      for (int32_t i = 0; i < band->GetN(); ++i) {
-        const double_t x = band->GetPointX(i), y = band->GetPointY(i);
-        count(x, y);
-        inside = inside || (x >= xMin && x <= xMax && y >= yMin && y <= yMax);
+        const double_t low = y - std::max(graph->GetErrorYlow(i), 0.), high = y + std::max(graph->GetErrorYhigh(i), 0.);
+        add(x - std::max(graph->GetErrorXlow(i), 0.), x + std::max(graph->GetErrorXhigh(i), 0.), (base) ? std::min(low, *base) : low, (base) ? std::max(high, *base) : high);
       }
     } else {
       continue;
@@ -11120,6 +11116,21 @@ void PlotPainter::ReportOutsideFrame(TPad* pad) const
                    100. * bulk / (yMax - yMin), yMin, yMax, low - 0.5 * bulk, high + 0.5 * bulk);
     }
   }
+}
+
+//**************************************************************************************************
+/**
+ * The value the fill of a graph drawn in a pad reaches to from its points: the base of the area filled below it (DrawFillBelow, the
+ * polygon drawn for it starts there), zero for bars; none for a graph without such a fill.
+ */
+//**************************************************************************************************
+optional<double_t> PlotPainter::FillBase(const TVirtualPad* pad, const TGraph* graph, TString option)
+{
+  if (graph->GetFillStyle() == 0 || graph->GetFillColor() == 0) return nullopt;
+  option.ToUpper();
+  if (option.Contains("B")) return 0.;
+  const auto* area = dynamic_cast<TGraph*>(pad->GetListOfPrimitives()->FindObject((string("fill_") + graph->GetName()).data()));
+  return (area && area->GetN() == graph->GetN() + 2) ? optional<double_t>{area->GetPointY(0)} : nullopt;
 }
 
 //**************************************************************************************************
@@ -11202,7 +11213,7 @@ void PlotPainter::HintAlikeData(TPad* pad) const
 //**************************************************************************************************
 /**
  * Hints at 1d data squeezed into a small part of the height of a flat pad with a linear y axis and only 1d data (counted are the values
- * within the x range of the frame with their error bars, a filled histogram down to zero, and functions between their lowest and highest
+ * within the x range of the frame with their error bars, a filled histogram, the area filled below a graph and its bars down to zero, and functions between their lowest and highest
  * value there): all data of the pad within less than a tenth of the y range, so that it looks flat (a range set too wide); data without
  * any spread is left alone. Only at verbosity hint.
  */
@@ -11215,7 +11226,8 @@ void PlotPainter::HintSqueezedData(TPad* pad) const
   if (!(frameHeight > 0.)) return;
   // the lowest and highest value of the data within the frame
   optional<std::pair<double_t, double_t>> extent;
-  for (TObject* obj : *pad->GetListOfPrimitives()) {
+  for (TObjLink* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
+    TObject* obj = link->GetObject();
     const auto* mapHist = dynamic_cast<TH1*>(obj);
     if ((mapHist && mapHist->GetDimension() > 1) || obj->InheritsFrom(TGraph2D::Class())) return;  // a map fills the frame
     const string name = obj->GetName();
@@ -11231,7 +11243,7 @@ void PlotPainter::HintSqueezedData(TPad* pad) const
       extent = (extent) ? std::pair{std::min(extent->first, low), std::max(extent->second, high)} : std::pair{low, high};
     };
     if (auto* hist = dynamic_cast<TH1*>(obj); hist && hist->GetDimension() == 1) {
-      const bool filled = hist->GetFillStyle() != 0;
+      const bool filled = hist->GetFillStyle() != 0 && hist->GetFillColor() != 0;
       for (int32_t bin = hist->GetXaxis()->GetFirst(); bin <= hist->GetXaxis()->GetLast(); ++bin) {  // the bins drawn
         const double_t content = hist->GetBinContent(bin);
         if (content == 0. && !filled) continue;
@@ -11239,9 +11251,11 @@ void PlotPainter::HintSqueezedData(TPad* pad) const
         add(hist->GetXaxis()->GetBinCenter(bin), (filled) ? std::min(low, 0.) : low, (filled) ? std::max(high, 0.) : high);
       }
     } else if (auto* graph = dynamic_cast<TGraph*>(obj)) {
+      const optional<double_t> base = FillBase(pad, graph, link->GetOption());  // a filled area or bars reach to it
       for (int32_t i = 0; i < graph->GetN(); ++i) {
         const double_t y = graph->GetPointY(i);
-        add(graph->GetPointX(i), y - std::max(graph->GetErrorYlow(i), 0.), y + std::max(graph->GetErrorYhigh(i), 0.));
+        const double_t low = y - std::max(graph->GetErrorYlow(i), 0.), high = y + std::max(graph->GetErrorYhigh(i), 0.);
+        add(graph->GetPointX(i), (base) ? std::min(low, *base) : low, (base) ? std::max(high, *base) : high);
       }
     } else if (auto* func = dynamic_cast<TF1*>(obj); func && func->GetNdim() == 1) {
       const double_t xLow = std::max(frame[0], func->GetXmin()), xHigh = std::min(frame[2], func->GetXmax());

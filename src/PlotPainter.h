@@ -545,6 +545,7 @@ class PlotPainter
   void ReportIgnored(const item_state_t& state, const std::string& setting, const std::string& reason);
   // 1d histograms and graphs of a flat pad that lie entirely beyond one edge of its frame (the first data decides the frame): warned
   void ReportOutsideFrame(TPad* pad) const;
+  static std::optional<double_t> FillBase(const TVirtualPad* pad, const TGraph* graph, TString option);
   void HintAlikeData(TPad* pad) const;
   void HintSqueezedData(TPad* pad) const;
   static Color_t BackgroundColor(TPad* pad);

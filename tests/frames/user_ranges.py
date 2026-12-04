@@ -122,6 +122,37 @@ for b in range(1, 11):
     constant.SetBinContent(b, 1.0)
     constant.SetBinError(b, 0.0)
 p.pm.AddDataSource("steps", constant)
+# the area filled below a graph reaches from its points to zero: with it the data is not flat at the automatic range (which starts at
+# zero), it is visible in a range the points lie above, and beyond a range between zero and the points only without the fill; a
+# histogram with a fill style but no fill colour is not filled
+high = own(ROOT.TGraph(6))
+high.SetName("high_graph")
+highHist = own(ROOT.TH1D("high_hist", "", 6, 0, 6))
+for i in range(6):
+    high.SetPoint(i, i + 0.5, 100.0 + i)
+    highHist.SetBinContent(i + 1, 100.0 + i)
+    highHist.SetBinError(i + 1, 0.0)
+p.pm.AddDataSource("steps", high)
+p.pm.AddDataSource("steps", highHist)
+# name: (data, filled, y range, whether it looks flat, whether it lies entirely beyond the frame)
+FILLS = {
+    "area_automatic": ("high_graph", True, None, False, False),
+    "area_points_above": ("high_graph", True, (-50, 50), False, False),
+    "area_beyond": ("high_graph", True, (200, 300), False, True),
+    "line_points_above": ("high_graph", False, (-50, 50), False, True),
+    "steps_filled_above": ("high_hist", True, (-50, 50), False, False),
+    "steps_fill_style_only": ("high_hist", None, (-50, 50), False, True),
+}
+for name, (dataName, filled, yRange, _, _) in FILLS.items():
+    plot = S.Plot(name, "ranges", "1d")
+    data = plot[1].AddData(dataName, "steps").SetDrawOption(S.area if dataName == "high_graph" else S.hist)
+    if filled is not False:
+        data.SetFillStyle(1001)
+    if filled is not False:
+        data.SetFillColor(ROOT.kRed if filled else 0)
+    if yRange:
+        plot[1]["Y"].SetRange(*yRange)
+    p.pm.AddPlot(plot)
 # an x range hiding bins at one end and reaching beyond the axis at the other: the automatic y range is the one of the bins shown,
 # as for the same range ending inside the axis
 tail = own(ROOT.TH1D("tail", "", 10, 0, 10))
@@ -249,5 +280,8 @@ check("a function sampled at SetNpx points gives the frame: its peak inside", bo
 for name, want in SQUEEZED.items():
     said = [m for m in run.messages(name, "ranges") if "look flat" in m]
     check(f"data under a tenth of the height of a linear y axis of 1d data gets a hint, other data none: {name}", len(said) == int(want), " | ".join(said))
+for name, (_, _, _, flat, beyond) in FILLS.items():
+    said = run.messages(name, "ranges")
+    check(f"the fill below a graph counts down to zero, a fill style without colour does not: {name}", [any("look flat" in m for m in said), any("lies entirely" in m for m in said)] == [flat, beyond], " | ".join(said))
 check("no errors from the run", not run.errors(), " | ".join(run.errors()[:3]))
 finish()
