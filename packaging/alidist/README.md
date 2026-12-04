@@ -1,14 +1,16 @@
 ## Installation with aliBuild
-Copy `scirooplot.sh.in` and replace `@VERSION@` with the desired version number.
-Then rename it to `scirooplot.sh`, put it into the `alidist` folder and install via
+Copy `scirooplot.sh` into the `alidist` folder and install via
 ```bash
 aliBuild build SciRooPlot
 ```
+The recipe builds the latest `master`; for a release, set `tag:` to its tag (e.g. `v4.1.0`).
+The build needs network access: pybind11 has no alidist recipe and is fetched by CMake.
+
 After entering the environment via
 ```bash
 alienv enter SciRooPlot/latest
 ```
-source the environment script to enable all features of SciRooPlot:
+source the environment script to enable all features of SciRooPlot (such as tab completion):
 ```bash
 source "${SCIROOPLOT_ENV}"
 ```
