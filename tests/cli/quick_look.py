@@ -84,7 +84,7 @@ missing = os.path.join(folder, "nosuch.root")
 # refused before any window opens: exit 1 and one error saying why
 noDisplay = {"DISPLAY": None, "WAYLAND_DISPLAY": None}
 refused = (
-    (("plot",), "Specify a file and an object"),
+    (("plot",), "Not enough arguments for srp plot"),
     (("plot", one), "Name the object"),
     (("plot", one, "x*"), "did you mean 'x.*'"),
     (("plot", one, "h("), "is not a valid pattern"),
@@ -97,7 +97,7 @@ refused = (
     (("plot", one + ":dir"), f"srp plot {one}:dir '.+' shows them one by one"),  # a command that works as it is written
     (("plot", one, "dir"), f"srp plot {one} 'dir/.+' shows them one by one"),
     (("plot", one + ":hA", "hB"), "hA is no folder of"),  # an object where a folder is expected
-    (("compare", one), "Specify two files"),
+    (("compare", one), "Not enough arguments for srp compare"),
     (("compare", one, missing), "Could not find file"),
     (("compare", one, text), "Cannot read"),
     (("compare", one, two, "h("), "is not a valid pattern"),

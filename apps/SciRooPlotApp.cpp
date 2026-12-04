@@ -49,7 +49,6 @@
 #include <TSystem.h>
 #include <TTree.h>
 
-#include <boost/program_options.hpp>
 #include <boost/property_tree/info_parser.hpp>
 #include <boost/version.hpp>
 
@@ -87,12 +86,21 @@ using std::string;
 using std::vector;
 
 using namespace SciRooPlot;
-namespace po = boost::program_options;
 
-// the settings changed by srp <setting> <value>, in the order srp settings shows them
-constexpr const char* kSettings[] = {"verbosity", "color", "plotmode", "matchmode", "matchcase", "screenscale", "bitmapscale", "cache"};
-
-int run_command(const string& command, const string& project, const string& property, const string& setting, const vector<string>& words);
+int command_help(const vector<string>& words);
+int command_info(const vector<string>& words);
+int command_settings(const vector<string>& words);
+int command_setting(const string& setting, const vector<string>& words);
+int command_projects(const vector<string>& words);
+int command_confdir(const vector<string>& words);
+int command_get(const vector<string>& words);
+int command_set(const vector<string>& words);
+int command_print(const vector<string>& words);
+int command_plot(const vector<string>& words);
+int command_compare(const vector<string>& words);
+int command_open(const vector<string>& words);
+int command_colorwheel(const vector<string>& words);
+int saved(bool changed);
 string setting_value(const string& setting);
 bool print_root_file_contents(const string& inputPath, const string& shownPath = "");
 bool print_table_contents(const string& fileName);
@@ -106,16 +114,78 @@ vector<string> distinguishing_labels(const vector<string>& inputs);
 
 //**************************************************************************************************
 /**
+ * The srp commands: the words each takes after its name (fewest and most, -1: any number) as srp help shows them, and what runs it
+ * (with the words after the name). The settings in the order srp settings shows them; the commands of env.sh only name it.
+ */
+//**************************************************************************************************
+struct command_t {
+  enum class Kind {
+    Program,  // run by srp
+    Setting,  // srp <setting> [<value>]
+    Shell     // a function of env.sh
+  };
+  string name;
+  Kind kind;
+  int minWords;
+  int maxWords;
+  string usage;
+  std::function<int(const vector<string>&)> run;
+};
+
+const vector<command_t>& commands()
+{
+  using Kind = command_t::Kind;
+  auto setting = [](const string& name, int maxWords, const string& usage) { return command_t{name, Kind::Setting, 0, maxWords, usage, [name](const vector<string>& words) { return command_setting(name, words); }}; };
+  auto shell = [](const string& name) { return command_t{name, Kind::Shell, 0, -1, "", nullptr}; };
+  static const vector<command_t> table{
+    {"help", Kind::Program, 0, 0, "", command_help},
+    {"info", Kind::Program, 0, 0, "", command_info},
+    {"settings", Kind::Program, 0, 0, "", command_settings},
+    {"projects", Kind::Program, 0, 1, "[<project>]", command_projects},
+    {"select", Kind::Program, 1, 1, "<project>", [](const vector<string>& words) { return saved(Config::GetMutable().Select(words[0])); }},
+    {"rename", Kind::Program, 2, 2, "<project> <name>", [](const vector<string>& words) { return saved(Config::GetMutable().Rename(words[0], words[1])); }},
+    {"remove", Kind::Program, 1, 1, "<project>", [](const vector<string>& words) { return saved(Config::GetMutable().Remove(words[0])); }},
+    {"add", Kind::Program, 2, 3, "<project> <program> [<outdir>]", [](const vector<string>& words) { return saved(Config::GetMutable().Add(words[0], words[1], (words.size() > 2) ? words[2] : "")); }},
+    {"get", Kind::Program, 2, 2, "<project> <property>", command_get},
+    {"set", Kind::Program, 3, 3, "<project> <property> <value>", command_set},
+    {"unset", Kind::Program, 2, 2, "<project> <property>", [](const vector<string>& words) { return saved(Config::GetMutable().SetProperty(words[0], words[1], "")); }},
+    {"confdir", Kind::Program, 0, 1, "[<project>]", command_confdir},
+    {"clean", Kind::Program, 0, 0, "", [](const vector<string>&) { return saved(Config::GetMutable().Clean()); }},
+    {"reset", Kind::Program, 0, 0, "", [](const vector<string>&) { return saved(Config::GetMutable().Reset()); }},
+    setting("verbosity", 1, "[<level>]"),
+    setting("color", 1, "[bright | dark | off]"),
+    setting("plotmode", 1, "[<mode>]"),
+    setting("matchmode", 1, "[exact | contains]"),
+    setting("matchcase", 1, "[sensitive | insensitive]"),
+    setting("screenscale", 1, "[<factor>]"),
+    setting("bitmapscale", 1, "[<factor>]"),
+    setting("cache", 2, "[on [<folder>] | off]"),
+    {"print", Kind::Program, 1, 1, "<file>[:<path>]", command_print},
+    {"plot", Kind::Program, 1, -1, "(<file>[:<path>] <pattern> | <file>:<object> ...)", command_plot},
+    {"compare", Kind::Program, 2, 3, "<file>[:<path>] <file>[:<path>] [<pattern>]", command_compare},
+    {"open", Kind::Program, 1, 1, "<file>", command_open},
+    {"colorwheel", Kind::Program, 0, 1, "[<file>]", command_colorwheel},
+    shell("update"),
+    shell("reinstall"),
+    shell("init-cpp"),
+    shell("init-py"),
+    shell("example-cpp"),
+    shell("example-py"),
+    shell("cd"),
+    shell("edit"),
+    shell("out"),
+  };
+  return table;
+}
+
+//**************************************************************************************************
+/**
  * srp: reads the command and its arguments, then runs it.
  */
 //**************************************************************************************************
 int main(int argc, char* argv[])
 {
-  string command;
-  string project;
-  string property;
-  string setting;
-
+  // the commands too: an unreadable or looping config folder makes the file system calls throw
   try {
     string configPath = Config::Get().Path();
     if (configPath.empty()) {
@@ -130,57 +200,50 @@ int main(int argc, char* argv[])
       return 1;
     }
 
-    po::options_description arguments("positional arguments");
-    arguments.add_options()("command", po::value<string>(), "command")("project", po::value<string>(), "project")("property", po::value<string>(), "property")("setting", po::value<string>(), "setting");
-    po::positional_options_description pos;
-    pos.add("command", 1);
-    pos.add("project", 1);
-    pos.add("property", 1);
-    pos.add("setting", 1);
-
-    // srp plot takes any number of objects (read from the words after the command)
-    const bool anyNumber = argc > 1 && string(argv[1]) == "plot";  // srp compare: three, as the other commands
-    if (argc > 5 && !anyNumber) {
-      logger::error("Too many arguments (srp help lists the commands; quote a value containing spaces).");
-      return 1;
-    }
-    po::variables_map vm;
-    // no options, so an argument starting with a dash (e.g. a negative number) is an ordinary positional one
-    po::store(po::command_line_parser(std::min(argc, 5), argv).options(arguments).positional(pos).style(po::command_line_style::unix_style & ~(po::command_line_style::allow_short | po::command_line_style::allow_long)).run(), vm);
-    po::notify(vm);
-
-    if (vm.count("command")) {
-      command = vm["command"].as<string>();
-    } else {
+    if (argc < 2) {
       logger::error("Not enough arguments (srp help lists the commands).");
       return 1;
     }
-    // the most words a command takes (with the command itself), as srp help shows them
-    static const std::map<string, int> maxWords{{"help", 1}, {"info", 1}, {"settings", 1}, {"clean", 1}, {"reset", 1}, {"projects", 2}, {"select", 2}, {"remove", 2}, {"confdir", 2}, {"print", 2}, {"compare", 4}, {"open", 2}, {"colorwheel", 2}, {"rename", 3}, {"get", 3}, {"unset", 3}, {"cache", 3}, {"add", 4}, {"set", 4}, {"plotmode", 2}, {"color", 2}, {"verbosity", 2}, {"matchmode", 2}, {"matchcase", 2}, {"screenscale", 2}, {"bitmapscale", 2}};
-    if (auto words = maxWords.find(command); words != maxWords.end() && argc - 1 > words->second) {
-      logger::error("Too many arguments for srp {} (srp help shows its arguments; quote a value containing spaces).", command);
+    const string name = argv[1];
+    const auto command = std::find_if(commands().begin(), commands().end(), [&name](const command_t& c) { return c.name == name; });
+    if (command == commands().end()) {
+      logger::error("Unknown command {} (srp help lists the commands).", name);
       return 1;
     }
-    if (vm.count("project")) {
-      project = vm["project"].as<string>();
-      if (project == "@current" && command == "add") {
-        logger::error("A project cannot be called @current.");
+    if (command->kind == command_t::Kind::Shell) {
+      logger::error("Source environment script to use this feature.");
+      return 1;
+    }
+    // no options: a word starting with a dash (e.g. a negative number) is an ordinary argument
+    vector<string> words(argv + 2, argv + argc);
+    const int nWords = static_cast<int>(words.size());
+    const string usage = fmt::format("srp {}{}{}", name, command->usage.empty() ? "" : " ", command->usage);
+    if (command->maxWords == 0 && nWords > 0) {
+      logger::error("Too many arguments for srp {}: it takes none.", name);
+      return 1;
+    }
+    if (command->maxWords > 0 && nWords > command->maxWords) {
+      logger::error("Too many arguments for srp {}: {} (quote a value containing spaces).", name, usage);
+      return 1;
+    }
+    if (nWords < command->minWords) {
+      logger::error("Not enough arguments for srp {}: {}.", name, usage);
+      return 1;
+    }
+    // @current: the selected project, where a command takes a project
+    const bool takesProject = util::str_starts_with(command->usage, "<project>") || util::str_starts_with(command->usage, "[<project>]");
+    if (takesProject && !words.empty() && words[0] == "@current" && name == "add") {
+      logger::error("A project cannot be called @current.");
+      return 1;
+    }
+    if (takesProject && !words.empty() && words[0] == "@current") {
+      words[0] = Config::Get().CurrentProject();
+      if (words[0].empty()) {
+        logger::error("No project selected (srp select <project> selects one).");
         return 1;
       }
-      if (project == "@current") {
-        project = Config::Get().CurrentProject();
-        if (project.empty()) {
-          logger::error("No project selected (srp select <project> selects one).");
-          return 1;
-        }
-      }
     }
-    if (vm.count("property")) {
-      property = vm["property"].as<string>();
-    }
-    if (vm.count("setting")) {
-      setting = vm["setting"].as<string>();
-    }
+    return command->run(words);
   } catch (std::exception& e) {
     logger::error(R"(Exception "{}", exiting.)", e.what());
     return 1;
@@ -188,16 +251,16 @@ int main(int argc, char* argv[])
     logger::error("Exception of unknown type, exiting.");
     return 1;
   }
-  // the commands too: an unreadable or looping config folder makes the file system calls throw
-  try {
-    return run_command(command, project, property, setting, vector<string>(argv + std::min(argc, 2), argv + argc));
-  } catch (std::exception& e) {
-    logger::error(R"(Exception "{}", exiting.)", e.what());
-    return 1;
-  } catch (...) {
-    logger::error("Exception of unknown type, exiting.");
-    return 1;
-  }
+}
+
+//**************************************************************************************************
+/**
+ * The exit status of a command that changes the configuration: 0 if it did and the configuration is saved, 1 with an error reported.
+ */
+//**************************************************************************************************
+int saved(bool changed)
+{
+  return (changed && Config::GetMutable().Save()) ? 0 : 1;
 }
 
 //**************************************************************************************************
@@ -226,8 +289,9 @@ struct listing_t {
  * srp help.
  */
 //**************************************************************************************************
-int command_help(listing_t& listing)
+int command_help(const vector<string>&)
 {
+  listing_t listing;
   auto heading = [&listing](const string& title) { listing.Heading(title); };
   const auto rows = &listing_t::Rows;
   const auto row = rows(39);
@@ -310,14 +374,10 @@ int command_help(listing_t& listing)
  * srp open.
  */
 //**************************************************************************************************
-int command_open(const string& project)
+int command_open(const vector<string>& words)
 {
-  if (project.empty()) {
-    logger::error("Specify a file: srp open <file>.");
-    return 1;
-  }
   // ~ and environment variables as in the inputs of data sources
-  const auto expanded = util::expand_path(project);
+  const auto expanded = util::expand_path(words[0]);
   if (!expanded) return 1;  // reported
   const string& fileName = *expanded;
   std::error_code existsError;
@@ -354,10 +414,6 @@ int command_plot(const vector<string>& words)
 {
   // objects shown in the shipped look, without a project: a file (or a folder in it) is the data source, the names are paths below it
   const string usage = "srp plot <file>[:<path>] <pattern> (one by one) or srp plot <file>:<object> ... (in one frame)";
-  if (words.empty()) {
-    logger::error("Specify a file and an object: {}.", usage);
-    return 1;
-  }
   const auto record = std::find_if(words.begin(), words.end(), [](const string& word) { return util::is_hepdata_input(word); });
   if (record != words.end()) {
     logger::error("srp plot shows objects of ROOT files: srp print {} lists the data names of the record, which a plotting program reads from a data source {}.", *record, *record);
@@ -557,10 +613,6 @@ int command_plot(const vector<string>& words)
 //**************************************************************************************************
 int command_compare(const vector<string>& words)
 {
-  if (words.size() < 2) {
-    logger::error("Specify two files: srp compare <file>[:<path>] <file>[:<path>] [<pattern>].");
-    return 1;
-  }
   const util::RegexMatcher pattern((words.size() > 2) ? words[2] : ".*", Config::Get().MatchContains(), Config::Get().MatchCaseInsensitive());
   if (!pattern.IsValid()) {
     const string asRegex = util::RegexMatcher::FromWildcards(words[2]);
@@ -692,10 +744,10 @@ int command_compare(const vector<string>& words)
  * srp colorwheel.
  */
 //**************************************************************************************************
-int command_colorwheel(const string& project)
+int command_colorwheel(const vector<string>& words)
 {
   // optional: save the wheel instead of showing it (~ and environment variables expanded, as ROOT would when saving)
-  const auto expanded = util::expand_path(project);
+  const auto expanded = util::expand_path(words.empty() ? "" : words[0]);
   if (!expanded) return 1;  // reported
   const string fileName = *expanded;
   if (!fileName.empty()) {
@@ -748,15 +800,16 @@ int command_colorwheel(const string& project)
  * srp settings.
  */
 //**************************************************************************************************
-int command_settings(listing_t& listing)
+int command_settings(const vector<string>&)
 {
+  listing_t listing;
   auto heading = [&listing](const string& title) { listing.Heading(title); };
   const auto rows = &listing_t::Rows;
   // named as the srp commands that change them
   const auto row = rows(15);
   heading("Settings");
-  for (const char* setting : kSettings) {
-    row(setting, setting_value(setting));
+  for (const auto& command : commands()) {
+    if (command.kind == command_t::Kind::Setting) row(command.name, setting_value(command.name));
   }
   row("current project", Config::Get().CurrentProject().empty() ? "none" : Config::Get().CurrentProject());
   return 0;
@@ -767,8 +820,9 @@ int command_settings(listing_t& listing)
  * srp info.
  */
 //**************************************************************************************************
-int command_info(listing_t& listing)
+int command_info(const vector<string>&)
 {
+  listing_t listing;
   auto heading = [&listing](const string& title) { listing.Heading(title); };
   const auto rows = &listing_t::Rows;
   auto getenv = [](const char* name) {
@@ -807,8 +861,10 @@ int command_info(listing_t& listing)
  * srp projects.
  */
 //**************************************************************************************************
-int command_projects(const string& project, listing_t& listing)
+int command_projects(const vector<string>& words)
 {
+  const string project = words.empty() ? "" : words[0];
+  listing_t listing;
   auto heading = [&listing](const string& title) { listing.Heading(title); };
   const auto rows = &listing_t::Rows;
   if (!project.empty() && !Config::Get().Exists(project)) {
@@ -916,18 +972,12 @@ int command_projects(const string& project, listing_t& listing)
  * srp get.
  */
 //**************************************************************************************************
-int command_get(const string& project, const string& property)
+int command_get(const vector<string>& words)
 {
-  if (project.empty()) {
-    logger::error("Specify project or use @current.");
-    return 1;
-  }
+  const string& project = words[0];
+  const string& property = words[1];
   if (!Config::Get().Exists(project)) {
     Config::Get().ReportUnknown(project);
-    return 1;
-  }
-  if (property.empty()) {
-    logger::error("Specify a property of {}.", project);
     return 1;
   }
   if (property == "program" || property == "outdir") {
@@ -952,106 +1002,73 @@ int command_get(const string& project, const string& property)
 
 //**************************************************************************************************
 /**
- * Runs an srp command (0 on success, 1 with an error reported); words: everything after the command.
+ * srp set.
  */
 //**************************************************************************************************
-int run_command(const string& command, const string& project, const string& property, const string& setting, const vector<string>& words)
+int command_set(const vector<string>& words)
 {
-  listing_t listing;  // help, info, projects and settings
-
-  if (command == "help") {
-    return command_help(listing);
-  } else if (command == "open") {
-    return command_open(project);
-  } else if (command == "plot") {
-    return command_plot(words);
-  } else if (command == "compare") {
-    return command_compare(words);
-  } else if (command == "colorwheel") {
-    return command_colorwheel(project);
-  } else if (command == "print" && util::is_hepdata_input(project)) {
-    if (!util::print_hepdata(project, Config::Get().CacheFolder())) return 1;
-  } else if (command == "print" && util::str_ends_with(project, util::kTableFileEndings)) {
-    const auto fileName = util::expand_path(project);
-    if (!fileName || !print_table_contents(*fileName)) return 1;
-  } else if (command == "print") {
-    const auto fileName = util::expand_path(project);  // as in the inputs of data sources
-    // a data source of the current project, unless a file of that name exists
-    const string sourceName = project.substr(0, project.find(':'));
-    std::error_code existsError;
-    const bool isFile = fileName && !util::split_input_path(*fileName)[0].empty() && std::filesystem::is_regular_file(util::split_input_path(*fileName)[0], existsError);
-    if (!isFile && !Config::Get().CurrentProject().empty() && is_data_source_of(Config::Get().CurrentProject(), sourceName)) {
-      if (!print_data_source(sourceName, (project.find(':') == string::npos) ? "" : project.substr(project.find(':') + 1))) return 1;
-    } else if (!fileName || !print_root_file_contents(*fileName)) {
-      return 1;
-    }
-  } else if (command == "settings") {
-    return command_settings(listing);
-  } else if (std::find(std::begin(kSettings), std::end(kSettings), command) != std::end(kSettings)) {
-    // without a value: the current one
-    if (project.empty()) {
-      std::cout << setting_value(command) << std::endl;
-      return 0;
-    }
-    // srp cache on <folder>: the folder is the argument after on
-    if (command == "cache" && !setting.empty()) {
-      logger::error("Invalid cache '{} {} {}' (on | on <folder> | off).", project, property, setting);
-      return 1;
-    }
-    // (a relative folder is taken from the working directory, as the paths of srp add and srp set)
-    const bool relativeFolder = command == "cache" && !property.empty() && property[0] != '/' && property[0] != '~';
-    const string value = (command == "cache" && !property.empty()) ? project + " " + ((relativeFolder) ? std::filesystem::absolute(property).lexically_normal().string() : property) : project;
-    if (!Config::GetMutable().SetSetting(command, value)) return 1;
-  } else if (command == "info") {
-    return command_info(listing);
-  } else if (command == "confdir") {
-    // also the folder of a project saved by its program but not yet added (env.sh reads plots.info there)
-    const bool unknown = find_illegal_name_char(project) || (!Config::Get().Exists(project) && !std::filesystem::is_directory(Config::Get().ProjectPath(project)));
-    if (!project.empty() && unknown) {
-      Config::Get().ReportUnknown(project);
-      return 1;
-    }
-    std::cout << ((project.empty()) ? Config::Get().Path().string() : Config::Get().ProjectPath(project).string()) << std::endl;
-    return 0;
-  } else if (command == "rename") {
-    if (!Config::GetMutable().Rename(project, property)) return 1;
-  } else if (command == "clean") {
-    if (!Config::GetMutable().Clean()) return 1;
-  } else if (command == "reset") {
-    if (!Config::GetMutable().Reset()) return 1;
-  } else if (command == "projects") {
-    return command_projects(project, listing);
-  } else if (command == "remove") {
-    if (!Config::GetMutable().Remove(project)) return 1;
-  } else if (command == "select") {
-    if (!Config::GetMutable().Select(project)) return 1;
-  } else if (command == "add") {
-    if (!Config::GetMutable().Add(project, property, setting)) return 1;
-  } else if (command == "get") {
-    return command_get(project, property);
-  } else if (command == "unset") {
-    if (!Config::GetMutable().SetProperty(project, property, "")) return 1;
-  } else if (command == "set") {
-    if (Config::Get().Exists(project) && !property.empty() && setting.empty()) {
-      logger::error("Specify a value for {} of {}.", property, project);
-      return 1;
-    }
-    if (!Config::GetMutable().SetProperty(project, property, setting)) return 1;
-  } else {
-    const vector<string> shellCommands = {"update", "reinstall", "edit", "cd", "out", "init-py", "init-cpp", "example-py", "example-cpp"};
-    if (std::find(shellCommands.begin(), shellCommands.end(), command) != shellCommands.end()) {
-      logger::error("Source environment script to use this feature.");
-    } else {
-      logger::error("Unknown command {} (srp help lists the commands).", command);
-    }
-    return 1;
-  }
-  return Config::GetMutable().Save() ? 0 : 1;
+  return saved(Config::GetMutable().SetProperty(words[0], words[1], words[2]));
 }
 
 //**************************************************************************************************
 /**
- * The current value of a setting of kSettings, as srp settings shows it.
+ * srp confdir: also the folder of a project saved by its program but not yet added (env.sh reads plots.info there).
+ */
+//**************************************************************************************************
+int command_confdir(const vector<string>& words)
+{
+  const string project = words.empty() ? "" : words[0];
+  const bool unknown = find_illegal_name_char(project) || (!Config::Get().Exists(project) && !std::filesystem::is_directory(Config::Get().ProjectPath(project)));
+  if (!project.empty() && unknown) {
+    Config::Get().ReportUnknown(project);
+    return 1;
+  }
+  std::cout << ((project.empty()) ? Config::Get().Path().string() : Config::Get().ProjectPath(project).string()) << std::endl;
+  return 0;
+}
+
+//**************************************************************************************************
+/**
+ * srp <setting> [<value>]: without a value the current one.
+ */
+//**************************************************************************************************
+int command_setting(const string& setting, const vector<string>& words)
+{
+  if (words.empty()) {
+    std::cout << setting_value(setting) << std::endl;
+    return 0;
+  }
+  // srp cache on <folder>: the folder is the argument after on (a relative folder is taken from the working directory, as the paths of
+  // srp add and srp set)
+  const string& folder = (words.size() > 1) ? words[1] : "";
+  const bool relativeFolder = !folder.empty() && folder[0] != '/' && folder[0] != '~';
+  const string value = (folder.empty()) ? words[0] : words[0] + " " + ((relativeFolder) ? std::filesystem::absolute(folder).lexically_normal().string() : folder);
+  return saved(Config::GetMutable().SetSetting(setting, value));
+}
+
+//**************************************************************************************************
+/**
+ * srp print: a HEPData record, a table, a data source of the current project (unless a file of that name exists) or a ROOT file.
+ */
+//**************************************************************************************************
+int command_print(const vector<string>& words)
+{
+  const string& input = words[0];
+  if (util::is_hepdata_input(input)) return util::print_hepdata(input, Config::Get().CacheFolder()) ? 0 : 1;
+  const auto fileName = util::expand_path(input);  // as in the inputs of data sources
+  if (util::str_ends_with(input, util::kTableFileEndings)) return (fileName && print_table_contents(*fileName)) ? 0 : 1;
+  const string sourceName = input.substr(0, input.find(':'));
+  std::error_code existsError;
+  const bool isFile = fileName && !util::split_input_path(*fileName)[0].empty() && std::filesystem::is_regular_file(util::split_input_path(*fileName)[0], existsError);
+  if (!isFile && !Config::Get().CurrentProject().empty() && is_data_source_of(Config::Get().CurrentProject(), sourceName)) {
+    return print_data_source(sourceName, (input.find(':') == string::npos) ? "" : input.substr(input.find(':') + 1)) ? 0 : 1;
+  }
+  return (fileName && print_root_file_contents(*fileName)) ? 0 : 1;
+}
+
+//**************************************************************************************************
+/**
+ * The current value of a setting, as srp settings shows it.
  */
 //**************************************************************************************************
 string setting_value(const string& setting)

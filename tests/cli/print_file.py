@@ -194,7 +194,7 @@ check("srp print lists a name written in several cycles once", out.rc == 0 and s
 check("srp print lists the value of a map under its key", listing(out.stdout)[0].get("map/key") == "TGraph", out.tail())
 
 # srp open: a missing argument, a missing file or a file that is no ROOT file, and no graphical display end srp with one error
-for args, reason in (((), "Specify a file"), ((os.path.join(folder, "nosuch.root"),), "Could not find file"), ((text,), "Cannot read")):
+for args, reason in (((), "Not enough arguments for srp open: srp open <file>"), ((os.path.join(folder, "nosuch.root"),), "Could not find file"), ((text,), "Cannot read")):
     out = run(SRP, "open", *args, timeout=60)
     check(f"srp open {' '.join(os.path.basename(a) for a in args) or 'without a file'}: exit 1, one error ({reason})", out.rc == 1 and len(out.errors()) == 1 and reason in out.errors()[0], out.tail())
 if sys.platform.startswith("linux"):  # X11: without DISPLAY there is no display (macOS draws through Cocoa)

@@ -147,7 +147,7 @@ for args, reason in (
     (("add", "C", PROGRAMS), "is a folder"),
     (("set", "A", "program", PROGRAMS), "is a folder"),
     (("add", "@current", program("C")), "@current"),
-    (("add", "C"), "Specify program"),
+    (("add", "C"), "Not enough arguments for srp add: srp add <project> <program> [<outdir>]"),
 ):
     out = run(SRP, *args, config=config)
     check(f"srp {' '.join(args)}: one error naming {reason}, nothing stored", out.rc == 1 and len(out.errors()) == 1 and reason in out.errors()[0] and config_files(config) == before, out.tail())
