@@ -61,6 +61,6 @@ int main(int argc, char* argv[])
   DefineDataSources(pm);
   DefineBasePlots(pm);
   DefinePlots(pm);
-  pm.SaveProject();
-  return 0;
+  // a non-zero exit code makes plot stop instead of drawing the definitions saved before
+  return pm.SaveProject() ? 0 : 1;
 }

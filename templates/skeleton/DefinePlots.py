@@ -1,5 +1,6 @@
 from SciRooPlot import *  # pyright: ignore[reportWildcardImportFromLibrary]
 from pathlib import Path
+import sys
 
 SRC_DIR = str(Path(__file__).resolve().parent) + "/"
 
@@ -49,7 +50,9 @@ def main():
     DefineDataSources(pm)
     DefineBasePlots(pm)
     DefinePlots(pm)
-    pm.SaveProject()
+    # a non-zero exit code makes plot stop instead of drawing the definitions saved before
+    if not pm.SaveProject():
+        sys.exit(1)
 
 
 if __name__ == "__main__":

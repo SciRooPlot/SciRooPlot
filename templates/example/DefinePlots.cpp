@@ -78,8 +78,8 @@ int main(int argc, char* argv[])
   DefineAnimations(pm);
   // the default colours of the data with their names and indices (`plot overview colors`; `srp colorwheel` shows all)
   pm.AddColorOverview("colors", "overview");
-  pm.SaveProject();
-  return 0;
+  // a non-zero exit code makes plot stop instead of drawing the definitions saved before
+  return pm.SaveProject() ? 0 : 1;
 }
 
 // labels shown on most plots
