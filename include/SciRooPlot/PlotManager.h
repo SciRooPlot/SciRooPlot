@@ -22,8 +22,6 @@
 #include "SciRooPlot/PanelLayout.h"
 #include "SciRooPlot/Plot.h"
 
-#include <TApplication.h>
-
 #include <filesystem>
 #include <functional>
 #include <map>

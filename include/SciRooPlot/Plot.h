@@ -25,13 +25,12 @@
 #include <TAttLine.h>
 #include <TAttMarker.h>
 #include <TAttText.h>
-#include <TCandle.h>
 #include <TColor.h>
-#include <TF1.h>
 
 #include <boost/property_tree/ptree.hpp>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <deque>
 #include <functional>
