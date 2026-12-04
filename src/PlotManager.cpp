@@ -876,7 +876,7 @@ void PlotManager::SaveDataSources(const optional<string>& file) const
       logger::error("Cannot write the in-memory inputs to {}: {}.", mUserDataFile, ec.message());
     }
   }
-  if (const auto path = InfoFile(file, Config::Get().DataSourcesFile(mProjectName), "save the data sources")) WriteInfoFile(dataSourcesTree, *path, "data sources");
+  if (const auto path = InfoFile(file, Config::Get().DataSourcesFile(mProjectName), "save the data sources")) Config::WriteInfoFile(*path, dataSourcesTree, "the data sources");
 }
 
 //**************************************************************************************************
@@ -896,29 +896,6 @@ optional<string> PlotManager::InfoFile(const optional<string>& file, const strin
     return std::nullopt;
   }
   return projectFile;
-}
-
-//**************************************************************************************************
-/**
- * Write the definitions of plots or data sources to a file (creating its folder if needed).
- */
-//**************************************************************************************************
-void PlotManager::WriteInfoFile(const ptree& tree, const string& path, const string& content)
-{
-  const std::filesystem::path filePath = expand_path(path).value_or("");
-  if (filePath.empty()) {
-    logger::error("Cannot save {}: the file name is empty.", content);
-    return;
-  }
-  std::error_code ec;
-  if (filePath.has_parent_path() && std::filesystem::create_directories(filePath.parent_path(), ec)) {
-    logger::info("Created folder: {}.", filePath.parent_path().string());
-  }
-  try {
-    util::write_info_file(filePath.string(), tree);
-  } catch (const std::exception& e) {
-    logger::error("Cannot save {} to {}: {}.", content, filePath.string(), util::without_final_period(e.what()));
-  }
 }
 
 //**************************************************************************************************
@@ -1601,7 +1578,7 @@ void PlotManager::SavePlots(const string& name, const string& group, const optio
       plotTree.put_child(plot.GetUniqueName(), plot.GetPropertyTree());
     }
   }
-  if (const auto path = InfoFile(file, Config::Get().PlotsFile(mProjectName), "save the plots")) WriteInfoFile(plotTree, *path, "plots");
+  if (const auto path = InfoFile(file, Config::Get().PlotsFile(mProjectName), "save the plots")) Config::WriteInfoFile(*path, plotTree, "the plots");
 }
 
 //**************************************************************************************************
@@ -6179,7 +6156,7 @@ void PlotManager::SaveProject() const
   SavePlots();
   // the settings declared, for srp (none: a file from an earlier run is removed)
   if (!mSettings.empty()) {
-    WriteInfoFile(mSettings, Config::Get().SettingsFile(mProjectName), "settings");
+    Config::WriteInfoFile(Config::Get().SettingsFile(mProjectName), mSettings, "the settings");
   } else if (fs::remove(Config::Get().SettingsFile(mProjectName), ec); ec) {
     logger::warning("Cannot remove {}: srp still offers the settings the program no longer declares.", Config::Get().SettingsFile(mProjectName));
   }

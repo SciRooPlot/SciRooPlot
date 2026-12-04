@@ -104,6 +104,8 @@ class Config
   bool Select(const std::string& projectName);
 
   bool Save();
+  // writes a file of SciRooPlot (creating its folder if needed); false with an error naming what (e.g. "the plots") and the file
+  static bool WriteInfoFile(const std::string& file, const boost::property_tree::ptree& tree, const std::string& what);
 
  private:
   Config();
@@ -121,7 +123,6 @@ class Config
   std::vector<std::string> RemoveProjects(const std::vector<std::string>& projectNames, const std::string& nextCurrent);
   bool SaveProjects();  // writes the projects at once (before the files of a project are changed on disk)
   bool ProjectsReadable() const;
-  static bool WriteInfoFile(const std::string& file, const boost::property_tree::ptree& tree);
   static bool CheckProjectName(const std::string& projectName);
   static bool CheckPath(const std::string& path);
   static bool CheckProgram(const std::string& program);

@@ -363,15 +363,24 @@ Config::Lock::~Lock()
 
 //**************************************************************************************************
 /**
- * Writes a file of the configuration (false with an error).
+ * Writes a file of SciRooPlot, creating its folder if needed (false with an error naming what and the file).
  */
 //**************************************************************************************************
-bool Config::WriteInfoFile(const string& file, const ptree& tree)
+bool Config::WriteInfoFile(const string& file, const ptree& tree, const string& what)
 {
+  const std::filesystem::path path = expand_path(file).value_or("");
+  if (path.empty()) {
+    logger::error("Cannot save {}: the file name is empty.", what);
+    return false;
+  }
+  std::error_code ec;
+  if (path.has_parent_path() && std::filesystem::create_directories(path.parent_path(), ec)) {
+    logger::info("Created folder: {}.", path.parent_path().string());
+  }
   try {
-    util::write_info_file(file, tree);
+    util::write_info_file(path.string(), tree);
   } catch (const std::exception& e) {
-    logger::error("Cannot save the configuration: {}.", e.what());
+    logger::error("Cannot save {} to {}: {}.", what, path.string(), util::without_final_period(e.what()));
     return false;
   }
   return true;
@@ -419,7 +428,7 @@ bool Config::Save()
     // a failed write is reported once and not repeated at exit
     mChangedSettings.clear();
     mRewriteSettings = false;
-    savedSettings = WriteInfoFile(SettingsFile(), tree);
+    savedSettings = WriteInfoFile(SettingsFile(), tree, "the settings");
   }
   const bool savedProjects = SaveProjects();
   return savedSettings && savedProjects;
@@ -502,7 +511,7 @@ bool Config::SaveProjects()
     projectsTree.put_child(projectName, project.GetTree());
   }
   projectsTree.add("@current", mCurrentProject);
-  return WriteInfoFile(ProjectsFile(), projectsTree);
+  return WriteInfoFile(ProjectsFile(), projectsTree, "the projects");
 }
 
 //**************************************************************************************************
@@ -626,7 +635,7 @@ bool Config::Rename(const string& projectName, const string& newProjectName)
         changed = true;
       }
     }
-    if (changed && !WriteInfoFile(dataSources, tree)) {
+    if (changed && !WriteInfoFile(dataSources, tree, "the data sources")) {
       logger::warning("Could not update the in-memory data sources in {}: run the program of {} again.", dataSources, newProjectName);
     }
   }
