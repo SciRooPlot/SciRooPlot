@@ -10795,6 +10795,11 @@ void PlotPainter::DrawColorScaleCell(TCanvas* canvas, Plot& plot, uint8_t padID)
     if (labelSize) zAxis->SetLabelSize(*labelSize);
     if (labelOffset) zAxis->SetLabelOffset(*labelOffset);
   }
+  // TGaxis draws ticks as long as a fraction of the axis, across it in units of the width of the pad: with that fraction scaled they are
+  // as long in the narrow pad of the cell as in a panel with a scale of its own (Panel().ColorScale(), which is wider by the cell)
+  const double_t tickUnitPanel = (1. - memberPad->GetTopMargin() - memberPad->GetBottomMargin()) * (memberPad->GetAbsWNDC() + cellPad->GetAbsWNDC());
+  const double_t tickUnitCell = (1. - cellPad->GetTopMargin() - cellPad->GetBottomMargin()) * cellPad->GetAbsWNDC();
+  if (tickUnitCell > 0.) zAxis->SetTickLength(static_cast<float_t>(zAxis->GetTickLength() * tickUnitPanel / tickUnitCell));
   scale->Draw("COLZ");
   if (cellSetup) cellPad->GetListOfPrimitives()->AddFirst(cellSetup);
   cellPad->PaintModified();

@@ -92,7 +92,11 @@ check("the plots are made without errors", not run.errors(), " | ".join(run.erro
 cell = run.pad("look_cell", "named", 2)
 scale = cell.GetPrimitive("color_scale_pad_2") if cell else None
 palette = scale.GetListOfFunctions().FindObject("palette") if scale else None
-look = (rgba(palette.GetAxis().GetLabelColor()), rgba(palette.GetAxis().GetLineColor()), round(palette.GetAxis().GetTickSize(), 4)) if palette else None
+# (ticks are as long as a fraction of the axis in units of the pad width: in the narrow cell as long as the length set gives in a panel with its scale)
+panel = run.pad("look_cell", "named", 1)
+tickUnit = lambda pad, width: (1.0 - pad.GetTopMargin() - pad.GetBottomMargin()) * width  # noqa: E731
+inPanel = palette.GetAxis().GetTickSize() * tickUnit(cell, cell.GetAbsWNDC()) / tickUnit(panel, panel.GetAbsWNDC() + cell.GetAbsWNDC()) if palette else None
+look = (rgba(palette.GetAxis().GetLabelColor()), rgba(palette.GetAxis().GetLineColor()), round(inPanel, 4)) if palette else None
 check("the look of 'C' in a ColorScale() cell: label and axis colours with their alphas, tick length", look == (rgba(632, 0.2), rgba(600, 0.4), 0.05), str(look))
 
 

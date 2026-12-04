@@ -210,6 +210,10 @@ plot[2].AddLine((0.1, 0.1), (0.5, 0.5)).SetPadCoordinates()
 plot[2].AddLegend().AddDataEntry(1, 1)
 plot[2].AddText(0.2, 0.2, "<name:1@1>")
 c.pm.AddPlot(plot)
+plot = S.Plot("own_scale", S.PanelLayout([[S.Panel().ColorScale()]]))
+plot.SetGroup("cell")
+add_data(plot[1], "hist2d").SetDrawOption(S.colz)
+c.pm.AddPlot(plot)
 plot = S.Plot("lonely", S.PanelLayout([[S.ColorScale(), S.Panel()]]))
 plot.SetGroup("cell")
 add_data(plot[2], "hist2d").SetDrawOption(S.colz)
@@ -225,6 +229,14 @@ inCell = [o.ClassName() for o, _ in cellRun.links("cell", "cell", 2) if o.Inheri
 said = [m for m in cellRun.messages("cell", "cell") if "cell of a colour scale" in m]
 check("a ColorScale() cell draws no legend, text or shape of its own, nor boxes naming other pads", not inCell, str(inCell))
 check("a ColorScale() cell: one warning naming what is left out", len(said) == 1 and "legends, texts, shapes are not drawn" in said[0], " | ".join(cellRun.messages("cell", "cell")))
+# ROOT draws the ticks of a scale as long as a fraction of its axis, in units of the pad width: the same pixels in the narrow cell
+with cellRun.held():
+    ticks = {}
+    for name, padID, scaleName in (("cell", 2, "color_scale_pad_2"), ("own_scale", 1, None)):
+        pad = cellRun.pad(name, "cell", padID)
+        hist = pad.GetPrimitive(scaleName) if scaleName else cellRun.frame_hist(name, "cell", padID)
+        ticks[name] = hist.GetZaxis().GetTickLength() * (1.0 - pad.GetTopMargin() - pad.GetBottomMargin()) * pad.GetAbsWNDC() * pad.GetCanvas().GetWw() if pad and hist else None
+check("the ticks of the scale in a ColorScale() cell are as long as those of a panel with its own scale", None not in ticks.values() and abs(ticks["cell"] - ticks["own_scale"]) < 0.02 * ticks["own_scale"], str(ticks))
 said = [m for m in cellRun.messages("lonely", "cell") if "cell of a colour scale" in m]
 check("a ColorScale() cell without a panel left of it: warned, named as a cell of a colour scale", len(said) == 1 and "Pad 1 is the cell of a colour scale and stays empty" in said[0], " | ".join(cellRun.messages("lonely", "cell")))
 for name, cell, named in (("missing", 2, 9), ("scale_of_scale", 3, 2)):
