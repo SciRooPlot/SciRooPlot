@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <tuple>
 #include <utility>
 
@@ -29,12 +30,15 @@ namespace SciRooPlot::util
 {
 // axis range containing all values from min to max: the upper edge of a bin is exclusive, so the range is padded by a
 // fraction of the span (of the value if all values are equal), at least to the next double above the maximum (a span of a few
-// ulps of the values would round the padding away); without values (min > max) the range is [0, 1)
-inline std::pair<double, double> auto_axis_range(double min, double max, double margin = 0.01)
+// ulps of the values would round the padding away); without values (min > max) the range is [0, 1); none if an edge is not finite
+// (values near the largest double, e.g. DBL_MAX as a mark of missing values)
+inline std::optional<std::pair<double, double>> auto_axis_range(double min, double max, double margin = 0.01)
 {
-  if (!(min <= max)) return {0., 1.};
+  if (!(min <= max)) return std::pair{0., 1.};
   const double pad = margin * ((max > min) ? (max - min) : std::max(std::abs(max), 1.));
-  return {min - pad, std::max(max + pad, std::nextafter(max, HUGE_VAL))};
+  const std::pair range{min - pad, std::max(max + pad, std::nextafter(max, HUGE_VAL))};
+  if (!std::isfinite(range.first) || !std::isfinite(range.second)) return std::nullopt;
+  return range;
 }
 
 // binning for integer values from min to max: bins of integer width centred on the integers, at most maxBins of them

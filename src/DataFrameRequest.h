@@ -506,11 +506,9 @@ bool DataFrameRequest<DataInfo>::Book()
       }
       if (mIsIntegerAxis[i] && min <= max) {
         std::tie(dataDims[i].nBins, dataDims[i].edges[0], dataDims[i].edges[1]) = util::integer_binning(min, max, dataDims[i].nBins);
+      } else if (const auto range = util::auto_axis_range(min, max)) {
+        std::tie(dataDims[i].edges[0], dataDims[i].edges[1]) = *range;
       } else {
-        std::tie(dataDims[i].edges[0], dataDims[i].edges[1]) = util::auto_axis_range(min, max);
-      }
-      // values near the largest double (e.g. DBL_MAX as a mark of missing values) leave no finite edge above them
-      if (!std::isfinite(dataDims[i].edges[0]) || !std::isfinite(dataDims[i].edges[1])) {
         logger::error("The values of {} in {} reach from {:g} to {:g}, too far for an axis: give it a range (or leave such values out with a filter).", dataDims[i].var, mContext, min, max);
         return false;
       }
