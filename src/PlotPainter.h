@@ -260,6 +260,9 @@ class PlotPainter
     auto label = mResult.dataLabels.find(obj);
     return (label != mResult.dataLabels.end()) ? label->second : "";
   }
+  // the text font and size of boxes that neither they nor their pads set: Helvetica in pixels, 24 pixels
+  static constexpr int16_t kTextFont{43};
+  static constexpr float_t kTextSize{24.f};
   // added to the coordinate system kept as unique ID of a single-line text whose position is its alignment point (SetTextAlign)
   static constexpr uint32_t kAlignedAtPosition = 16;
   // an ellipse in fractions on a log pad is drawn as polygon: steps along its perimeter (an arc: the centre before and after them)

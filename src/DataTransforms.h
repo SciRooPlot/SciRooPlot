@@ -41,6 +41,14 @@ class TGraph2D;
 class TGraphBentErrors;
 class TH1;
 
+namespace SciRooPlot
+{
+// the minimum and maximum ROOT keeps for a histogram or graph whose range is not set (TH1::GetMinimumStored, TGraph::GetMinimum)
+inline constexpr double_t kUnsetRange{-1111.};
+// the fill style that fills an area with its colour
+inline constexpr Style_t kSolidFill{1001};
+}  // namespace SciRooPlot
+
 //**************************************************************************************************
 /**
  * Transformations of the data the painter draws that need nothing of the plot: conversions between histograms and graphs, divisions,

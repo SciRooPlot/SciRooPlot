@@ -990,7 +990,7 @@ string PlotPainter::WebEachPaintCommand(TCanvas* canvas)
         webNegativeLabels |= (maxDigits > 0 && -low >= std::pow(10., maxDigits - 1));
       }
       auto* hist = dynamic_cast<TH2*>(frame);
-      if (hist && hist->GetMinimumStored() != -1111 && hist->GetMaximumStored() != -1111) {
+      if (hist && hist->GetMinimumStored() != kUnsetRange && hist->GetMaximumStored() != kUnsetRange) {
         webEachPaint += fmt::format(
           " if (auto* pad = dynamic_cast<TPad*>(gPad->GetPrimitive(\"{}\"))) for (auto* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next())"
           " if (link->GetObject()->GetName() == TString(\"{}\")) {{ if (!TString(link->GetOption()).Contains(\"HMIN:\")) link->SetOption(Form(\"%s;HMIN:{:.17g};HMAX:{:.17g}\", link->GetOption())); break; }}",
@@ -2527,8 +2527,8 @@ void PlotPainter::DrawStatsBox(item_state_t& state, T data_ptr, TH1* statsHist)
     }
     // without settings for the box: placed automatically, framed in the line colour of the data
     auto statsBox = (data->GetStatsBox()) ? data->GetStatsBox() : std::make_shared<const Plot::Pad::StatsBox>();
-    stats->SetTextFont(statsBox->GetTextFont().value_or(textFont.value_or(43)));
-    stats->SetTextSize(statsBox->GetTextSize().value_or(textSize.value_or(24.f)));
+    stats->SetTextFont(statsBox->GetTextFont().value_or(textFont.value_or(kTextFont)));
+    stats->SetTextSize(statsBox->GetTextSize().value_or(textSize.value_or(kTextSize)));
     // the text colour and alpha of the box, else those of the pad, as for legends and texts
     stats->SetTextColor(ColorWithAlpha(stats->GetTextColor(), get_first(statsBox->GetTextColor(), padState.textColor), get_first(statsBox->GetTextAlpha(), padState.textAlpha)));
     stats->SetLineColor(data_ptr->GetLineColor());
@@ -2584,8 +2584,8 @@ void PlotPainter::DrawPointValues(item_state_t& state, T data_ptr)
   auto inFrame = [&](double_t x, double_t y) { return x >= frameMinX && x <= frameMaxX && y >= frameMinY && y <= frameMaxY; };
   if constexpr (is_hist_1d<data_type>()) {
     // the drawn bins (data range, cut at the frame) and the y range of the data (its minimum and maximum)
-    const double_t minY = (data_ptr->GetMinimumStored() != -1111) ? data_ptr->GetMinimumStored() : -std::numeric_limits<double_t>::infinity();
-    const double_t maxY = (data_ptr->GetMaximumStored() != -1111) ? data_ptr->GetMaximumStored() : std::numeric_limits<double_t>::infinity();
+    const double_t minY = (data_ptr->GetMinimumStored() != kUnsetRange) ? data_ptr->GetMinimumStored() : -std::numeric_limits<double_t>::infinity();
+    const double_t maxY = (data_ptr->GetMaximumStored() != kUnsetRange) ? data_ptr->GetMaximumStored() : std::numeric_limits<double_t>::infinity();
     for (int32_t bin = data_ptr->GetXaxis()->GetFirst(); bin <= data_ptr->GetXaxis()->GetLast(); ++bin) {
       const double_t content = data_ptr->GetBinContent(bin);
       if ((content == 0. && data_ptr->GetBinError(bin) == 0.) || content < minY || content > maxY || !inFrame(data_ptr->GetBinCenter(bin), content)) continue;
@@ -2997,7 +2997,7 @@ void PlotPainter::SetUpFrame(item_state_t& state, T data_ptr, const string& pola
   // the range of the points of a 2d graph in z, including their errors, and the minimum and maximum stored with it (read here: drawing
   // the frame below deletes the graph)
   std::pair<double_t, double_t> graphRangeZ{};
-  std::pair<double_t, double_t> graphStoredZ{-1111., -1111.};
+  std::pair<double_t, double_t> graphStoredZ{kUnsetRange, kUnsetRange};
   if constexpr (is_graph_2d<data_type>()) {
     if (data_ptr->GetN() > 0) graphRangeZ = {data_ptr->GetZminE(), data_ptr->GetZmaxE()};  // ROOT reads the first point of an empty graph
     graphStoredZ = {data_ptr->GetMinimum(), data_ptr->GetMaximum()};
@@ -3221,7 +3221,7 @@ void PlotPainter::SpanConstantFunction(item_state_t& state, T data_ptr)
   const double_t lo = samples->GetMinimum();
   const double_t hi = samples->GetMaximum();
   const bool logY = pad_ptr->GetLogy();
-  if (!logY && lo != hi && hi - lo <= 1e-9 * std::max(std::abs(lo), std::abs(hi)) && data_ptr->GetMinimumStored() == -1111 && data_ptr->GetMaximumStored() == -1111) {
+  if (!logY && lo != hi && hi - lo <= 1e-9 * std::max(std::abs(lo), std::abs(hi)) && data_ptr->GetMinimumStored() == kUnsetRange && data_ptr->GetMaximumStored() == kUnsetRange) {
     const double_t value = 0.5 * (lo + hi);
     double_t yMin = (value > 0.) ? 0. : 2. * value;
     const double_t yMax = (value > 0.) ? 2. * value : 0.;
@@ -3275,8 +3275,8 @@ void PlotPainter::RangeOfShownPoints(item_state_t& state, T data_ptr)
         ++n;
       }
       subset->SetSumErrorsMode(multi->GetSumErrorsMode());
-      if (multi->GetMinimum() != -1111) subset->SetMinimum(multi->GetMinimum());  // a range stored with the graph
-      if (multi->GetMaximum() != -1111) subset->SetMaximum(multi->GetMaximum());
+      if (multi->GetMinimum() != kUnsetRange) subset->SetMinimum(multi->GetMinimum());  // a range stored with the graph
+      if (multi->GetMaximum() != kUnsetRange) subset->SetMaximum(multi->GetMaximum());
     } else {
       // the points shown first (ROOT sorts with SwapPoints of each graph class, which keeps their errors), the others cut off
       shown.reset(static_cast<TGraph*>(data_ptr->Clone()));
@@ -3312,8 +3312,8 @@ void PlotPainter::TakeFrameHistogram(item_state_t& state, T data_ptr)
       RangeOfShownPoints(state, data_ptr);
       // a range stored with the graph is the one ROOT paints it with: TGraph::GetHistogram replaces a stored minimum below zero
       // by 0.9 times the lowest point when no point is below zero
-      if (data_ptr->GetMinimum() != -1111) axisHist_ptr->SetMinimum(data_ptr->GetMinimum());
-      if (data_ptr->GetMaximum() != -1111) axisHist_ptr->SetMaximum(data_ptr->GetMaximum());
+      if (data_ptr->GetMinimum() != kUnsetRange) axisHist_ptr->SetMinimum(data_ptr->GetMinimum());
+      if (data_ptr->GetMaximum() != kUnsetRange) axisHist_ptr->SetMaximum(data_ptr->GetMaximum());
     }
     if constexpr (is_graph_2d<data_type>()) {
       // the histogram of a 2d graph holds its Delaunay triangulation, which the frame does not use (see FrameOption) and which a
@@ -3452,8 +3452,8 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
     // the added empty bins must not change the automatic range of the dependent axis: keep the one of the original frame for each end not stored
     // (for 1d the range ROOT determined when drawing it, for 2d the extremes of the contents, which define the colour scale, EmptyMapFrame);
     // where the other end of the user range hides bins, it is the range of the bins shown (one extra paint of a 1d frame)
-    const bool automaticMin = axisHist_ptr->GetMinimumStored() == -1111;
-    const bool automaticMax = axisHist_ptr->GetMaximumStored() == -1111;
+    const bool automaticMin = axisHist_ptr->GetMinimumStored() == kUnsetRange;
+    const bool automaticMax = axisHist_ptr->GetMaximumStored() == kUnsetRange;
     TAxis* widenedAxis = (axisLabel == 'X') ? axisHist_ptr->GetXaxis() : axisHist_ptr->GetYaxis();
     const bool hadRange = widenedAxis->TestBit(TAxis::kAxisRange);
     const int32_t firstBin = widenedAxis->GetFirst(), lastBin = widenedAxis->GetLast();
@@ -3618,8 +3618,8 @@ void PlotPainter::EmptyMapFrame(item_state_t& state, const std::pair<double_t, d
   double_t min = axisHist_ptr->GetMinimum();
   double_t max = axisHist_ptr->GetMaximum();
   if constexpr (is_hist_2d<data_type>() || is_func_2d<data_type>()) {
-    storedRangeZ = {axisHist_ptr->GetMinimumStored() != -1111 && !padState.keptRangeZ.first,
-                    axisHist_ptr->GetMaximumStored() != -1111 && !padState.keptRangeZ.second};
+    storedRangeZ = {axisHist_ptr->GetMinimumStored() != kUnsetRange && !padState.keptRangeZ.first,
+                    axisHist_ptr->GetMaximumStored() != kUnsetRange && !padState.keptRangeZ.second};
   }
   // ROOT draws a log z axis of a histogram without a positive minimum from min(1, 0.001 * maximum) (THistPainter::PaintInit),
   // but for data drawn SAME on a frame with a stored minimum of zero it leaves out the bins of the lowest contents.
@@ -3631,7 +3631,7 @@ void PlotPainter::EmptyMapFrame(item_state_t& state, const std::pair<double_t, d
     const optional<double_t> userMinZ = MinRange(pad, padDefaults, 'Z');
     const optional<double_t> userMaxZ = MaxRange(pad, padDefaults, 'Z');
     // a minimum or maximum stored with the graph defining the frame is kept like a range set by the user
-    storedRangeZ = {graphStoredZ.first != -1111, graphStoredZ.second != -1111};
+    storedRangeZ = {graphStoredZ.first != kUnsetRange, graphStoredZ.second != kUnsetRange};
     if (!userMinZ) min = (storedRangeZ.first) ? graphStoredZ.first : std::min(min, graphRangeZ.first);
     if (!userMaxZ) max = (storedRangeZ.second) ? graphStoredZ.second : std::max(max, graphRangeZ.second);
   }
@@ -3852,7 +3852,7 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
           ReportIgnored(fmt::format("The log scale of the {} axis of pad {}", axisLabel, padID), "the data has no positive values");
           disableLog();
         }
-      } else if (frameDim == 1 && ((axisHist_ptr->GetMinimumStored() != -1111) ? (axisHist_ptr->GetMinimumStored() <= 0.) : (axisHist_ptr->GetMinimum() < 0.))) {
+      } else if (frameDim == 1 && ((axisHist_ptr->GetMinimumStored() != kUnsetRange) ? (axisHist_ptr->GetMinimumStored() <= 0.) : (axisHist_ptr->GetMinimum() < 0.))) {
         // ROOT cannot draw a log axis from a stored minimum at or below zero or from negative contents (zero contents it skips itself);
         // a 2d frame gets ROOT's floor for log z below, whether its minimum is stored or not
         axisHist_ptr->SetMinimum(0.5 * positiveMinimum);
@@ -5864,8 +5864,8 @@ void PlotPainter::AddAxisRoom(const Plot::Pad& pad, const Plot::Pad& padDefaults
     // a binned axis: the contents of the frame only matter for the automatic range of a 1d frame, which is kept as drawn;
     // its bins are then replaced by bins spanning the new range (data drawn on top are placed by the coordinates of the pad, not by these bins)
     if (!is2d) {
-      if (frame->GetMinimumStored() == -1111) frame->SetMinimum(yMin);
-      if (frame->GetMaximumStored() == -1111) frame->SetMaximum(yMax);
+      if (frame->GetMinimumStored() == kUnsetRange) frame->SetMinimum(yMin);
+      if (frame->GetMaximumStored() == kUnsetRange) frame->SetMaximum(yMax);
     }
     TAxis* axis = (axisLabel == 'X') ? frame->GetXaxis() : frame->GetYaxis();
     axis->Set(axis->GetNbins(), newMin, newMax);
@@ -6589,7 +6589,7 @@ PlotPainter::legend_symbol_t PlotPainter::GetLegendSymbol(TObject* obj, string o
     if (has('B')) symbol = join(box(), symbol.elements);
     // ROOT paints line and markers before the error band (TGraphPainter::PaintGraphErrors): an opaque band hides them
     const TColor* fillColor = (hasFill) ? gROOT->GetColor(fill->GetFillColor()) : nullptr;
-    const bool hiddenByBand = hasErrors && (has('3') || has('4')) && fill->GetFillStyle() == 1001 && fillColor && fillColor->GetAlpha() == 1.f;
+    const bool hiddenByBand = hasErrors && (has('3') || has('4')) && fill->GetFillStyle() == kSolidFill && fillColor && fillColor->GetAlpha() == 1.f;
     if (hiddenByBand) return symbol;
     if (has('P') || has('*')) symbol.elements += "P";
     if (lineDrawn) symbol.elements += L;
@@ -6845,15 +6845,15 @@ void PlotPainter::DrawShapes(const Plot::Pad& pad, const Plot::Pad& padDefaults,
       const bool hasFill = shape->GetFillColor() || shape->GetFillStyle();
       if (isRegion && !hasFill) {
         fill->SetFillColor(TColor::GetColorTransparent(kGray, 0.3f));
-        fill->SetFillStyle(1001);
+        fill->SetFillStyle(kSolidFill);
       } else if (kind == kind_t::arrow && !hasFill) {
         fill->SetFillColor(line->GetLineColor());
-        fill->SetFillStyle(1001);
+        fill->SetFillStyle(kSolidFill);
       } else if (kind == kind_t::ellipse && !hasFill && !shape->GetFillAlpha()) {  // an alpha alone fills it (in grey)
         fill->SetFillStyle(0);
       } else {
         fill->SetFillColor(shape->GetFillColor().value_or(color_t(kGray)).ToIndex());
-        fill->SetFillStyle(shape->GetFillStyle().value_or(1001));
+        fill->SetFillStyle(shape->GetFillStyle().value_or(kSolidFill));
       }
       if (shape->GetFillAlpha()) fill->SetFillColor(TColor::GetColorTransparent(fill->GetFillColor(), *shape->GetFillAlpha()));
     }
@@ -7154,8 +7154,8 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
     using BoxType = std::decay_t<decltype(*box)>;
     constexpr bool isLegend = std::is_same_v<BoxType, Plot::Pad::LegendBox>;
 
-    const float_t textSize = text.size.value_or(24.f);
-    const int16_t textFont = text.font.value_or(43);
+    const float_t textSize = text.size.value_or(kTextSize);
+    const int16_t textFont = text.font.value_or(kTextFont);
     // the title of a legend without the empty groups ROOT's TMathText crashes on
     optional<string> title;
     if constexpr (isLegend) {
@@ -7541,7 +7541,7 @@ void PlotPainter::ApplyBoxStyle(const BoxType& box, TPave* pave)
   if (box.GetFillStyle()) {
     pave->SetFillStyle(*box.GetFillStyle());
   } else if (box.GetFillColor() && pave->GetFillStyle() == 0) {
-    pave->SetFillStyle(1001);
+    pave->SetFillStyle(kSolidFill);
   }
   pave->SetFillColor(ColorWithAlpha(pave->GetFillColor(), box.GetFillColor(), box.GetFillAlpha()));
 }
@@ -7609,7 +7609,7 @@ optional<data_ptr_t> PlotPainter::GetDataClone(TObject* obj, const optional<Plot
                 ptr->SetMaximum();
               } else if constexpr (std::is_base_of_v<TGraph2D, T>) {
                 // TGraph2D::SetMinimum/SetMaximum interpolate the points into the histogram of the graph: only for a stored range
-                if (ptr->GetMinimum() != -1111. || ptr->GetMaximum() != -1111.) {
+                if (ptr->GetMinimum() != kUnsetRange || ptr->GetMaximum() != kUnsetRange) {
                   ptr->SetMinimum();
                   ptr->SetMaximum();
                 }
@@ -7650,7 +7650,7 @@ optional<data_ptr_t> PlotPainter::GetDataClone(TObject* obj)
       // they are not a fill set by the user, so the default drawing rule must not take them as one (points, not an area, with SetKeepInputStyle())
       // the created object is named by ROOT (eff_graph, eff_histo): it is drawn under the name of the input
       auto dropDefaultFill = [&](auto* created) {
-        if (created->GetFillColor() == 19 && created->GetFillStyle() == 1001) created->SetFillStyle(0);
+        if (created->GetFillColor() == 19 && created->GetFillStyle() == kSolidFill) created->SetFillStyle(0);
         created->SetName(teff->GetName());
         return created;
       };

@@ -146,8 +146,8 @@ TGraph* ToGraph(const TH1* hist)
   frame->SetDirectory(nullptr);
   xAxis->Copy(*frame->GetXaxis());
   hist->GetYaxis()->Copy(*frame->GetYaxis());
-  frame->SetMinimum((hist->GetMinimumStored() != -1111) ? hist->GetMinimumStored() : graph->GetHistogram()->GetMinimum());
-  frame->SetMaximum((hist->GetMaximumStored() != -1111) ? hist->GetMaximumStored() : graph->GetHistogram()->GetMaximum());
+  frame->SetMinimum((hist->GetMinimumStored() != kUnsetRange) ? hist->GetMinimumStored() : graph->GetHistogram()->GetMinimum());
+  frame->SetMaximum((hist->GetMaximumStored() != kUnsetRange) ? hist->GetMaximumStored() : graph->GetHistogram()->GetMaximum());
   graph->SetHistogram(frame);  // deletes the automatic one
   graph->SetBit(kCanDelete);
   return graph;
