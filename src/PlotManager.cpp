@@ -596,6 +596,14 @@ void PlotManager::AddDataSource(const string& dataSource, const vector<string>& 
     }
     // a relative path is taken relative to the current directory (as the output directory), so that it can be stored with the project
     const bool relative = !is_remote(*expandedInput) && !util::is_hepdata_input(*expandedInput) && std::filesystem::path(*expandedInput).is_relative();
+    // the scheme of a remote input followed by one slash (root:/host/file) is a path below the current directory as written
+    if (const size_t schemeEnd = expandedInput->find(":/"); relative && schemeEnd != string::npos) {
+      const string scheme = expandedInput->substr(0, schemeEnd);
+      const vector<string> schemes = {"root", "roots", "xroot", "xroots", "http", "https", "davs", "alien", "s3"};
+      if (std::find(schemes.begin(), schemes.end(), scheme) != schemes.end()) {
+        logger::warning("Input '{}' (data source {}) is taken as a path below the current directory: a remote input has two slashes after its scheme ({}://).", input, dataSource, scheme);
+      }
+    }
     string stored = (relative) ? std::filesystem::absolute(*expandedInput).lexically_normal().string() : input;
     // a downloaded HEPData file (hepdata:<file>) relative to the current directory as well, where it exists (else it is reported as given)
     if (util::is_hepdata_input(*expandedInput)) {
