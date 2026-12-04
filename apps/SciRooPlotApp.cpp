@@ -102,6 +102,7 @@ int command_open(const vector<string>& words);
 int command_colorwheel(const vector<string>& words);
 int saved(bool changed);
 string setting_value(const string& setting);
+std::unique_ptr<TFile> open_root_file(const string& fileName, const string& reads);
 bool print_root_file_contents(const string& inputPath, const string& shownPath = "");
 bool print_table_contents(const string& fileName);
 bool print_data_source(const string& dataSource, const string& path);
@@ -379,21 +380,8 @@ int command_open(const vector<string>& words)
   // ~ and environment variables as in the inputs of data sources
   const auto expanded = util::expand_path(words[0]);
   if (!expanded) return 1;  // reported
-  const string& fileName = *expanded;
-  std::error_code existsError;
-  if (util::is_missing_local_file(fileName, existsError)) {  // a remote file is opened through ROOT, as the inputs of data sources
-    logger::error("Could not find file {}.", fileName);
-    return 1;
-  }
-  TFile* file{};
-  {
-    auto quiet = util::ignore_root_messages_below(kFatal);  // a file that is not a ROOT file is reported below
-    file = util::open_input_file(fileName).release();
-  }
-  if (!file || file->IsZombie()) {
-    logger::error("Cannot read {}: srp open shows ROOT files.", fileName);
-    return 1;
-  }
+  TFile* file = open_root_file(*expanded, "srp open shows ROOT files").release();
+  if (!file) return 1;
   gROOT->SetWebDisplay("off");  // the classic browser, as the plots are shown in classic canvases (closing it ends the program)
   auto app = open_window_application("open");
   if (!app) return 1;
@@ -446,13 +434,6 @@ int command_plot(const vector<string>& words)
     logger::error("Cannot tell the objects to show from '{}': {}.", util::join_strings(words, " "), usage);
     return 1;
   }
-  for (const auto& input : inputs) {
-    std::error_code existsError;
-    if (util::is_missing_local_file(input.file, existsError)) {
-      logger::error("Could not find file {}.", input.file);
-      return 1;
-    }
-  }
   // what the reader takes apart (folders, stacks) or reads through projections (trees, n-dimensional histograms) cannot be shown as is
   auto isShown = [](TObject* object, bool isNtuple, const string& name, const string& printLine, const string& browseLine) {
     if (object && util::is_container(object->IsA())) {
@@ -465,18 +446,7 @@ int command_plot(const vector<string>& words)
     }
     return true;
   };
-  auto openFile = [](const string& fileName) {
-    std::unique_ptr<TFile> file;
-    {
-      auto quiet = util::ignore_root_messages_below(kFatal);  // a file that is not a ROOT file is reported below
-      file = util::open_input_file(fileName);
-    }
-    if (!file || file->IsZombie()) {
-      logger::error("Cannot read {}: srp plot shows objects of ROOT files.", fileName);
-      file.reset();
-    }
-    return file;
-  };
+  auto openFile = [](const string& fileName) { return open_root_file(fileName, "srp plot shows objects of ROOT files"); };
   // 2d data gets the base plot with colour scale; the dimension of an efficiency is not in its class: it is read
   auto is2d = [](const TClass* cl, TObject* root, const string& path) {
     if (cl->InheritsFrom(TEfficiency::Class())) {
@@ -634,19 +604,8 @@ int command_compare(const vector<string>& words)
     if (!expanded) return 1;                            // reported
     side.input = *expanded;
     const auto fileAndFolder = util::split_input_path(side.input);
-    std::error_code existsError;
-    if (util::is_missing_local_file(fileAndFolder[0], existsError)) {
-      logger::error("Could not find file {}.", fileAndFolder[0]);
-      return 1;
-    }
-    {
-      auto quiet = util::ignore_root_messages_below(kFatal);  // a file that is not a ROOT file is reported below
-      side.file = util::open_input_file(fileAndFolder[0]);
-    }
-    if (!side.file || side.file->IsZombie()) {
-      logger::error("Cannot read {}: srp compare shows histograms of ROOT files.", fileAndFolder[0]);
-      return 1;
-    }
+    side.file = open_root_file(fileAndFolder[0], "srp compare shows histograms of ROOT files");
+    if (!side.file) return 1;
     side.root = find_in_file(side.file.get(), (fileAndFolder.size() > 1) ? fileAndFolder[1] : "");
     if (!side.root || !util::is_container(side.root->IsA())) {
       logger::error("{} is no folder of {}: srp print {} lists its contents.", fileAndFolder[1], fileAndFolder[0], fileAndFolder[0]);
@@ -1277,12 +1236,8 @@ bool print_data_source(const string& dataSource, const string& path)
       continue;
     }
     ++nRootInputs;
-    std::unique_ptr<TFile> file;
-    {
-      auto quiet = util::ignore_root_messages_below(kFatal);
-      file = util::open_input_file(fileAndFolder[0]);
-    }
-    if (!file || file->IsZombie()) {
+    const auto file = open_root_file(fileAndFolder[0], "");
+    if (!file) {
       logger::warning("Cannot open input {}.", input);
       continue;
     }
@@ -1355,6 +1310,31 @@ bool print_data_source(const string& dataSource, const string& path)
 
 //**************************************************************************************************
 /**
+ * A ROOT file to read, local or remote (opened through ROOT, as the inputs of data sources), or null with an error that ends saying what
+ * the command reads (reads: e.g. "srp open shows ROOT files"; empty: nothing reported).
+ */
+//**************************************************************************************************
+std::unique_ptr<TFile> open_root_file(const string& fileName, const string& reads)
+{
+  std::error_code existsError;
+  if (util::is_missing_local_file(fileName, existsError)) {
+    if (!reads.empty()) logger::error("Could not find file {}.", fileName);
+    return nullptr;
+  }
+  std::unique_ptr<TFile> file;
+  {
+    auto quiet = util::ignore_root_messages_below(kFatal);  // a file that is not a ROOT file is reported below
+    file = util::open_input_file(fileName);
+  }
+  if (!file || file->IsZombie()) {
+    if (!reads.empty()) logger::error("Cannot read {}: {}.", fileName, reads);
+    return nullptr;
+  }
+  return file;
+}
+
+//**************************************************************************************************
+/**
  * srp print <file>[:<path>]: the contents of a ROOT file (false with an error).
  */
 //**************************************************************************************************
@@ -1370,20 +1350,8 @@ bool print_root_file_contents(const string& inputPath, const string& shownPath)
     logger::error("Specify a file: srp print <file>[:<path>].");
     return false;
   }
-  std::error_code existsError;
-  if (util::is_missing_local_file(fileName, existsError)) {
-    logger::error("Could not find file {}.", fileName);
-    return false;
-  }
-  std::unique_ptr<TFile> inputFile;
-  {
-    auto quiet = util::ignore_root_messages_below(kFatal);  // a file that is not a ROOT file is reported below
-    inputFile = util::open_input_file(fileName);
-  }
-  if (!inputFile || inputFile->IsZombie()) {
-    logger::error("Cannot read {}: srp print lists the contents of ROOT files.", fileName);
-    return false;
-  }
+  const auto inputFile = open_root_file(fileName, "srp print lists the contents of ROOT files");
+  if (!inputFile) return false;
 
   // the columns of an RNTuple, which RDataFrame reads from its file (it is no TObject)
   auto printColumns = [&](const string& path, bool withEntries) {
