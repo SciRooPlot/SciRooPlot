@@ -3,7 +3,8 @@
 The cases are those of round_trip.py (every overload on every object it can be called on, each variant of its values). References:
 - Plot += Plot (how a plot is put on top of its base plot): the plot with the calls of both made one after the other on one plot, the
   added plot's last (what both set: the added plot's value; data, boxes and shapes of the added pad after those of the pad). Calls that
-  clear a value are left out: the added plot holds no value there, so the first one's stays;
+  clear a value are left out: the added plot holds no value there, so the first one's stays. Also onto a plot without the call (as
+  onto a base plot): the plot with the call, so that a value the merge drops is seen even where both calls give the same value;
 - references to data shift by the data the pad had before (named cases: legend rows placed at or showing other data, the data of the
   implicit legend, placeholders of texts naming data of a pad);
 - Plot(other, name, group): the other plot, apart from its name and group;
@@ -81,6 +82,11 @@ for i, case in enumerate(cases):
         S.check(f"{label(case)}: += as both calls on one plot", type(a) is type(b) and str(a) == str(b), f"+= {a!r}, one plot {b!r}")
         continue
     checks.append((f"{label(case)}: += as both calls on one plot", f"m{i}", f"t{i}", ()))
+    # onto a plot without the call (as a plot onto its base plot): the call of the added plot (also where its value is the plain one)
+    onto = "\n".join([*before, line.replace("{call}", ""), before[0].replace("p =", "q =", 1), *before[1:], added.replace("{call}", second), "p += q", *after])
+    alone = "\n".join([*before, line.replace("{call}", ""), line.replace("{call}", second), *after])
+    if define(f"u{i}", onto) is None and define(f"a{i}", alone) is None:
+        checks.append((f"{label(case)}: += onto a plot without the call as the call on one plot", f"u{i}", f"a{i}", ()))
     # a copy is the plot copied, apart from its name and group
     if define(f"c{i}", "\n".join([*before, line.replace("{call}", second), *after]).replace("pm.AddPlot(p)", 'pm.AddPlot(Plot(p, "{name}_copy", "copies"))')) is None:
         define(f"o{i}", "\n".join([*before, line.replace("{call}", second), *after]))
