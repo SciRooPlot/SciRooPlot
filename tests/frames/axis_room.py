@@ -12,7 +12,7 @@ that is ignored.
 
 import math
 
-from srptest import DATA_1D, DATA_2D, DATA_KINDS, Project, S, add_data, cases, check, describe, finish
+from srptest import DATA_1D, DATA_2D, DATA_KINDS, ROOT, Project, S, add_data, cases, check, describe, finish, own
 
 ABOVE, BELOW = 0.2, 0.15
 KINDS = DATA_1D + DATA_2D
@@ -58,6 +58,17 @@ for name, (kind, setting, _) in IGNORED.items():
     add_data(plot[1], kind)
     setting(plot[1])
     p.pm.AddPlot(plot)
+# a map whose bins start below zero on log axes: the room is left above the bins shown, which start with the first bin above zero
+belowZero = own(ROOT.TH2D("below_zero", "", 11, -1, 10, 11, -1, 10))
+for bx in range(1, 12):
+    for by in range(1, 12):
+        belowZero.SetBinContent(bx, by, bx + by)
+p.pm.AddDataSource("below_zero", belowZero)
+plot = S.Plot("below_zero", "room", "2d")
+plot[1].AddData("below_zero", "below_zero")
+for axisLabel in ("X", "Y"):
+    plot[1][axisLabel].SetLog().SetRoomAboveMax(ABOVE)
+p.pm.AddPlot(plot)
 
 run = p.plot()
 check("the plots are made without errors", not run.errors(), " | ".join(run.errors()[:3]))
@@ -181,4 +192,10 @@ for i, case in enumerate(todo):
 for name, (kind, _, warning) in IGNORED.items():
     said = [m for m in run.messages(name.replace(" ", "_"), "ignored") if warning in m]
     check(f"room ignored ({name}): one warning", len(said) == 1, " | ".join(run.messages(name.replace(" ", "_"), "ignored")[:3]))
+frame = run.frame("below_zero", "room")
+for axisLabel in ("X", "Y"):
+    low, high = (math.log10(v) for v in frame[axisLabel]) if frame and frame[axisLabel][0] > 0 else (0.0, 0.0)
+    free = (high - 1.0) / (high - low) if high > low else None
+    check(f"room above a map with bins at and below zero on a log {axisLabel} axis: from the first bin above zero", free is not None and abs(low) < 1e-9 and abs(free - ABOVE) < 1e-6, f"frame {frame[axisLabel] if frame else None}, free {free}")
+
 finish()

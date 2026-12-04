@@ -6184,10 +6184,18 @@ optional<std::pair<double_t, double_t>> PlotPainter::DataExtent(TPad* pad_ptr, T
       } else if (hist->GetDimension() == 2) {
         const TAxis* xAxis = hist->GetXaxis();
         const TAxis* yAxis = hist->GetYaxis();
+        // from the first bin drawn to the last: on a log axis the first that starts above zero (the frame starts there)
+        auto addBins = [&](const TAxis* axis) {
+          int32_t first = axis->GetFirst();
+          while (isLog && first < axis->GetLast() && !(axis->GetBinLowEdge(first) > 0.)) {
+            ++first;
+          }
+          add(axis->GetBinLowEdge(first), axis->GetBinCenter(first), axis->GetBinUpEdge(axis->GetLast()));
+        };
         if (axisLabel == 'X') {
-          add(xAxis->GetBinLowEdge(xAxis->GetFirst()), xAxis->GetBinCenter(xAxis->GetFirst()), xAxis->GetBinUpEdge(xAxis->GetLast()));
+          addBins(xAxis);
         } else if (axisLabel == 'Y') {
-          add(yAxis->GetBinLowEdge(yAxis->GetFirst()), yAxis->GetBinCenter(yAxis->GetFirst()), yAxis->GetBinUpEdge(yAxis->GetLast()));
+          addBins(yAxis);
         } else {
           for (int32_t binX = xAxis->GetFirst(); binX <= xAxis->GetLast(); ++binX) {
             if (!inX(xAxis->GetBinLowEdge(binX), xAxis->GetBinUpEdge(binX))) continue;
