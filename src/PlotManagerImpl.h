@@ -33,6 +33,8 @@
 #include <utility>
 #include <vector>
 
+#include "DataReader.h"
+
 class TCanvas;
 class TDirectory;
 class TFile;
@@ -59,21 +61,12 @@ class PlotManager::Impl
 {
  public:
   explicit Impl(const std::string& projectName);
-  ~Impl();
+  ~Impl() = default;
   Impl(const Impl& other) = delete;
   Impl& operator=(const Impl& other) = delete;
 
   // the public functions of PlotManager (documented there)
   bool SaveProject() const;
-  void AddDataSource(const std::string& dataSource, const std::vector<std::string>& inputs, bool replace = false);
-  void AddDataSource(const std::string& dataSource, std::initializer_list<std::string> inputs, bool replace = false);
-  void AddDataSource(const std::string& dataSource, const std::string& input, bool replace = false);
-  void AddDataSource(const std::string& dataSource, const std::vector<TObject*>& inputs, bool replace = false);
-  void AddDataSource(const std::string& dataSource, std::initializer_list<TObject*> inputs, bool replace = false) { AddDataSource(dataSource, std::vector<TObject*>(inputs), replace); }
-  void AddDataSource(const std::string& dataSource, TObject* input, bool replace = false);
-  bool SaveDataSources(const std::optional<std::string>& file = {}) const;
-  void LoadDataSources(const std::optional<std::string>& file = {}, bool replace = false);
-  std::vector<std::string> ExpandInputs(const std::string& dataSource) const;
   void AddPlot(Plot plot);
   void AddBasePlot(Plot basePlot);
   void AddColorOverview(const std::string& name, const std::string& group, const std::vector<color_t>& colors = {});
@@ -83,7 +76,6 @@ class PlotManager::Impl
   bool LoadPlots(const std::string& name = ".+", const std::string& group = ".+", const std::optional<std::string>& file = {});
   bool GeneratePlots(const std::string& mode = "show", const std::string& name = ".+", const std::string& group = ".+");
   void ListPlots() const;
-  void ClearDataBuffer();
   void ClearCanvasRegistry();
   bool Setting(const std::string& name, bool defaultValue, const std::string& description = "");
   int Setting(const std::string& name, int defaultValue, const std::string& description = "");
@@ -94,6 +86,7 @@ class PlotManager::Impl
   void SetDataRootFile(const std::string& fileName);
 
  private:
+  friend class PlotManager;
   std::string DeclareSetting(const std::string& name, const std::string& type, const std::string& defaultValue, const std::string& description, const std::vector<std::string>& choices);
   std::optional<Plot> FullPlot(const Plot& plot);
   void WarnReshaped(const Plot& basePlot, const Plot& plot);
@@ -129,20 +122,11 @@ class PlotManager::Impl
   static char TerminalKey();
   bool SavePlotsToRootFile();
   bool CreateOutputDirectory() const;
-  std::optional<std::string> InfoFile(const std::optional<std::string>& file, const std::string& projectFile, const std::string& what) const;
   static std::function<bool(const std::string&, const std::string&)> PlotMatcher(const std::string& name, const std::string& group);
   static std::string WildcardHint(const std::string& name, const std::string& group);
-  static std::string UserDataFile(const std::string& projectName, const Impl* manager);
-  std::string UserDataProcessFile() const;
   static std::map<const TObject*, uint64_t>& PaintedCanvases();
   struct canvas_deleter_t;
-  static bool IsValidDataSourceName(const std::string& dataSource);
-  void ForgetBufferedData(const std::string& dataSource);
-  void ForgetChangedInputs();
-  void RequestData(const std::string& dataSource, const std::string& name, const Plot::Pad::Data::data_info_t& info);
   void RequestDataOf(Plot& plot);
-  bool ReadsRemoteInputs(const std::set<std::string>& sourcesToRead) const;
-  size_t ExpandInputsToRead(const std::set<std::string>& sourcesToRead);
   void ReportMissingData(const std::vector<Plot*>& selectedPlots);
   void SetUpJoinedFile(const std::string& mode, const std::vector<Plot*>& selectedPlots);
   std::string InOutputFolder(const std::string& path) const;
@@ -153,20 +137,17 @@ class PlotManager::Impl
   static bool ReplaceOutputFile(const std::string& tmpPath, const std::string& filePath, bool writeError);
 
   std::string mProjectName;
+  DataReader mReader;
   std::string mDataRootFile{"Data.root"};
-  const std::string mUserDataFile;
   std::map<std::string, std::shared_ptr<TCanvas>> mCanvasRegistry;
   std::string mOutputDirectory;
   const std::string& OutputFolder() const;  // where the files go: SCIROOPLOT_OUTDIR of the process, else mOutputDirectory
   std::vector<Plot> mPlots;
   std::vector<Plot> mBasePlots;
-  boost::property_tree::ptree mSettings;                       // declared with Setting, in their order
-  std::set<std::string> mMissingBasePlots;                     // reported once each
-  std::set<std::string> mReshapedPlots;                        // plots whose dimensions change the proportions of their base plot: warned once each
-  std::set<std::string> mNonAsciiTexts;                        // reported once each (bitmap modes)
-  std::map<std::string, std::set<std::string>> mNotFoundData;  // data source -> names not found in any of its inputs (last reading)
-  // data source -> name not found -> names like it in its inputs
-  std::map<std::string, std::map<std::string, std::vector<std::string>>> mSimilarNames;
+  boost::property_tree::ptree mSettings;    // declared with Setting, in their order
+  std::set<std::string> mMissingBasePlots;  // reported once each
+  std::set<std::string> mReshapedPlots;     // plots whose dimensions change the proportions of their base plot: warned once each
+  std::set<std::string> mNonAsciiTexts;     // reported once each (bitmap modes)
   struct open_window_t {
     std::shared_ptr<TCanvas> canvas;
     canvas_event_t handledEvent;  // the last event handled (it stays the canvas' current one until the next)
@@ -207,74 +188,13 @@ class PlotManager::Impl
   int32_t mWindowOffsetY{};
   std::optional<bool> mHasDisplay;  // a graphical display is available (required for modes "show", "spread" and "macro"), determined by the first GeneratePlots in such a mode
 
-  std::unordered_map<std::string, std::unordered_map<std::string, std::unique_ptr<TObject>>> mDataBuffer;
-  std::unordered_map<std::string, std::unordered_map<std::string, std::vector<Plot::Pad::Data::data_info_t>>> mDataInfoBuffer;
-  std::map<std::string, std::vector<std::string>> mInputs;          // dataSource name -> inputs as added (files, file.root:folder, directories, wildcard patterns)
-  std::map<std::string, std::vector<std::string>> mExpandedInputs;  // dataSource name -> its expanded inputs, determined once per GeneratePlots call
-  std::set<std::string> mWarnedHiddenTrees;                         // data source, file and tree of a tree also in folders not read: warned once per GeneratePlots call
-  // data source -> its local input files with their modification times when it was last read: data of a rewritten file is read again
-  std::map<std::string, std::map<std::string, std::filesystem::file_time_type>> mInputTimes;
-  struct tree_input_t {
-    std::string file;      // file containing this part of the tree
-    std::string treePath;  // path of the tree within the file
-    bool isFolderInput;    // the input is a folder within the file (file.root:folder) rather than the whole file
-    bool isRNTuple;        // stored as an RNTuple (ROOT's columnar successor of TTree) rather than as a TTree
-  };
-  std::map<std::string, std::map<std::string, std::vector<tree_input_t>>> mTreeInputs;  // data source -> tree name -> where it was found in the inputs of the data source currently read
-  bool mIsFolderInput{};                                                                // the input currently read is a folder within a file
-  std::string mInputFile;                                                               // the file of the input currently read (as given: a URL keeps its query)
-  struct container_deleter_t {
-    void operator()(TObject* container) const;  // deletes a list or folder read from a file with all objects in it
-  };
-  using read_cache_t = std::map<TKey*, std::unique_ptr<TObject, container_deleter_t>>;  // lists and folders read from the keys of the input file currently read
-  TObject* FindSubDirectory(TObject* folder, const std::vector<std::string>& subDirs, read_cache_t& readCache);
-  void WarnHiddenDirectory(TDirectory* directory, const std::string& name);
-  std::set<std::string> mHiddenDirectories;  // directories hidden by a list or folder of their name, reported once per FillBuffer
-  // the containers ReadData is searching (one inside the other), so a container holding itself is searched once
-  std::set<const TObject*> mContainersOnPath;
   std::shared_ptr<Plot::Pad::Data> RefFuncDrawnIn(Plot& plot, uint8_t padID);
   std::vector<std::shared_ptr<Plot::Pad::Data>> RefFuncsDrawn(Plot& plot);
   std::vector<std::tuple<std::string, std::string, Plot::Pad::Data::data_info_t>> GetNeededData(Plot& plot);
   std::vector<std::tuple<std::string, std::string, Plot::Pad::Data::data_info_t>> GetMissingData(Plot& plot);
-  void FillBuffer();
-  using required_data_t = std::map<std::string, std::unordered_map<std::string, std::set<std::string>>>;  // data source -> folder -> names still to find
-  void ReadSourceGroup(const std::string& baseSource, const std::vector<std::string>& dataSources);
-  void FindSimilarNames(const std::string& baseSource, const std::vector<std::string>& dataSources);
-  // names to suggest from, upper-cased once (whole path and last part) for the comparison with every name not found
-  struct name_candidates_t {
-    std::vector<std::string> names, upper, leaves;
-    explicit name_candidates_t(std::vector<std::string> candidates);
-  };
-  static std::vector<std::string> SimilarNames(const std::string& wanted, const name_candidates_t& candidates);
-  void MakeUserData(const std::string& dataSource, const std::string& dataName, std::unique_ptr<TObject>& dataPtr);
-  void ChainTrees(required_data_t& requiredData);
-  bool IsBuffered(const std::string& dataSource, const std::string& name) const;
-  static std::string SearchedFolder(const std::string& dataSource, const std::string& inputFolder);
-  bool IsDataSourceDefined(const std::string& dataSource) const;
-  static std::string DataLocation(const std::string& dataSource, const std::string& name);
   static void ReserveColorIndices(TCanvas* canvas);
   static void RepairMacro(const std::string& path);
   void WarnNonAsciiTexts(TVirtualPad* pad);
-  static std::vector<std::string> MatchFolders(TDirectory* topDir, const std::string& pattern);
-  void ReadData(TObject* folder, std::set<std::string>& dataNames, const std::string& prefix, const std::string& suffix, const std::string& dataSource, read_cache_t& readCache);
-  static bool PrepareInput(TObject*& obj, const std::string& location);
-  void ReadTableData(const std::string& inputFileName, const std::string& name, const std::string& dataSource);
-  // how to tell for a join that keeps rows without a match whether a row has one (defined in the implementation)
-  struct join_match_t;
-  struct join_attach_t;  // joining a tree to a chain (AttachJoin, PlotManager.cpp)
-  void ProcessDataRequests(const std::string& type, const std::string& dataSource, const std::string& name, const std::string& objNameSuffix,
-                           const std::function<std::unique_ptr<ROOT::RDataFrame>()>& makeDataFrame, TTree* tree, const std::string& inputsDescription = "",
-                           const std::optional<std::vector<Plot::Pad::Data::data_info_t::join_t>>& joins = std::nullopt,
-                           const std::vector<std::shared_ptr<join_match_t>>& joinMatches = {});
-  void WarnTreeInOtherFolders(const std::string& dataSource, const std::string& fileName, const std::string& treeName, const std::string& inFolder, const std::vector<std::string>& folders);
-  std::vector<tree_input_t> FindTreeInputs(const std::string& dataSource, const std::string& treeName);
-  // an input file opened for reading; a remote one is opened once per reading of the data (each open costs a round trip, on the grid
-  // a catalogue lookup) and kept open until it ends, also if it cannot be opened
-  std::shared_ptr<TFile> OpenInput(const std::string& fileName) const;
-  mutable std::map<std::string, std::shared_ptr<TFile>> mRemoteFiles;  // remote input -> its file while the data is read (null: cannot be opened)
-  std::optional<std::string> AttachJoin(TChain& chain, const std::string& treeName, const std::vector<tree_input_t>& treeInputs,
-                                        const Plot::Pad::Data::data_info_t::join_t& join, std::vector<std::shared_ptr<TChain>>& joinedChains,
-                                        std::vector<std::shared_ptr<join_match_t>>& joinMatches, std::vector<std::string>& joinedFiles);
 };
 
 }  // end namespace SciRooPlot

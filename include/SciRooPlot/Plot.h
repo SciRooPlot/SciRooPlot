@@ -1159,6 +1159,7 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
 
  protected:
   friend class PlotManager;
+  friend class DataReader;
   friend class PlotPainter;
   friend class Plot;
   friend class Pad;

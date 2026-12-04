@@ -34,6 +34,7 @@
 #include <iterator>
 #include <limits>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <sys/file.h>
@@ -49,6 +50,7 @@
 
 using boost::property_tree::ptree;
 using boost::property_tree::read_info;
+using std::optional;
 using std::string;
 using std::vector;
 
@@ -359,6 +361,25 @@ Config::Lock::Lock(const std::filesystem::path& path) : mFd(open((path / ".lock"
 Config::Lock::~Lock()
 {
   if (mFd >= 0) close(mFd);  // releases the lock
+}
+
+//**************************************************************************************************
+/**
+ * The file to read or write plots or data sources from: the one given, otherwise the one of the project (an error if there is none).
+ */
+//**************************************************************************************************
+optional<string> Config::InfoFile(const optional<string>& file, const string& projectName, const string& projectFile, const string& what)
+{
+  if (file) return file;
+  if (projectName.empty()) {
+    logger::error("No project and no file given; cannot {}.", what);
+    return std::nullopt;
+  }
+  if (projectFile.empty()) {
+    logger::error("No valid config path; cannot {} of project {}.", what, projectName);
+    return std::nullopt;
+  }
+  return projectFile;
 }
 
 //**************************************************************************************************

@@ -106,6 +106,9 @@ class Config
   bool Save();
   // writes a file of SciRooPlot (creating its folder if needed); false with an error naming what (e.g. "the plots") and the file
   static bool WriteInfoFile(const std::string& file, const boost::property_tree::ptree& tree, const std::string& what);
+  // the file to read or write plots or data sources from: the one given, otherwise the one of the project (projectFile); nullopt with an
+  // error naming what is to be done if there is no project or no config path
+  static std::optional<std::string> InfoFile(const std::optional<std::string>& file, const std::string& projectName, const std::string& projectFile, const std::string& what);
 
  private:
   Config();
