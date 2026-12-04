@@ -215,6 +215,7 @@ struct PlotPainter::pad_state_t {
   const Plot::Pad::Data* frameSource{};  // the data whose copy gives the frame
   bool fail{};                           // a data item could not be drawn (reported): the plot is not made
   bool view{};                           // the pad draws in 3d: the viewing angles of pad 0 have a meaning
+  bool hidesTitle{};                     // the setup of the pad hides the titles of its data (gStyle->SetOptTitle(0))
   TH1* axisHist_ptr{};
   bool hbarFrame{};   // the frame is drawn with HBAR: the X and Y of the pad are the y and x axis of the histogram
   bool polarFrame{};  // the frame of a flat polar drawing: a disc in a square frame without cartesian axes, measured by a radial axis
@@ -380,6 +381,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   }
   vector<std::pair<TPad*, string>> padSetups;  // the setup of each pad painted (see below)
   bool anyView{};                              // a pad draws in 3d (pad_state_t::view)
+  bool anyHidesTitle{};                        // a pad hides the titles of its data (pad_state_t::hidesTitle)
   // the web canvas (TWebCanvas) paints data in the browser with one gStyle for the whole canvas: these give its values (see below)
   optional<string> webTextFormat;                           // the format of the first data setting one
   optional<std::pair<double_t, double_t>> webCandleRanges;  // the box and whisker ranges of the first pad not using ROOT's
@@ -438,6 +440,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
     }
     FinishPad(padState);
     anyView = anyView || padState.view;
+    anyHidesTitle = anyHidesTitle || padState.hidesTitle;
 
     if (padState.mapDrawn) mResult.mapPalettes[padID] = paletteCommand;
     for (const auto& data : drawData) {
@@ -511,7 +514,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   canvas_ptr->cd();
   const string webOnce = WebOnceCommand();
   const string webEachPaint = WebEachPaintCommand(canvas_ptr.get());
-  const bool webTitles = std::none_of(padSetups.begin(), padSetups.end(), [](const auto& padSetup) { return str_contains(padSetup.second, "SetOptTitle(0)"); });
+  const bool webTitles = !anyHidesTitle;
   TExec* webExec = new TExec(
     "web_canvas",
     fmt::format("if (gPad->GetCanvas()->IsWeb()) {{ gROOT->ProcessLine(Form(\"{{ auto* w = (TWebCanvas*)%p; w->SetPaletteDelivery(3); if (!w->IsFixedSize()) w->SetCanvasSize({}, {}); }}\", (void*)gPad->GetCanvas()->GetCanvasImp())); gStyle->SetOptTitle({});{}{} }}",
@@ -3197,6 +3200,7 @@ void PlotPainter::MakePolargram(item_state_t& state, T data_ptr, const string& p
       polargram->SetBit(kCanDelete);
       polargram->Draw(polarGridOption.data());
       padSetup += " gStyle->SetOptTitle(0);";  // otherwise each polar graph paints its title as a box at the top
+      padState.hidesTitle = true;
     }
   }
 }
