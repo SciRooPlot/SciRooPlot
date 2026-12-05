@@ -5302,7 +5302,7 @@ bool PlotPainter::PrepareRatioNumerator(item_state_t& state, data_ptr_t& numerat
               }
             }
           }
-          delete ptr;
+          DropData(ptr);
         },
         *denom);
       if (sampled->GetN() > 0) {
@@ -5432,7 +5432,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
       } else {
         unsupported();
       }
-      delete denom_data_ptr;
+      DropData(denom_data_ptr);
     };
 
     if (optional<data_ptr_t> rawDenomData = DenominatorClone(*data_as_ratio, dataBuffer)) {
@@ -8379,6 +8379,7 @@ void PlotPainter::MoveRecords(const TObject* from, const TObject* to)
 {
   auto move = [&](auto& records) {
     if (auto node = records.extract(from)) {
+      records.erase(to);  // records left at the address by an object deleted without them
       node.key() = to;
       records.insert(std::move(node));
     }
