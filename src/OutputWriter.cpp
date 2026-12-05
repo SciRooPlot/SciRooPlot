@@ -363,6 +363,22 @@ bool PlotManager::OutputWriter::CreateOutputDirectory() const
 
 //**************************************************************************************************
 /**
+ * Creates the folder of an output file and those above it (reported if it cannot be).
+ */
+//**************************************************************************************************
+bool PlotManager::OutputWriter::CreateFolder(const string& folderName)
+{
+  std::error_code ec;
+  std::filesystem::create_directories(folderName, ec);
+  if (ec) {
+    logger::error("Could not create output directory {}: {}.", folderName, ec.message());
+    return false;
+  }
+  return true;
+}
+
+//**************************************************************************************************
+/**
  * The folder the files are written to: SCIROOPLOT_OUTDIR of the process if set (a check that must not overwrite the user's files),
  * else the output directory (stored with the project or set by the program).
  */
@@ -592,12 +608,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     const std::pair<uint32_t, uint32_t> size{canvas->GetWw(), canvas->GetWh()};
     if (!mGifSize) {
       const string folderName = std::filesystem::path(mGifName).parent_path().string();
-      std::error_code ec;
-      std::filesystem::create_directories(folderName, ec);
-      if (ec) {
-        logger::error("Could not create output directory {}: {}.", folderName, ec.message());
-        return false;
-      }
+      if (!CreateFolder(folderName)) return false;
       // the frames are appended to the file: a gif of an earlier run goes now that there is a first frame (it stays if no plot can be made)
       gSystem->Unlink(mGifName.data());
       mGifSize = size;
@@ -649,12 +660,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     // the first page opens the file ('[' writes no page); every plot is a page with a bookmark: its name, with the groups below the one all share
     if (!mPdfPages) {
       const string folderName = std::filesystem::path(mPdfName).parent_path().string();
-      std::error_code ec;
-      std::filesystem::create_directories(folderName, ec);
-      if (ec) {
-        logger::error("Could not create output directory {}: {}.", folderName, ec.message());
-        return false;
-      }
+      if (!CreateFolder(folderName)) return false;
       std::error_code writtenError;
       if (std::filesystem::is_regular_file(mPdfName, writtenError) && gSystem->AccessPathName(mPdfName.data(), kWritePermission)) {
         logger::error("Could not write {}.", mPdfName);
@@ -718,12 +724,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
   }
   mWrittenFiles[fileKey(fileName)] = plotID;
 
-  std::error_code ec;
-  std::filesystem::create_directories(folderName, ec);
-  if (ec) {
-    logger::error("Could not create output directory {}: {}.", folderName, ec.message());
-    return false;
-  }
+  if (!CreateFolder(folderName)) return false;
   if (mode == plot_mode_t::root || mode == plot_mode_t::xml) ReserveColorIndices(canvas.get());
   // JSROOT runs no TExec: a json file holds the colours and one palette, the one current when it is written, with which JSROOT colours
   // every map: that of the first pad drawing a map. ROOT stores both with a canvas only if colours were defined since the canvas it wrote
