@@ -228,6 +228,16 @@ class PlotPainter
   // the inputs by source and name (with the suffix of their data info)
   using data_buffer_t = std::unordered_map<std::string, std::unordered_map<std::string, std::unique_ptr<TObject>>>;
   std::unique_ptr<TCanvas> GeneratePlot(Plot& plot, const data_buffer_t& dataBuffer);
+  // the palette a pad is painted with (PaletteOf): a gradient (its endpoints, number of colours and alpha) or a ROOT palette with an alpha
+  struct palette_t {
+    std::optional<std::vector<std::tuple<float_t, float_t, float_t, float_t>>> rgbEndpoints;
+    int32_t nColors{};
+    int32_t rootPalette{};
+    float_t alpha{1.f};
+    bool operator==(const palette_t& other) const { return std::tie(rgbEndpoints, nColors, rootPalette, alpha) == std::tie(other.rgbEndpoints, other.nColors, other.rootPalette, other.alpha); }
+    bool operator!=(const palette_t& other) const { return !(*this == other); }
+  };
+  static palette_t PaletteOf(const Plot::Pad& pad, const Plot::Pad& padDefaults);
   static bool IsContentScale(const Plot::Pad& pad, const data_buffer_t& dataBuffer);  // the colour axis of the pad is the contents of a 3d histogram (C)
   static char PadAxis(TVirtualPad* pad, const TAxis* axis);                           // the axis of the pad (X horizontal, Y vertical) an axis of a histogram drawn in it shows
   // the colours the n-th data item of a pad takes when neither the data nor its pad nor pad 0 sets one

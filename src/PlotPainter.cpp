@@ -734,18 +734,9 @@ string PlotPainter::MakePadSetup(pad_state_t& padState, optional<std::pair<doubl
   if (auto colors = gradientColors(pad.GetDefaultFillColorsGradient(), padDefaults.GetDefaultFillColorsGradient(), pad.GetDefaultFillColors().has_value())) {
     pad.SetDefaultFillColors(*colors);
   }
-  string paletteCommand;
-  if (pad.GetPaletteGradient().rgbEndpoints) {
-    const auto& gradient = pad.GetPaletteGradient();
-    paletteCommand = GradientPaletteCommand(get_first_or(255, gradient.nColors), *gradient.rgbEndpoints, get_first_or(1.f, gradient.alpha));
-  } else if (padDefaults.GetPaletteGradient().rgbEndpoints && !pad.GetPalette()) {
-    const auto& gradient = padDefaults.GetPaletteGradient();
-    paletteCommand = GradientPaletteCommand(get_first_or(255, gradient.nColors), *gradient.rgbEndpoints, get_first_or(1.f, gradient.alpha));
-  } else {
-    // a ROOT palette with the alpha set together with it (the pad's own palette or else that of pad 0)
-    const auto& alpha = (pad.GetPalette()) ? pad.GetPaletteGradient().alpha : padDefaults.GetPaletteGradient().alpha;
-    paletteCommand = fmt::format(" gStyle->SetPalette({}, nullptr, {});", get_first_or(static_cast<int32_t>(kBird), pad.GetPalette(), padDefaults.GetPalette()), get_first_or(1.f, alpha));
-  }
+  const palette_t palette = PaletteOf(pad, padDefaults);
+  const string paletteCommand = (palette.rgbEndpoints) ? GradientPaletteCommand(palette.nColors, *palette.rgbEndpoints, palette.alpha)
+                                                       : fmt::format(" gStyle->SetPalette({}, nullptr, {});", palette.rootPalette, palette.alpha);
   padSetup += paletteCommand;
   return paletteCommand;
 }
@@ -8589,6 +8580,23 @@ optional<data_ptr_t> PlotPainter::DenominatorClone(const Plot::Pad::Ratio& ratio
   const string& source = ratio.GetDenomDataSource();
   TObject* input = Input(source, ratio.GetDenomName() + ratio.GetDenomDataInfo().GetNameSuffix(), dataBuffer);
   return InputClone(input, DataName(ratio.GetDenomName(), source), ratio.GetDenomProjInfo());
+}
+
+//**************************************************************************************************
+/**
+ * The palette a pad is painted with: its own gradient, else the gradient of pad 0 unless the pad sets a ROOT palette, else a ROOT palette
+ * (the pad's, else that of pad 0, else kBird) with the alpha set together with it. Gradients have 255 colours and alpha 1 unless given.
+ */
+//**************************************************************************************************
+PlotPainter::palette_t PlotPainter::PaletteOf(const Plot::Pad& pad, const Plot::Pad& padDefaults)
+{
+  for (const Plot::Pad* from : {&pad, &padDefaults}) {
+    const auto& gradient = from->GetPaletteGradient();
+    if (!gradient.rgbEndpoints || (from == &padDefaults && pad.GetPalette())) continue;
+    return {gradient.rgbEndpoints, get_first_or(255, gradient.nColors), 0, get_first_or(1.f, gradient.alpha)};
+  }
+  const auto& alpha = (pad.GetPalette()) ? pad.GetPaletteGradient().alpha : padDefaults.GetPaletteGradient().alpha;
+  return {std::nullopt, 0, get_first_or(static_cast<int32_t>(kBird), pad.GetPalette(), padDefaults.GetPalette()), get_first_or(1.f, alpha)};
 }
 
 //**************************************************************************************************

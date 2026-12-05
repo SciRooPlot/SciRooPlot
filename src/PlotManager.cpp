@@ -1230,26 +1230,20 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
           logger::warning("Plot {}: pad {} draws a 3d histogram, whose boxes ROOT colours linearly: they do not follow the log scale of its z group.", Plot::Label(fullPlot), *content);
         }
         // one colour scale for the group, but each pad is painted with its own palette: the scale fits only some of them
-        auto ownPalette = [](const Plot::Pad& p) { return p.GetPalette() || p.GetPaletteGradient().rgbEndpoints; };
-        // the palette the painter makes of the settings: a gradient (255 colours unless given) or a ROOT palette (kBird unless given), alpha 1 unless given
-        auto palette = [](const Plot::Pad& p) {
-          const auto& gradient = p.GetPaletteGradient();
-          const bool isGradient = gradient.rgbEndpoints.has_value();
-          return std::make_tuple((isGradient) ? 0 : p.GetPalette().value_or(kBird), gradient.rgbEndpoints, gradient.alpha.value_or(1.f), (isGradient) ? gradient.nColors.value_or(255) : 0);
-        };
-        const Plot::Pad* first{nullptr};
+        static const Plot::Pad noDefaults;
+        const Plot::Pad& padDefaults = (pads.count(0)) ? pads.at(0) : noDefaults;
+        optional<PlotPainter::palette_t> first;
         uint8_t firstPad{};
         for (uint8_t padID : group.pads) {
           auto pad = pads.find(padID);
           if (pad == pads.end()) continue;
-          const Plot::Pad* used = &pad->second;  // the palette a pad is painted with: its own, else the one of pad 0
-          const bool own = ownPalette(*used);
-          if (!own && pads.count(0)) used = &pads.at(0);
+          const auto palette = PlotPainter::PaletteOf(pad->second, padDefaults);
           if (!first) {
-            first = used;
+            first = palette;
             firstPad = padID;
-          } else if (palette(*first) != palette(*used)) {
+          } else if (*first != palette) {
             // named: the pad that sets its own palette (the first one painted differently from the others may take pad 0's)
+            const bool own = pad->second.GetPalette() || pad->second.GetPaletteGradient().rgbEndpoints;
             logger::warning("Plot {}: pad {} sets another palette than the pads it shares one colour scale with; separate the panels with a gap for own scales.", Plot::Label(fullPlot), (own) ? padID : firstPad);
             break;
           }
