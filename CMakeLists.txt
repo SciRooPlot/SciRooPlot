@@ -310,27 +310,17 @@ set_target_properties(srp plot PROPERTIES
 )
 list(APPEND ALL_TARGETS srp plot)
 
-execute_process(
-    COMMAND git describe --tags --always --dirty
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    OUTPUT_VARIABLE GIT_DESCRIBE
-    RESULT_VARIABLE GIT_DESCRIBE_RESULT
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-    ERROR_QUIET
+# the version srp reports, from git describe at every build: a build after new commits names them without configuring again
+set(SCIROOPLOT_VERSION_HEADER "${CMAKE_CURRENT_BINARY_DIR}/generated/SciRooPlotVersion.h")
+add_custom_target(scirooplot_version ALL
+  COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_SOURCE_DIR} -DVERSION=${PROJECT_VERSION} -DOUTPUT=${SCIROOPLOT_VERSION_HEADER}
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/GitVersion.cmake
+  BYPRODUCTS ${SCIROOPLOT_VERSION_HEADER}
+  COMMENT "Checking the version of the source tree"
 )
-if(NOT GIT_DESCRIBE_RESULT EQUAL 0 OR GIT_DESCRIBE STREQUAL "")
-  set(GIT_DESCRIBE "v${PROJECT_VERSION}")
-endif()
-# a build after the tag of its version (commits or changes since) is the development version after that release, as the docs built
-# from master name it
-set(DISPLAY_VERSION "${PROJECT_VERSION}")
-string(FIND "${GIT_DESCRIBE}" "v${PROJECT_VERSION}-" AFTER_TAG)
-if(AFTER_TAG EQUAL 0)
-  string(APPEND DISPLAY_VERSION "+dev")
-endif()
+add_dependencies(srp scirooplot_version)
+target_include_directories(srp PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_compile_definitions(srp PRIVATE
-    SCIROOPLOT_VERSION="${DISPLAY_VERSION}"
-    SCIROOPLOT_GIT_DESCRIBE="${GIT_DESCRIBE}"
     SCIROOPLOT_ROOT_EXECUTABLE="${ROOT_EXECUTABLE}"
     SCIROOPLOT_ROOT_VERSION="${ROOT_VERSION}"
     SCIROOPLOT_BUILD_TYPE="${CMAKE_BUILD_TYPE}"

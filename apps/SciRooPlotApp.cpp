@@ -72,6 +72,7 @@
 #include <vector>
 
 #include "Config.h"
+#include "SciRooPlotVersion.h"  // generated at build time (cmake/GitVersion.cmake)
 #include "Validation.h"
 #include "util/HepData.h"
 #include "util/Paths.h"
