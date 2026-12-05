@@ -16,17 +16,14 @@
  ******************************************************************************************
  */
 
+#include "DataReader.h"
+
 #include "SciRooPlot/Logger.h"
 #include "SciRooPlot/PanelLayout.h"
 
 #include <ROOT/RCsvDS.hxx>
 #include <ROOT/RDFHelpers.hxx>
 #include <ROOT/RDataFrame.hxx>
-#if __has_include(<ROOT/RVersion.hxx>)  // RVersion.h is deprecated where it exists
-#include <ROOT/RVersion.hxx>
-#else
-#include <RVersion.h>
-#endif
 #include <TChain.h>
 #include <TChainElement.h>
 #include <TClass.h>
@@ -54,23 +51,17 @@
 #include <TTreeIndex.h>
 #include <TUrl.h>
 #include <TVirtualIndex.h>
-#include <termios.h>
 
 #include <boost/property_tree/info_parser.hpp>
 
 #include <algorithm>
-#include <array>
 #include <cctype>
 #include <chrono>
-#include <clocale>
-#include <cmath>
 #include <csignal>
 #include <cstdint>
-#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fnmatch.h>
-#include <fstream>
 #include <functional>
 #include <glob.h>
 #include <iostream>
@@ -93,13 +84,11 @@
 
 #include "Config.h"
 #include "DataFrameRequest.h"
-#include "DataReader.h"
 #include "PlotPainter.h"
 #include "Validation.h"
 #include "util/HepData.h"
 #include "util/Paths.h"
 #include "util/PropertyTree.h"
-#include "util/Regex.h"
 #include "util/RootContainers.h"
 #include "util/ScopeGuard.h"
 #include "util/Strings.h"

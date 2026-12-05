@@ -19,9 +19,6 @@
 #include "SciRooPlot/Logger.h"
 #include "SciRooPlot/PanelLayout.h"
 
-#include <ROOT/RCsvDS.hxx>
-#include <ROOT/RDFHelpers.hxx>
-#include <ROOT/RDataFrame.hxx>
 #if __has_include(<ROOT/RVersion.hxx>)  // RVersion.h is deprecated where it exists
 #include <ROOT/RVersion.hxx>
 #else
@@ -41,60 +38,35 @@
 #include <TStyle.h>
 #include <TSystem.h>
 #include <TText.h>
-#include <termios.h>
-
-#include <boost/property_tree/info_parser.hpp>
 
 #include <algorithm>
-#include <array>
 #include <cctype>
-#include <chrono>
-#include <clocale>
-#include <cmath>
-#include <csignal>
 #include <cstdint>
-#include <cstdlib>
 #include <cstring>
 #include <filesystem>
-#include <fnmatch.h>
 #include <fstream>
 #include <functional>
-#include <glob.h>
-#include <iostream>
-#include <iterator>
-#include <limits>
 #include <map>
 #include <memory>
-#include <mutex>
 #include <regex>
 #include <set>
-#include <sstream>
 #include <string>
-#include <string_view>
-#include <sys/stat.h>
 #include <tuple>
-#include <unistd.h>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
 #include "Config.h"
-#include "DataFrameRequest.h"
 #include "DataReader.h"
 #include "OutputWriter.h"
 #include "PlotManagerImpl.h"
 #include "PlotPainter.h"
 #include "Validation.h"
-#include "util/HepData.h"
 #include "util/Paths.h"
 #include "util/PropertyTree.h"
-#include "util/Regex.h"
-#include "util/RootContainers.h"
 #include "util/ScopeGuard.h"
 #include "util/Strings.h"
-#include "util/Tables.h"
 
-using boost::property_tree::ptree;
 using std::map;
 using std::optional;
 using std::set;

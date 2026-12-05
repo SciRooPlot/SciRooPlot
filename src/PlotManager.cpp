@@ -21,9 +21,6 @@
 #include "SciRooPlot/Logger.h"
 #include "SciRooPlot/PanelLayout.h"
 
-#include <ROOT/RCsvDS.hxx>
-#include <ROOT/RDFHelpers.hxx>
-#include <ROOT/RDataFrame.hxx>
 #if __has_include(<ROOT/RVersion.hxx>)  // RVersion.h is deprecated where it exists
 #include <ROOT/RVersion.hxx>
 #else
@@ -46,39 +43,28 @@
 #include <TPaveText.h>
 #include <TPolyLine.h>
 #include <TROOT.h>
-#include <TStyle.h>
 #include <TVirtualX.h>
-#include <termios.h>
 
 #include <boost/property_tree/info_parser.hpp>
 
 #include <algorithm>
-#include <array>
 #include <cctype>
-#include <chrono>
 #include <clocale>
 #include <cmath>
-#include <csignal>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
-#include <fnmatch.h>
 #include <fstream>
 #include <functional>
 #include <glob.h>
-#include <iostream>
 #include <iterator>
 #include <limits>
 #include <map>
 #include <memory>
-#include <mutex>
 #include <regex>
 #include <set>
-#include <sstream>
 #include <string>
-#include <string_view>
-#include <sys/stat.h>
 #include <tuple>
 #include <unistd.h>
 #include <unordered_map>
@@ -86,21 +72,16 @@
 #include <vector>
 
 #include "Config.h"
-#include "DataFrameRequest.h"
 #include "DataReader.h"
 #include "OutputWriter.h"
 #include "PlotManagerImpl.h"
 #include "PlotPainter.h"
 #include "Validation.h"
 #include "WindowBrowser.h"
-#include "util/HepData.h"
 #include "util/Paths.h"
-#include "util/PropertyTree.h"
 #include "util/Regex.h"
-#include "util/RootContainers.h"
 #include "util/ScopeGuard.h"
 #include "util/Strings.h"
-#include "util/Tables.h"
 
 using boost::property_tree::ptree;
 using std::map;
@@ -118,7 +99,6 @@ namespace SciRooPlot
 using util::expand_path;
 using util::filter_root_messages;
 using util::ignore_root_messages_below;
-using util::join_strings;
 using util::make_scope_guard;
 using util::plural;
 using util::RegexMatcher;
