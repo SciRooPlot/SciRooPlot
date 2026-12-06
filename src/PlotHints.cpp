@@ -439,6 +439,18 @@ void PlotHints::HintSqueezedData(TPad* pad) const
 
 //**************************************************************************************************
 /**
+ * The red, green, blue and alpha of a colour index; none for an index without colour.
+ */
+//**************************************************************************************************
+optional<std::array<float_t, 4>> PlotHints::Rgba(Color_t index)
+{
+  const TColor* color = gROOT->GetColor(index);
+  if (!color) return nullopt;
+  return std::array<float_t, 4>{color->GetRed(), color->GetGreen(), color->GetBlue(), color->GetAlpha()};
+}
+
+//**************************************************************************************************
+/**
  * The colour the data of a pad lies on: the fill of the frame, else of the pad, else of the canvas (a fill without fill style or with
  * alpha 0 shows what is behind it).
  */
@@ -447,7 +459,7 @@ Color_t PlotHints::BackgroundColor(TPad* pad)
 {
   auto filled = [](Style_t style, Color_t index) {
     const TColor* color = gROOT->GetColor(index);
-    return style != 0 && style != 4000 && (!color || color->GetAlpha() > 0.f);
+    return !IsHollow(style) && (!color || color->GetAlpha() > 0.f);
   };
   if (filled(pad->GetFrameFillStyle(), pad->GetFrameFillColor())) return pad->GetFrameFillColor();
   if (filled(pad->GetFillStyle(), pad->GetFillColor())) return pad->GetFillColor();
@@ -464,11 +476,7 @@ Color_t PlotHints::BackgroundColor(TPad* pad)
 void PlotHints::HintInvisibleData(TPad* pad) const
 {
   if (logger::muted() || logger::detail::verbosity() < logger::detail::level::hint) return;
-  auto rgba = [](Color_t index) -> std::array<float_t, 4> {
-    const TColor* color = gROOT->GetColor(index);
-    return (color) ? std::array<float_t, 4>{color->GetRed(), color->GetGreen(), color->GetBlue(), color->GetAlpha()} : std::array<float_t, 4>{0.f, 0.f, 0.f, 1.f};
-  };
-  auto hollow = [](Style_t style) { return style == 0 || style == 4000; };
+  auto rgba = [](Color_t index) { return Rgba(index).value_or(std::array<float_t, 4>{0.f, 0.f, 0.f, 1.f}); };  // an undefined colour as black
   const auto background = rgba(BackgroundColor(pad));
   // data drawn on a map lies on its colours, not on the background
   bool onMap = false;
@@ -516,7 +524,7 @@ void PlotHints::HintInvisibleData(TPad* pad) const
     if (str_contains(elements, "L") || str_contains(elements, "E")) look("lines", (line->GetLineWidth() <= 0) ? "line width 0" : unseen(line->GetLineColor()));
     if (str_contains(elements, "F")) {
       // a hollow box is drawn as its outline in the line colour, a hollow fill area (a band) in the fill colour
-      if (hollow(fill->GetFillStyle())) {
+      if (IsHollow(fill->GetFillStyle())) {
         look("fill", unseen((symbol.outline == PlotPainter::outline_t::thin) ? line->GetLineColor() : fill->GetFillColor()));
       } else {
         look("fill", unseen(fill->GetFillColor()));
@@ -866,11 +874,6 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
     std::set<string> denominators;               // the inputs the ratios of the pad divide by
   };
   std::map<int32_t, reference_t> references;  // by pad
-  auto rgba = [](Color_t index) -> optional<std::array<float_t, 4>> {
-    const TColor* color = gROOT->GetColor(index);
-    if (!color) return nullopt;
-    return std::array<float_t, 4>{color->GetRed(), color->GetGreen(), color->GetBlue(), color->GetAlpha()};
-  };
   auto alike = [](const std::array<float_t, 4>& a, const std::array<float_t, 4>& b) {
     constexpr float_t step = 1.f / 255.f;
     bool equal = true;
@@ -886,7 +889,7 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
       const auto definition = mPainter.mPaint.dataDefinitions.find(obj);
       const auto number = PlotPainter::DataNumber(obj);
       if (number == 0u) {
-        if (const auto* referenceLine = dynamic_cast<TAttLine*>(obj)) references[pad->GetNumber()].lineColor = rgba(referenceLine->GetLineColor());
+        if (const auto* referenceLine = dynamic_cast<TAttLine*>(obj)) references[pad->GetNumber()].lineColor = Rgba(referenceLine->GetLineColor());
         continue;
       }
       if (definition == mPainter.mPaint.dataDefinitions.end() || !number) continue;
@@ -899,7 +902,7 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
       const string symbol = PlotPainter::GetLegendSymbol(obj, PlotPainter::DrawOption(pad, obj)).elements;
       const bool hasMarker = symbol.find('P') != string::npos;
       const Color_t index = (hasMarker) ? marker->GetMarkerColor() : ((symbol.find('L') != string::npos || symbol.find('F') == string::npos) ? line->GetLineColor() : fill->GetFillColor());
-      const auto color = rgba(index);
+      const auto color = Rgba(index);
       if (!color) continue;
       looks[PlotPainter::DrawnName(obj)].push_back({pad->GetNumber(), *number, *color, (hasMarker) ? optional<Style_t>{marker->GetMarkerStyle()} : nullopt});
     }

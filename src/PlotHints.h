@@ -21,6 +21,7 @@
 
 #include <TString.h>
 
+#include <array>
 #include <optional>
 #include <string>
 #include <utility>
@@ -64,6 +65,9 @@ class PlotHints
     const TAttFill* fill;
   };
   static std::optional<attributes_t> Attributes1d(const TObject* obj);
+  static std::optional<std::array<float_t, 4>> Rgba(Color_t index);
+  // a fill style that fills nothing: none (0) or fully transparent (4000, see TAttFill::SetFillStyle)
+  static bool IsHollow(Style_t style) { return style == 0 || style == 4000; }
   static Color_t BackgroundColor(TPad* pad);
   static std::vector<std::pair<double_t, double_t>> PointsInFrame(TPad* pad, const TObject* obj);
 
