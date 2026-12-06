@@ -1169,28 +1169,25 @@ auto Plot::Pad::SetDefaultLineWidth(float_t width) -> decltype(*this)
 //**************************************************************************************************
 auto Plot::Pad::SetDefaultFillAlpha(float_t alpha) -> decltype(*this)
 {
-  if (!Plot::CheckAlpha(alpha, "default fill alpha")) return *this;
-  mFillDefaults.alpha = alpha;
-  return *this;
+  return SetDefaultAlphaOf({&mFillDefaults}, alpha, "default fill alpha");
 }
 auto Plot::Pad::SetDefaultMarkerAlpha(float_t alpha) -> decltype(*this)
 {
-  if (!Plot::CheckAlpha(alpha, "default marker alpha")) return *this;
-  mMarkerDefaults.alpha = alpha;
-  return *this;
+  return SetDefaultAlphaOf({&mMarkerDefaults}, alpha, "default marker alpha");
 }
 auto Plot::Pad::SetDefaultLineAlpha(float_t alpha) -> decltype(*this)
 {
-  if (!Plot::CheckAlpha(alpha, "default line alpha")) return *this;
-  mLineDefaults.alpha = alpha;
-  return *this;
+  return SetDefaultAlphaOf({&mLineDefaults}, alpha, "default line alpha");
 }
 auto Plot::Pad::SetDefaultAlpha(float_t alpha) -> decltype(*this)
 {
-  if (!Plot::CheckAlpha(alpha, "default alpha")) return *this;
-  mMarkerDefaults.alpha = alpha;
-  mLineDefaults.alpha = alpha;
-  mFillDefaults.alpha = alpha;
+  return SetDefaultAlphaOf({&mMarkerDefaults, &mLineDefaults, &mFillDefaults}, alpha, "default alpha");
+}
+auto Plot::Pad::SetDefaultAlphaOf(std::initializer_list<view_defaults_t*> defaults, float_t alpha, const char* what) -> decltype(*this)
+{
+  if (!Plot::CheckAlpha(alpha, what)) return *this;
+  for (auto* viewDefaults : defaults)
+    viewDefaults->alpha = alpha;
   return *this;
 }
 
@@ -1303,10 +1300,7 @@ auto Plot::Pad::SetDefaultMarkerColors(const vector<color_t>& colors) -> decltyp
 }
 auto Plot::Pad::SetDefaultMarkerColors(const vector<tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, optional<float_t> alpha, optional<int32_t> nColors) -> decltype(*this)
 {
-  if (alpha && !Plot::CheckAlpha(*alpha, "alpha of SetDefaultMarkerColors")) return *this;
-  if (!CheckGradient(rgbEndpoints, nColors, "SetDefaultMarkerColors")) return *this;
-  mMarkerDefaults.SetGradient({rgbEndpoints, alpha, nColors});
-  return *this;
+  return SetDefaultGradientOf({&mMarkerDefaults}, {rgbEndpoints, alpha, nColors}, "SetDefaultMarkerColors");
 }
 auto Plot::Pad::SetDefaultMarkerColors(const vector<pair<color_t, float_t>>& gradient, optional<float_t> alpha, optional<int32_t> nColors) -> decltype(*this)
 {
@@ -1319,10 +1313,7 @@ auto Plot::Pad::SetDefaultLineColors(const vector<color_t>& colors) -> decltype(
 }
 auto Plot::Pad::SetDefaultLineColors(const vector<tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, optional<float_t> alpha, optional<int32_t> nColors) -> decltype(*this)
 {
-  if (alpha && !Plot::CheckAlpha(*alpha, "alpha of SetDefaultLineColors")) return *this;
-  if (!CheckGradient(rgbEndpoints, nColors, "SetDefaultLineColors")) return *this;
-  mLineDefaults.SetGradient({rgbEndpoints, alpha, nColors});
-  return *this;
+  return SetDefaultGradientOf({&mLineDefaults}, {rgbEndpoints, alpha, nColors}, "SetDefaultLineColors");
 }
 auto Plot::Pad::SetDefaultLineColors(const vector<pair<color_t, float_t>>& gradient, optional<float_t> alpha, optional<int32_t> nColors) -> decltype(*this)
 {
@@ -1335,10 +1326,7 @@ auto Plot::Pad::SetDefaultFillColors(const vector<color_t>& colors) -> decltype(
 }
 auto Plot::Pad::SetDefaultFillColors(const vector<tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, optional<float_t> alpha, optional<int32_t> nColors) -> decltype(*this)
 {
-  if (alpha && !Plot::CheckAlpha(*alpha, "alpha of SetDefaultFillColors")) return *this;
-  if (!CheckGradient(rgbEndpoints, nColors, "SetDefaultFillColors")) return *this;
-  mFillDefaults.SetGradient({rgbEndpoints, alpha, nColors});
-  return *this;
+  return SetDefaultGradientOf({&mFillDefaults}, {rgbEndpoints, alpha, nColors}, "SetDefaultFillColors");
 }
 auto Plot::Pad::SetDefaultFillColors(const vector<pair<color_t, float_t>>& gradient, optional<float_t> alpha, optional<int32_t> nColors) -> decltype(*this)
 {
@@ -1352,15 +1340,19 @@ auto Plot::Pad::SetDefaultColors(const vector<color_t>& colors) -> decltype(*thi
 }
 auto Plot::Pad::SetDefaultColors(const vector<tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, optional<float_t> alpha, optional<int32_t> nColors) -> decltype(*this)
 {
-  if (alpha && !Plot::CheckAlpha(*alpha, "alpha of SetDefaultColors")) return *this;
-  if (!CheckGradient(rgbEndpoints, nColors, "SetDefaultColors")) return *this;
-  for (auto* defaults : {&mMarkerDefaults, &mLineDefaults, &mFillDefaults})
-    defaults->SetGradient({rgbEndpoints, alpha, nColors});
-  return *this;
+  return SetDefaultGradientOf({&mMarkerDefaults, &mLineDefaults, &mFillDefaults}, {rgbEndpoints, alpha, nColors}, "SetDefaultColors");
 }
 auto Plot::Pad::SetDefaultColors(const vector<pair<color_t, float_t>>& gradient, optional<float_t> alpha, optional<int32_t> nColors) -> decltype(*this)
 {
   return SetDefaultColors(GradientEndpoints(gradient), alpha, nColors);
+}
+auto Plot::Pad::SetDefaultGradientOf(std::initializer_list<view_defaults_t*> defaults, const gradient_color_t& gradient, const string& setter) -> decltype(*this)
+{
+  if (gradient.alpha && !Plot::CheckAlpha(*gradient.alpha, "alpha of " + setter)) return *this;
+  if (!CheckGradient(*gradient.rgbEndpoints, gradient.nColors, setter)) return *this;
+  for (auto* viewDefaults : defaults)
+    viewDefaults->SetGradient(gradient);
+  return *this;
 }
 
 //**************************************************************************************************
