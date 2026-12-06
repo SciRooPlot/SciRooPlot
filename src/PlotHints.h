@@ -53,6 +53,8 @@ class PlotHints
   void HintLooksAcrossPads(TCanvas* canvas) const;
   void HintUnreadable(TCanvas* canvas) const;
   void HintTextSyntax(TCanvas* canvas) const;
+  std::vector<PlotPainter::input_look_t> InputLooks(TCanvas* canvas) const;
+  static bool Alike(const std::array<float_t, 4>& a, const std::array<float_t, 4>& b);  // the same colour, up to rounding to 8 bits
   void HintAtPlacedBox(TPad* pad, const std::string& boxType, coordinates_t coordinates, double_t upperLeftX, double_t upperLeftY, double_t widthNDC, double_t heightNDC, double_t insetX = 0., double_t insetY = 0.) const;
 
  private:

@@ -917,14 +917,7 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
     std::set<string> denominators;               // the inputs the ratios of the pad divide by
   };
   std::map<int32_t, reference_t> references;  // by pad
-  auto alike = [](const std::array<float_t, 4>& a, const std::array<float_t, 4>& b) {
-    constexpr float_t step = 1.f / 255.f;
-    bool equal = true;
-    for (size_t k = 0; k < 4; ++k) {
-      equal = equal && std::abs(a[k] - b[k]) <= step;
-    }
-    return equal;
-  };
+  const auto alike = &PlotHints::Alike;
   for (TObject* padObj : *canvas->GetListOfPrimitives()) {
     auto* pad = dynamic_cast<TPad*>(padObj);
     if (!pad) continue;
@@ -1133,6 +1126,63 @@ void PlotHints::HintTextSyntax(TCanvas* canvas) const
       }
     }
   }
+}
+
+//**************************************************************************************************
+/**
+ * Whether two colours are the same, up to their rounding to 8 bits.
+ */
+//**************************************************************************************************
+bool PlotHints::Alike(const std::array<float_t, 4>& a, const std::array<float_t, 4>& b)
+{
+  constexpr float_t step = 1.f / 255.f;
+  bool equal = true;
+  for (size_t k = 0; k < 4; ++k) {
+    equal = equal && std::abs(a[k] - b[k]) <= step;
+  }
+  return equal;
+}
+
+//**************************************************************************************************
+/**
+ * The look of each 1d data item of a painted plot (its main colour and marker, whether they are set in its definition, the inputs beside it)
+ * and the x title of its pad when it gives the frame: what the hints at an input looking different in the plots of a run compare. Pads that accept these
+ * hints are left out.
+ */
+//**************************************************************************************************
+vector<PlotPainter::input_look_t> PlotHints::InputLooks(TCanvas* canvas) const
+{
+  vector<PlotPainter::input_look_t> looks;
+  for (TObject* padObj : *canvas->GetListOfPrimitives()) {
+    auto* pad = dynamic_cast<TPad*>(padObj);
+    if (!pad || logger::detail::is_accepted({"look-across-plots", pad->GetNumber()})) continue;
+    const auto frame = mPainter.mResult.frameHists.find(static_cast<uint8_t>(pad->GetNumber()));
+    for (TObject* obj : *pad->GetListOfPrimitives()) {
+      const auto definition = mPainter.mPaint.dataDefinitions.find(obj);
+      const auto number = PlotPainter::DataNumber(obj);
+      const auto attributes = Attributes1d(obj);
+      if (definition == mPainter.mPaint.dataDefinitions.end() || !number || number == 0u || !attributes) continue;
+      const auto [line, marker, fill] = *attributes;
+      const string symbol = PlotPainter::GetLegendSymbol(obj, PlotPainter::DrawOption(pad, obj)).elements;
+      const bool hasMarker = symbol.find('P') != string::npos;
+      const Color_t index = (hasMarker) ? marker->GetMarkerColor() : ((symbol.find('L') != string::npos || symbol.find('F') == string::npos) ? line->GetLineColor() : fill->GetFillColor());
+      const auto color = Rgba(index);
+      if (!color) continue;
+      PlotPainter::input_look_t look{PlotPainter::DrawnName(obj), pad->GetNumber(), *color, (hasMarker) ? optional<int16_t>{marker->GetMarkerStyle()} : nullopt, PlotPainter::SetsLook(*definition->second), nullopt};
+      if (*number == 1u && frame != mPainter.mResult.frameHists.end() && !pad->GetView() && !logger::detail::is_accepted({"title-across-plots", pad->GetNumber()})) {
+        look.xTitle = frame->second->GetXaxis()->GetTitle();
+      }
+      looks.push_back(std::move(look));
+    }
+    std::set<string> padInputs;
+    for (auto it = looks.rbegin(); it != looks.rend() && it->pad == pad->GetNumber(); ++it) {
+      padInputs.insert(it->input);
+    }
+    for (auto it = looks.rbegin(); it != looks.rend() && it->pad == pad->GetNumber(); ++it) {
+      it->padInputs = padInputs;
+    }
+  }
+  return looks;
 }
 
 }  // end namespace SciRooPlot

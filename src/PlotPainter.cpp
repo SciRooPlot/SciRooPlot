@@ -480,6 +480,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   hints.HintLooksAcrossPads(canvas_ptr.get());
   hints.HintUnreadable(canvas_ptr.get());
   hints.HintTextSyntax(canvas_ptr.get());
+  if (!logger::muted() && logger::detail::verbosity() >= logger::detail::level::hint) mResult.inputLooks = hints.InputLooks(canvas_ptr.get());
 
   CheckFontSizes(canvas_ptr->GetListOfPrimitives());
   if (mScale != 1. || mOnScreen) {
@@ -4276,6 +4277,10 @@ optional<uint32_t> PlotPainter::DataNumber(const TObject* obj)
   const bool isNumber = colon != string::npos && colon != 0 && colon <= 5 && std::all_of(name.begin(), name.begin() + colon, [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
   if (!isNumber) return nullopt;
   return static_cast<uint32_t>(std::stoul(name.substr(0, colon)));
+}
+bool PlotPainter::SetsLook(const Plot::Pad::Data& data)
+{
+  return data.GetMarkerColor() || data.GetLineColor() || data.GetFillColor() || data.GetMarkerStyle();
 }
 string PlotPainter::DrawnName(const TObject* obj)
 {

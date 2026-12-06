@@ -8,7 +8,8 @@ one-pixel dot marker, a colour that hardly stands out from the frame, colours cl
 the ratio pad, and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour);
 data in several colours without a legend, axes without title, data in a narrow part of the x axis, a map in colours without colour scale;
 LaTeX of other programs ($, a backslash) in a title or text, an axis title or a line of text that reads as a name in code.
-Each hint ends with its id; a hint accepted for its pad or for all pads (AcceptHint) is not given. The run ends with the number of hints;
+Across the plots of a run: an input beside the same inputs with other colours or markers set, and an input giving the frame with other
+x titles. Each hint ends with its id; a hint accepted for its pad or for all pads (AcceptHint) is not given. The run ends with the number of hints;
 with SCIROOPLOT_STRICT a hint fails it (exit status 1, the hints shown at any verbosity), a run without hints passes.
 Cases: one pair of plots per hint, differing in the one setting the hint is about; as files of the plot and as pictures at bitmapscale 2.
 Reference: the pair itself (the hint for the first plot, none of that kind for the second); some hints with the call they name.
@@ -183,6 +184,12 @@ for scale in (1, 2):
         check(f"scale {scale}: the hint '{text}' is not given for the plot without the flaw: {name}", not got["clean"], f"{got['clean']}")
     without_id = [line for line in run.hints("") if not re.search(r" \[[a-z0-9-]+\]$", line)]
     check(f"scale {scale}: every hint ends with its id", not without_id, " | ".join(without_id[:3]))
+
+# across the plots of the run: an input beside the same inputs with other colours set (close_colours), an input giving the frame with
+# other x titles (dollar); not an input drawn with the default colours of its pads only
+check("an input beside the same inputs with other colours set in two plots: a hint", run.hints("Input high:own is drawn with another colour"), " | ".join(run.hints("across-plots")))
+check("an input giving the frame with other x titles in two plots: a hint", run.hints("Input rising:own gives the frame"), " | ".join(run.hints("across-plots")))
+check("an input with default colours only: no hint across plots", not run.hints("Input decades_y:own is drawn"), " | ".join(run.hints("Input decades_y:own")))
 
 # the count at the end of the run, and the strict mode
 check("the run ends with the number of hints and of the plots they are in", re.search(r"\[ LOG  \]\S* \d+ hints in \d+ plots\.", run.log) is not None, run.log[-300:])

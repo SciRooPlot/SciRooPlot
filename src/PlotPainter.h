@@ -325,6 +325,17 @@ class PlotPainter
   const std::map<std::pair<uint8_t, char>, std::pair<double_t, double_t>>& GetFrameRanges() const { return mResult.frameRanges; }
   // the pads drawing a map, each with the interpreter command setting its palette
   const std::map<uint8_t, std::string>& GetMapPalettes() const { return mResult.mapPalettes; }
+  // the look of each 1d data item of a plot, for the hints at an input that looks different in the plots of a run (from verbosity hint on)
+  struct input_look_t {
+    std::string input;  // name and data source as drawn
+    int32_t pad{};
+    std::array<float_t, 4> color{};      // rgb and alpha of the main colour
+    std::optional<int16_t> markerStyle;  // drawn with markers
+    bool set{};                          // colour or marker style set in the definition (not a default of the pad)
+    std::optional<std::string> xTitle;   // of its pad, when it is the first data there (it gives the frame)
+    std::set<std::string> padInputs;     // all inputs of its pad: what its colour tells apart there
+  };
+  const std::vector<input_look_t>& GetInputLooks() const { return mResult.inputLooks; }
 
  private:
   friend class BoxPlacer;
@@ -453,6 +464,7 @@ class PlotPainter
   static void Hint(logger::hint_id_t about, const item_state_t& state, Args&&... args);
   static std::string DataName(const std::string& name, const std::string& dataSource, const std::optional<std::string>& label = std::nullopt);
   static std::string DataName(const Plot::Pad::Data& data);
+  static bool SetsLook(const Plot::Pad::Data& data);  // a colour or marker style is set in the definition of the data
   // what the placeholders show of the definition of drawn data (its getters are for the painter)
   struct data_description_t {
     const std::string& name;
@@ -658,6 +670,7 @@ class PlotPainter
     std::set<uint8_t> contentScales;                  // the pads whose colour scale shows the contents of a 3d histogram (the C axis)
     std::map<uint8_t, std::string> mapPalettes;       // the pads drawing a map: the command setting their palette
     std::unordered_map<const TObject*, std::string> dataLabels;
+    std::vector<input_look_t> inputLooks;
   };
   paint_result_t mResult;
   // what is reported once for all paints of the painter

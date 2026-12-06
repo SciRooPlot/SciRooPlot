@@ -70,6 +70,7 @@
 #include "Config.h"
 #include "DataReader.h"
 #include "OutputWriter.h"
+#include "PlotHints.h"
 #include "PlotManagerImpl.h"
 #include "PlotPainter.h"
 #include "Validation.h"
@@ -126,7 +127,9 @@ bool PlotManager::LoadPlots(const string& name, const string& group, const optio
 bool PlotManager::GeneratePlots(const string& mode, const string& name, const string& group)
 {
   logger::detail::hint_count() = {};
+  mImpl->mRunLooks.clear();
   const bool created = mImpl->GeneratePlots(mode, name, group);
+  mImpl->HintLooksAcrossPlots();
   return mImpl->ReportHints(created) && created;
 }
 void PlotManager::ListPlots() const { mImpl->ListPlots(); }
@@ -1128,6 +1131,12 @@ bool PlotManager::Impl::GeneratePlot(Plot& plot, const plot_mode_t& mode, shared
   if (!canvas) return false;
   PaintedCanvases()[canvas.get()] = nPainted;
   if (isBitmapMode) mWriter.WarnNonAsciiTexts(canvas.get());
+  // the looks of its data, compared with those of the other plots of the run at its end
+  if (!logger::muted() && !mFurtherMode && logger::detail::verbosity() >= logger::detail::level::hint) {
+    for (const auto& look : painter.GetInputLooks()) {
+      mRunLooks.emplace_back(Plot::Label(fullPlot), look);
+    }
+  }
   // at verbosity debug: what the plot shows, pad by pad (for scripts and agents)
   if (!logger::muted() && logger::detail::verbosity() >= logger::detail::level::debug) LogReport(fullPlot, canvas.get(), painter);
 
@@ -1163,6 +1172,43 @@ void PlotManager::Impl::LogCreated(const Plot& plot) const
 
 //**************************************************************************************************
 /**
+ * Hints at an input shown in several plots of a run beside the same inputs with looks set in their definitions that differ (colour or marker), or as the first
+ * data of its pad with different x axis titles: in a series of figures the same data keeps its look and the same quantity its title.
+ */
+//**************************************************************************************************
+void PlotManager::Impl::HintLooksAcrossPlots() const
+{
+  std::map<string, vector<const std::pair<string, PlotPainter::input_look_t>*>> byInput;
+  for (const auto& entry : mRunLooks) {
+    byInput[entry.second.input].push_back(&entry);
+  }
+  for (const auto& [input, shown] : byInput) {
+    // the first pair of plots whose set looks differ, and the first whose titles differ
+    bool lookSaid{}, titleSaid{};
+    for (size_t i = 0; i < shown.size(); ++i) {
+      for (size_t j = i + 1; j < shown.size(); ++j) {
+        const auto& [plotA, a] = *shown[i];
+        const auto& [plotB, b] = *shown[j];
+        if (plotA == plotB) continue;
+        const bool otherColor = !PlotHints::Alike(a.color, b.color), otherMarker = a.markerStyle && b.markerStyle && *a.markerStyle != *b.markerStyle;
+        // (only beside the same inputs: among other data a colour may well tell apart something else, an energy or a centrality)
+        if (!lookSaid && a.set && b.set && a.padInputs == b.padInputs && (otherColor || otherMarker)) {
+          lookSaid = true;
+          logger::hint({"look-across-plots", 0}, "Input {} is drawn with another {} in plot {} (pad {}) than in plot {} (pad {}), both set in the definitions: the same data keeps its look across figures, one Data template for it gives it in both.",
+                       input, (otherColor && otherMarker) ? "colour and marker" : ((otherColor) ? "colour" : "marker"), plotB, b.pad, plotA, a.pad);
+        }
+        if (!titleSaid && a.xTitle && b.xTitle && !a.xTitle->empty() && !b.xTitle->empty() && *a.xTitle != *b.xTitle) {
+          titleSaid = true;
+          logger::hint({"title-across-plots", 0}, "Input {} gives the frame of plot {} (pad {}) with the x axis title '{}' and of plot {} (pad {}) with '{}': the same quantity keeps its title across figures.", input, plotA, a.pad, *a.xTitle,
+                       plotB, b.pad, *b.xTitle);
+        }
+      }
+    }
+  }
+}
+
+//**************************************************************************************************
+/**
  * Counts the hints of a run (from verbosity hint on; none only for plots made); with SCIROOPLOT_STRICT a hint fails the run.
  */
 //**************************************************************************************************
@@ -1170,7 +1216,8 @@ bool PlotManager::Impl::ReportHints(bool created) const
 {
   const auto& [hints, plots] = logger::detail::hint_count();
   if (hints && logger::detail::verbosity() >= logger::detail::level::hint) {
-    logger::log("{} in {}.", plural(hints, "hint"), plural(plots.size() - plots.count(""), "plot"));
+    const size_t hintedPlots = plots.size() - plots.count("");  // (hints comparing plots belong to none)
+    logger::log("{}{}.", plural(hints, "hint"), (hintedPlots) ? " in " + plural(hintedPlots, "plot") : "");
   } else if (created && logger::detail::verbosity() >= logger::detail::level::hint) {
     logger::log("No hints.");
   }

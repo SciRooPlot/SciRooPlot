@@ -33,6 +33,7 @@
 
 #include "DataReader.h"
 #include "OutputWriter.h"
+#include "PlotPainter.h"
 #include "WindowBrowser.h"
 
 class TCanvas;
@@ -87,6 +88,8 @@ class PlotManager::Impl
   Plot* FindBasePlot(const std::string& name);
   void LogCreated(const Plot& plot) const;
   bool ReportHints(bool created) const;
+  void HintLooksAcrossPlots() const;                                         // an input with other looks or x titles in the plots of the run
+  std::vector<std::pair<std::string, PlotPainter::input_look_t>> mRunLooks;  // the looks of the data of the plots of a run, by plot
   std::optional<std::string> PositionReport(TObject* selected, TVirtualPad* pad) const;
   static std::optional<std::pair<double_t, double_t>> EllipseRadii(const std::vector<std::pair<double_t, double_t>>& points, double_t cx, double_t cy);
   void LogReport(const Plot& plot, TCanvas* canvas, const PlotPainter& painter) const;
