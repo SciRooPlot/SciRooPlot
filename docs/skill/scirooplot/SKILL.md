@@ -25,6 +25,12 @@ Describes SciRooPlot 4.1.0 (ROOT >= 6.36.04). Repository: https://github.com/Sci
 - Boxes are placed by name (`AddText(top_left, …)`, `AddLegend(bottom_right)`) or left to the automatic placement.
 - Look at the png at its normal size before calling a plot done.
 
+**Right the first time** (working without the user looking over each step):
+1. Read the inputs before choosing anything: `srp print file.root` and `srp print file.root:<name>` give axes, titles, binning and the smallest content above 0, which decide ranges, log axes and titles.
+2. Write the plot complete: a base plot of the right shape, one `Data` template per kind of data, axis titles with units, legend labels in the reader's words, the text naming system and selection (see "Before showing a plot").
+3. `SCIROOPLOT_STRICT=1 SCIROOPLOT_OUTDIR=<scratch> plot <group> <name> png`: each hint names the call that fixes it (`AcceptHint("<id>")` where the flaw is meant); run again until it exits with 0, usually once or twice.
+4. Look at the png once.
+
 ## Install and project setup
 
 ```bash
