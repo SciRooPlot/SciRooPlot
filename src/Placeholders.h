@@ -21,10 +21,14 @@
 
 #include <functional>
 #include <optional>
+#include <regex>
 #include <string>
 
 #include "PlotPainter.h"
 
+class TGraph;
+class TGraph2D;
+class TH1;
 class TNamed;
 
 namespace SciRooPlot
@@ -43,6 +47,22 @@ class Placeholders
   void Replace(std::string& str, TNamed* rowData, const std::function<TNamed*(uint16_t, const std::optional<uint8_t>&)>& findData = {}) const;
 
  private:
+  // a placeholder of numbers as found in the label: its text, its word and its range in x ((min,max), either end may be left out)
+  struct placeholder_t {
+    std::string text;
+    std::string word;
+    bool hasRange{};
+    std::optional<double_t> rangeMin;
+    std::optional<double_t> rangeMax;
+  };
+  static void WarnInvalid(const std::string& str, const std::regex& placeholderRegex, const std::regex& wordRegex);
+  std::string NameOf(TNamed* drawn) const;
+  std::string Text(const std::string& word, TNamed* drawn) const;  // <name>, <source>, <projection>, <selection>
+  std::optional<double_t> HistValue(const placeholder_t& placeholder, TH1* hist) const;
+  std::optional<double_t> GraphValue(const placeholder_t& placeholder, TGraph* graph) const;
+  std::optional<double_t> Graph2DValue(const placeholder_t& placeholder, TGraph2D* graph2d) const;
+  static std::string Formatted(double_t value, const std::string& given, const std::string& placeholder);
+
   const PlotPainter& mPainter;
 };
 }  // end namespace SciRooPlot
