@@ -217,6 +217,10 @@ add_library(SciRooPlot SHARED
   include/SciRooPlot/PanelLayout.h
   include/SciRooPlot/Logger.h
   src/Config.h
+  src/PlotManagerImpl.h
+  src/DataReader.h
+  src/WindowBrowser.h
+  src/OutputWriter.h
   src/PlotPainter.h
   src/DataTransforms.h
   src/BoxPlacer.h
@@ -233,6 +237,9 @@ add_library(SciRooPlot SHARED
   src/util/TypeTraits.h
   src/util/Optional.h
   src/util/Binning.h
+  src/util/Grid.h
+  src/util/HepData.h
+  src/util/Tables.h
 )
 add_library(SciRooPlot::SciRooPlot ALIAS SciRooPlot)
 
