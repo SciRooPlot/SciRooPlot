@@ -258,7 +258,7 @@ TH1* ToHist(TGraph* graph, draw_option_t option, draw_option_t fallback, bool wa
       binOfPoint[i] = static_cast<int32_t>(edges.size()) - 1;
     }
     midpointBins = !hasErrorsX;
-    if (hasErrorsX && overlaps && warn) logger::warning("The x errors of graph {} overlap: the bin edges are placed in the middle of the overlaps.", graph->GetName());
+    if (hasErrorsX && overlaps && warn) logger::hint("The x errors of graph {} overlap: the bin edges are placed in the middle of the overlaps.", graph->GetName());
   }
   if (!hasErrorsX) {
     edges.resize(n + 1);
@@ -278,7 +278,7 @@ TH1* ToHist(TGraph* graph, draw_option_t option, draw_option_t fallback, bool wa
       }
     }
     std::iota(binOfPoint.begin(), binOfPoint.end(), 1);
-    if (midpointBins && warn) logger::warning("The x errors of graph {} do not define bin edges: it is drawn with bins half way between the points.", graph->GetName());
+    if (midpointBins && warn) logger::hint("The x errors of graph {} do not define bin edges: it is drawn with bins half way between the points.", graph->GetName());
   }
   auto* hist = new TH1D(graph->GetName(), graph->GetTitle(), static_cast<int32_t>(edges.size()) - 1, edges.data());
   hist->SetDirectory(nullptr);

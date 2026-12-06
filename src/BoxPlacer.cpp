@@ -89,7 +89,7 @@ std::pair<double_t, double_t> BoxPlacer::PlaceBox(const optional<box_placement_t
   }
   // a 3d view has no user coordinates in the pad (ROOT's would be those of its internal view)
   if (coordinates == user_coordinates && pad->GetView()) {
-    logger::warning("The {} at ({}, {}) in user coordinates is placed in frame coordinates: a 3d view has no user coordinates in its pad.", boxType, x, y);
+    logger::hint("The {} at ({}, {}) in user coordinates is placed in frame coordinates: a 3d view has no user coordinates in its pad.", boxType, x, y);
   }
   if (coordinates == frame_coordinates || (coordinates == user_coordinates && pad->GetView())) {
     const auto [x1, y1, x2, y2] = PlotPainter::FrameInPad(pad);
@@ -97,13 +97,13 @@ std::pair<double_t, double_t> BoxPlacer::PlaceBox(const optional<box_placement_t
   }
   if (coordinates == user_coordinates) {
     if (mPainter.mPaint.polarMaps.count(pad)) {
-      logger::warning("The {} at ({}, {}) in user coordinates is placed in the square frame around the polar map of its pad, whose x and y run over the ranges of angle and radius: not at that angle and radius of the map.", boxType,
-                      x, y);
+      logger::hint("The {} at ({}, {}) in user coordinates is placed in the square frame around the polar map of its pad, whose x and y run over the ranges of angle and radius: not at that angle and radius of the map.", boxType,
+                   x, y);
     }
     // pad coordinates are log10 of the axis values on a log axis (XtoPad/YtoPad, as ROOT places objects in user coordinates);
     // a value at or below zero has none: ROOT puts it at the frame edge
     if ((pad->GetLogx() && x <= 0.) || (pad->GetLogy() && y <= 0.)) {
-      logger::warning("The {} at ({}, {}) in user coordinates is put at the edge of the frame: a log axis has no position for values at or below zero.", boxType, x, y);
+      logger::hint("The {} at ({}, {}) in user coordinates is put at the edge of the frame: a log axis has no position for values at or below zero.", boxType, x, y);
     }
     return {(pad->XtoPad(x) - pad->GetX1()) / (pad->GetX2() - pad->GetX1()), (pad->YtoPad(y) - pad->GetY1()) / (pad->GetY2() - pad->GetY1())};
   }

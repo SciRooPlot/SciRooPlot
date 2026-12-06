@@ -179,7 +179,7 @@ for kind, variant in {(c["kind"], c["variant"]) for c in variantCases if expecte
 run = p.plot("aliases")
 
 warned = {}
-for line in run.warnings():
+for line in run.warnings() + run.hints("has no errors to draw"):  # a graph drawn without the errors it lacks: a hint, the plot shows it
     m = re.search(r"Drawing option (\w+) is not available for|has no errors to draw with drawing option (\w+)", line)
     if m:
         warned.setdefault(m.group(1) or m.group(2), []).append(line)
@@ -234,7 +234,7 @@ grids = [o for o in run.pad("polar_area", "aliases").GetListOfPrimitives() if o.
 check("area of a polar graph with a fill: drawn on the polar grid, filled (F)", len(drawn) == 1 and drawn[0][0].InheritsFrom("TGraphPolar") and "F" in drawn[0][1].split() and len(grids) == 1, f"{[(o.ClassName(), opt) for o, opt in drawn]}, {len(grids)} grids")
 expectedWarnings = sum(expected(c["kind"], c["alias"])[3] for c in todo) + len(REPEATED) + 1  # the log axis of a polar pad
 check("a log axis of a pad with a polar graph: ignored with a warning", any("The log scale of the X axis of pad 1 is ignored: a polar grid has no x and y axes" in m for m in run.messages("polar_log", "aliases")), " | ".join(run.messages("polar_log", "aliases")))
-check("no other warnings", len(run.warnings()) == expectedWarnings, " | ".join(w for w in run.warnings() if "is not available" not in w)[:500])
+check("no other warnings", len(run.warnings()) + len(run.hints("has no errors to draw")) == expectedWarnings, " | ".join(w for w in run.warnings() if "is not available" not in w)[:500])
 check("no errors", not run.errors(), " | ".join(run.errors()[:5]))
 
 

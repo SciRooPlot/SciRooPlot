@@ -450,7 +450,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
     }
     padSetups.emplace_back(pad_ptr, std::move(padSetup));
   }
-  if (!anyView && (padDefaults.GetViewTheta() || padDefaults.GetViewPhi())) ReportIgnored("The view of pad 0", "no pad of the plot draws in 3d");
+  if (!anyView && (padDefaults.GetViewTheta() || padDefaults.GetViewPhi())) NoteIgnored("The view of pad 0", "no pad of the plot draws in 3d");
 
   // the setup has to be the first primitive of each pad, so that it runs before anything of the pad is painted: added once all pads are
   // painted, since each run of a setup goes through the interpreter, which keeps about 30 kB of memory per run (ROOT bug 15); the pads
@@ -580,7 +580,7 @@ void PlotPainter::DrawLegendsAndTexts(TCanvas* canvas, Plot& plot)
         }
         const bool ownRowToo = refPad == padID && std::any_of(rows.begin(), rows.end(), [refData](const auto& other) { return !other.GetRefPadID() && other.GetRefDataID() == refData; });
         if (ownRowToo) {
-          logger::warning("Legend {} of pad {}: data {} has two rows, its own (its legend label) and the one of AddDataEntry.", legendIndex, padID, refData);
+          logger::hint("Legend {} of pad {}: data {} has two rows, its own (its legend label) and the one of AddDataEntry.", legendIndex, padID, refData);
         }
         const auto& data = *source->second.GetData()[refData - 1];
         Plot::Pad::LegendEntry merged = data.GetLegendEntryIfSet().value_or(Plot::Pad::LegendEntry{});
@@ -1043,7 +1043,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
     for (char axisLabel : {'X', 'Y', 'Z'}) {
       for (const auto* axis : AxisSettings(pad, padDefaults, axisLabel)) {
         if (!axis->GetRoomBelowMin() && !axis->GetRoomAboveMax()) continue;
-        ReportIgnored(fmt::format("The room on the {} axis of pad {}", axisLabel, padID), "a 3d view or polar frame keeps the range of its data");
+        NoteIgnored(fmt::format("The room on the {} axis of pad {}", axisLabel, padID), "a 3d view or polar frame keeps the range of its data");
         break;
       }
     }
@@ -1099,7 +1099,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   if (!pad.GetShapes().empty() && !canDrawShapes) {
     logger::warning("The shapes of pad {} are not drawn: they need a cartesian axis frame (no 3d view, no polar graphs).", padID);
   } else if (!pad.GetShapes().empty()) {
-    if (polarFrame) logger::warning("The shapes of pad {} are placed in the square frame around its polar map, whose x and y run over the ranges of angle and radius: not at that angle and radius of the map.", padID);
+    if (polarFrame) logger::hint("The shapes of pad {} are placed in the square frame around its polar map, whose x and y run over the ranges of angle and radius: not at that angle and radius of the map.", padID);
     DrawShapes(padState, Plot::Pad::Shape::layer_t::behind_data, axisHist_ptr);
     DrawShapes(padState, Plot::Pad::Shape::layer_t::after_data, nullptr);
   }
@@ -1117,7 +1117,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   if (pad_ptr->GetView()) {
     padState.view = true;
   } else if (pad.GetViewTheta() || pad.GetViewPhi()) {
-    ReportIgnored(fmt::format("The view of pad {}", padID), "it draws nothing in 3d");
+    NoteIgnored(fmt::format("The view of pad {}", padID), "it draws nothing in 3d");
   }
 
   for (auto axisLabel : {'X', 'Y'}) {
@@ -1240,7 +1240,7 @@ void PlotPainter::MoveColorScale(pad_state_t& padState)
     auto* hist = dynamic_cast<TH1*>(primitive);
     TObject* found = (hist) ? hist->GetListOfFunctions()->FindObject("palette") : nullptr;
     if (!found || !found->InheritsFrom("TPaletteAxis") || static_cast<TPave*>(found)->GetX2NDC() < 0.999) continue;
-    logger::warning("The colour scale of pad {} reaches the edge of the pad, its labels have no room: give the pad a right margin, or use a base plot with room for a scale (2d).", padState.padID);
+    logger::hint("The colour scale of pad {} reaches the edge of the pad, its labels have no room: give the pad a right margin, or use a base plot with room for a scale (2d).", padState.padID);
     break;
   }
 }
@@ -1848,7 +1848,7 @@ void PlotPainter::ApplyTextOptions(item_state_t& state, optional<draw_option_t> 
   auto& drawOption = padState.drawOption;
   // the format of the values written by TEXT (Data::SetTextFormat) is used only when values are written
   if (data->GetTextFormat() && alias != points_text && !TString(drawOption).Contains("TEXT", TString::kIgnoreCase)) {
-    Warn(state, "The text format of {} has no effect: it is drawn without values (drawing option text or points_text).", DataName(*data));
+    Hint(state, "The text format of {} has no effect: it is drawn without values (drawing option text or points_text).", DataName(*data));
   }
   // the angle of the values written by TEXT (Data::SetTextAngle) is part of ROOT's option: TEXTnn, whole degrees from 0 to 90
   // (an angle given in the option string itself is kept); points_text writes its values itself, in the same range
@@ -1859,7 +1859,7 @@ void PlotPainter::ApplyTextOptions(item_state_t& state, optional<draw_option_t> 
       upper.ToUpper();
       const Ssiz_t pos = upper.Index("TEXT");
       if (pos == kNPOS) {
-        Warn(state, "The text angle of {} has no effect: it is drawn without values (drawing option text or points_text).", DataName(*data));
+        Hint(state, "The text angle of {} has no effect: it is drawn without values (drawing option text or points_text).", DataName(*data));
       } else if (pos + 4 == upper.Length() || !std::isdigit(static_cast<unsigned char>(upper[pos + 4]))) {
         drawOption.insert(static_cast<size_t>(pos) + 4, std::to_string(std::lround(std::clamp(*textAngle, 0.f, 90.f))));
       }
@@ -1957,7 +1957,7 @@ void PlotPainter::PrepareDrawnCopy(item_state_t& state, T& data_ptr, optional<dr
     if (alias == area && data_ptr->GetN() > 0 && !data_ptr->InheritsFrom(TGraphPolar::Class())) {
       // the area below the points needs them in the order of x: points in another order (a closed contour, a trajectory) would change their shape
       const double_t* x = data_ptr->GetX();
-      if (!std::is_sorted(x, x + data_ptr->GetN())) Warn(state, "The points of graph {} are not in the order of x: they are sorted to draw the area below them.", DataName(*data));
+      if (!std::is_sorted(x, x + data_ptr->GetN())) Hint(state, "The points of graph {} are not in the order of x: they are sorted to draw the area below them.", DataName(*data));
       SortGraph(data_ptr);
       // the frame spans the area between the points and zero; the data is the line through the points, with its fill below (see below)
       if (dataIndex == 0) {
@@ -3959,7 +3959,7 @@ PlotPainter::merged_axis_t PlotPainter::MergeAxisSettings(pad_state_t& padState,
       ReportIgnored(fmt::format("The colour scale offset or width of the {} axis", axisLabel), "only the Z axis (C of a 3d histogram) has a colour scale");
     }
     if (axisLabel == 'Z' && (axisLayout.GetGrid() || axisLayout.GetOppositeTicks())) {
-      ReportIgnored("A grid or opposite ticks of the Z axis", "ROOT draws them on X and Y only", true);
+      NoteIgnored("A grid or opposite ticks of the Z axis", "ROOT draws them on X and Y only", true);
     }
     if (axisLayout.GetGrid()) {
       if (axisLabel == 'X') {
@@ -4220,6 +4220,12 @@ void PlotPainter::Warn(warn_at_t at, const item_state_t& state, Args&&... args)
 {
   if ((state.padState.dataIndex != 0 || at.frame) && !state.repeated) logger::warning(std::forward<Args>(args)...);
 }
+// as Warn, for what the plot shows anyway and may well be meant: a hint
+template <typename... Args>
+void PlotPainter::Hint(const item_state_t& state, Args&&... args)
+{
+  if (state.padState.dataIndex != 0 && !state.repeated) logger::hint(std::forward<Args>(args)...);
+}
 
 //**************************************************************************************************
 /**
@@ -4296,7 +4302,7 @@ void PlotPainter::DropStoredFunctions(item_state_t& state, ObjT* ptr, const char
       TObject* obj = link->GetObject();
       link = link->Next();
       if (!obj->InheritsFrom(TF1::Class())) continue;
-      Warn(state, "The function {} stored with {} is not drawn: it does not follow the {}.", obj->GetName(), ptr->GetName(), reason);
+      Hint(state, "The function {} stored with {} is not drawn: it does not follow the {}.", obj->GetName(), ptr->GetName(), reason);
       delete functions->Remove(obj);
     }
   }
@@ -5500,7 +5506,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
       return;
     }
     if (data->GetMinRangeY() || data->GetMaxRangeY()) {
-      logger::warning("The y range of {} is not applied with drawing option {}: it is cut at the frame.", DataName(*data), enum_name(clippedAlias));
+      logger::hint("The y range of {} is not applied with drawing option {}: it is cut at the frame.", DataName(*data), enum_name(clippedAlias));
     }
     if (!pad_ptr->GetView()) {
       if ((data->GetMinRangeX() || data->GetMaxRangeX()) && !SetBinRange(histogram->GetXaxis(), data->GetMinRangeX(), data->GetMaxRangeX())) {
@@ -5556,7 +5562,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
       if (!HasErrors(data_ptr, false, true) && data_ptr->GetN() > 0) {
         const draw_option_t withErrors = *optionAlias;
         optionAlias = defaultAlias(data_ptr);
-        Warn(state, "Graph {} has no errors to draw with drawing option {}: it is drawn as {}.", DataName(*data), enum_name(withErrors), enum_name(*optionAlias));
+        Hint(state, "Graph {} has no errors to draw with drawing option {}: it is drawn as {}.", DataName(*data), enum_name(withErrors), enum_name(*optionAlias));
       }
     }
   }
@@ -5677,15 +5683,15 @@ void PlotPainter::AddAxisRoom(pad_state_t& padState)
     }
     if (!room.below && !room.above) continue;
     if (axisLabel == 'Z' && !is2d) {
-      ReportIgnored(fmt::format("The room on the Z axis of pad {}", padID), "the pad has no z axis");
+      NoteIgnored(fmt::format("The room on the Z axis of pad {}", padID), "the pad has no z axis");
       continue;
     }
     if (room.below && userMin) {
-      ReportIgnored(fmt::format("The room below the minimum ({:g}) of the {} axis of pad {}", *room.below, axisLabel, padID), "its minimum is set explicitly");
+      NoteIgnored(fmt::format("The room below the minimum ({:g}) of the {} axis of pad {}", *room.below, axisLabel, padID), "its minimum is set explicitly");
       room.below.reset();
     }
     if (room.above && userMax) {
-      ReportIgnored(fmt::format("The room above the maximum ({:g}) of the {} axis of pad {}", *room.above, axisLabel, padID), "its maximum is set explicitly");
+      NoteIgnored(fmt::format("The room above the maximum ({:g}) of the {} axis of pad {}", *room.above, axisLabel, padID), "its maximum is set explicitly");
       room.above.reset();
     }
     if (!room.below && !room.above) continue;
@@ -5694,7 +5700,7 @@ void PlotPainter::AddAxisRoom(pad_state_t& padState)
       continue;
     }
     if (histLabel(axisLabel) != valueAxis && ((histLabel(axisLabel) == 'X') ? frame->GetXaxis() : frame->GetYaxis())->GetLabels()) {
-      ReportIgnored(fmt::format("The room on the {} axis of pad {}", axisLabel, padID), "an axis with bin labels cannot be widened");
+      NoteIgnored(fmt::format("The room on the {} axis of pad {}", axisLabel, padID), "an axis with bin labels cannot be widened");
       continue;
     }
     room.axisLabel = histLabel(axisLabel);
@@ -6717,7 +6723,7 @@ void PlotPainter::DrawShapes(pad_state_t& padState, Plot::Pad::Shape::layer_t la
         if (c[2] <= 0. || c[3] <= 0.) continue;  // reported when it was added
         const double_t x = valueX(c[0]), y = valueY(c[1]);
         if (isUser && (pad_ptr->GetLogx() || pad_ptr->GetLogy())) {
-          logger::warning("The {} of pad {} is drawn distorted: TEllipse does not convert its radii on a log axis.", shapeName, padID);
+          logger::hint("The {} of pad {} is drawn distorted: TEllipse does not convert its radii on a log axis.", shapeName, padID);
         }
         // fractions as radii in pad coordinates: on linear axes the axis units TEllipse adds to its centre
         const double_t rx = (isUser) ? c[2] : c[2] * (span[2] - span[0]) * (pad_ptr->GetX2() - pad_ptr->GetX1());
@@ -6800,7 +6806,7 @@ void PlotPainter::DrawShapes(pad_state_t& padState, Plot::Pad::Shape::layer_t la
     if (!object) continue;
     // a region reaching to or below zero on a log axis spans to the frame edge as meant; other positions put there are reported
     if (atFrameEdge && kind != kind_t::region && kind != kind_t::region_x && kind != kind_t::region_y) {
-      logger::warning("The {} of pad {} is put at the edge of the frame where a position is at or below zero: a log axis has no position for it.", shapeName, padID);
+      logger::hint("The {} of pad {} is put at the edge of the frame where a position is at or below zero: a log axis has no position for it.", shapeName, padID);
     }
 
     // line: black, the default line width of the pad; fill: regions light grey and translucent, arrow heads in the line colour, ellipses open
@@ -8969,6 +8975,11 @@ void PlotPainter::DropEmptyGroups(string& text)
 void PlotPainter::ReportIgnored(const string& setting, const string& reason, bool plural)
 {
   if (mReportedIgnored.insert(setting).second) logger::warning("{} {} ignored: {}.", setting, (plural) ? "are" : "is", reason);
+}
+// as ReportIgnored, for a setting whose lack of effect the plot shows and that is often meant for other pads (set on pad 0): a hint
+void PlotPainter::NoteIgnored(const string& setting, const string& reason, bool plural)
+{
+  if (mReportedIgnored.insert(setting).second) logger::hint("{} {} ignored: {}.", setting, (plural) ? "are" : "is", reason);
 }
 // of the data drawn: not for its copy that draws the frame, nor for an input prepared again (see Warn)
 void PlotPainter::ReportIgnored(const item_state_t& state, const string& setting, const string& reason)

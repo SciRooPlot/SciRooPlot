@@ -57,7 +57,7 @@ def no_errors(obj):
     return obj.InheritsFrom("TGraph") and not any(obj.GetErrorX(i) > 0 or obj.GetErrorY(i) > 0 for i in range(obj.GetN()))
 
 
-sortWarnings = run.warnings("are not in the order of x")
+sortWarnings = run.hints("are not in the order of x")  # sorted to draw the area: a hint
 for i, case in enumerate(todo):
     what = describe(case)
     drawn = run.drawn(f"c{i}", "given")
@@ -84,17 +84,17 @@ for i, case in enumerate(todo):
 for kind in GRAPHS:  # the warnings name the data, not the plot
     found = [w for w in sortWarnings if f"graph {message_name(kind, 'unsorted')} " in w]
     unsorted = sum(c["kind"] == kind and c["alias"] == "area" and c["variant"] == "unsorted" and "polar" not in DATA_KINDS[kind][2] for c in todo)
-    check(f"one warning about the order per area of unsorted points: {kind}", len(found) == unsorted, " | ".join(found))
-# error bands, boxes and brackets of a graph without errors would draw nothing: it is drawn as without a drawing option, with a warning
+    check(f"one hint about the order per area of unsorted points: {kind}", len(found) == unsorted, " | ".join(found))
+# error bands, boxes and brackets of a graph without errors would draw nothing: it is drawn as without a drawing option, with a hint
 # (a polar graph is drawn as line with the options that draw nothing in polar coordinates, with a warning about that instead)
 NOT_POLAR = ("bars", "band", "band_smooth", "boxes", "boxes_nomarkers", "brackets")
-errorWarnings = run.warnings("has no errors to draw with drawing option")
+errorWarnings = run.hints("has no errors to draw with drawing option")
 withoutErrors = sum(c["alias"] in ("band", "band_smooth", "boxes_nomarkers", "brackets") and "polar" not in DATA_KINDS[c["kind"]][2] and no_errors(inputs[c["variant"]][c["kind"]]) for c in todo)
-check("one warning per graph without errors drawn with an option that draws only errors", len(errorWarnings) == withoutErrors, " | ".join(errorWarnings))
+check("one hint per graph without errors drawn with an option that draws only errors", len(errorWarnings) == withoutErrors, " | ".join(errorWarnings))
 polarWarnings = run.warnings("is not available for polar graph")
 notPolar = sum(c["alias"] in NOT_POLAR and "polar" in DATA_KINDS[c["kind"]][2] for c in todo)
 check("one warning per polar graph drawn with an option that draws nothing in polar coordinates", len(polarWarnings) == notPolar, " | ".join(polarWarnings))
-expected = sortWarnings + errorWarnings + polarWarnings
+expected = polarWarnings  # the order of points and missing errors are hints
 check("no other warnings", len(run.warnings()) == len(expected), " | ".join(w for w in run.warnings() if w not in expected)[:500])
 check("no errors", not run.errors(), " | ".join(run.errors()[:5]))
 

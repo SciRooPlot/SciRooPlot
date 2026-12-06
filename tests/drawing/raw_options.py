@@ -95,7 +95,7 @@ for i, case in enumerate(arrows):
         data.SetLineWidth(case["width"])
     p.pm.AddPlot(plot)
 # text angle: (option, angle, drawn option, warnings)
-TEXTS = {"inserted": ("TEXT", 45, "TEXT45", 0), "kept": ("TEXT30", 45, "TEXT30", 0), "clamped": ("TEXT", 120, "TEXT90", 1), "no_text": ("HIST", 45, "HIST", 1)}
+TEXTS = {"inserted": ("TEXT", 45, "TEXT45", 0), "kept": ("TEXT30", 45, "TEXT30", 0), "clamped": ("TEXT", 120, "TEXT90", 1), "no_text": ("HIST", 45, "HIST", 0)}  # an angle without text option: a hint
 for name, (opt, angle, *_) in TEXTS.items():
     add_plot(f"text_{name}", "hist", opt, False, lambda data, angle=angle: data.SetTextAngle(angle))
 # the name of an alias given as raw option: passed as it is, warned when it is set unless ROOT knows the word as an option too

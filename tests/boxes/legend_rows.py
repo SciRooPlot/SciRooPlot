@@ -82,7 +82,7 @@ check("rows of data or pads that do not exist are warned about", any("data 5" in
 labels = [row[0] for row in rows(run.pad("own_row_twice", "named", 1))]
 messages = run.messages("own_row_twice", "named")
 check("data of the legend's own pad added with AddDataEntry keeps both rows", labels == ["one", "two", "two"], f"{labels}")
-check("data of the legend's own pad added with AddDataEntry is warned about", sum("data 2 has two rows" in m for m in messages) == 1, " | ".join(messages))
+check("data of the legend's own pad added with AddDataEntry is hinted at", sum("data 2 has two rows" in m for m in messages) == 1, " | ".join(messages))
 # an empty legend or text: a hint naming the pad; a row of data that is not there: warned naming the pad, rows of both kinds alike
 e = Project("empty_boxes", bases=("1d_2x1_gap",))
 e.inputs()

@@ -448,6 +448,8 @@ class PlotPainter
   static void Warn(const item_state_t& state, Args&&... args);
   template <typename... Args>
   static void Warn(warn_at_t at, const item_state_t& state, Args&&... args);
+  template <typename... Args>
+  static void Hint(const item_state_t& state, Args&&... args);
   static std::string DataName(const std::string& name, const std::string& dataSource, const std::optional<std::string>& label = std::nullopt);
   static std::string DataName(const Plot::Pad::Data& data);
   // what the placeholders show of the definition of drawn data (its getters are for the painter)
@@ -556,6 +558,7 @@ class PlotPainter
   // a setting that has no meaning where it is set: said once per plot (settings of pad 0 reach every pad)
   void ReportIgnored(const std::string& setting, const std::string& reason, bool plural = false);
   void ReportIgnored(const item_state_t& state, const std::string& setting, const std::string& reason);
+  void NoteIgnored(const std::string& setting, const std::string& reason, bool plural = false);
   // the outline of a fill symbol: the line of the data (as TLegend draws it), none, or thin and solid in the line colour (boxes)
   enum class outline_t { line,
                          none,

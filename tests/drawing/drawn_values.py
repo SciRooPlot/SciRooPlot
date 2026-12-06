@@ -318,6 +318,6 @@ for name, g in overlapGraphs.items():
     axis = obj.GetXaxis() if obj and obj.InheritsFrom("TH1") else None
     found = ([axis.GetBinLowEdge(b) for b in range(1, axis.GetNbins() + 2)], [obj.GetBinContent(b) for b in range(1, axis.GetNbins() + 1)]) if axis else ([], [])
     check(f"drawn as the bins of the points: graph {name} drawn as hist", all(len(a) == len(b) and all(close(x, y, 1e-9) for x, y in zip(a, b)) for a, b in zip((edges, contents), found)), f"edges {found[0]}, expected {edges}")
-    check(f"warned about its x errors: graph {name} drawn as hist", run.warnings(WARNED[name]), " | ".join(run.warnings()[:3]))
+    check(f"hinted at its x errors: graph {name} drawn as hist", run.hints(WARNED[name]), " | ".join(run.hints()[:3]))
 check("no errors", not run.errors(), " | ".join(run.errors()[:5]))
 finish()
