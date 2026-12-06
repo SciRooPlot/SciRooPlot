@@ -3081,7 +3081,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
   }
   if (nUnmatched && *nUnmatched) joinsDescription += fmt::format(", {} without a match skipped", plural(*nUnmatched, "row"));
   string message = fmt::format(" - {} {} entries{}{}, {}, {}, {:.1f} s", DataLocation(dataSource, name), nEntries.value_or(0), (inputsDescription.empty()) ? "" : " from " + inputsDescription, joinsDescription, plural(nRequests, "request"), plural(nPasses, "pass", "es"), seconds);
-  logger::info("{}", message);
+  if (logger::detail::verbosity() >= logger::detail::level::hint) logger::info("{}", message);  // the details of reading, from verbosity hint on
   for (const auto& [info, counts] : entryCounts) {
     if (!counts.second) logger::warning("No entries selected in {} {} ({}).", type, DataLocation(dataSource, name), info->GetDescription());
   }

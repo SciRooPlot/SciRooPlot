@@ -27,10 +27,11 @@ plot = ["--args", os.path.join(args.prefix, "bin", "plot"), args.group, args.nam
 start = ["set breakpoint pending on", "set pagination off", "set print thread-events off"]
 counting = start + [f"break {function}" for function in args.functions]
 counting += [f"ignore {k} 100000000" for k in range(1, len(args.functions) + 1)] + ["run", "info breakpoints", "kill", "quit"]
-done = subprocess.run(["gdb", "-batch", *sum((["-ex", c] for c in counting), []), *plot], capture_output=True, text=True, check=False)
+env = dict(os.environ, SCIROOPLOT_VERBOSITY="hint")  # a line for each plot made
+done = subprocess.run(["gdb", "-batch", *sum((["-ex", c] for c in counting), []), *plot], capture_output=True, text=True, check=False, env=env)
 if args.backtrace:
     tracing = start + [f"break {args.functions[0]}", "run"] + ["bt 12", "continue"] * args.backtrace + ["kill", "quit"]
-    traced = subprocess.run(["gdb", "-batch", *sum((["-ex", c] for c in tracing), []), *plot], capture_output=True, text=True, check=False)
+    traced = subprocess.run(["gdb", "-batch", *sum((["-ex", c] for c in tracing), []), *plot], capture_output=True, text=True, check=False, env=env)
     for trace in [t for t in re.split(r"\n(?=#0 )", traced.stdout) if t.startswith("#0 ")]:
         print("\n".join(line for line in trace.splitlines() if line.startswith("#")), "\n")
 hits, current = {}, None  # the table of info breakpoints: a row per breakpoint, then its lines ("breakpoint already hit n times")

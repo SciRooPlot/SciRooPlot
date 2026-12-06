@@ -1141,8 +1141,10 @@ bool PlotManager::Impl::GeneratePlot(Plot& plot, const plot_mode_t& mode, shared
 //**************************************************************************************************
 void PlotManager::Impl::LogCreated(const Plot& plot) const
 {
+  // a line for every plot only from verbosity hint on
+  if (mFurtherMode || logger::detail::verbosity() < logger::detail::level::hint) return;
   logger::plot_scope namesPlot("");  // the line names its plot itself
-  if (!mFurtherMode) logger::log("Created plot {}.", Plot::Label(plot));
+  logger::log("Created plot {}.", Plot::Label(plot));
 }
 
 //**************************************************************************************************
