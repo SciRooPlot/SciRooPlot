@@ -137,8 +137,7 @@ void Placeholders::Replace(string& str, TNamed* rowData, const std::function<TNa
     optional<double_t> value;  // the number shown by the placeholders of numbers
     auto drawnName = [&]() {
       auto definition = mPainter.mPaint.dataDefinitions.find(data_ptr);
-      const string name = data_ptr->GetName();
-      return (definition != mPainter.mPaint.dataDefinitions.end()) ? PlotPainter::DataName(*definition->second) : name.substr(name.find(':') + 1);
+      return (definition != mPainter.mPaint.dataDefinitions.end()) ? PlotPainter::DataName(*definition->second) : PlotPainter::DrawnName(data_ptr);
     };
     const bool isText = (word == "name" || word == "title" || word == "source" || word == "projection" || word == "selection");
     if (isText && ((*match)[3].matched || (*match)[6].matched)) {

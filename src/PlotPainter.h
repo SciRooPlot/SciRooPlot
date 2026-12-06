@@ -29,6 +29,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
@@ -270,6 +271,18 @@ class PlotPainter
     auto label = mResult.dataLabels.find(obj);
     return (label != mResult.dataLabels.end()) ? label->second : "";
   }
+  // the objects of a pad are named <number>:<name> for the drawn data (0: the reference function), <prefix><label> for boxes and images,
+  // <prefix><pad number> for the frame histogram and the colour scales
+  static constexpr std::string_view kLegendBoxPrefix{"LegendBox_"};
+  static constexpr std::string_view kTextBoxPrefix{"TextBox_"};
+  static constexpr std::string_view kImageBoxPrefix{"ImageBox_"};
+  static constexpr std::string_view kStatsBoxPrefix{"stats_"};
+  static constexpr std::string_view kAxisHistPrefix{"axis_hist_pad_"};
+  static constexpr std::string_view kColorScalePrefix{"color_scale_pad_"};
+  static constexpr std::string_view kContentScalePrefix{"content_scale_pad_"};
+  static std::optional<uint32_t> DataNumber(const TObject* obj);  // the number of drawn data (none for other objects)
+  static std::string DrawnName(const TObject* obj);               // the name of drawn data without its number
+  static std::string BoxLabel(const std::string& name);           // the label of a box or image (empty for other names)
   // the text font and size of boxes that neither they nor their pads set: Helvetica in pixels, 24 pixels
   static constexpr int16_t kTextFont{43};
   static constexpr float_t kTextSize{24.f};

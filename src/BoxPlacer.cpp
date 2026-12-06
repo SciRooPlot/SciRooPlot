@@ -58,6 +58,7 @@ using std::optional;
 using std::string;
 using std::vector;
 using transforms::CopyStyle;
+using util::str_starts_with;
 using util::str_upper;
 
 //**************************************************************************************************
@@ -120,7 +121,7 @@ std::array<double_t, 4> BoxPlacer::FreeAreaInFrame(TPad* pad, double_t distanceT
   TH1* axisHist{};
   bool polarGrid{};
   for (auto* obj : *pad->GetListOfPrimitives()) {
-    if (obj->InheritsFrom(TH1::Class()) && TString(obj->GetName()).BeginsWith("axis_hist")) {
+    if (obj->InheritsFrom(TH1::Class()) && str_starts_with(obj->GetName(), PlotPainter::kAxisHistPrefix)) {
       axisHist = static_cast<TH1*>(obj);
     } else if (obj->InheritsFrom(TGraphPolargram::Class())) {
       polarGrid = true;
@@ -668,11 +669,11 @@ struct BoxPlacer::occupancy_marker_t {
           MarkLine(points[i].first, points[i].second, points[i + 1].first, points[i + 1].second, ellipse->GetLineWidth(), kShape);
         }
         if (ellipse->GetFillStyle() != 0) MarkPolygon(points, kShape);
-      } else if (auto* subPad = dynamic_cast<TPad*>(obj); subPad && TString(subPad->GetName()).BeginsWith("ImageBox_")) {
+      } else if (auto* subPad = dynamic_cast<TPad*>(obj); subPad && str_starts_with(subPad->GetName(), PlotPainter::kImageBoxPrefix)) {
         // images placed before (position in NDC of this pad)
         SetRect(subPad->GetXlowNDC() * nx, subPad->GetYlowNDC() * ny, (subPad->GetXlowNDC() + subPad->GetWNDC()) * nx, (subPad->GetYlowNDC() + subPad->GetHNDC()) * ny, kBox);
       } else if (auto* hist = dynamic_cast<TH1*>(obj)) {
-        if (!TString(hist->GetName()).BeginsWith("axis_hist") && !TString(hist->GetName()).Contains("hframe")) MarkHist(hist);
+        if (!str_starts_with(hist->GetName(), PlotPainter::kAxisHistPrefix) && !TString(hist->GetName()).Contains("hframe")) MarkHist(hist);
       } else if (auto* grid = dynamic_cast<TGraphPolargram*>(obj)) {
         // the polar grid (TGraphPolargram::PaintPolarDivisions): a disc of radius 1 around the origin of the pad, and the label of each major
         // division of the angle at radius 1 + offset, aligned so that it reaches away from the disc (FindAlign); the labels are made and

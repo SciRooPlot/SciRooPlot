@@ -579,7 +579,7 @@ void PlotPainter::DrawLegendsAndTexts(TCanvas* canvas, Plot& plot)
         ++row;
       }
       pad_ptr->cd();
-      if (!DrawBox(box, pad, padDefaults, pad_ptr, "LegendBox_" + std::to_string(legendIndex))) {
+      if (!DrawBox(box, pad, padDefaults, pad_ptr, fmt::format("{}{}", kLegendBoxPrefix, legendIndex))) {
         logger::hint("Plot {}: legend {} of pad {} is empty: it is not drawn.", mPaint.plotLabel, legendIndex, padID);
       }
     }
@@ -588,7 +588,7 @@ void PlotPainter::DrawLegendsAndTexts(TCanvas* canvas, Plot& plot)
       ++textIndex;
       if (!box->RefersToOtherPads() || !pad_ptr) continue;
       pad_ptr->cd();
-      if (!DrawBox(box, pad, padDefaults, pad_ptr, "TextBox_" + std::to_string(textIndex))) {
+      if (!DrawBox(box, pad, padDefaults, pad_ptr, fmt::format("{}{}", kTextBoxPrefix, textIndex))) {
         logger::hint("Plot {}: text {} of pad {} is empty: it is not drawn.", mPaint.plotLabel, textIndex, padID);
       }
     }
@@ -960,8 +960,8 @@ string PlotPainter::WebEachPaintCommand(TCanvas* canvas)
     std::set<TObject*> frames;
     for (auto* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
       auto* frame = dynamic_cast<TH1*>(link->GetObject());
-      const TString name = frame ? frame->GetName() : "";
-      if ((!name.BeginsWith("axis_hist_pad_") && !name.BeginsWith("color_scale_pad_")) || !frames.insert(frame).second) continue;  // the first drawing of each
+      const string name = frame ? frame->GetName() : "";
+      if ((!str_starts_with(name, kAxisHistPrefix) && !str_starts_with(name, kColorScalePrefix)) || !frames.insert(frame).second) continue;  // the first drawing of each
       for (const TAxis* axis : {frame->GetYaxis(), frame->GetXaxis()}) {
         if (!webMaxDigits && axis->GetNdivisions() / 1000000 > 0) webMaxDigits = axis->GetNdivisions() / 1000000;
       }
@@ -974,7 +974,7 @@ string PlotPainter::WebEachPaintCommand(TCanvas* canvas)
         webEachPaint += fmt::format(
           " if (auto* pad = dynamic_cast<TPad*>(gPad->GetPrimitive(\"{}\"))) for (auto* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next())"
           " if (link->GetObject()->GetName() == TString(\"{}\")) {{ if (!TString(link->GetOption()).Contains(\"HMIN:\")) link->SetOption(Form(\"%s;HMIN:{:.17g};HMAX:{:.17g}\", link->GetOption())); break; }}",
-          pad->GetName(), name.Data(), hist->GetMinimumStored(), hist->GetMaximumStored());
+          pad->GetName(), name, hist->GetMinimumStored(), hist->GetMaximumStored());
       }
     }
   }
@@ -1351,7 +1351,7 @@ void PlotPainter::PlaceBoxes(pad_state_t& padState)
       ++legendIndex;
       if (passOf(*box) != pass || box->HasForeignRows()) continue;           // a legend with rows of other pads comes once all are drawn
       box->MergeLegendEntries(static_cast<uint16_t>(pad.GetData().size()));  // put the rows added by the user between those of the data
-      if (!DrawBox(box, pad, padDefaults, pad_ptr, "LegendBox_" + std::to_string(legendIndex))) {
+      if (!DrawBox(box, pad, padDefaults, pad_ptr, fmt::format("{}{}", kLegendBoxPrefix, legendIndex))) {
         logger::hint("Plot {}: legend {} of pad {} is empty: it is not drawn.", mPaint.plotLabel, legendIndex, padID);
       }
     }
@@ -1359,7 +1359,7 @@ void PlotPainter::PlaceBoxes(pad_state_t& padState)
     for (const auto& box : pad.GetTextBoxes()) {
       ++textIndex;
       if (passOf(*box) != pass || box->RefersToOtherPads()) continue;  // a text naming data of other pads comes once all are drawn
-      if (!DrawBox(box, pad, padDefaults, pad_ptr, "TextBox_" + std::to_string(textIndex))) {
+      if (!DrawBox(box, pad, padDefaults, pad_ptr, fmt::format("{}{}", kTextBoxPrefix, textIndex))) {
         logger::hint("Plot {}: text {} of pad {} is empty: it is not drawn.", mPaint.plotLabel, textIndex, padID);
       }
     }
@@ -1367,7 +1367,7 @@ void PlotPainter::PlaceBoxes(pad_state_t& padState)
     for (const auto& box : pad.GetImageBoxes()) {
       ++imageIndex;
       if (passOf(*box) != pass) continue;
-      DrawImage(*box, pad, padDefaults, pad_ptr, "ImageBox_" + std::to_string(imageIndex));
+      DrawImage(*box, pad, padDefaults, pad_ptr, fmt::format("{}{}", kImageBoxPrefix, imageIndex));
     }
     if (pass == pass_t::fixed) placeStats(pass);
   };
@@ -1536,7 +1536,7 @@ void PlotPainter::StyleContentScale(pad_state_t& padState)
   }
   for (auto* link = pad_ptr->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
     auto* frame = dynamic_cast<TH3*>(link->GetObject());
-    if (!frame || !TString(frame->GetName()).BeginsWith("axis_hist_pad_")) continue;
+    if (!frame || !str_starts_with(frame->GetName(), kAxisHistPrefix)) continue;
     TString option = link->GetOption();
     option.ToUpper();
     option.ReplaceAll("Z", "");
@@ -1544,7 +1544,7 @@ void PlotPainter::StyleContentScale(pad_state_t& padState)
     TList* functions = frame->GetListOfFunctions();
     delete functions->Remove(functions->FindObject("palette"));
   }
-  auto* scale = new TH2D(fmt::format("content_scale_pad_{}", pad_ptr->GetNumber()).data(), "", 1, 0., 1., 1, 0., 1.);
+  auto* scale = new TH2D(fmt::format("{}{}", kContentScalePrefix, pad_ptr->GetNumber()).data(), "", 1, 0., 1., 1, 0., 1.);
   scale->SetDirectory(nullptr);
   scale->SetStats(false);
   scale->SetBit(kCanDelete);
@@ -1654,7 +1654,7 @@ void PlotPainter::PlaceStatsBox(pad_state_t& padState, unique_ptr<TPaveStats> st
   const double_t borderX = mScale * stats->GetLineWidth() / padWidthPixel;
   const double_t borderY = mScale * stats->GetLineWidth() / padHeightPixel;
   // named in messages as in show mode, with its pad
-  const string boxName = fmt::format("statistics box of data {} of pad {}", string(stats->GetName()).substr(6), pad_ptr->GetNumber());
+  const string boxName = fmt::format("statistics box of data {} of pad {}", BoxLabel(stats->GetName()), pad_ptr->GetNumber());
   const auto [upperLeftX, upperLeftY] = PlaceBox(statsBox, coordinates, pad_ptr, widthNDC, heightNDC, borderX, borderY, boxName);
   if (!statsBox.IsAutoPlacement()) PlotHints(*this).HintAtPlacedBox(pad_ptr, boxName, coordinates, upperLeftX, upperLeftY, widthNDC, heightNDC);
   stats->SetX1NDC(upperLeftX);
@@ -2498,7 +2498,7 @@ void PlotPainter::DrawStatsBox(item_state_t& state, T data_ptr, TH1* statsHist)
     statsHist->GetListOfFunctions()->Remove(stats);
     stats->SetParent(nullptr);
     statsHist->SetStats(false);
-    stats->SetName(("stats_" + std::to_string(dataIndex - hasRefFunc)).data());
+    stats->SetName(fmt::format("{}{}", kStatsBoxPrefix, dataIndex - hasRefFunc).data());
     if (const auto& title = data->GetStatsTitle()) {
       string titleText = *title;
       Placeholders(*this).Replace(titleText, statsHist);
@@ -3041,7 +3041,7 @@ void PlotPainter::SetUpFrame(item_state_t& state, T data_ptr, const string& pola
 
   // a user range beyond the axes of the frame histogram widens the frame
   if (!pad_ptr->GetView() && !polargram) WidenFrame(state, drawOptAxis);
-  axisHist_ptr->SetName(string("axis_hist_pad_" + std::to_string(padID)).data());
+  axisHist_ptr->SetName(fmt::format("{}{}", kAxisHistPrefix, padID).data());
   // the web canvas (TWebCanvas) drops the minimum and maximum of a 1d histogram with entries drawn with AXIS once the browser reports
   // the drawn ranges (ROOT bug), but keeps the y range the browser drew for one without entries; the frame of 2d data is emptied anyway
   if (axisHist_ptr->GetDimension() == 1) axisHist_ptr->SetEntries(0);
@@ -3646,7 +3646,7 @@ void PlotPainter::EmptyMapFrame(item_state_t& state, const std::pair<double_t, d
     // ROOT reads the Z of a projection but its CONT4 painting never paints the colour scale: a copy of the frame drawn as COLZ
     // makes it, with the range and contours of the frame; its cells are moved beyond the pad, so it paints none (on a linear scale
     // ROOT paints empty cells when the minimum is negative, on a log scale cells below the minimum)
-    auto* scale = static_cast<TH1*>(axisHist_ptr->Clone(fmt::format("color_scale_pad_{}", padID).data()));
+    auto* scale = static_cast<TH1*>(axisHist_ptr->Clone(fmt::format("{}{}", kColorScalePrefix, padID).data()));
     scale->SetDirectory(nullptr);
     scale->SetBit(kCanDelete);
     scale->GetXaxis()->Set(scale->GetNbinsX(), 1e300, 2e300);
@@ -4311,6 +4311,33 @@ string PlotPainter::DenominatorKey(const Plot::Pad::Ratio& ratio)
 {
   const auto& projInfo = ratio.GetDenomProjInfo();
   return ratio.GetDenomName() + ratio.GetDenomDataInfo().GetNameSuffix() + ":" + ratio.GetDenomDataSource() + ((projInfo) ? projInfo->GetNameSuffix() : "");
+}
+
+//**************************************************************************************************
+/**
+ * The names of the objects drawn in a pad, read back: the number of drawn data (named <number>:<name>, the number of up to five digits),
+ * the name of drawn data after its number, and the label of a box or image (named <prefix><label>).
+ */
+//**************************************************************************************************
+optional<uint32_t> PlotPainter::DataNumber(const TObject* obj)
+{
+  const string name = obj->GetName();
+  const size_t colon = name.find(':');
+  const bool isNumber = colon != string::npos && colon != 0 && colon <= 5 && std::all_of(name.begin(), name.begin() + colon, [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
+  if (!isNumber) return nullopt;
+  return static_cast<uint32_t>(std::stoul(name.substr(0, colon)));
+}
+string PlotPainter::DrawnName(const TObject* obj)
+{
+  const string name = obj->GetName();
+  return name.substr(name.find(':') + 1);
+}
+string PlotPainter::BoxLabel(const string& name)
+{
+  for (const std::string_view prefix : {kLegendBoxPrefix, kTextBoxPrefix, kImageBoxPrefix, kStatsBoxPrefix}) {
+    if (str_starts_with(name, prefix)) return name.substr(prefix.size());
+  }
+  return "";
 }
 
 //**************************************************************************************************
@@ -6352,9 +6379,9 @@ void PlotPainter::CheckFontSizes(TList* list) const
     const string where = (padID) ? fmt::format(" of pad {}", padID) : " of the plot";
     const string name = obj->GetName();
     if (auto* entry = dynamic_cast<TLegendEntry*>(obj)) return fmt::format("the legend row '{}'{}", entry->GetLabel(), where);
-    if (obj->InheritsFrom(TLegend::Class())) return ((str_starts_with(name, "LegendBox_")) ? "legend " + name.substr(10) : "a legend") + where;
-    if (obj->InheritsFrom(TPaveStats::Class())) return ((str_starts_with(name, "stats_")) ? "the statistics box of data " + name.substr(6) : "a statistics box") + where;
-    if (obj->InheritsFrom(TPave::Class())) return ((str_starts_with(name, "TextBox_")) ? "text " + name.substr(8) : "a text box") + where;
+    if (obj->InheritsFrom(TLegend::Class())) return ((str_starts_with(name, kLegendBoxPrefix)) ? "legend " + BoxLabel(name) : "a legend") + where;
+    if (obj->InheritsFrom(TPaveStats::Class())) return ((str_starts_with(name, kStatsBoxPrefix)) ? "the statistics box of data " + BoxLabel(name) : "a statistics box") + where;
+    if (obj->InheritsFrom(TPave::Class())) return ((str_starts_with(name, kTextBoxPrefix)) ? "text " + BoxLabel(name) : "a text box") + where;
     return fmt::format("a text '{}'{}", obj->GetTitle(), where);
   };
   // stops at the first incompatible setting (one wrong default would otherwise warn for every text)
@@ -6368,7 +6395,7 @@ void PlotPainter::CheckFontSizes(TList* list) const
       if (pad && !check(pad->GetListOfPrimitives(), pad, pad->GetNumber())) return false;
       if (leg && !check(leg->GetListOfPrimitives(), inPad, padID)) return false;
       if (txt && !compatible(txt->GetTextFont(), txt->GetTextSize(), describe(obj, padID))) return false;
-      if (h && TString(h->GetName()).BeginsWith("axis_hist")) {
+      if (h && str_starts_with(h->GetName(), kAxisHistPrefix)) {
         // named as the user set it: a frame drawn with HBAR shows its x axis as the y axis of the pad
         const bool hbar = inPad && IsHBarFrame(inPad, h);
         for (TAxis* ax : {h->GetXaxis(), h->GetYaxis(), h->GetZaxis()}) {
@@ -8675,7 +8702,7 @@ void PlotPainter::DrawColorScaleCell(TCanvas* canvas, Plot& plot, uint8_t padID)
   // the histogram of the scale has no cells to paint: its x axis lies beyond the frame (only its z axis is shown); the scale of a 3d histogram
   // (its contents) is that of a 2d histogram with its range, colour levels and the look of its scale (the title after ';' of its z title)
   TH1* scale{};
-  const string scaleName = fmt::format("color_scale_pad_{}", padID);
+  const string scaleName = fmt::format("{}{}", kColorScalePrefix, padID);
   if (contentScale) {
     scale = new TH2D(scaleName.data(), "", 1, 0., 1., 1, 0., 1.);
     scale->SetDirectory(nullptr);
@@ -8836,7 +8863,7 @@ void PlotPainter::DrawCommonTitle(TCanvas* canvas, char axisLabel, const vector<
   // the panels lose their own titles (also the copies of their frames that redraw the axes): on the frame the axis found above (with
   // HBAR the histogram's y axis is the horizontal one), on a copy the one holding the title (the copy of an HBAR frame has swapped axes)
   for (const auto& [pad, axis] : members) {
-    const string frameName = "axis_hist_pad_" + std::to_string(pad->GetNumber());
+    const string frameName = fmt::format("{}{}", kAxisHistPrefix, pad->GetNumber());
     for (TObject* primitive : *pad->GetListOfPrimitives()) {
       auto* hist = dynamic_cast<TH1*>(primitive);
       if (!hist || frameName != hist->GetName()) continue;

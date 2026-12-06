@@ -1400,11 +1400,11 @@ void PlotManager::Impl::LogReport(const Plot& plot, TCanvas* canvas, const PlotP
       polar = polar || obj->InheritsFrom("TGraphPolargram");
     const bool flat = !pad->GetView() && !polar;
     // the colour range of 2d data is the one of the frame the data is drawn on (the data keeps its own minimum and maximum)
-    const TH1* frameHist = dynamic_cast<TH1*>(pad->GetListOfPrimitives()->FindObject(fmt::format("axis_hist_pad_{}", pad->GetNumber()).data()));
+    const TH1* frameHist = dynamic_cast<TH1*>(pad->GetListOfPrimitives()->FindObject(fmt::format("{}{}", PlotPainter::kAxisHistPrefix, pad->GetNumber()).data()));
     // a ColorScale() cell draws the scale of another pad, with a frame of its own that shows nothing
     const auto padSettings = plot.GetPads().find(static_cast<uint8_t>(pad->GetNumber()));
     const int32_t scaleOf = (padSettings != plot.GetPads().end()) ? padSettings->second.GetColorScaleOf().value_or(0) : 0;
-    const TH1* cellScale = dynamic_cast<TH1*>(pad->GetListOfPrimitives()->FindObject(fmt::format("color_scale_pad_{}", pad->GetNumber()).data()));
+    const TH1* cellScale = dynamic_cast<TH1*>(pad->GetListOfPrimitives()->FindObject(fmt::format("{}{}", PlotPainter::kColorScalePrefix, pad->GetNumber()).data()));
     if (scaleOf > 0 && cellScale) {
       add("colour scale", fmt::format("of pad {}, z {:.4g} to {:.4g}{}", scaleOf, cellScale->GetMinimum(), cellScale->GetMaximum(), (pad->GetLogz()) ? " (log)" : ""));
     } else if (pad->GetView()) {
@@ -1421,17 +1421,15 @@ void PlotManager::Impl::LogReport(const Plot& plot, TCanvas* canvas, const PlotP
     vector<TLegend*> legends;
     for (TObjLink* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
       TObject* obj = link->GetObject();
-      if (auto* legend = dynamic_cast<TLegend*>(obj); legend && str_starts_with(legend->GetName(), "LegendBox_")) {
+      if (auto* legend = dynamic_cast<TLegend*>(obj); legend && str_starts_with(legend->GetName(), PlotPainter::kLegendBoxPrefix)) {
         legends.push_back(legend);
       }
-      const string name = obj->GetName();
-      const size_t colon = name.find(':');
-      const bool isData = colon != string::npos && colon != 0 && colon <= 5 && std::all_of(name.begin(), name.begin() + colon, [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
+      const auto number = PlotPainter::DataNumber(obj);
       TString option = link->GetOption();
       option.ToUpper();
       option.ReplaceAll("SAME", "");
       option = option.Strip(TString::kBoth);
-      if (!isData || option.Contains("AXIS")) continue;
+      if (!number || option.Contains("AXIS")) continue;
       string look = fmt::format("{} drawn \"{}\"", obj->ClassName(), option.Data());
       const auto* hist = dynamic_cast<TH1*>(obj);
       if (const auto* marker = dynamic_cast<TAttMarker*>(obj)) look += fmt::format(", marker {} {} size {:.3g}", marker->GetMarkerStyle(), colorText(marker->GetMarkerColor()), marker->GetMarkerSize());
@@ -1448,13 +1446,12 @@ void PlotManager::Impl::LogReport(const Plot& plot, TCanvas* canvas, const PlotP
         if (counted->above) look += fmt::format(", {} {} it", counted->above, (hbar) ? "right of" : "above");
         if (counted->below) look += fmt::format(", {} {} it", counted->below, (hbar) ? "left of" : "below");
       }
-      const string number = name.substr(0, colon);
       const string dataLabel = painter.DataLabel(obj);
-      add((number == "0") ? "reference function" : "data " + number + " (" + ((dataLabel.empty()) ? name.substr(colon + 1) : dataLabel) + ")", look);
+      add((number == 0u) ? "reference function" : fmt::format("data {} ({})", *number, (dataLabel.empty()) ? PlotPainter::DrawnName(obj) : dataLabel), look);
     }
     for (auto* obj : *pad->GetListOfPrimitives()) {
       auto* imagePad = dynamic_cast<TPad*>(obj);  // an image is drawn in a sub-pad of its pad
-      const auto report = (imagePad && str_starts_with(imagePad->GetName(), "ImageBox_")) ? PositionReport(imagePad, imagePad) : PositionReport(obj, pad);
+      const auto report = (imagePad && str_starts_with(imagePad->GetName(), PlotPainter::kImageBoxPrefix)) ? PositionReport(imagePad, imagePad) : PositionReport(obj, pad);
       if (report && std::find(lines.begin(), lines.end(), *report) == lines.end()) lines.push_back(*report);
     }
     // the rows of each legend: label (placeholders filled in) and symbol
@@ -1464,11 +1461,11 @@ void PlotManager::Impl::LogReport(const Plot& plot, TCanvas* canvas, const PlotP
         const auto* entry = static_cast<TLegendEntry*>(entryObj);
         // the title (TLegend::SetHeader) is an entry of its own, not a row the user added
         if (TString(entry->GetOption()).EqualTo("h", TString::kIgnoreCase)) {
-          add(fmt::format("legend {}, title", string(legend->GetName()).substr(10)), fmt::format("\"{}\"", entry->GetLabel()));
+          add(fmt::format("legend {}, title", PlotPainter::BoxLabel(legend->GetName())), fmt::format("\"{}\"", entry->GetLabel()));
           continue;
         }
         const string symbol = (std::strlen(entry->GetOption())) ? fmt::format("symbol \"{}\"", entry->GetOption()) : "no symbol";
-        add(fmt::format("legend {}, row {}", string(legend->GetName()).substr(10), ++row), fmt::format("\"{}\" ({})", entry->GetLabel(), symbol));
+        add(fmt::format("legend {}, row {}", PlotPainter::BoxLabel(legend->GetName()), ++row), fmt::format("\"{}\" ({})", entry->GetLabel(), symbol));
       }
     }
     for (const auto& line : lines) {
@@ -1490,7 +1487,7 @@ optional<string> PlotManager::Impl::PositionReport(TObject* selected, TVirtualPa
 {
   if (!selected || !pad) return nullopt;
   // an image is drawn in a sub-pad of the pad it belongs to
-  TVirtualPad* imagePad = (str_starts_with(pad->GetName(), "ImageBox_") && pad->GetMother() != pad) ? pad : nullptr;
+  TVirtualPad* imagePad = (str_starts_with(pad->GetName(), PlotPainter::kImageBoxPrefix) && pad->GetMother() != pad) ? pad : nullptr;
   if (imagePad) pad = imagePad->GetMother();
   const bool isPython = str_ends_with(Config::Get().Program(mProjectName), ".py");
   // always with the pad, so that the line reads the same in every plot
@@ -1541,22 +1538,22 @@ optional<string> PlotManager::Impl::PositionReport(TObject* selected, TVirtualPa
     const auto coordinates = boxCoordinates(imagePad->GetUniqueID());
     const double_t x = given(imagePad->GetXlowNDC(), true, coordinates);
     const double_t y = given(imagePad->GetYlowNDC() + imagePad->GetHNDC(), false, coordinates);
-    const string what = "image " + string(imagePad->GetName()).substr(9) + excerpt(std::filesystem::path(imagePad->GetTitle()).filename().string(), false);
+    const string what = "image " + PlotPainter::BoxLabel(imagePad->GetName()) + excerpt(std::filesystem::path(imagePad->GetTitle()).filename().string(), false);
     return line(what, number(x, coordinates) + ", " + number(y, coordinates));
   }
 
   if (auto* box = dynamic_cast<TPave*>(selected)) {
     const string name = box->GetName();
     string what;
-    if (auto* legend = dynamic_cast<TLegend*>(box); legend && str_starts_with(name, "LegendBox_")) {
-      what = "legend " + name.substr(10);
+    if (auto* legend = dynamic_cast<TLegend*>(box); legend && str_starts_with(name, PlotPainter::kLegendBoxPrefix)) {
+      what = "legend " + PlotPainter::BoxLabel(name);
       TList* rows = legend->GetListOfPrimitives();
       if (rows && rows->GetSize() > 0) what += excerpt(static_cast<TLegendEntry*>(rows->First())->GetLabel(), rows->GetSize() > 1);
-    } else if (auto* text = dynamic_cast<TPaveText*>(box); text && str_starts_with(name, "TextBox_")) {
-      what = "text " + name.substr(8);
+    } else if (auto* text = dynamic_cast<TPaveText*>(box); text && str_starts_with(name, PlotPainter::kTextBoxPrefix)) {
+      what = "text " + PlotPainter::BoxLabel(name);
       if (text->GetSize() > 0) what += excerpt(text->GetLine(0)->GetTitle(), text->GetSize() > 1);
-    } else if (str_starts_with(name, "stats_")) {
-      what = "statistics box of data " + name.substr(6);
+    } else if (str_starts_with(name, PlotPainter::kStatsBoxPrefix)) {
+      what = "statistics box of data " + PlotPainter::BoxLabel(name);
     } else {
       return nullopt;  // e.g. the colour scale
     }

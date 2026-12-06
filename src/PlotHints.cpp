@@ -57,6 +57,7 @@ using std::vector;
 using util::join_strings;
 using util::plural;
 using util::str_contains;
+using util::str_starts_with;
 using util::str_upper;
 
 //**************************************************************************************************
@@ -100,7 +101,7 @@ void PlotHints::HintAtPlacedBox(TPad* pad, const string& boxType, coordinates_t 
   for (TObject* obj : *pad->GetListOfPrimitives()) {
     auto* hist = dynamic_cast<TH1*>(obj);
     if (!hist) continue;
-    if (TString(hist->GetName()).BeginsWith("axis_hist")) hasTicks = true;
+    if (str_starts_with(hist->GetName(), PlotPainter::kAxisHistPrefix)) hasTicks = true;
     if (hist->GetDimension() == 2 && str_upper(PlotPainter::DrawOption(pad, hist)).find("POL") != string::npos) {
       hasTicks = false;
       break;
@@ -190,12 +191,10 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
   constexpr double_t kStartOfAxis{0.1};  // of the x range of the frame
   for (TObjLink* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
     TObject* obj = link->GetObject();
-    hasReferenceLine = hasReferenceLine || TString(obj->GetName()).BeginsWith("0:");
     // the data of the pad: named <number>:<name>
-    const string name = obj->GetName();
-    const size_t colon = name.find(':');
-    const bool isData = colon != string::npos && colon != 0 && std::all_of(name.begin(), name.begin() + colon, [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
-    if (!isData) continue;
+    const auto number = PlotPainter::DataNumber(obj);
+    hasReferenceLine = hasReferenceLine || number == 0u;
+    if (!number) continue;
     bool left{}, right{}, below{}, above{}, inside{};
     const auto add = [&](double_t x1, double_t x2, double_t y1, double_t y2) {
       if (x2 < xMin) {
@@ -251,7 +250,7 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
       continue;
     }
     auto definition = mPainter.mPaint.dataDefinitions.find(obj);
-    const string dataName = (definition != mPainter.mPaint.dataDefinitions.end()) ? PlotPainter::DataName(*definition->second) : name.substr(colon + 1);
+    const string dataName = (definition != mPainter.mPaint.dataDefinitions.end()) ? PlotPainter::DataName(*definition->second) : PlotPainter::DrawnName(obj);
     // (data wholly on one side of the frame gets the warning below instead)
     if ((inside || (left + right + below + above) != 1) && (counted.above || counted.below)) {
       string where = (counted.above) ? "above it" : "below it";
@@ -260,7 +259,7 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
       string reach;
       if (highestCut > yMax) reach = fmt::format("up to {:.3g}", highestCut);
       if (lowestCut < yMin) reach += fmt::format("{}down to {:.3g}", (reach.empty()) ? "" : ", ", lowestCut);
-      logger::hint("Plot {}: {} of the {} {} of data {} ({}) within the x range of the frame of pad {} lie {}: cut off{}.", mPainter.mPaint.plotLabel, counted.above + counted.below, counted.values, unit, name.substr(0, colon), dataName, pad->GetNumber(), where,
+      logger::hint("Plot {}: {} of the {} {} of data {} ({}) within the x range of the frame of pad {} lie {}: cut off{}.", mPainter.mPaint.plotLabel, counted.above + counted.below, counted.values, unit, *number, dataName, pad->GetNumber(), where,
                    (reach.empty()) ? "" : fmt::format(" (they reach {}; the first data, or the data set with SetDefinesFrame, decides the frame: a Y range holding that shows them)", reach));
     }
     if (inside || (left + right + below + above) != 1) continue;
@@ -349,12 +348,8 @@ void PlotHints::HintAlikeData(TPad* pad) const
   std::map<uint32_t, look_t> looks;
   for (TObjLink* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
     TObject* obj = link->GetObject();
-    const string name = obj->GetName();
-    const size_t colon = name.find(':');
-    const bool isData = colon != string::npos && colon != 0 && colon <= 5 && std::all_of(name.begin(), name.begin() + colon, [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
-    if (!isData) continue;
-    const auto number = static_cast<uint32_t>(std::stoul(name.substr(0, colon)));
-    if (number == 0) continue;  // the reference function
+    const auto number = PlotPainter::DataNumber(obj);
+    if (!number || number == 0u) continue;  // not data, or the reference function
     const auto* hist = dynamic_cast<TH1*>(obj);
     if ((hist && hist->GetDimension() > 1) || obj->InheritsFrom(TGraph2D::Class()) || obj->InheritsFrom(TF2::Class())) continue;
     const auto* line = dynamic_cast<TAttLine*>(obj);
@@ -366,7 +361,7 @@ void PlotHints::HintAlikeData(TPad* pad) const
     option.ToUpper();
     option.ReplaceAll("SAME", "");
     option.ReplaceAll(" ", "");
-    looks.emplace(number, look_t{option.Data(), line->GetLineColor(), line->GetLineStyle(), line->GetLineWidth(), marker->GetMarkerColor(), marker->GetMarkerStyle(), marker->GetMarkerSize(), fill->GetFillColor(), fill->GetFillStyle()});
+    looks.emplace(*number, look_t{option.Data(), line->GetLineColor(), line->GetLineStyle(), line->GetLineWidth(), marker->GetMarkerColor(), marker->GetMarkerStyle(), marker->GetMarkerSize(), fill->GetFillColor(), fill->GetFillStyle()});
   }
   for (auto it = looks.begin(); it != looks.end(); ++it) {
     const auto alike = std::find_if(looks.begin(), it, [&](const auto& earlier) { return earlier.second == it->second; });
@@ -396,11 +391,8 @@ void PlotHints::HintSqueezedData(TPad* pad) const
     TObject* obj = link->GetObject();
     const auto* mapHist = dynamic_cast<TH1*>(obj);
     if ((mapHist && mapHist->GetDimension() > 1) || obj->InheritsFrom(TGraph2D::Class())) return;  // a map fills the frame
-    const string name = obj->GetName();
-    const size_t colon = name.find(':');
-    const bool isData = colon != string::npos && colon != 0 && colon <= 5 && std::all_of(name.begin(), name.begin() + colon, [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
-    if (!isData) continue;
-    if (name.substr(0, colon) == "0") continue;  // the reference function
+    const auto number = PlotPainter::DataNumber(obj);
+    if (!number || number == 0u) continue;  // not data, or the reference function
     auto add = [&](double_t x, double_t low, double_t high) {
       if (x < frame[0] || x > frame[2] || !std::isfinite(low) || !std::isfinite(high)) return;
       low = std::max(low, frame[1]);
@@ -482,10 +474,8 @@ void PlotHints::HintInvisibleData(TPad* pad) const
   };
   for (TObjLink* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
     TObject* obj = link->GetObject();
-    const string name = obj->GetName();
-    const size_t colon = name.find(':');
-    const bool isData = colon != string::npos && colon != 0 && colon <= 5 && std::all_of(name.begin(), name.begin() + colon, [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
-    if (!isData || name.substr(0, colon) == "0") continue;
+    const auto number = PlotPainter::DataNumber(obj);
+    if (!number || number == 0u) continue;  // not data, or the reference function
     const auto* hist = dynamic_cast<TH1*>(obj);
     if ((hist && hist->GetDimension() > 1) || obj->InheritsFrom(TGraph2D::Class()) || obj->InheritsFrom(TF2::Class())) continue;
     const auto* line = dynamic_cast<TAttLine*>(obj);
@@ -496,7 +486,7 @@ void PlotHints::HintInvisibleData(TPad* pad) const
     const string elements = str_upper(symbol.elements);
     if (elements.empty()) {
       // lines and outlines of width 0 are no part of the symbol: data drawn with nothing else is not seen
-      if (line->GetLineWidth() <= 0) logger::hint("Plot {}: data {} of pad {} is drawn invisible (lines: line width 0).", mPainter.mPaint.plotLabel, name.substr(0, colon), pad->GetNumber());
+      if (line->GetLineWidth() <= 0) logger::hint("Plot {}: data {} of pad {} is drawn invisible (lines: line width 0).", mPainter.mPaint.plotLabel, *number, pad->GetNumber());
       continue;
     }
     string reasons;
@@ -522,7 +512,7 @@ void PlotHints::HintInvisibleData(TPad* pad) const
         look("fill", unseen(fill->GetFillColor()));
       }
     }
-    if (!visible && !reasons.empty()) logger::hint("Plot {}: data {} of pad {} is drawn invisible ({}).", mPainter.mPaint.plotLabel, name.substr(0, colon), pad->GetNumber(), reasons);
+    if (!visible && !reasons.empty()) logger::hint("Plot {}: data {} of pad {} is drawn invisible ({}).", mPainter.mPaint.plotLabel, *number, pad->GetNumber(), reasons);
   }
 }
 
@@ -547,12 +537,12 @@ void PlotHints::HintBoxAlignment(TPad* pad) const
   for (TObject* obj : *pad->GetListOfPrimitives()) {
     auto* pave = dynamic_cast<TPave*>(obj);
     const string name = obj->GetName();
-    const bool isLegend = name.rfind("LegendBox_", 0) == 0;
-    if (!pave || (!isLegend && name.rfind("TextBox_", 0) != 0)) continue;
+    const bool isLegend = str_starts_with(name, PlotPainter::kLegendBoxPrefix);
+    if (!pave || (!isLegend && !str_starts_with(name, PlotPainter::kTextBoxPrefix))) continue;
     // in NDC: those not painted yet still hold them as given
     double_t x1 = pave->GetX1NDC(), x2 = pave->GetX2NDC(), y1 = pave->GetY1NDC(), y2 = pave->GetY2NDC();
     if (x1 == 0. && x2 == 0. && y1 == 0. && y2 == 0.) x1 = pave->GetX1(), x2 = pave->GetX2(), y1 = pave->GetY1(), y2 = pave->GetY2();
-    boxes.push_back({fmt::format("{} {}", (isLegend) ? "legend" : "text", name.substr(name.find('_') + 1)), {x1, y2}, atSetPosition(x1, y2)});
+    boxes.push_back({fmt::format("{} {}", (isLegend) ? "legend" : "text", PlotPainter::BoxLabel(name)), {x1, y2}, atSetPosition(x1, y2)});
   }
   const auto [padWidthPixel, padHeightPixel] = PlotPainter::PadSizePixel(pad);
   constexpr std::array<const char*, 2> kEdgeNames{"left", "upper"};
@@ -651,7 +641,7 @@ void PlotHints::HintMarkers(TPad* pad) const
     return std::array<double_t, 3>{116. * y - 16., 500. * (x - y), 200. * (y - z)};
   };
   struct drawn_t {
-    string number;
+    uint32_t number;
     bool hasMarker;
     Style_t style;  // of the markers, else of the line
     double_t ink;   // area of a marker in units of a full circle of size 1
@@ -670,9 +660,8 @@ void PlotHints::HintMarkers(TPad* pad) const
   const auto frame = PlotPainter::FrameInPad(pad);
   const double_t frameWidth = (frame[2] - frame[0]) * padWidthPixel / mPainter.mScale, frameHeight = (frame[3] - frame[1]) * padHeightPixel / mPainter.mScale;  // pixels at scale 1
   for (TObject* obj : *pad->GetListOfPrimitives()) {
-    const string name = obj->GetName();
-    const size_t colon = name.find(':');
-    if (mPainter.mPaint.dataDefinitions.find(obj) == mPainter.mPaint.dataDefinitions.end() || colon == string::npos || name.compare(0, colon, "0") == 0) continue;
+    const auto number = PlotPainter::DataNumber(obj);
+    if (mPainter.mPaint.dataDefinitions.find(obj) == mPainter.mPaint.dataDefinitions.end() || !number || number == 0u) continue;
     const auto* hist = dynamic_cast<TH1*>(obj);
     const auto* line = dynamic_cast<TAttLine*>(obj);
     const auto* marker = dynamic_cast<TAttMarker*>(obj);
@@ -687,12 +676,12 @@ void PlotHints::HintMarkers(TPad* pad) const
     constexpr double_t kFaint{19.};  // difference in lightness (L of the Lab colour space, 0 to 100); on white: kYellow 3, kCyan 9, kGreen 12, kOrange 16, kGray 18
     const double_t toBackground = std::hypot((*color)[0] - background[0], (*color)[1] - background[1], (*color)[2] - background[2]);
     if (!onMap && toBackground >= kEqualColors && std::abs((*color)[0] - background[0]) < kFaint) {
-      logger::hint("Plot {}: data {} of pad {} is drawn in a colour that hardly stands out from the background of the frame: a darker colour reads, also in grey scale.", mPainter.mPaint.plotLabel, name.substr(0, colon), pad->GetNumber());
+      logger::hint("Plot {}: data {} of pad {} is drawn in a colour that hardly stands out from the background of the frame: a darker colour reads, also in grey scale.", mPainter.mPaint.plotLabel, *number, pad->GetNumber());
     }
     if (hasMarker && marker->GetMarkerStyle() == 1) {
-      logger::hint("Plot {}: data {} of pad {} is drawn with the dot marker of one pixel: a marker with a size (a full circle) can be seen.", mPainter.mPaint.plotLabel, name.substr(0, colon), pad->GetNumber());
+      logger::hint("Plot {}: data {} of pad {} is drawn with the dot marker of one pixel: a marker with a size (a full circle) can be seen.", mPainter.mPaint.plotLabel, *number, pad->GetNumber());
     }
-    drawn.push_back({name.substr(0, colon), hasMarker, (hasMarker) ? marker->GetMarkerStyle() : line->GetLineStyle(), (hasMarker) ? inkOfStyle(marker->GetMarkerStyle()) * marker->GetMarkerSize() * marker->GetMarkerSize() : 0., marker->GetMarkerSize(), *color});
+    drawn.push_back({*number, hasMarker, (hasMarker) ? marker->GetMarkerStyle() : line->GetLineStyle(), (hasMarker) ? inkOfStyle(marker->GetMarkerStyle()) * marker->GetMarkerSize() * marker->GetMarkerSize() : 0., marker->GetMarkerSize(), *color});
     // markers wider than the distance of the points (ROOT draws a marker of size 1 eight pixels wide)
     constexpr size_t kManyPoints{30};
     constexpr double_t kMerging{0.33};  // each marker covered by two thirds: half covered markers are common in spectra with many bins
@@ -705,7 +694,7 @@ void PlotHints::HintMarkers(TPad* pad) const
     std::nth_element(distances.begin(), distances.begin() + distances.size() / 2, distances.end());
     const double_t apart = distances[distances.size() / 2], width = 8. * marker->GetMarkerSize();  // the size as set: scaled after the hints
     if (apart < kMerging * width) {
-      logger::hint("Plot {}: the {} points of data {} of pad {} lie {:.1f} pixels apart and their markers are {:.0f} pixels wide: they merge into a band. Smaller markers, a line or band as draw option, or wider bins show the shape.", mPainter.mPaint.plotLabel, points.size(), name.substr(0, colon), pad->GetNumber(), apart,
+      logger::hint("Plot {}: the {} points of data {} of pad {} lie {:.1f} pixels apart and their markers are {:.0f} pixels wide: they merge into a band. Smaller markers, a line or band as draw option, or wider bins show the shape.", mPainter.mPaint.plotLabel, points.size(), *number, pad->GetNumber(), apart,
                    width);
     }
   }
@@ -745,7 +734,7 @@ void PlotHints::HintBoxTexts(TPad* pad) const
   auto pixels = [&, padWidth = padWidthPixel, padHeight = padHeightPixel](Font_t font, float_t size) { return (font % 10 <= 2) ? size * std::min(padWidth, padHeight) / mPainter.mScale : size; };
   double_t labelSize{};
   for (TObject* obj : *pad->GetListOfPrimitives()) {
-    if (!obj->InheritsFrom(TH1::Class()) || !TString(obj->GetName()).BeginsWith("axis_hist")) continue;
+    if (!obj->InheritsFrom(TH1::Class()) || !str_starts_with(obj->GetName(), PlotPainter::kAxisHistPrefix)) continue;
     for (const TAxis* axis : {static_cast<TH1*>(obj)->GetXaxis(), static_cast<TH1*>(obj)->GetYaxis()}) {
       if (labelSize == 0. && axis->GetLabelSize() > 0.f) labelSize = pixels(axis->GetLabelFont(), axis->GetLabelSize());
     }
@@ -754,20 +743,20 @@ void PlotHints::HintBoxTexts(TPad* pad) const
   // the names of the objects drawn in the pad (<number>:<name>:<data source>), with and without their folder
   std::set<string> objectNames;
   for (TObject* obj : *pad->GetListOfPrimitives()) {
-    const string name = obj->GetName();
-    const size_t first = name.find(':'), second = name.find(':', first + 1);
-    if (first == string::npos || second == string::npos || mPainter.mPaint.dataDefinitions.find(obj) == mPainter.mPaint.dataDefinitions.end()) continue;
-    const string objectName = name.substr(first + 1, second - first - 1);
+    const string drawnName = PlotPainter::DrawnName(obj);
+    const size_t colon = drawnName.find(':');
+    if (!PlotPainter::DataNumber(obj) || colon == string::npos || mPainter.mPaint.dataDefinitions.find(obj) == mPainter.mPaint.dataDefinitions.end()) continue;
+    const string objectName = drawnName.substr(0, colon);
     objectNames.insert(objectName);
     objectNames.insert(objectName.substr(objectName.rfind('/') + 1));
   }
   static const std::regex markup(R"(#[A-Za-z]+(\[[^\]]*\])?|[{}_^])");
   for (TObject* obj : *pad->GetListOfPrimitives()) {
     const string name = obj->GetName();
-    const bool isLegend = name.rfind("LegendBox_", 0) == 0;
+    const bool isLegend = str_starts_with(name, PlotPainter::kLegendBoxPrefix);
     const auto* text = dynamic_cast<TAttText*>(obj);
-    if (!text || !obj->InheritsFrom(TPave::Class()) || (!isLegend && name.rfind("TextBox_", 0) != 0)) continue;
-    const string boxName = fmt::format("{} {}", (isLegend) ? "legend" : "text", name.substr(name.find('_') + 1));
+    if (!text || !obj->InheritsFrom(TPave::Class()) || (!isLegend && !str_starts_with(name, PlotPainter::kTextBoxPrefix))) continue;
+    const string boxName = fmt::format("{} {}", (isLegend) ? "legend" : "text", PlotPainter::BoxLabel(name));
     const double_t textSize = (text->GetTextSize() > 0.f) ? pixels(text->GetTextFont(), text->GetTextSize()) : 0.;
     if (labelSize > 0. && textSize > 0. && textSize < kSmallText * labelSize) {
       logger::hint("Plot {}: the text of {} of pad {} has {:.0f}% of the size of the axis labels ({:.0f} of {:.0f} pixels): shorter texts or fewer rows fit at the common size, small text reads badly.", mPainter.mPaint.plotLabel, boxName, pad->GetNumber(), 100. * textSize / labelSize, textSize,
@@ -788,7 +777,7 @@ void PlotHints::HintBoxTexts(TPad* pad) const
           const auto* line = dynamic_cast<TAttLine*>(data);
           const auto* marker = dynamic_cast<TAttMarker*>(data);
           const auto* fill = dynamic_cast<TAttFill*>(data);
-          if (!line || !marker || !fill || mPainter.mPaint.dataDefinitions.find(data) == mPainter.mPaint.dataDefinitions.end() || TString(data->GetName()).BeginsWith("0:")) continue;
+          if (!line || !marker || !fill || mPainter.mPaint.dataDefinitions.find(data) == mPainter.mPaint.dataDefinitions.end() || PlotPainter::DataNumber(data) == 0u) continue;
           // the parts of the look the symbol of the row shows
           const TString symbol = TString(entry->GetOption()).Strip(TString::kBoth);
           const bool sameLine = !(symbol.Contains("l", TString::kIgnoreCase) || symbol.Contains("e", TString::kIgnoreCase)) || (line->GetLineColor() == entry->GetLineColor() && line->GetLineStyle() == entry->GetLineStyle());
@@ -857,7 +846,7 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
   if (logger::muted() || logger::detail::verbosity() < logger::detail::level::hint) return;
   struct look_t {
     int32_t pad;
-    string number;
+    uint32_t number;
     std::array<float_t, 4> color;  // rgb and alpha of the main colour
     optional<Style_t> markerStyle;
   };
@@ -885,13 +874,12 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
     if (!pad) continue;
     for (TObject* obj : *pad->GetListOfPrimitives()) {
       const auto definition = mPainter.mPaint.dataDefinitions.find(obj);
-      const string name = obj->GetName();
-      const size_t colon = name.find(':');
-      if (colon != string::npos && name.compare(0, colon, "0") == 0) {
+      const auto number = PlotPainter::DataNumber(obj);
+      if (number == 0u) {
         if (const auto* referenceLine = dynamic_cast<TAttLine*>(obj)) references[pad->GetNumber()].lineColor = rgba(referenceLine->GetLineColor());
         continue;
       }
-      if (definition == mPainter.mPaint.dataDefinitions.end() || colon == string::npos) continue;
+      if (definition == mPainter.mPaint.dataDefinitions.end() || !number) continue;
       if (const auto* ratio = dynamic_cast<const Plot::Pad::Ratio*>(definition->second.get())) {
         references[pad->GetNumber()].denominators.insert(PlotPainter::DenominatorKey(*ratio));
       }
@@ -906,7 +894,7 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
       const Color_t index = (hasMarker) ? marker->GetMarkerColor() : ((symbol.find('L') != string::npos || symbol.find('F') == string::npos) ? line->GetLineColor() : fill->GetFillColor());
       const auto color = rgba(index);
       if (!color) continue;
-      looks[name.substr(colon + 1)].push_back({pad->GetNumber(), name.substr(0, colon), *color, (hasMarker) ? optional<Style_t>{marker->GetMarkerStyle()} : nullopt});
+      looks[PlotPainter::DrawnName(obj)].push_back({pad->GetNumber(), *number, *color, (hasMarker) ? optional<Style_t>{marker->GetMarkerStyle()} : nullopt});
     }
   }
   for (const auto& [input, shown] : looks) {
