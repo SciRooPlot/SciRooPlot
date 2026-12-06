@@ -102,7 +102,7 @@ void PlotHints::HintAtPlacedBox(TPad* pad, const string& boxType, coordinates_t 
     auto* hist = dynamic_cast<TH1*>(obj);
     if (!hist) continue;
     if (str_starts_with(hist->GetName(), PlotPainter::kAxisHistPrefix)) hasTicks = true;
-    if (hist->GetDimension() == 2 && str_upper(PlotPainter::DrawOption(pad, hist)).find("POL") != string::npos) {
+    if (hist->GetDimension() == 2 && PlotPainter::IsFlatPolar(PlotPainter::DrawOption(pad, hist))) {
       hasTicks = false;
       break;
     }

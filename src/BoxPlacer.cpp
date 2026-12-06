@@ -407,7 +407,7 @@ struct BoxPlacer::occupancy_marker_t {
       TAxis* yAxis = hist->GetYaxis();
       // a polar map (POL, THistPainter::PaintColorLevels): each bin a crown in the ellipse inscribed in the frame, x the angle from the right
       // over a full turn, y the radius
-      if (str_upper(PlotPainter::DrawOption(pad, hist)).find("POL") != string::npos) {
+      if (PlotPainter::IsFlatPolar(PlotPainter::DrawOption(pad, hist))) {
         const double_t ux1 = pad->GetUxmin(), ux2 = pad->GetUxmax(), uy1 = pad->GetUymin(), uy2 = pad->GetUymax();
         const double_t midX = 0.5 * (ux1 + ux2), midY = 0.5 * (uy1 + uy2), halfX = 0.5 * (ux2 - ux1), halfY = 0.5 * (uy2 - uy1);
         for (int32_t binX = xAxis->GetFirst(); binX <= xAxis->GetLast(); ++binX) {
