@@ -126,7 +126,7 @@ bool PlotManager::OutputWriter::SavePlotsToRootFile()
     if (!CreateOutputDirectory()) return false;
     vector<string> groups;
     for (const auto& [uniqueName, canvas] : mCanvasRegistry) {
-      groups.push_back(uniqueName.substr(uniqueName.find(":") + 1));
+      groups.push_back(Impl::NameAndGroup(uniqueName).second);
     }
     string filePath = JoinedFile(groups, ".root");
     // plots of a group named as the file of mode data would replace that file
@@ -156,15 +156,13 @@ bool PlotManager::OutputWriter::SavePlotsToRootFile()
         ++it;
         continue;
       }
-      const size_t delimiterPos = it->first.find(":");
-      logger::warning("Plot {} is left out of {}: ROOT deleted its canvas when another one of its name was drawn; plot it again to store it.",
-                      Plot::Label(it->first.substr(0, delimiterPos), it->first.substr(delimiterPos + 1)), fileName);
+      const auto [plotName, group] = Impl::NameAndGroup(it->first);
+      logger::warning("Plot {} is left out of {}: ROOT deleted its canvas when another one of its name was drawn; plot it again to store it.", Plot::Label(plotName, group), fileName);
       it = mCanvasRegistry.erase(it);
     }
     for (const auto& [uniqueName, canvas] : mCanvasRegistry) {
-      const size_t delimiterPos = uniqueName.find(":");
-      const string subfolder = uniqueName.substr(delimiterPos + 1);
-      plotPaths.insert(joinPath(subfolder, uniqueName.substr(0, delimiterPos)));
+      const auto [plotName, subfolder] = Impl::NameAndGroup(uniqueName);
+      plotPaths.insert(joinPath(subfolder, plotName));
       for (size_t pos = subfolder.find('/');; pos = subfolder.find('/', pos + 1)) {
         directories.insert(subfolder.substr(0, pos));
         if (pos == string::npos) break;
@@ -172,9 +170,7 @@ bool PlotManager::OutputWriter::SavePlotsToRootFile()
     }
     uint32_t nPlots{0u};
     for (const auto& [uniqueName, canvas] : mCanvasRegistry) {
-      size_t delimiterPos = uniqueName.find(":");
-      string plotName = uniqueName.substr(0, delimiterPos);
-      string subfolder = uniqueName.substr(delimiterPos + 1);
+      const auto [plotName, subfolder] = Impl::NameAndGroup(uniqueName);
       string keyName = plotName;
       while (directories.count(joinPath(subfolder, keyName)) || (keyName != plotName && plotPaths.count(joinPath(subfolder, keyName)))) {
         keyName += "_plot";

@@ -280,9 +280,8 @@ bool PlotManager::WindowBrowser::BrowseInteractively(const Plot& fullPlot, const
       Hide(canvas.get());
       mDetached = {canvas, {browseX, browseY}};
       mBrowsePosition = std::make_pair(browseX, browseY);
-      const string uniqueName = canvas->GetTitle();  // <name>:<group>
-      const size_t separator = uniqueName.rfind(':');
-      logger::log("Detached plot {}.", Plot::Label(uniqueName.substr(0, separator), uniqueName.substr(separator + 1)));
+      const auto [plotName, group] = Impl::NameAndGroup(canvas->GetTitle());  // <name>:<group>
+      logger::log("Detached plot {}.", Plot::Label(plotName, group));
       mBrowseSkip[current] = true;  // no longer browsed
       mBrowseCanvases[current] = nullptr;
       mShownIndex.reset();
@@ -679,9 +678,8 @@ shared_ptr<TCanvas> PlotManager::WindowBrowser::SwitchLog(TCanvas* canvas)
 //**************************************************************************************************
 void PlotManager::WindowBrowser::CopyToClipboard(TCanvas* canvas)
 {
-  const string uniqueName = canvas->GetTitle();  // <name>:<group>
-  const size_t separator = uniqueName.rfind(':');
-  const string label = Plot::Label(uniqueName.substr(0, separator), uniqueName.substr(separator + 1));
+  const auto [plotName, group] = Impl::NameAndGroup(canvas->GetTitle());  // <name>:<group>
+  const string label = Plot::Label(plotName, group);
   std::error_code ec;
   const string file = (std::filesystem::temp_directory_path(ec) / fmt::format("scirooplot_clipboard_{}.png", gSystem->GetPid())).string();
 #ifdef __APPLE__

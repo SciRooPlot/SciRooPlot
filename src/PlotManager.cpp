@@ -522,6 +522,17 @@ string PlotManager::Impl::WildcardHint(const string& name, const string& group)
 
 //**************************************************************************************************
 /**
+ * The name and the group of a plot from its unique name (<name>:<group>, also the title of its canvas).
+ */
+//**************************************************************************************************
+std::pair<string, string> PlotManager::Impl::NameAndGroup(const string& uniqueName)
+{
+  const size_t separator = uniqueName.find(':');
+  return {uniqueName.substr(0, separator), uniqueName.substr(separator + 1)};
+}
+
+//**************************************************************************************************
+/**
  * Save plots matching name and group regex to file.
  */
 //**************************************************************************************************
