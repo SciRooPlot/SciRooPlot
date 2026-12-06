@@ -1166,9 +1166,8 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   friend struct layout_t;  // names the data in the messages of the shared style setters
 
   virtual boost::property_tree::ptree GetPropertyTree() const;
-  void SetType(const std::string& type) { mType = type; }
+  virtual bool IsRatio() const { return false; }
 
-  const auto& GetType() const { return mType; }
   const auto& GetName() const { return mName; }
   const auto& GetLegendLabel() const { return mLegend.label; }
   const auto& GetLegendID() const { return mLegend.id; }
@@ -1291,7 +1290,6 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   bool mDefinesFrame{};
   std::optional<bool> mKeepInputStyle;
 
-  std::string mType;  // for introspection: "data" or "ratio"
   std::string mName;
   std::string mDataSource;
 
@@ -1508,6 +1506,7 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   friend class Pad;
 
   boost::property_tree::ptree GetPropertyTree() const override;
+  bool IsRatio() const override { return true; }
   // puts the name and the selection (or the modifiers) of the denominator in place of those of the numerator, or back: the setters
   // of Data then act on the denominator and name it in their messages
   void SwapDenominator(bool selection);

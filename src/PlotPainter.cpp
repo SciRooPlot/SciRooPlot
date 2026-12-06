@@ -411,13 +411,13 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
       if (data->GetDrawOption()) AppendDrawOption(state);
 
       // ranges stored with an input are what data marked SetDefinesFrame is there for: they are kept for its copy that draws the frame
-      const bool keepStoredRanges = (dataIndex == 0) && data->GetDefinesFrame() && data->GetType() != "ratio";
+      const bool keepStoredRanges = (dataIndex == 0) && data->GetDefinesFrame() && !data->IsRatio();
       TObject* input = (dataIndex == 0 && emptyFrame) ? emptyFrame.get() : Input(*data, dataBuffer);
       optional<data_ptr_t> rawData = InputClone(input, DataName(data->GetName(), data->GetDataSource(), data->GetLegendLabel()), data->GetProjInfo(), keepStoredRanges);  // a ratio: its numerator
 
       if (!rawData) {
         fail = true;
-      } else if (data->GetType() == "ratio" && !PrepareRatioNumerator(state, *rawData)) {
+      } else if (data->IsRatio() && !PrepareRatioNumerator(state, *rawData)) {
         fail = true;  // reported: not again as an unsupported division
       } else {
         std::visit([&](auto*& ptr) { ProcessData(state, ptr); }, *rawData);
@@ -759,8 +759,8 @@ bool PlotPainter::CollectDrawData(pad_state_t& padState, unique_ptr<TH1>& emptyF
   } else if (hasData) {
     const size_t frameDataID = FrameDataIndex(drawData, dataBuffer);
     // make a copy of data that will serve as axis frame and put it in front of data vector
-    if (drawData[frameDataID]->GetType() == "ratio") {
-      drawData.insert(drawData.begin(), std::make_shared<Plot::Pad::Ratio>(*std::dynamic_pointer_cast<Plot::Pad::Ratio>(drawData[frameDataID])));
+    if (const auto ratio = std::dynamic_pointer_cast<Plot::Pad::Ratio>(drawData[frameDataID])) {
+      drawData.insert(drawData.begin(), std::make_shared<Plot::Pad::Ratio>(*ratio));
     } else {
       drawData.insert(drawData.begin(), std::make_shared<Plot::Pad::Data>(*drawData[frameDataID]));
     }
@@ -4302,9 +4302,9 @@ string PlotPainter::DataName(const string& name, const string& dataSource, const
 string PlotPainter::DataName(const Plot::Pad::Data& data)
 {
   const string name = DataName(data.GetName(), data.GetDataSource(), data.GetLegendLabel());
-  if (data.GetType() != "ratio") return name;
-  const auto& ratio = static_cast<const Plot::Pad::Ratio&>(data);
-  return name + " / " + DataName(ratio.GetDenomName(), ratio.GetDenomDataSource());
+  const auto* ratio = dynamic_cast<const Plot::Pad::Ratio*>(&data);
+  if (!ratio) return name;
+  return name + " / " + DataName(ratio->GetDenomName(), ratio->GetDenomDataSource());
 }
 
 string PlotPainter::DenominatorKey(const Plot::Pad::Ratio& ratio)
@@ -5353,8 +5353,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
   // the drawing option alias of the data (without one, the rule below decides once the data is final)
   optional<draw_option_t> optionAlias = data->GetDrawOptionAlias();
 
-  if (data->GetType() == "ratio") {
-    auto data_as_ratio = std::dynamic_pointer_cast<Plot::Pad::Ratio>(data);
+  if (auto data_as_ratio = std::dynamic_pointer_cast<Plot::Pad::Ratio>(data)) {
     bool binomialErrors = data_as_ratio->GetCorrelated();
     // whose errors the ratio carries: the other side divides as exact values
     const ratio_errors_t ratioErrors = data_as_ratio->GetErrors().value_or(both_errors);
@@ -8538,7 +8537,7 @@ size_t PlotPainter::FrameDataIndex(const vector<DataPtr>& data, const data_buffe
   size_t frameDataID = (framePos != data.rend()) ? static_cast<size_t>((framePos.base() - 1) - data.begin()) : 0u;
   auto isEmptyGraph = [&](size_t dataID) {
     const auto& curData = data[dataID];
-    if (curData->GetType() == "ratio") return false;
+    if (curData->IsRatio()) return false;
     TObject* input = Input(*curData, dataBuffer);
     if (auto* graph2d = dynamic_cast<TGraph2D*>(input)) return graph2d->GetN() == 0;
     if (auto* efficiency = dynamic_cast<TEfficiency*>(input); efficiency && efficiency->GetDimension() == 1) {

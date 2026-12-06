@@ -837,8 +837,7 @@ void PlotManager::Impl::RequestDataOf(Plot& plot)
     if (pad.GetFrame()) padData.push_back(pad.GetFrame());  // the frame of a pad is read like its data
     for (const auto& data : padData) {
       mReader.RequestData(data->GetDataSource(), data->GetName(), data->GetDataInfo());
-      if (data->GetType() == "ratio") {
-        const auto& ratio = std::dynamic_pointer_cast<Plot::Pad::Ratio>(data);
+      if (const auto ratio = std::dynamic_pointer_cast<Plot::Pad::Ratio>(data)) {
         mReader.RequestData(ratio->GetDenomDataSource(), ratio->GetDenomName(), ratio->GetDenomDataInfo());
       }
     }
@@ -948,8 +947,7 @@ vector<tuple<string, string, Plot::Pad::Data::data_info_t>> PlotManager::Impl::G
     if (padID == 0) continue;  // data of pad 0 is not drawn (AddPlot warns about it), so it is not needed either
     for (const auto& data : pad.GetData()) {
       needed.emplace_back(data->GetDataSource(), data->GetName(), data->GetDataInfo());
-      if (data->GetType() == "ratio") {
-        const auto& ratio = std::dynamic_pointer_cast<Plot::Pad::Ratio>(data);
+      if (const auto ratio = std::dynamic_pointer_cast<Plot::Pad::Ratio>(data)) {
         needed.emplace_back(ratio->GetDenomDataSource(), ratio->GetDenomName(), ratio->GetDenomDataInfo());
       }
     }

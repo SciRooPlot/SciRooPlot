@@ -2083,7 +2083,7 @@ Plot::Pad::Data& Plot::Pad::AddData(const string& name, const string& dataSource
 
 Plot::Pad::Data& Plot::Pad::AddData(const Data& data, const optional<string>& label)
 {
-  if (data.mType == "ratio") {
+  if (data.IsRatio()) {
     logger::throw_invalid_argument("Cannot add ratio {} via AddData, use AddRatio instead.", data.mName);
   }
   if (data.mName.empty() || data.mDataSource.empty()) {
@@ -2091,7 +2091,6 @@ Plot::Pad::Data& Plot::Pad::AddData(const Data& data, const optional<string>& la
   }
   mData.push_back(std::make_shared<Data>(data));
   auto& added = *mData.back();
-  added.mType = "data";
   if (label) added.mLegend.label = label;
   return added;
 }
@@ -2249,14 +2248,13 @@ Plot::Pad::Data& Plot::Pad::SetFrame(const string& name, const string& dataSourc
 
 Plot::Pad::Data& Plot::Pad::SetFrame(const Data& data)
 {
-  if (data.mType == "ratio") {
+  if (data.IsRatio()) {
     logger::throw_invalid_argument("A ratio ({}) cannot be the frame of a pad.", data.mName);
   }
   if (data.mName.empty() || data.mDataSource.empty()) {
     logger::throw_invalid_argument("The frame needs a name and a data source (name: '{}', data source: '{}').", data.mName, data.mDataSource);
   }
   ReplaceData(mFrame, data);
-  mFrame->mType = "data";
   mFrame->mLegend.label = nullopt;
   return *mFrame;
 }
@@ -2385,8 +2383,6 @@ Plot::Pad::LegendBox& Plot::Pad::AddLegend(box_placement_t placement, const std:
 Plot::Pad::Data::Data(const string& name, const string& dataSource, const optional<string>& legendLabel)
   : Data()
 {
-  mType = "data";
-
   mLegend.label = legendLabel;
   mName = DataPath(name, dataSource);
   mDataSource = dataSource;  // can be restricted to a folder (dataSource:some/folder), which stays part of the data source
@@ -2400,7 +2396,6 @@ Plot::Pad::Data::Data(const string& name, const string& dataSource, const option
 auto Plot::Pad::Data::operator()(const string& name, const optional<string>& dataSource) const -> Data
 {
   Data data = *this;
-  data.mType = "data";
   // of a ratio: its numerator in full (selection and modifiers) with the ratio's look (also whether over- and underflow bins are shown), not
   // what the ratio's own modifiers do to the result
   if (const auto* ratio = dynamic_cast<const Ratio*>(this)) {
@@ -2420,7 +2415,6 @@ auto Plot::Pad::Data::operator()(const string& name, const optional<string>& dat
 Plot::Pad::Data::Data(const ptree& dataTree) : Data()
 {
   try {
-    mType = dataTree.get<string>("type");
     mName = dataTree.get<string>("name");
     mDataSource = dataTree.get<string>("data_source");
   } catch (const std::exception& e) {
@@ -2621,7 +2615,7 @@ void Plot::Pad::Data::PutModify(ptree& tree, const modify_t& modify, const strin
 ptree Plot::Pad::Data::GetPropertyTree() const
 {
   ptree dataTree;
-  dataTree.put("type", mType);
+  dataTree.put("type", (IsRatio()) ? "ratio" : "data");
   dataTree.put("name", mName);
   dataTree.put("data_source", mDataSource);
   if (mDefinesFrame) dataTree.put("defines_frame", mDefinesFrame);
@@ -3665,7 +3659,7 @@ Plot::Pad::Ratio::Ratio(const Data& numerator, const Data& denominator)
   : Ratio(numerator.mName, numerator.mDataSource, denominator.mName, denominator.mDataSource, {})
 {
   for (const auto& [part, data] : {std::pair{"numerator", &numerator}, std::pair{"denominator", &denominator}}) {
-    if (data->mType == "ratio") {
+    if (data->IsRatio()) {
       logger::throw_invalid_argument("The {} of a ratio cannot be a ratio ({}).", part, data->mName);
     }
     if (data->mName.empty()) {
@@ -3676,7 +3670,6 @@ Plot::Pad::Ratio::Ratio(const Data& numerator, const Data& denominator)
     logger::throw_invalid_argument("The numerator of a ratio needs a data source ({}).", numerator.mName);
   }
   static_cast<Data&>(*this) = numerator;
-  SetType("ratio");
   mNumModify = numerator.mModify;
   mModify = {};
   // showing the over- and underflow bins is part of the look the ratio takes from the numerator
@@ -3696,7 +3689,6 @@ Plot::Pad::Ratio::Ratio(const string& name, const string& dataSource, const stri
   : Data(name, dataSource, label), mDenomDataSource(denomDataSource.empty() ? dataSource : denomDataSource)
 {
   mDenomName = DataPath(denomName, mDenomDataSource);
-  SetType("ratio");
 }
 
 //**************************************************************************************************
