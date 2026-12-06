@@ -34,6 +34,7 @@ from srptest import (
     has_variant,
     holds_nonfinite,
     message_name,
+    message_text,
     source_of,
 )
 
@@ -139,7 +140,7 @@ for kind in UNDRAWN:
     check(f"{kind} without points first in its pad: the frame of the data after it", same, f"{first} instead of {alone}")
 unpaintableErrors = [line for line in run.errors() if "a_unpaintable" in line]
 check("a plot ROOT cannot paint is made or reported", bool(run.pad("a_unpaintable", "robust")) or any("could not be painted" in line for line in unpaintableErrors), str(unpaintableErrors))
-check("contents beyond the largest float are reported by name", any(line.split("]", 1)[-1].split()[0] == "unpaintable:unpaintable" and "beyond the largest float" in line for line in run.warnings()), " | ".join(run.warnings()[:3]))
+check("contents beyond the largest float are reported by name", any(message_text(line).split()[0] == "unpaintable:unpaintable" and "beyond the largest float" in line for line in run.warnings()), " | ".join(run.warnings()[:3]))
 tinyErrors = [line for line in run.errors() if "a_tiny" in line]
 check("an axis too narrow for ROOT: the plot is lost with the reason", not run.pad("a_tiny", "robust") and any("ROOT cannot draw one of its axes" in line for line in tinyErrors), str(tinyErrors))
 smallFrame = run.frame("a_small_log", "robust")
@@ -163,6 +164,6 @@ check(
     " | ".join(line for line in run.warnings() if "sin(x)/x" in line),
 )
 named = {message_name(case["kind"], case["variant"], source_of(case["variant"], case["storage"])) for case in todo if holds_nonfinite(case["kind"], case["variant"], case["storage"])}
-unreported = sorted(name for name in named if not any(line.split("]", 1)[-1].strip().startswith(f"{name} ") and "NaN" in line for line in run.warnings()))
+unreported = sorted(name for name in named if not any(message_text(line).startswith(f"{name} ") and "NaN" in line for line in run.warnings()))
 check("data with a NaN or infinite value is reported by name", not unreported, ", ".join(unreported))
 finish()

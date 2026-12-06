@@ -193,7 +193,7 @@ with run.held(colours=False):
     for name in ("th3_first_log", "th3_first_log0"):
         cell = run.pad(name, 3)
         said = [line for line in run.warnings("whose boxes ROOT colours linearly") if f"Plot {name} from group " in line]
-        check(f"a 3d histogram first in a z group with a log map: the cell shows the log scale, one warning naming the 3d histogram ({name})", cell and cell.GetLogz() and len(said) == 1 and "pad 1" in said[0], f"cell log {cell.GetLogz() if cell else None}, {said}")
+        check(f"a 3d histogram first in a z group with a log map: the cell shows the log scale, one warning naming the 3d histogram ({name})", cell and cell.GetLogz() and len(said) == 1 and "Pad 1" in said[0], f"cell log {cell.GetLogz() if cell else None}, {said}")
     pixelSizes = {}
     for kind in ("hist3d", "hist2d"):
         cell = run.pad(f"pixels_{kind}", 3)
@@ -271,7 +271,7 @@ linear = run.warnings("whose boxes ROOT colours linearly")
 for i, c in enumerate(zpairs):
     expected = c["log"] and c["first"] not in DATA_3D and c["second"] in DATA_3D
     warned = [line for line in linear if f"Plot z{i}_True from group " in line]
-    check(f"a log scale not reaching the 3d histogram is warned about{'' if expected else ' only there'}: {describe(c)}", len(warned) == (1 if expected else 0) and (not expected or "pad 2" in warned[0]), str(warned))
+    check(f"a log scale not reaching the 3d histogram is warned about{'' if expected else ' only there'}: {describe(c)}", len(warned) == (1 if expected else 0) and (not expected or "Pad 2" in warned[0]), str(warned))
 leftOut = run.warnings("is left out of the pads sharing")
 besides = run.hints("are hidden beside pad")
 for i, c in enumerate(views):
@@ -284,7 +284,7 @@ for i, c in enumerate(views):
     check(f"the flat pad keeps its own {c['axis']} range beside a drawing without flat frame: {what}", same(shared[1][c["axis"]], alone[1][c["axis"]]), f"{shared[1]}, alone {alone[1]}")
     warned = [line for line in leftOut if f"Plot v{i}_True from group " in line]
     if c["group"] == "explicit":
-        check(f"an explicit group warns that it leaves out the pad without flat frame: {what}", len(warned) == 1 and "pad 1" in warned[0], str(warned))
+        check(f"an explicit group warns that it leaves out the pad without flat frame: {what}", len(warned) == 1 and "Pad 1" in warned[0], str(warned))
     else:
         check(f"the layout leaves it out silently: {what}", not warned, str(warned))
     # the flat pad right of the drawing keeps its y labels hidden (no room for them), with a hint; below it (x) the drawing shows its own
@@ -293,7 +293,7 @@ for i, c in enumerate(views):
         expected = c["group"] == "layout" and c["axis"] == "Y"
         check(
             f"a flat pad beside the drawing hints that its hidden {c['axis'].lower()} axis is not shared{'' if expected else ' only where it touches'}: {what} shared={shared}",
-            len(warned) == (1 if expected else 0) and (not expected or "the y labels and title of pad 2 are hidden beside pad 1" in warned[0]),
+            len(warned) == (1 if expected else 0) and (not expected or "The y labels and title of pad 2 are hidden beside pad 1" in warned[0]),
             str(warned),
         )
 
@@ -350,7 +350,7 @@ check("a single pad leaving a group of ShareAxis is not warned about", not warne
 missing = ranges("missing pad", pads=(1, 2))
 check("a pad the plot does not have is left out, the others share", same(missing[0], missing[1]), str(missing))
 check("a pad the plot does not have is warned about", len(warned("missing pad", "the plot has no pad 7")) == 1, str(run.warnings("no pad 7")))
-check("a pad drawing nothing is left out of an explicit group with a warning", len(warned("pad drawing nothing", "pad 3 is left out of the pads sharing the X axis: it draws nothing")) == 1, str(run.warnings("left out")))
+check("a pad drawing nothing is left out of an explicit group with a warning", len(warned("pad drawing nothing", "Pad 3 is left out of the pads sharing the X axis: it draws nothing")) == 1, str(run.warnings("left out")))
 spaced = ranges("spacing", pads=(1, 2))
 check("panels apart by a spacing still share y", same(spaced[0], spaced[1]), str(spaced))
 spans = [axis_range(names["span"], pad, "X") for pad in (1, 2, 3)]
@@ -485,5 +485,5 @@ pm.GeneratePlots("png")
     env={"SCIROOPLOT_VERBOSITY": "hint"},
 )
 hinted = out.lines("its data are squeezed")
-check("a panel squeezed by the y axis it shares is hinted at once, panels with alike ranges are not", len(hinted) == 1 and "squeezed" in hinted[0].split(":")[0] and "pad 2" in hinted[0], " | ".join(hinted) or out.tail())
+check("a panel squeezed by the y axis it shares is hinted at once, panels with alike ranges are not", len(hinted) == 1 and "squeezed" in hinted[0].split(":")[0] and "Pad 2" in hinted[0], " | ".join(hinted) or out.tail())
 finish()

@@ -301,7 +301,7 @@ for name, (base, _, expected, warned) in JSON_PLOTS.items():
     got = json_palette(path) if os.path.isfile(path) else None
     matches = got is not None and all(want is None or want == have for want, have in zip(expected, got))
     check(f"json of plot {name}: the palette of the first pad drawing a map", matches, f"{got}, expected {expected}")
-    warnings = [line for line in run.warnings() if "a json file holds one palette" in line and f"Plot {name} " in line]
+    warnings = [line for line in run.warnings() if "A json file holds one palette" in line and f"Plot {name} " in line]
     check(f"json of plot {name}: {'one warning naming ' + warned if warned else 'no warning'} about other palettes", len(warnings) == (1 if warned else 0) and (not warned or warned in warnings[0]), str(warnings))
 
 # texts beyond ASCII: ROOT's bitmaps draw them wrongly (one warning per text and run), vector formats draw them

@@ -97,13 +97,13 @@ std::pair<double_t, double_t> BoxPlacer::PlaceBox(const optional<box_placement_t
   }
   if (coordinates == user_coordinates) {
     if (mPainter.mPaint.polarMaps.count(pad)) {
-      logger::warning("Plot {}: the {} at ({}, {}) in user coordinates is placed in the square frame around the polar map of its pad, whose x and y run over the ranges of angle and radius: not at that angle and radius of the map.", mPainter.mPaint.plotLabel, boxType,
+      logger::warning("The {} at ({}, {}) in user coordinates is placed in the square frame around the polar map of its pad, whose x and y run over the ranges of angle and radius: not at that angle and radius of the map.", boxType,
                       x, y);
     }
     // pad coordinates are log10 of the axis values on a log axis (XtoPad/YtoPad, as ROOT places objects in user coordinates);
     // a value at or below zero has none: ROOT puts it at the frame edge
     if ((pad->GetLogx() && x <= 0.) || (pad->GetLogy() && y <= 0.)) {
-      logger::warning("Plot {}: the {} at ({}, {}) in user coordinates is put at the edge of the frame: a log axis has no position for values at or below zero.", mPainter.mPaint.plotLabel, boxType, x, y);
+      logger::warning("The {} at ({}, {}) in user coordinates is put at the edge of the frame: a log axis has no position for values at or below zero.", boxType, x, y);
     }
     return {(pad->XtoPad(x) - pad->GetX1()) / (pad->GetX2() - pad->GetX1()), (pad->YtoPad(y) - pad->GetY1()) / (pad->GetY2() - pad->GetY1())};
   }
@@ -191,16 +191,16 @@ void BoxPlacer::FindBoxPosition(TPad* pad, double_t width, double_t height, box_
     } else if (!pad->GetView()) {
       remedy = fmt::format(" It needs {:.0f}% of the height of the frame: fewer or shorter rows or lines, or columns in a legend, make it smaller; room for it as it is (SetRoomAboveMax({:.2f}) on the Y axis) leaves the frame half empty.", 100. * room, room);
     }
-    logger::hint("Plot {}: there is no free space for the {} inside the frame: it lies on the data, beside the other boxes (lower left corner ({:.3g}, {:.3g}), in units of the pad).{}", mPainter.mPaint.plotLabel, boxType, lowerLeftX, lowerLeftY, remedy);
+    logger::hint("There is no free space for the {} inside the frame: it lies on the data, beside the other boxes (lower left corner ({:.3g}, {:.3g}), in units of the pad).{}", boxType, lowerLeftX, lowerLeftY, remedy);
     return;
   }
   // just place it in the top left corner of the frame
   lowerLeftX = freeArea[0];
   lowerLeftY = freeArea[3] - height;
   if (fitsIntoFrame) {
-    logger::hint("Plot {}: there is no free space for the {} inside the frame, not even beside the other boxes: it lies on the data and the other boxes in the top left corner of the frame.", mPainter.mPaint.plotLabel, boxType);
+    logger::hint("There is no free space for the {} inside the frame, not even beside the other boxes: it lies on the data and the other boxes in the top left corner of the frame.", boxType);
   } else {
-    logger::hint("Plot {}: the {} ({:.2f} x {:.2f}) is larger than the space inside the frame ({:.2f} x {:.2f}, in units of the pad size): it lies in the top left corner of the frame, on the data; use fewer lines, more columns or a smaller text size.", mPainter.mPaint.plotLabel,
+    logger::hint("The {} ({:.2f} x {:.2f}) is larger than the space inside the frame ({:.2f} x {:.2f}, in units of the pad size): it lies in the top left corner of the frame, on the data; use fewer lines, more columns or a smaller text size.",
                  boxType, width, height, freeWidthNDC, freeHeightNDC);
   }
 }

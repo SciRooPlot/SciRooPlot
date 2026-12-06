@@ -131,8 +131,8 @@ PAIRS = {
     "faint": ("hardly stands out from the background", "1d", lambda p: markers(p[1], S.kFullSquare, S.kYellow), lambda p: markers(p[1], S.kFullSquare, S.kOrange + 7)),
     "close_colours": ("colours hard to tell apart", "1d", lambda p: labelled(p, ["low", "high"], (S.kRed + 1, S.kRed + 2)), lambda p: labelled(p, ["low", "high"], (S.kRed + 1, S.kBlue + 1))),
     "ratio_look": ("show the same input", "1d_ratio", lambda p: ratio(p, False, S.kGreen + 2), lambda p: ratio(p, True, S.kGreen + 2)),
-    "reference_line": ("the reference line of pad 2 is not in the colour", "1d_ratio", lambda p: ratio(p, True, S.kGray + 2), lambda p: ratio(p, True, S.kGreen + 2)),
-    "reference_line_black": ("the reference line of pad 2 is not in the colour", "1d_ratio", lambda p: ratio_with_copy(p, S.kGreen + 2, S.kGray + 2), lambda p: ratio_with_copy(p, S.kBlack, S.kBlack)),
+    "reference_line": ("The reference line of pad 2 is not in the colour", "1d_ratio", lambda p: ratio(p, True, S.kGray + 2), lambda p: ratio(p, True, S.kGreen + 2)),
+    "reference_line_black": ("The reference line of pad 2 is not in the colour", "1d_ratio", lambda p: ratio_with_copy(p, S.kGreen + 2, S.kGray + 2), lambda p: ratio_with_copy(p, S.kBlack, S.kBlack)),
 }
 
 p = Project("style_hints", bases=("1d", "1d_ratio"))

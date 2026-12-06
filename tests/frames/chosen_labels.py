@@ -152,7 +152,7 @@ for obj in canvas.GetPrimitive("Pad_1").GetListOfPrimitives() if canvas else []:
 written = [text for text in ("one", "Ry", "m_{e}") if sum(f'"{text}"' in macro for macro in macroTexts) == 1]
 check("log X axis: each text given is written once, an empty one and those of values left out never", written == ["one", "Ry", "m_{e}"] and not any(f'"{text}"' in macro for macro in macroTexts for text in ("zero", "negative", "outside")), f"{written}")
 for name, text in (
-    ("none_inside", "none of the values labelled on the X axis of pad 1 (SetLabels) lies within its frame"),
+    ("none_inside", "None of the values labelled on the X axis of pad 1 (SetLabels) lies within its frame"),
     ("bin_labels", "SetLabels on the X axis of pad 1 is ignored: the axis has the labels of its bins"),
     ("hbars", "SetLabels on the X axis of pad 1 is ignored: values of choice are labelled on the axes of a flat frame"),
     ("view", "SetLabels on the Y axis of pad 1 is ignored: values of choice are labelled on the axes of a flat frame"),

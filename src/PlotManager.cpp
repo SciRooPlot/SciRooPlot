@@ -1035,10 +1035,10 @@ void PlotManager::Impl::WarnReshaped(const Plot& basePlot, const Plot& plot)
     }
   }
   logger::warning(
-    "Plot {}: its dimensions {} x {} change the proportions of its base plot {} ({} x {}), whose margins, tick lengths and text "
+    "Its dimensions {} x {} change the proportions of its base plot {} ({} x {}), whose margins, tick lengths and text "
     "sizes are made for those: they come out distorted. A base plot made for the new proportions keeps them right{}; to make "
     "the plot larger, keep the width / height ratio of its base plot.",
-    Plot::Label(plot), width, height, baseName, baseWidth, baseHeight, fitting);
+    width, height, baseName, baseWidth, baseHeight, fitting);
 }
 
 //**************************************************************************************************
@@ -1055,10 +1055,13 @@ bool PlotManager::Impl::GeneratePlot(Plot& plot, const plot_mode_t& mode, shared
     return false;
   }
   if (mode == plot_mode_t::data) return GetMissingData(plot).empty();  // the input data is written as read: nothing is painted, no base plot needed
+  // the messages from here on are about this plot, until the plot is shown in a window (browsing gives messages of other plots)
+  std::optional<logger::plot_scope> aboutPlot{std::in_place, Plot::Label(plot)};
   auto withBasePlot = FullPlot(plot);
   if (!withBasePlot) return false;
   Plot& fullPlot = *withBasePlot;
   if (mode == plot_mode_t::print) {
+    logger::plot_scope namesPlot("");  // the listing names its plot itself
     logger::print("Settings of plot {}:", Plot::Label(fullPlot));
     Plot::Print(fullPlot.GetPropertyTree(), "");
     return true;
@@ -1069,14 +1072,14 @@ bool PlotManager::Impl::GeneratePlot(Plot& plot, const plot_mode_t& mode, shared
   for (auto& [padID, pad] : fullPlot.mPads) {
     for (auto& [axisLabel, axis] : pad.mAxes) {
       if (axis.mRange.min && axis.mRange.max && *axis.mRange.min >= *axis.mRange.max) {
-        logger::warning("Plot {}: the range [{}, {}] of axis {} in pad {} is ignored: its minimum is not below its maximum.", Plot::Label(fullPlot), *axis.mRange.min, *axis.mRange.max, axisLabel, padID);
+        logger::warning("The range [{}, {}] of axis {} in pad {} is ignored: its minimum is not below its maximum.", *axis.mRange.min, *axis.mRange.max, axisLabel, padID);
         axis.mRange = {};
       }
     }
     for (auto& data : pad.mData) {
       for (auto [range, axisName] : {std::pair{&data->mRangeX, 'x'}, std::pair{&data->mRangeY, 'y'}}) {
         if (range->min && range->max && *range->min >= *range->max) {
-          logger::warning("Plot {}: the {} range [{}, {}] of {} is ignored: its minimum is not below its maximum.", Plot::Label(fullPlot), axisName, *range->min, *range->max, DataReader::DataLocation(data->GetDataSource(), data->GetName()));
+          logger::warning("The {} range [{}, {}] of {} is ignored: its minimum is not below its maximum.", axisName, *range->min, *range->max, DataReader::DataLocation(data->GetDataSource(), data->GetName()));
           *range = {};
         }
       }
@@ -1093,7 +1096,7 @@ bool PlotManager::Impl::GeneratePlot(Plot& plot, const plot_mode_t& mode, shared
     for (auto& group : axisGroups) {
       auto undefined = [&, axisLabel = axisLabel](uint8_t padID) {
         if (fullPlot.GetPads().count(padID)) return false;
-        logger::warning("Plot {}: pad {} is left out of the pads sharing the {} axis: the plot has no pad {}.", Plot::Label(fullPlot), padID, axisLabel, padID);
+        logger::warning("Pad {} is left out of the pads sharing the {} axis: the plot has no pad {}.", padID, axisLabel, padID);
         return true;
       };
       group.pads.erase(std::remove_if(group.pads.begin(), group.pads.end(), undefined), group.pads.end());
@@ -1123,7 +1126,10 @@ bool PlotManager::Impl::GeneratePlot(Plot& plot, const plot_mode_t& mode, shared
     *repainted = canvas;
     return true;
   }
-  if (isInteractiveMode) return mBrowser.BrowseInteractively(fullPlot, mode, canvas);
+  if (isInteractiveMode) {
+    aboutPlot.reset();
+    return mBrowser.BrowseInteractively(fullPlot, mode, canvas);
+  }
 
   return mWriter.WriteOutput(fullPlot, mode, canvas, painter.GetMapPalettes());
 }
@@ -1135,6 +1141,7 @@ bool PlotManager::Impl::GeneratePlot(Plot& plot, const plot_mode_t& mode, shared
 //**************************************************************************************************
 void PlotManager::Impl::LogCreated(const Plot& plot) const
 {
+  logger::plot_scope namesPlot("");  // the line names its plot itself
   if (!mFurtherMode) logger::log("Created plot {}.", Plot::Label(plot));
 }
 
@@ -1194,7 +1201,7 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
             value = get(axis->second);
             valuePad = padID;
           } else if (*value != *get(axis->second)) {
-            logger::warning("Plot {}: the pads sharing the {} axis with pad {} set different {}: the one of pad {} is used.", Plot::Label(fullPlot), axisLabel, padID, what, valuePad);
+            logger::warning("The pads sharing the {} axis with pad {} set different {}: the one of pad {} is used.", axisLabel, padID, what, valuePad);
           }
         }
         if (!value) return;
@@ -1218,7 +1225,7 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
         };
         auto content = std::find_if(group.pads.begin(), group.pads.end(), [&](uint8_t padID) { return contentPads.count(padID) > 0; });
         if (content != group.pads.end() && std::any_of(group.pads.begin(), group.pads.end(), isLog)) {
-          logger::warning("Plot {}: pad {} draws a 3d histogram, whose boxes ROOT colours linearly: they do not follow the log scale of its z group.", Plot::Label(fullPlot), *content);
+          logger::warning("Pad {} draws a 3d histogram, whose boxes ROOT colours linearly: they do not follow the log scale of its z group.", *content);
         }
         // one colour scale for the group, but each pad is painted with its own palette: the scale fits only some of them
         static const Plot::Pad noDefaults;
@@ -1235,7 +1242,7 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
           } else if (*first != palette) {
             // named: the pad that sets its own palette (the first one painted differently from the others may take pad 0's)
             const bool own = pad->second.GetPalette() || pad->second.GetPaletteGradient().rgbEndpoints;
-            logger::warning("Plot {}: pad {} sets another palette than the pads it shares one colour scale with; separate the panels with a gap for own scales.", Plot::Label(fullPlot), (own) ? padID : firstPad);
+            logger::warning("Pad {} sets another palette than the pads it shares one colour scale with; separate the panels with a gap for own scales.", (own) ? padID : firstPad);
             break;
           }
         }
@@ -1266,7 +1273,7 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
           if (!group.fromLayout && pads.count(padID)) {
             const auto& pad = pads.at(padID);
             const bool drawsNothing = pad.GetData().empty() && !pad.GetFrame();  // a reference function alone needs a frame
-            logger::warning("Plot {}: pad {} is left out of the pads sharing the {} axis: {}.", Plot::Label(fullPlot), padID, axisLabel,
+            logger::warning("Pad {} is left out of the pads sharing the {} axis: {}.", padID, axisLabel,
                             (drawsNothing) ? "it draws nothing" : ((axisLabel == 'Z') ? "it draws no 2d histogram, graph or function and no 3d histogram (or a polar drawing)" : "it has no flat axis frame (a 3d view or a polar drawing)"));
           }
           continue;
@@ -1289,7 +1296,7 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
         for (auto it = members.begin(); it != members.end(); ++it) {
           const auto& [padMin, padMax] = ranges.at({*it, axisLabel});
           if (!painter.GetLabelledAxes().count({*it, axisLabel}) || (TMath::AreEqualRel(padMin, unionMin, 1e-9) && TMath::AreEqualRel(padMax, unionMax, 1e-9))) continue;
-          if (!group.fromLayout) logger::warning("Plot {}: pad {} is left out of the pads sharing the {} axis: its axis has bin labels, which cannot be widened to a common range.", Plot::Label(fullPlot), *it, axisLabel);
+          if (!group.fromLayout) logger::warning("Pad {} is left out of the pads sharing the {} axis: its axis has bin labels, which cannot be widened to a common range.", *it, axisLabel);
           unsharedAxes.insert({*it, axisLabel});
           members.erase(it);
           changed = true;
@@ -1315,8 +1322,8 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
         const auto givenMax = setting([](const Plot::Pad::Axis& from) { return from.GetMaxRange(); });
         // a panel whose own range is a small part of the common one shows its data squeezed
         if (axisLabel != 'Z' && !isLog && !givenMin && !givenMax && (padMax - padMin) < 0.1 * (max - min)) {
-          logger::hint("Plot {}: pad {} shares its {} axis with other pads, and its own range ({:.4g} to {:.4g}) is {:.2g}% of the common one ({:.4g} to {:.4g}): its data are squeezed; a Gap() between the panels gives each its own axis.",
-                       Plot::Label(fullPlot), padID, static_cast<char>(std::tolower(axisLabel)), padMin, padMax, 100. * (padMax - padMin) / (max - min), min, max);
+          logger::hint("Pad {} shares its {} axis with other pads, and its own range ({:.4g} to {:.4g}) is {:.2g}% of the common one ({:.4g} to {:.4g}): its data are squeezed; a Gap() between the panels gives each its own axis.",
+                       padID, static_cast<char>(std::tolower(axisLabel)), padMin, padMax, 100. * (padMax - padMin) / (max - min), min, max);
         }
         if (!givenMin || (isLog && *givenMin <= 0.)) axis.SetMinRange(min);
         if (!givenMax || (isLog && *givenMax <= 0.)) axis.SetMaxRange(max);
@@ -1343,8 +1350,8 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
       const auto axis = pad.GetAxes().find(axisLabel);
       const bool ownLabels = axis != pad.GetAxes().end() && axis->second.GetLabelSize();
       if (unshared != touching.end() && !ownLabels) {
-        logger::hint("Plot {}: the {} labels and title of pad {} are hidden beside pad {}, which shares no axis with it (a 3D view or a polar drawing); separate them with a Gap() to show them.",
-                     Plot::Label(fullPlot), static_cast<char>(std::tolower(axisLabel)), padID, *unshared);
+        logger::hint("The {} labels and title of pad {} are hidden beside pad {}, which shares no axis with it (a 3D view or a polar drawing); separate them with a Gap() to show them.",
+                     static_cast<char>(std::tolower(axisLabel)), padID, *unshared);
       }
     }
   }
@@ -1459,7 +1466,7 @@ void PlotManager::Impl::LogReport(const Plot& plot, TCanvas* canvas, const PlotP
       }
     }
     for (const auto& line : lines) {
-      logger::debug("Plot {}: {}", plotLabel, line);
+      logger::debug("{}", line);
     }
   }
 }

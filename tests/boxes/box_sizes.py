@@ -220,12 +220,12 @@ long = p.plot("long")
 for box in ("legend", "text"):
     check(
         f"an automatic {box} wider than the frame is reported as a hint, naming the plot, the box and its pad",
-        any(f"Plot too_long from group long: the {box} 1 of pad 1 (" in m and "is larger than the space inside the frame" in m for m in long.messages("too_long", "long")),
+        any(f"Plot too_long from group long: The {box} 1 of pad 1 (" in m and "is larger than the space inside the frame" in m for m in long.messages("too_long", "long")),
         " | ".join(long.messages("too_long", "long")),
     )
     check(
         f"a {box} at a position reaching beyond its pad is reported as a hint, naming the plot, the box and its pad",
-        any(f"Plot too_long_fixed from group long: the {box} 1 of pad 1 reaches beyond its pad" in m for m in long.messages("too_long_fixed", "long")),
+        any(f"Plot too_long_fixed from group long: The {box} 1 of pad 1 reaches beyond its pad" in m for m in long.messages("too_long_fixed", "long")),
         " | ".join(long.messages("too_long_fixed", "long")),
     )
 check("boxes at positions inside their pad give no such hint", not any("reaches beyond its pad" in m for m in run.hints()), " | ".join(run.hints()[:3]))
@@ -235,10 +235,10 @@ for name in ("pixels", "above", "left"):
     for box in ("legend", "text"):
         check(
             f"a {box} wholly outside of its pad ({name}) is reported as a warning at the default verbosity, naming the plot, the box and its pad",
-            len(quiet.warnings(f"Plot {name} from group long: the {box} 1 of pad 1 lies wholly outside of its pad")) == 1,
+            len(quiet.warnings(f"Plot {name} from group long: The {box} 1 of pad 1 lies wholly outside of its pad")) == 1,
             " | ".join(quiet.warnings(name)),
         )
-outside = {name: quiet.warnings(f"Plot {name} from group long: the text 1 of pad 1 lies wholly outside of its pad") for name in ("above", "user_outside")}
+outside = {name: quiet.warnings(f"Plot {name} from group long: The text 1 of pad 1 lies wholly outside of its pad") for name in ("above", "user_outside")}
 check(
     "a box wholly outside of its pad: fractions are named for pad and frame coordinates, the ranges of the axes for user coordinates",
     len(outside["above"]) == 1 and "are fractions from 0 to 1" in outside["above"][0] and len(outside["user_outside"]) == 1 and "fractions" not in outside["user_outside"][0] and "beyond the ranges of the axes" in outside["user_outside"][0],
@@ -266,7 +266,7 @@ for kind, text in EMPTY_GROUPS.items():
 
 fonts = p.plot("fonts")
 for name, (_, what) in FONT_SIZES.items():
-    said = fonts.warnings("though text font")
+    said = fonts.warnings("Though text font")
     check(f"a text size not fitting its font is named with its plot and element: {name}", any(f"Plot {name} from group fonts:" in m and m.rstrip().endswith(f"for {what}.") for m in said), " | ".join(said))
 
 titles = p.plot("titles", mode="png")

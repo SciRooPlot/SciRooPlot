@@ -7,7 +7,7 @@ plot definition (AddPoints) are named in messages by their label, or by their nu
 Covers: area sorted the points of a graph silently, points of the definition named by all their coordinates (warnings of kilobytes).
 """
 
-from srptest import ALIASES, DATA_KINDS, Project, S, add_data, alias_table, base_of, cases, check, close, data_objects, describe, drawn_type, finish, has_variant, message_name, points_of, source_of
+from srptest import ALIASES, DATA_KINDS, Project, S, add_data, alias_table, base_of, cases, check, close, data_objects, describe, drawn_type, finish, has_variant, message_name, message_text, points_of, source_of
 
 TABLE = alias_table()
 GRAPHS = tuple(k for k in DATA_KINDS if drawn_type(k) == "graph" and has_variant(k, "unsorted"))
@@ -110,7 +110,7 @@ plot = S.Plot("npy_1d", "given", "1d")  # points along y for a 1d function: said
 plot[1].AddFunction("x*x").SetRangeX(0.0, 2.0).SetNpx(50, 20)
 named.pm.AddPlot(plot)
 namedRun = named.plot("given")
-said = sorted(w.split("]", 1)[-1].strip().split(" has ")[0] for w in namedRun.warnings("NaN or infinite"))
+said = sorted(message_text(w).split(" has ")[0] for w in namedRun.warnings("NaN or infinite"))
 check("points of the definition named by their label, or their number and x range", said == sorted(["points 'rising'", "points (400 at x = 0 to 199.5)"]), str(said)[:300])
 said = [w for w in namedRun.messages("npy_1d", "given") if "points along y" in w]
 check("a number of points along y for a 1d function: one warning", len(said) == 1, " | ".join(namedRun.messages("npy_1d", "given")))

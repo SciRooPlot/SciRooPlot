@@ -86,7 +86,7 @@ expected["no_base"] = (None, None, False)
 run = p.plot(mode="png,pdf")
 check("the plots are made without errors", not run.errors(), " | ".join(run.errors()[:3]))
 for name, (base, shipped, warned) in expected.items():
-    lines = run.warnings(f"Plot {name} from group g: its dimensions")
+    lines = run.warnings(f"Plot {name} from group g: Its dimensions")
     if not warned:
         check(f"{name}: no warning about its proportions", not lines, " | ".join(lines))
         continue
@@ -95,7 +95,7 @@ for name, (base, shipped, warned) in expected.items():
     check(f"{name}: the warning names {shipped or 'no shipped base plot'} to take instead", named == ([shipped] if shipped else []), " | ".join(lines))
     if base in BASES:
         check(f"{name}: the warning tells of a BasePlotShape", "BasePlotShape" in " ".join(lines), " | ".join(lines))
-others = [line for line in run.lines("WARN") if "its dimensions" not in line]
+others = [line for line in run.lines("WARN") if "Its dimensions" not in line]
 check("no other warnings", not others, " | ".join(others[:3]))
 
 finish()

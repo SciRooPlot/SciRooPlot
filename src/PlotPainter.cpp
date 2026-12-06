@@ -1097,9 +1097,9 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   // shapes need the final frame: behind the data right after the frame histogram, the others after the data (and before the boxes, which avoid them)
   const bool canDrawShapes = axisHist_ptr && !pad_ptr->GetView() && !polargram;
   if (!pad.GetShapes().empty() && !canDrawShapes) {
-    logger::warning("Plot {}: the shapes of pad {} are not drawn: they need a cartesian axis frame (no 3d view, no polar graphs).", mPaint.plotLabel, padID);
+    logger::warning("The shapes of pad {} are not drawn: they need a cartesian axis frame (no 3d view, no polar graphs).", padID);
   } else if (!pad.GetShapes().empty()) {
-    if (polarFrame) logger::warning("Plot {}: the shapes of pad {} are placed in the square frame around its polar map, whose x and y run over the ranges of angle and radius: not at that angle and radius of the map.", mPaint.plotLabel, padID);
+    if (polarFrame) logger::warning("The shapes of pad {} are placed in the square frame around its polar map, whose x and y run over the ranges of angle and radius: not at that angle and radius of the map.", padID);
     DrawShapes(padState, Plot::Pad::Shape::layer_t::behind_data, axisHist_ptr);
     DrawShapes(padState, Plot::Pad::Shape::layer_t::after_data, nullptr);
   }
@@ -1240,7 +1240,7 @@ void PlotPainter::MoveColorScale(pad_state_t& padState)
     auto* hist = dynamic_cast<TH1*>(primitive);
     TObject* found = (hist) ? hist->GetListOfFunctions()->FindObject("palette") : nullptr;
     if (!found || !found->InheritsFrom("TPaletteAxis") || static_cast<TPave*>(found)->GetX2NDC() < 0.999) continue;
-    logger::warning("Plot {}: the colour scale of pad {} reaches the edge of the pad, its labels have no room: give the pad a right margin, or use a base plot with room for a scale (2d).", mPaint.plotLabel, padState.padID);
+    logger::warning("The colour scale of pad {} reaches the edge of the pad, its labels have no room: give the pad a right margin, or use a base plot with room for a scale (2d).", padState.padID);
     break;
   }
 }
@@ -1417,7 +1417,7 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
       }
       if (overlap) {
         if (mReportedIgnored.insert("overlapping x labels " + std::to_string(padID)).second) {
-          logger::hint("Plot {}: the labels of the X axis in pad {} run into each other: fewer divisions (SetNumDivisions), or SetNoExponent(false) for ROOT's power of ten (with room for it at the end of the axis, e.g. a right margin).", mPaint.plotLabel, padID);
+          logger::hint("The labels of the X axis in pad {} run into each other: fewer divisions (SetNumDivisions), or SetNoExponent(false) for ROOT's power of ten (with room for it at the end of the axis, e.g. a right margin).", padID);
         }
       }
     }
@@ -1429,9 +1429,9 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
       const TAxis* axis = ((axisLabel == 'X') != hbarFrame) ? axisHist_ptr->GetXaxis() : axisHist_ptr->GetYaxis();
       const auto [low, high] = FrameRange(pad_ptr, axisLabel);  // the exponents of the ends
       if (axis->GetLabelSize() > 0.f && !axis->GetMoreLogLabels() && std::floor(high + 1e-9) < std::ceil(low - 1e-9)) {
-        logger::hint("Plot {}: the log {} axis of pad {} ({:.3g} to {:.3g}) holds no power of ten, so ROOT draws no labels on it: widen its range to one, label 2 to 9 times the powers of ten (SetMoreLogLabels), or use a linear axis.", mPaint.plotLabel, axisLabel, padID, std::pow(10., low), std::pow(10., high));
+        logger::hint("The log {} axis of pad {} ({:.3g} to {:.3g}) holds no power of ten, so ROOT draws no labels on it: widen its range to one, label 2 to 9 times the powers of ten (SetMoreLogLabels), or use a linear axis.", axisLabel, padID, std::pow(10., low), std::pow(10., high));
       } else if (axis->GetLabelSize() > 0.f && !axis->GetMoreLogLabels() && std::floor(high + 1e-9) == std::ceil(low - 1e-9)) {
-        logger::hint("Plot {}: the log {} axis of pad {} ({:.3g} to {:.3g}) holds one power of ten, so it shows a single label: SetMoreLogLabels labels 2 to 9 times the powers of ten too.", mPaint.plotLabel, axisLabel, padID, std::pow(10., low), std::pow(10., high));
+        logger::hint("The log {} axis of pad {} ({:.3g} to {:.3g}) holds one power of ten, so it shows a single label: SetMoreLogLabels labels 2 to 9 times the powers of ten too.", axisLabel, padID, std::pow(10., low), std::pow(10., high));
       }
     }
   }
@@ -1453,7 +1453,7 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
       const double_t middle = 0.5 * (low + high);
       const double_t room = padPixel * ((axis->GetCenterTitle()) ? 2. * std::min(middle, 1. - middle) : high);
       if (length > room) {
-        logger::hint("Plot {}: the title of the {} axis of pad {} is longer than its room along the axis ({:.0f} of {:.0f} pixels) and cut off at the edge of the pad: a shorter title or a smaller title size shows it in full.", mPaint.plotLabel, axisLabel, padID, length / mScale, room / mScale);
+        logger::hint("The title of the {} axis of pad {} is longer than its room along the axis ({:.0f} of {:.0f} pixels) and cut off at the edge of the pad: a shorter title or a smaller title size shows it in full.", axisLabel, padID, length / mScale, room / mScale);
       }
     }
   }
@@ -6320,14 +6320,14 @@ TH1* PlotPainter::ExtendFrameAxis(const TH1* frame, char axisLabel, optional<dou
 //**************************************************************************************************
 void PlotPainter::CheckFontSizes(TList* list) const
 {
-  auto compatible = [this](int16_t textFont, float_t textSize, const string& what) {
+  auto compatible = [](int16_t textFont, float_t textSize, const string& what) {
     if (!textSize) return true;
     if (textFont % 10 <= 2 && textSize >= 1.f) {
-      logger::warning("Plot {}: though text font {} implies a relative text size it is set to {} for {}.", mPaint.plotLabel, textFont, textSize, what);
+      logger::warning("Though text font {} implies a relative text size it is set to {} for {}.", textFont, textSize, what);
       return false;
     }
     if (textFont % 10 > 2 && textSize <= 1.f) {
-      logger::warning("Plot {}: though text font {} implies a text size in pixel it is set to {} for {}.", mPaint.plotLabel, textFont, textSize, what);
+      logger::warning("Though text font {} implies a text size in pixel it is set to {} for {}.", textFont, textSize, what);
       return false;
     }
     return true;
@@ -6800,7 +6800,7 @@ void PlotPainter::DrawShapes(pad_state_t& padState, Plot::Pad::Shape::layer_t la
     if (!object) continue;
     // a region reaching to or below zero on a log axis spans to the frame edge as meant; other positions put there are reported
     if (atFrameEdge && kind != kind_t::region && kind != kind_t::region_x && kind != kind_t::region_y) {
-      logger::warning("Plot {}: the {} of pad {} is put at the edge of the frame where a position is at or below zero: a log axis has no position for it.", mPaint.plotLabel, shapeName, padID);
+      logger::warning("The {} of pad {} is put at the edge of the frame where a position is at or below zero: a log axis has no position for it.", shapeName, padID);
     }
 
     // line: black, the default line width of the pad; fill: regions light grey and translucent, arrow heads in the line colour, ellipses open
@@ -6889,7 +6889,7 @@ void PlotPainter::DrawBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared_ptr<P
   };
   TPave* pave = std::visit(generate, boxVariant);
   if (!pave) {
-    logger::hint("Plot {}: {} {} of pad {} is empty: it is not drawn.", mPaint.plotLabel, (isLegend) ? "legend" : "text", index, padID);
+    logger::hint("{} {} of pad {} is empty: it is not drawn.", (isLegend) ? "Legend" : "Text", index, padID);
     return;
   }
   pave->SetName(name.data());
@@ -7025,7 +7025,7 @@ void PlotPainter::AddLegendRows(TLegend* legend, const Plot::Pad::LegendBox& box
     for (uint16_t dataID : entry.GetSymbolOf()) {
       const auto [other_ptr, otherDrawnWith] = FindDrawn(pad, dataID, entry.GetRefPadID());
       if (!other_ptr) {
-        logger::warning("Plot {}: legend row '{}': there is no data {} drawn in pad {}.", mPaint.plotLabel, label, dataID, entry.GetRefPadID().value_or(static_cast<uint8_t>(pad->GetNumber())));
+        logger::warning("Legend row '{}': there is no data {} drawn in pad {}.", label, dataID, entry.GetRefPadID().value_or(static_cast<uint8_t>(pad->GetNumber())));
         continue;
       }
       parts.push_back(symbolPart(dataID, other_ptr, otherDrawnWith, ""));
@@ -7200,7 +7200,7 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
           if (TNamed* data_ptr = findPlaceholderData(*entry.GetRefDataID(), entry.GetRefPadID())) {
             Placeholders(*this).Replace(line, data_ptr);
           } else {
-            logger::warning("Plot {}: legend row '{}': there is no data {} drawn in pad {}.", mPaint.plotLabel, line, *entry.GetRefDataID(), entry.GetRefPadID().value_or(static_cast<uint8_t>(pad->GetNumber())));
+            logger::warning("Legend row '{}': there is no data {} drawn in pad {}.", line, *entry.GetRefDataID(), entry.GetRefPadID().value_or(static_cast<uint8_t>(pad->GetNumber())));
           }
         } else if (line.find('<') != string::npos) {
           Placeholders(*this).Replace(line, nullptr, findPlaceholderData);
@@ -7409,7 +7409,7 @@ void PlotPainter::DrawImage(pad_state_t& padState, const Plot::Pad::ImageBox& bo
   if (!path) return;
   std::error_code existsError;
   if (!std::filesystem::exists(*path, existsError)) {
-    logger::warning("Plot {}: image {} does not exist.", mPaint.plotLabel, *path);
+    logger::warning("Image {} does not exist.", *path);
     return;
   }
   TImage* image = TImage::Open(path->data());
@@ -7418,9 +7418,9 @@ void PlotPainter::DrawImage(pad_state_t& padState, const Plot::Pad::ImageBox& bo
     // without asimage ROOT has no image class at all
     unique_ptr<TImage> any(TImage::Create());
     if (any) {
-      logger::warning("Plot {}: image {} could not be read: it is not an image ROOT can read (png, jpg, gif, bmp, xpm, tiff, …).", mPaint.plotLabel, *path);
+      logger::warning("Image {} could not be read: it is not an image ROOT can read (png, jpg, gif, bmp, xpm, tiff, …).", *path);
     } else {
-      logger::warning("Plot {}: image {} could not be read (ROOT needs to be built with asimage for images).", mPaint.plotLabel, *path);
+      logger::warning("Image {} could not be read (ROOT needs to be built with asimage for images).", *path);
     }
     return;
   }
@@ -7435,7 +7435,7 @@ void PlotPainter::DrawImage(pad_state_t& padState, const Plot::Pad::ImageBox& bo
   const string boxName = fmt::format("image {} of pad {}", name.substr(name.find('_') + 1), pad_ptr->GetNumber());
   const auto [upperLeftX, upperLeftY] = PlaceBox(box, coordinates, pad_ptr, widthNDC, heightNDC, 0., 0., boxName);
   if (widthNDC <= 0. || heightNDC <= 0. || BoxPlacer::BeyondPad(upperLeftX, upperLeftY, widthNDC, heightNDC)) {
-    logger::warning("Plot {}: image {} of pad {} is not drawn: it does not fit into its pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}).", mPaint.plotLabel, name.substr(name.find('_') + 1), pad_ptr->GetNumber(), upperLeftX, upperLeftY, widthNDC, heightNDC);
+    logger::warning("Image {} of pad {} is not drawn: it does not fit into its pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}).", name.substr(name.find('_') + 1), pad_ptr->GetNumber(), upperLeftX, upperLeftY, widthNDC, heightNDC);
     delete image;
     return;
   }
@@ -8048,7 +8048,7 @@ void PlotPainter::DrawAxisLabels(pad_state_t& padState)
       labels.push_back({std::clamp(position, padMin, padMax), &(*texts)[i]});
     }
     if (labels.empty() && mReportedIgnored.insert(fmt::format("no labels in frame {} {}", axisLabel, padID)).second) {
-      logger::warning("Plot {}: none of the values labelled on the {} axis of pad {} (SetLabels) lies within its frame: the axis has no ticks and labels.", mPaint.plotLabel, axisLabel, padID);
+      logger::warning("None of the values labelled on the {} axis of pad {} (SetLabels) lies within its frame: the axis has no ticks and labels.", axisLabel, padID);
     }
     std::stable_sort(labels.begin(), labels.end(), [](const label_t& a, const label_t& b) { return a.position < b.position; });
     labels.erase(std::unique(labels.begin(), labels.end(), [&](const label_t& a, const label_t& b) { return b.position - a.position <= epsilon; }), labels.end());

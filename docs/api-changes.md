@@ -180,6 +180,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 
 | Old | New | Kind | Action |
 |---|---|---|---|
+| Messages about a plot named it in some cases (`Plot <name> from group <group>: …`) and not in most (data, pads, ratios, ranges) | A line `<name> from group <group>:` comes before the messages of a plot (and before what a double-click or key `l` prints in `show` mode) whenever the line before was about another plot or none; the messages themselves no longer start with `Plot …:` | CLI | Scripts reading the output take the plot from the line above. |
 | `srp` ignored words beyond those of a command below five words (`srp remove a junk` removed `a`) | Refused with an error that shows the words of the command, as do too few words | CLI | Quote a value containing spaces. |
 | `srp init-*` and `srp example-*` started with the warning that the program does not exist (yet) | The project is registered after its template is copied (and built): no warning; a name `srp add` refuses removes the new folder again | CLI | Nothing. |
 | `srp cache on <folder>` refused a relative folder | Taken from the working directory | CLI | Nothing. |

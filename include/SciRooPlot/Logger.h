@@ -22,6 +22,7 @@
 #include <fmt/core.h>
 #include <fmt/format.h>
 
+#include <cstdio>
 #include <cstdlib>
 #include <memory>
 #include <set>
@@ -107,10 +108,45 @@ inline std::string_view end_color()
   return "\033[0m";
 }
 
+namespace detail
+{
+// the plot the lines printed now belong to (Plot::Label, empty for none), and the plot of the last line printed
+inline std::string& plot_context()
+{
+  static std::string label;
+  return label;
+}
+inline std::string& printed_context()
+{
+  static std::string label;
+  return label;
+}
+// before a line: a header naming its plot when the line before belonged to another plot or to none
+inline void announce_plot(std::FILE* stream, std::string_view tag)
+{
+  if (plot_context() != printed_context() && !plot_context().empty()) fmt::print(stream, "{}{}:\n", tag, plot_context());
+  printed_context() = plot_context();
+}
+}  // end namespace detail
+
+// while it exists, the lines printed belong to this plot (an empty label: to none)
+class plot_scope
+{
+ public:
+  explicit plot_scope(std::string label) : mOuter(std::exchange(detail::plot_context(), std::move(label))) {}
+  ~plot_scope() { detail::plot_context() = std::move(mOuter); }
+  plot_scope(const plot_scope&) = delete;
+  plot_scope& operator=(const plot_scope&) = delete;
+
+ private:
+  std::string mOuter;
+};
+
 // output the user asked for (command output, listings, settings) is always shown: the verbosity applies to the log messages below
 template <typename... Args>
 inline void print(std::string_view fmt_str, Args&&... args)
 {
+  detail::announce_plot(stdout, "       | ");
   fmt::print("       | ");
   fmt::print(fmt::runtime(fmt_str), std::forward<Args>(args)...);
   fmt::print("\n");
@@ -158,6 +194,7 @@ template <typename... Args>
 inline void info(std::string_view fmt_str, Args&&... args)
 {
   if (!muted() && detail::verbosity() >= detail::level::info) {
+    detail::announce_plot(stdout, "[ INFO ] ");
     fmt::print("[ INFO ] ");
     fmt::print(fmt::runtime(fmt_str), std::forward<Args>(args)...);
     fmt::print("\n");
@@ -168,6 +205,7 @@ template <typename... Args>
 inline void log(std::string_view fmt_str, Args&&... args)
 {
   if (detail::verbosity() >= detail::level::log) {
+    detail::announce_plot(stdout, fmt::format("{}[ LOG  ]{} ", begin_color(Color::Green), end_color()));
     fmt::print("{}[ LOG  ]{} ", begin_color(Color::Green), end_color());
     fmt::print(fmt::runtime(fmt_str), std::forward<Args>(args)...);
     fmt::print("\n");
@@ -178,6 +216,7 @@ template <typename... Args>
 inline void debug(std::string_view fmt_str, Args&&... args)
 {
   if (detail::verbosity() >= detail::level::debug) {
+    detail::announce_plot(stderr, fmt::format("{}[ DEBU ]{} ", begin_color(Color::Cyan), end_color()));
     fmt::print(stderr, "{}[ DEBU ]{} ", begin_color(Color::Cyan), end_color());
     fmt::print(stderr, fmt::runtime(fmt_str), std::forward<Args>(args)...);
     fmt::print(stderr, "\n");
@@ -188,6 +227,7 @@ template <typename... Args>
 inline void hint(std::string_view fmt_str, Args&&... args)
 {
   if (!muted() && detail::verbosity() >= detail::level::hint) {
+    detail::announce_plot(stderr, fmt::format("{}[ HINT ]{} ", begin_color(Color::Blue), end_color()));
     fmt::print(stderr, "{}[ HINT ]{} ", begin_color(Color::Blue), end_color());
     fmt::print(stderr, fmt::runtime(fmt_str), std::forward<Args>(args)...);
     fmt::print(stderr, "\n");
@@ -198,6 +238,7 @@ template <typename... Args>
 inline void warning(std::string_view fmt_str, Args&&... args)
 {
   if (!muted() && detail::verbosity() >= detail::level::warning) {
+    detail::announce_plot(stderr, fmt::format("{}[ WARN ]{} ", begin_color(Color::Yellow), end_color()));
     fmt::print(stderr, "{}[ WARN ]{} ", begin_color(Color::Yellow), end_color());
     fmt::print(stderr, fmt::runtime(fmt_str), std::forward<Args>(args)...);
     fmt::print(stderr, "\n");
@@ -210,7 +251,9 @@ inline void error(std::string_view fmt_str, Args&&... args)
   if (detail::verbosity() >= detail::level::error) {
     const std::string text = fmt::format(fmt::runtime(fmt_str), std::forward<Args>(args)...);
     if (error_memory() && !error_memory()->Pass(text)) return;
-    fmt::print(stderr, "{}[ ERR  ]{} {}\n", begin_color(Color::Red), end_color(), text);
+    const std::string tag = fmt::format("{}[ ERR  ]{} ", begin_color(Color::Red), end_color());
+    detail::announce_plot(stderr, tag);
+    fmt::print(stderr, "{}{}\n", tag, text);
   }
 }
 

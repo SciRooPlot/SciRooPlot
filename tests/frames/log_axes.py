@@ -389,7 +389,7 @@ for i, case in enumerate(todo):
             continue
         lo, hi = frame[axis]
         decade = math.floor(math.log10(hi) + 1e-9) >= math.ceil(math.log10(lo) - 1e-9)
-        said = [m for m in run.messages(f"c{i}", "log") if f"the log {axis} axis of pad 1 (" in m and "holds no power of ten" in m]
+        said = [m for m in run.messages(f"c{i}", "log") if f"The log {axis} axis of pad 1 (" in m and "holds no power of ten" in m]
         check(f"log {axis} axis {'with' if decade else 'without'} a power of ten: {'no hint' if decade else 'a hint'}: {describe(case)}", len(said) == (0 if decade else 1), f"{lo:.6g} to {hi:.6g}; " + " | ".join(said))
 
 fh = run.frame_hist("more_labels", "log")

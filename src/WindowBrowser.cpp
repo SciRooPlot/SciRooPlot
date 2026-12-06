@@ -276,8 +276,7 @@ bool PlotManager::WindowBrowser::BrowseInteractively(const Plot& fullPlot, const
       Hide(canvas.get());
       mDetached = {canvas, {browseX, browseY}};
       mBrowsePosition = std::make_pair(browseX, browseY);
-      const auto [plotName, group] = Impl::NameAndGroup(canvas->GetTitle());  // <name>:<group>
-      logger::log("Detached plot {}.", Plot::Label(plotName, group));
+      logger::log("Detached plot {}.", LabelOf(canvas.get()));
       mBrowseSkip[current] = true;  // no longer browsed
       mBrowseCanvases[current] = nullptr;
       mShownIndex.reset();
@@ -285,6 +284,7 @@ bool PlotManager::WindowBrowser::BrowseInteractively(const Plot& fullPlot, const
       mBrowseForward = true;
       if (browseTo((mBrowseHistory.empty()) ? *NextBrowseIndex(current, true) : mBrowseHistory.back())) break;
     } else if (auto report = (isClick) ? ClickReport(canvas.get()) : nullopt) {
+      logger::plot_scope aboutPlot(LabelOf(canvas.get()));
       if (!boxClicked) logger::print("{}", *report);  // asked for: shown at any verbosity
       boxClicked = true;
     } else if (isClick || isValidKey) {
@@ -463,6 +463,17 @@ Plot* PlotManager::WindowBrowser::PlotOf(const TCanvas* canvas)
 
 //**************************************************************************************************
 /**
+ * The plot shown in a canvas as messages name it (Plot::Label).
+ */
+//**************************************************************************************************
+string PlotManager::WindowBrowser::LabelOf(const TCanvas* canvas)
+{
+  const auto [plotName, group] = Impl::NameAndGroup(canvas->GetTitle());  // <name>:<group>
+  return Plot::Label(plotName, group);
+}
+
+//**************************************************************************************************
+/**
  * The line a double-click in show mode prints: for a legend, text, statistics box, image or shape its position (PositionReport), for an
  * axis of a flat frame or a colour scale the range shown (zooms made by hand included), as the call that sets it, to be copied into the
  * code: "Pad 1, x axis: plot[1]['X'].SetRange(0.5, 20)". Pads sharing the axis have one range: the line names the first of them setting
@@ -562,6 +573,7 @@ bool PlotManager::WindowBrowser::HandleOpenWindows(bool& closeAll)
           window.handledEvent = CanvasEvent(repainted.get());
         }
       } else if (auto report = (canvas->GetEvent() == kButton1Double) ? ClickReport(canvas) : nullopt) {
+        logger::plot_scope aboutPlot(LabelOf(canvas));
         logger::print("{}", *report);  // asked for: shown at any verbosity
       }
     }
@@ -605,6 +617,7 @@ shared_ptr<TCanvas> PlotManager::WindowBrowser::SwitchLog(TCanvas* canvas)
     axisLabel = 'Z';
   }
   Plot* plot = PlotOf(canvas);
+  logger::plot_scope aboutPlot(LabelOf(canvas));
   auto fullPlot = (axisLabel && str_starts_with(padName, "Pad_") && plot) ? mManager.FullPlot(*plot) : nullopt;
   if (!fullPlot) {
     // asked for: shown at any verbosity (not in a 3d view, which ROOT turns with this key)
@@ -684,8 +697,7 @@ shared_ptr<TCanvas> PlotManager::WindowBrowser::SwitchLog(TCanvas* canvas)
 //**************************************************************************************************
 void PlotManager::WindowBrowser::CopyToClipboard(TCanvas* canvas)
 {
-  const auto [plotName, group] = Impl::NameAndGroup(canvas->GetTitle());  // <name>:<group>
-  const string label = Plot::Label(plotName, group);
+  const string label = LabelOf(canvas);
   std::error_code ec;
   const string file = (std::filesystem::temp_directory_path(ec) / fmt::format("scirooplot_clipboard_{}.png", gSystem->GetPid())).string();
 #ifdef __APPLE__

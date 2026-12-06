@@ -230,5 +230,5 @@ for name, wanted in (("ref_off", ""), ("shapes_only", " (its shapes are drawn on
     check(f"a pad without data or ranges: the warning names what needs a frame: {name}", len(nothing) == 1 and nothing[0].rstrip().endswith(f"empty frame{wanted}."), " | ".join(nothing))
 said = refRun.messages("ref_only", "ref")
 check("a pad with only a reference function: the warning says it is drawn only on a frame", any("Nothing to be drawn in pad 1" in m and "reference function is drawn only on a frame" in m for m in said), " | ".join(said))
-check("a pad with only a reference function sharing an axis: left out as drawing nothing", any("pad 1 is left out of the pads sharing the X axis: it draws nothing" in m for m in said), " | ".join(said))
+check("a pad with only a reference function sharing an axis: left out as drawing nothing", any("Pad 1 is left out of the pads sharing the X axis: it draws nothing" in m for m in said), " | ".join(said))
 finish()

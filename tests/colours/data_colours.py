@@ -225,7 +225,7 @@ for i, case in enumerate(todo):
         look = (str(opt).upper().replace("SAME", "").replace(" ", ""), obj.GetLineColor(), obj.GetLineStyle(), obj.GetLineWidth(), obj.GetMarkerColor(), obj.GetMarkerStyle(), round(obj.GetMarkerSize(), 6), obj.GetFillColor(), obj.GetFillStyle())
         looks.setdefault(int(obj.GetName().split(":")[0]), look)
     alike = {(next(m for m in sorted(looks) if looks[m] == looks[n]), n) for n in looks} - {(n, n) for n in looks}
-    said = {tuple(int(v) for v in m.groups()) for line in run.messages(f"c{i}") if (m := re.search(r"data (\d+) and (\d+) of pad 1 look alike", line))}
+    said = {tuple(int(v) for v in m.groups()) for line in run.messages(f"c{i}") if (m := re.search(r"[Dd]ata (\d+) and (\d+) of pad 1 look alike", line))}
     check(f"data drawn alike named in a hint, other data not: {what}", said == alike, f"alike {sorted(alike)}, hinted {sorted(said)}")
 for name, (_, padID, n) in OVERVIEWS.items():
     boxes = [obj for obj, _ in overviewRun.links(f"overview_{name}", "overview") if obj.InheritsFrom("TPave")]

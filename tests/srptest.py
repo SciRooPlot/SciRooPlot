@@ -2331,13 +2331,39 @@ def saved_file(log, ending=".root"):
     return named[-1] if named else None
 
 
+_PLOT_HEADER = re.compile(r"^(\[ ?\w+ *\]|\s+\|) (\S+ from group \S+):$")
+
+
+def attributed(text):
+    """the output of a stream with each message below the header naming its plot ("<name> from group <group>:", printed when the
+    messages turn to another plot) as "Plot <name> from group <group>: <message>", the header dropped"""
+    lines, plot = [], None
+    for line in text.splitlines():
+        header = _PLOT_HEADER.match(line)
+        if header:
+            plot = header.group(2)
+            continue
+        tag = re.match(r"^(\[ ?\w+ *\] |\s+\| )", line)
+        if tag and plot and not re.search(r"(Created|Detached) plot ", line):
+            line = f"{tag.group(1)}Plot {plot}: {line[tag.end() :]}"
+        elif tag:
+            plot = None
+        lines.append(line)
+    return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
+
+
+def message_text(line):
+    """a message without its level and the plot it is about (see attributed)"""
+    return re.sub(r"^Plot \S+ from group \S+: ", "", line.split("]", 1)[-1].strip())
+
+
 class Run:
     """the result of one run of the plot program; outdir: its output directory, for the ROOT file of mode root+ (named by the run;
     with the messages of the run switched off, the one ROOT file below it)"""
 
     def __init__(self, proc, outdir, snapshot):
         self.rc = proc.returncode
-        self.log = re.sub(r"\x1b\[[0-9;]*m", "", proc.stdout + proc.stderr).replace("\r\n", "\n")
+        self.log = attributed(re.sub(r"\x1b\[[0-9;]*m", "", proc.stdout).replace("\r\n", "\n")) + attributed(re.sub(r"\x1b\[[0-9;]*m", "", proc.stderr).replace("\r\n", "\n"))
         self._held, self._colours = None, True
         self.file = None
         written = [os.path.join(folder, name) for folder, _, names in os.walk(outdir) for name in names if name.endswith(".root")]
@@ -2693,8 +2719,8 @@ class Output:
     def __init__(self, proc, seconds=0.0):
         self.rc = proc.returncode
         # without colours and without the margin of printed lines ("       | ")
-        self.stdout = re.sub(r"(?m)^ {7}\| ", "", re.sub(r"\x1b\[[0-9;]*m", "", proc.stdout))
-        self.stderr = re.sub(r"(?m)^ {7}\| ", "", re.sub(r"\x1b\[[0-9;]*m", "", proc.stderr))
+        self.stdout = re.sub(r"(?m)^ {7}\| ", "", attributed(re.sub(r"\x1b\[[0-9;]*m", "", proc.stdout)))
+        self.stderr = re.sub(r"(?m)^ {7}\| ", "", attributed(re.sub(r"\x1b\[[0-9;]*m", "", proc.stderr)))
         self.text = self.stdout + self.stderr
         self.seconds = seconds
 

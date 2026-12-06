@@ -754,7 +754,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
       if (palette != firstPalette) otherPads.push_back(std::to_string(padID));
     }
     if (!otherPads.empty()) {
-      logger::warning("Plot {}: a json file holds one palette, the maps of {} {} are coloured with the palette of pad {} in JSROOT.", Plot::Label(fullPlot),
+      logger::warning("A json file holds one palette, the maps of {} {} are coloured with the palette of pad {} in JSROOT.",
                       (otherPads.size() > 1) ? "pads" : "pad", util::join_strings(otherPads, ", "), firstPad);
     }
     gROOT->ProcessLine(firstPalette.data());

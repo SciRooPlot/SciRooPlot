@@ -84,6 +84,7 @@ class PlotManager::WindowBrowser
   void SaveShown(TCanvas* canvas);
   std::optional<std::string> ClickReport(TCanvas* canvas);
   Plot* PlotOf(const TCanvas* canvas);
+  static std::string LabelOf(const TCanvas* canvas);
   void WaitForOpenWindows();
   static char TerminalKey();
   struct open_window_t {
