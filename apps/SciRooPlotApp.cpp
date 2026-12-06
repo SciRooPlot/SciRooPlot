@@ -1019,7 +1019,7 @@ int command_print(const vector<string>& words)
   const string& input = words[0];
   if (util::is_hepdata_input(input)) return util::print_hepdata(input, Config::Get().CacheFolder()) ? 0 : 1;
   const auto fileName = util::expand_path(input);  // as in the inputs of data sources
-  if (util::str_ends_with(input, util::kTableFileEndings)) return (fileName && print_table_contents(*fileName)) ? 0 : 1;
+  if (util::has_table_ending(input)) return (fileName && print_table_contents(*fileName)) ? 0 : 1;
   const string sourceName = input.substr(0, input.find(':'));
   std::error_code existsError;
   const bool isFile = fileName && !util::split_input_path(*fileName)[0].empty() && std::filesystem::is_regular_file(util::split_input_path(*fileName)[0], existsError);
@@ -1234,7 +1234,7 @@ bool print_data_source(const string& dataSource, const string& path)
     logger::debug("  input {}", input);
     const string expanded = util::expand_path(input).value_or(input);  // what the details below open again
     const auto fileAndFolder = util::split_input_path(expanded);
-    if (util::str_ends_with(fileAndFolder[0], util::kTableFileEndings)) {
+    if (util::has_table_ending(fileAndFolder[0])) {
       const string tableName = std::filesystem::path(fileAndFolder[0]).stem().string();
       if (path.empty() || path == tableName) record(tableName, "table", expanded);
       continue;

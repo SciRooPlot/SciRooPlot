@@ -114,6 +114,7 @@ using util::filter_root_messages;
 using util::find_container_key;
 using util::for_each_item;
 using util::has_root_ending;
+using util::has_table_ending;
 using util::ignore_root_messages_below;
 using util::input_file_name;
 using util::is_container;
@@ -786,7 +787,7 @@ vector<string> PlotManager::DataReader::ExpandInputs(const string& dataSource) c
         }
         return;
       }
-      if (has_root_ending(path) || str_ends_with(path, util::kTableFileEndings)) {
+      if (has_root_ending(path) || has_table_ending(path)) {
         addFile(filePart, folderPart);
         return;
       }
@@ -818,7 +819,7 @@ vector<string> PlotManager::DataReader::ExpandInputs(const string& dataSource) c
       }
       return;
     }
-    if (has_root_ending(filePart) || str_ends_with(entry, util::kTableFileEndings)) {
+    if (has_root_ending(filePart) || has_table_ending(entry)) {
       addFile(filePart, folderPart);
       return;
     }
@@ -855,7 +856,7 @@ vector<string> PlotManager::DataReader::ExpandInputs(const string& dataSource) c
         }
         continue;
       }
-      if (has_root_ending(file->path().string()) || str_ends_with(file->path().string(), util::kTableFileEndings)) {
+      if (has_root_ending(file->path().string()) || has_table_ending(file->path().string())) {
         dirFileNames.push_back(file->path().string());
       }
     }
@@ -1128,7 +1129,7 @@ void PlotManager::DataReader::ReadSourceGroup(const string& baseSource, const ve
   for (const auto& inputRaw : mExpandedInputs[baseSource]) {
     if (allFound()) break;
     string input = expand_path(inputRaw).value_or("");
-    if (str_ends_with(input, util::kTableFileEndings)) {
+    if (has_table_ending(input)) {
       // tables have no folders: only part of the data source itself, and only read if requested
       // (a directory source also contains tables nobody asked for, or text files that are no tables at all)
       if (auto it = requiredData.find(baseSource); it != requiredData.end()) {
@@ -1305,7 +1306,7 @@ void PlotManager::DataReader::FindSimilarNames(const string& baseSource, const v
     for (const auto& inputRaw : mExpandedInputs[baseSource]) {
       if (names.size() >= kMaxNames) break;
       const string input = expand_path(inputRaw).value_or("");
-      if (str_ends_with(input, util::kTableFileEndings)) {
+      if (has_table_ending(input)) {
         if (dataSource == baseSource) names.push_back(std::filesystem::path(input).stem().string());
         continue;
       }

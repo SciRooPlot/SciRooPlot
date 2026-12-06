@@ -29,6 +29,8 @@ namespace SciRooPlot::util
 {
 // the endings of table files (text files of columns) among the inputs of a data source (SCIROOPLOT_TABLE_ENDINGS of CMakeLists.txt)
 extern const std::vector<std::string> kTableFileEndings;
+// a file name with one of these endings, in any case (data.CSV as data.csv), like ROOT files
+bool has_table_ending(const std::string& name);
 // how ROOT's csv reader reads a table file: the delimiter is the candidate that splits all lines (incl. header) into the same number of
 // fields; lines starting with '#' are comments if the first lines contain any; columns of numbers ROOT would truncate or read as text are
 // floating point. Files with a varying number of fields are refused, since ROOT's csv reader cannot handle them (nullopt with an error).
