@@ -2834,16 +2834,20 @@ auto Plot::Pad::Data::SetStatsBox(const StatsBox& statsBox) -> decltype(*this)
 }
 auto Plot::Pad::Data::SetRangeX(double_t min, double_t max) -> decltype(*this)
 {
+  SetRange(mRangeX, 'x', min, max);
+  return *this;
+}
+void Plot::Pad::Data::SetRange(data_range_t& range, char axis, double_t min, double_t max)
+{
   bool valid = CheckFinite(min, "range minimum of " + GetName());
   valid = CheckFinite(max, "range maximum of " + GetName()) && valid;
-  if (!valid) return *this;
+  if (!valid) return;
   if (min >= max) {
-    logger::warning("The x range [{}, {}] of {} is ignored: its minimum is not below its maximum.", min, max, mName);
-    return *this;
+    logger::warning("The {} range [{}, {}] of {} is ignored: its minimum is not below its maximum.", axis, min, max, mName);
+    return;
   }
-  mRangeX.min = min;
-  mRangeX.max = max;
-  return *this;
+  range.min = min;
+  range.max = max;
 }
 auto Plot::Pad::Data::SetMinRangeX(double_t min) -> decltype(*this)
 {
@@ -2863,15 +2867,7 @@ auto Plot::Pad::Data::SetRangeX() -> decltype(*this)
 }
 auto Plot::Pad::Data::SetRangeY(double_t min, double_t max) -> decltype(*this)
 {
-  bool valid = CheckFinite(min, "range minimum of " + GetName());
-  valid = CheckFinite(max, "range maximum of " + GetName()) && valid;
-  if (!valid) return *this;
-  if (min >= max) {
-    logger::warning("The y range [{}, {}] of {} is ignored: its minimum is not below its maximum.", min, max, mName);
-    return *this;
-  }
-  mRangeY.min = min;
-  mRangeY.max = max;
+  SetRange(mRangeY, 'y', min, max);
   return *this;
 }
 auto Plot::Pad::Data::SetMinRangeY(double_t min) -> decltype(*this)
@@ -2951,15 +2947,19 @@ auto Plot::Pad::Data::SetNpx(int32_t nx, optional<int32_t> ny) -> decltype(*this
   mNpy = ny;
   return *this;
 }
-auto Plot::Pad::Data::Normalize(bool isDensity, optional<double_t> min, optional<double_t> max) -> decltype(*this)
+void Plot::Pad::Data::CheckNormRange(optional<double_t>& min, optional<double_t>& max, const string& setter) const
 {
-  if (min && !CheckFinite(*min, "Normalize range minimum of " + GetName())) min.reset();
-  if (max && !CheckFinite(*max, "Normalize range maximum of " + GetName())) max.reset();
+  if (min && !CheckFinite(*min, setter + " range minimum of " + GetName())) min.reset();
+  if (max && !CheckFinite(*max, setter + " range maximum of " + GetName())) max.reset();
   if (min && max && !(*min < *max)) {
-    logger::warning("The range [{}, {}] of Normalize of {} is ignored: it is empty.", *min, *max, GetName());
+    logger::warning("The range [{}, {}] of {} of {} is ignored: it is empty.", *min, *max, setter, GetName());
     min.reset();
     max.reset();
   }
+}
+auto Plot::Pad::Data::Normalize(bool isDensity, optional<double_t> min, optional<double_t> max) -> decltype(*this)
+{
+  CheckNormRange(min, max, "Normalize");
   mModify.scaleBinWidthNorm = isDensity;
   mModify.normMin = min;
   mModify.normMax = max;
@@ -2967,13 +2967,7 @@ auto Plot::Pad::Data::Normalize(bool isDensity, optional<double_t> min, optional
 }
 auto Plot::Pad::Data::NormalizeToMaximum(optional<double_t> min, optional<double_t> max) -> decltype(*this)
 {
-  if (min && !CheckFinite(*min, "NormalizeToMaximum range minimum of " + GetName())) min.reset();
-  if (max && !CheckFinite(*max, "NormalizeToMaximum range maximum of " + GetName())) max.reset();
-  if (min && max && !(*min < *max)) {
-    logger::warning("The range [{}, {}] of NormalizeToMaximum of {} is ignored: it is empty.", *min, *max, GetName());
-    min.reset();
-    max.reset();
-  }
+  CheckNormRange(min, max, "NormalizeToMaximum");
   mModify.normMaximum = true;
   mModify.normMaximumMin = min;
   mModify.normMaximumMax = max;
@@ -2991,13 +2985,17 @@ auto Plot::Pad::Data::NormalizeRows() -> decltype(*this)
 }
 auto Plot::Pad::Data::Scale(double_t scaleFactor) -> decltype(*this)
 {
-  if (!CheckFinite(scaleFactor, "scale factor of " + GetName())) return *this;
-  if (scaleFactor <= 0.) {
-    logger::warning("Scale({:g}) of {} is ignored: the factor must be positive.", scaleFactor, mName);
-    return *this;
-  }
-  mModify.scaleFactor = scaleFactor;
+  SetScale(mModify.scaleFactor, "Scale", "scale factor", scaleFactor);
   return *this;
+}
+void Plot::Pad::Data::SetScale(optional<double_t>& factor, const string& setter, const string& what, double_t scaleFactor)
+{
+  if (!CheckFinite(scaleFactor, what + " of " + GetName())) return;
+  if (scaleFactor <= 0.) {
+    logger::warning("{}({:g}) of {} is ignored: the factor must be positive.", setter, scaleFactor, mName);
+    return;
+  }
+  factor = scaleFactor;
 }
 auto Plot::Pad::Data::Smooth(uint16_t nIterSmooth) -> decltype(*this)
 {
@@ -3027,25 +3025,29 @@ auto Plot::Pad::Data::Density() -> decltype(*this)
   mModify.normMax.reset();
   return *this;
 }
+void Plot::Pad::Data::SetRebin(optional<uint16_t>& group, optional<vector<double_t>>& edges, uint16_t nGroup)
+{
+  group = nGroup;
+  edges.reset();  // a group or edges per axis
+}
+void Plot::Pad::Data::SetRebin(optional<uint16_t>& group, optional<vector<double_t>>& edges, const vector<double_t>& newEdges)
+{
+  edges = newEdges;
+  group.reset();
+}
 auto Plot::Pad::Data::RebinX(uint16_t nGroup) -> decltype(*this)
 {
-  if (!CheckCount(nGroup, "number of bins to merge for " + GetName())) return *this;
-  mModify.rebinGroupX = nGroup;
-  mModify.rebinEdgesX.reset();  // a group or edges per axis
+  if (CheckCount(nGroup, "number of bins to merge for " + GetName())) SetRebin(mModify.rebinGroupX, mModify.rebinEdgesX, nGroup);
   return *this;
 }
 auto Plot::Pad::Data::RebinY(uint16_t nGroup) -> decltype(*this)
 {
-  if (!CheckCount(nGroup, "number of bins to merge for " + GetName())) return *this;
-  mModify.rebinGroupY = nGroup;
-  mModify.rebinEdgesY.reset();  // a group or edges per axis
+  if (CheckCount(nGroup, "number of bins to merge for " + GetName())) SetRebin(mModify.rebinGroupY, mModify.rebinEdgesY, nGroup);
   return *this;
 }
 auto Plot::Pad::Data::RebinZ(uint16_t nGroup) -> decltype(*this)
 {
-  if (!CheckCount(nGroup, "number of bins to merge for " + GetName())) return *this;
-  mModify.rebinGroupZ = nGroup;
-  mModify.rebinEdgesZ.reset();  // a group or edges per axis
+  if (CheckCount(nGroup, "number of bins to merge for " + GetName())) SetRebin(mModify.rebinGroupZ, mModify.rebinEdgesZ, nGroup);
   return *this;
 }
 auto Plot::Pad::Data::RebinXY(uint16_t nGroupX, uint16_t nGroupY) -> decltype(*this)
@@ -3053,10 +3055,8 @@ auto Plot::Pad::Data::RebinXY(uint16_t nGroupX, uint16_t nGroupY) -> decltype(*t
   bool valid = CheckCount(nGroupX, "number of x bins to merge for " + GetName());
   valid = CheckCount(nGroupY, "number of y bins to merge for " + GetName()) && valid;
   if (!valid) return *this;
-  mModify.rebinGroupX = nGroupX;
-  mModify.rebinGroupY = nGroupY;
-  mModify.rebinEdgesX.reset();
-  mModify.rebinEdgesY.reset();
+  SetRebin(mModify.rebinGroupX, mModify.rebinEdgesX, nGroupX);
+  SetRebin(mModify.rebinGroupY, mModify.rebinEdgesY, nGroupY);
   return *this;
 }
 auto Plot::Pad::Data::RebinXYZ(uint16_t nGroupX, uint16_t nGroupY, uint16_t nGroupZ) -> decltype(*this)
@@ -3065,63 +3065,39 @@ auto Plot::Pad::Data::RebinXYZ(uint16_t nGroupX, uint16_t nGroupY, uint16_t nGro
   valid = CheckCount(nGroupY, "number of y bins to merge for " + GetName()) && valid;
   valid = CheckCount(nGroupZ, "number of z bins to merge for " + GetName()) && valid;
   if (!valid) return *this;
-  mModify.rebinGroupX = nGroupX;
-  mModify.rebinGroupY = nGroupY;
-  mModify.rebinGroupZ = nGroupZ;
-  mModify.rebinEdgesX.reset();
-  mModify.rebinEdgesY.reset();
-  mModify.rebinEdgesZ.reset();
+  SetRebin(mModify.rebinGroupX, mModify.rebinEdgesX, nGroupX);
+  SetRebin(mModify.rebinGroupY, mModify.rebinEdgesY, nGroupY);
+  SetRebin(mModify.rebinGroupZ, mModify.rebinEdgesZ, nGroupZ);
   return *this;
 }
 auto Plot::Pad::Data::RebinX(const vector<double_t>& edges) -> decltype(*this)
 {
-  if (!CheckEdges(edges, "x bin edges for rebinning " + GetName())) return *this;
-  mModify.rebinEdgesX = edges;
-  mModify.rebinGroupX.reset();
+  if (CheckEdges(edges, "x bin edges for rebinning " + GetName())) SetRebin(mModify.rebinGroupX, mModify.rebinEdgesX, edges);
   return *this;
 }
 auto Plot::Pad::Data::RebinY(const vector<double_t>& edges) -> decltype(*this)
 {
-  if (!CheckEdges(edges, "y bin edges for rebinning " + GetName())) return *this;
-  mModify.rebinEdgesY = edges;
-  mModify.rebinGroupY.reset();
+  if (CheckEdges(edges, "y bin edges for rebinning " + GetName())) SetRebin(mModify.rebinGroupY, mModify.rebinEdgesY, edges);
   return *this;
 }
 auto Plot::Pad::Data::RebinZ(const vector<double_t>& edges) -> decltype(*this)
 {
-  if (!CheckEdges(edges, "z bin edges for rebinning " + GetName())) return *this;
-  mModify.rebinEdgesZ = edges;
-  mModify.rebinGroupZ.reset();
+  if (CheckEdges(edges, "z bin edges for rebinning " + GetName())) SetRebin(mModify.rebinGroupZ, mModify.rebinEdgesZ, edges);
   return *this;
 }
 auto Plot::Pad::Data::ScaleX(double_t scaleFactor) -> decltype(*this)
 {
-  if (!CheckFinite(scaleFactor, "x scale factor of " + GetName())) return *this;
-  if (scaleFactor <= 0.) {
-    logger::warning("ScaleX({:g}) of {} is ignored: the factor must be positive.", scaleFactor, mName);
-    return *this;
-  }
-  mModify.scaleAxisX = scaleFactor;
+  SetScale(mModify.scaleAxisX, "ScaleX", "x scale factor", scaleFactor);
   return *this;
 }
 auto Plot::Pad::Data::ScaleY(double_t scaleFactor) -> decltype(*this)
 {
-  if (!CheckFinite(scaleFactor, "y scale factor of " + GetName())) return *this;
-  if (scaleFactor <= 0.) {
-    logger::warning("ScaleY({:g}) of {} is ignored: the factor must be positive.", scaleFactor, mName);
-    return *this;
-  }
-  mModify.scaleAxisY = scaleFactor;
+  SetScale(mModify.scaleAxisY, "ScaleY", "y scale factor", scaleFactor);
   return *this;
 }
 auto Plot::Pad::Data::ScaleZ(double_t scaleFactor) -> decltype(*this)
 {
-  if (!CheckFinite(scaleFactor, "z scale factor of " + GetName())) return *this;
-  if (scaleFactor <= 0.) {
-    logger::warning("ScaleZ({:g}) of {} is ignored: the factor must be positive.", scaleFactor, mName);
-    return *this;
-  }
-  mModify.scaleAxisZ = scaleFactor;
+  SetScale(mModify.scaleAxisZ, "ScaleZ", "z scale factor", scaleFactor);
   return *this;
 }
 auto Plot::Pad::Data::Project(const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord) -> decltype(*this)
@@ -4109,22 +4085,20 @@ auto Plot::Pad::Axis::SetMinRange(double_t min) -> decltype(*this)
   if (CheckFinite(min, fmt::format("range minimum of axis {}", mName))) mRange.min = min;
   return *this;
 }
+bool Plot::Pad::Axis::CheckRoom(double_t frameFraction, const char* where) const
+{
+  if (frameFraction >= 0. && frameFraction < 1.) return true;
+  logger::warning("The room {} of axis {} ({}) is ignored: it is not a fraction of the frame in [0, 1).", where, mName, frameFraction);
+  return false;
+}
 auto Plot::Pad::Axis::SetRoomAboveMax(double_t frameFraction) -> decltype(*this)
 {
-  if (!(frameFraction >= 0. && frameFraction < 1.)) {
-    logger::warning("The room above the maximum of axis {} ({}) is ignored: it is not a fraction of the frame in [0, 1).", mName, frameFraction);
-    return *this;
-  }
-  mRoom.aboveMax = frameFraction;
+  if (CheckRoom(frameFraction, "above the maximum")) mRoom.aboveMax = frameFraction;
   return *this;
 }
 auto Plot::Pad::Axis::SetRoomBelowMin(double_t frameFraction) -> decltype(*this)
 {
-  if (!(frameFraction >= 0. && frameFraction < 1.)) {
-    logger::warning("The room below the minimum of axis {} ({}) is ignored: it is not a fraction of the frame in [0, 1).", mName, frameFraction);
-    return *this;
-  }
-  mRoom.belowMin = frameFraction;
+  if (CheckRoom(frameFraction, "below the minimum")) mRoom.belowMin = frameFraction;
   return *this;
 }
 auto Plot::Pad::Axis::SetColor(color_t color) -> decltype(*this)

@@ -1324,6 +1324,13 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   data_range_t mRangeY;
   modify_t mModify;
 
+  // the checks and settings the setters of each axis share
+  void SetRange(data_range_t& range, char axis, double_t min, double_t max);
+  void SetScale(std::optional<double_t>& factor, const std::string& setter, const std::string& what, double_t scaleFactor);
+  static void SetRebin(std::optional<uint16_t>& group, std::optional<std::vector<double_t>>& edges, uint16_t nGroup);
+  static void SetRebin(std::optional<uint16_t>& group, std::optional<std::vector<double_t>>& edges, const std::vector<double_t>& newEdges);
+  void CheckNormRange(std::optional<double_t>& min, std::optional<double_t>& max, const std::string& setter) const;  // drops limits that are not finite or an empty range
+
   std::optional<std::vector<double_t>> mContours;
   std::optional<int32_t> mNContours;
   std::optional<int32_t> mNpx;  // points at which a function is evaluated to draw it (along y for 2d functions: mNpy)
@@ -1671,6 +1678,8 @@ class Plot::Pad::Axis
   axis_layout_t mLabelLayout;
   axis_range_t mRange;
   axis_room_t mRoom;
+
+  bool CheckRoom(double_t frameFraction, const char* where) const;  // a fraction of the frame in [0, 1)
 };
 
 //**************************************************************************************************
