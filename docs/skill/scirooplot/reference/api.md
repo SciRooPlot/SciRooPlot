@@ -150,6 +150,7 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Pad& SetFrameBorderWidth(float_t width)`
 - `Pad& SetFrameTransparent()`
 - `Pad& SetRedrawAxes(bool redraw = true)`
+- `Pad& AcceptHint(const std::string& id)` — the hint with this id (printed after it) is meant: not given again for this pad (pad 0: for all pads)
 - `color_t`: a ROOT colour (`kRed + 1`, `632`), `"#rrggbb"` or `{r, g, b}` from 0 to 1 (Python: tuple); transparency with the alpha setters
 
 ## Plot::Pad::Axis

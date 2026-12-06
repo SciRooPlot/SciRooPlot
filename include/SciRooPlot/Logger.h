@@ -24,6 +24,8 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
+#include <map>
 #include <memory>
 #include <set>
 #include <stdexcept>
@@ -223,14 +225,50 @@ inline void debug(std::string_view fmt_str, Args&&... args)
   }
 }
 
-template <typename... Args>
-inline void hint(std::string_view fmt_str, Args&&... args)
+// what a hint is about: its id (printed after it, for Pad::AcceptHint) and the pad it is about (0 for the plot as a whole or unknown)
+struct hint_id_t {
+  std::string_view id;
+  int pad{};
+};
+namespace detail
 {
-  if (!muted() && detail::verbosity() >= detail::level::hint) {
+// the hints accepted for the plot painted now, by pad (pad 0: for all pads)
+inline std::map<int, std::set<std::string, std::less<>>>& accepted_hints()
+{
+  static std::map<int, std::set<std::string, std::less<>>> accepted;
+  return accepted;
+}
+inline bool is_accepted(const hint_id_t& about)
+{
+  for (const int pad : {0, about.pad}) {
+    const auto it = accepted_hints().find(pad);
+    if (it != accepted_hints().end() && it->second.count(about.id)) return true;
+  }
+  return false;
+}
+// the hints given since the last reset, and the plots they belong to
+struct hint_count_t {
+  size_t hints{};
+  std::set<std::string> plots{};
+};
+inline hint_count_t& hint_count()
+{
+  static hint_count_t count;
+  return count;
+}
+}  // end namespace detail
+
+template <typename... Args>
+inline void hint(hint_id_t about, std::string_view fmt_str, Args&&... args)
+{
+  if (!muted() && detail::verbosity() >= detail::level::hint && !detail::is_accepted(about)) {
     detail::announce_plot(stderr, fmt::format("{}[ HINT ]{} ", begin_color(Color::Blue), end_color()));
     fmt::print(stderr, "{}[ HINT ]{} ", begin_color(Color::Blue), end_color());
     fmt::print(stderr, fmt::runtime(fmt_str), std::forward<Args>(args)...);
+    if (!about.id.empty()) fmt::print(stderr, " [{}]", about.id);
     fmt::print(stderr, "\n");
+    ++detail::hint_count().hints;
+    detail::hint_count().plots.insert(detail::plot_context());
   }
 }
 

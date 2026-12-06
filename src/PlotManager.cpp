@@ -1060,6 +1060,15 @@ bool PlotManager::Impl::GeneratePlot(Plot& plot, const plot_mode_t& mode, shared
   auto withBasePlot = FullPlot(plot);
   if (!withBasePlot) return false;
   Plot& fullPlot = *withBasePlot;
+  // the hints the plot accepts (AcceptHint) are not given while it is painted
+  std::map<int, std::set<string, std::less<>>> accepted;
+  for (const auto& [padID, pad] : fullPlot.GetPads()) {
+    for (const string& id : pad.GetAcceptedHints().value_or(vector<string>{})) {
+      accepted[padID].insert(id);
+    }
+  }
+  auto outerAccepted = std::exchange(logger::detail::accepted_hints(), std::move(accepted));
+  auto acceptedGuard = make_scope_guard([&outerAccepted]() { logger::detail::accepted_hints() = std::move(outerAccepted); });
   if (mode == plot_mode_t::print) {
     logger::plot_scope namesPlot("");  // the listing names its plot itself
     logger::print("Settings of plot {}:", Plot::Label(fullPlot));
@@ -1324,7 +1333,7 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
         const auto givenMax = setting([](const Plot::Pad::Axis& from) { return from.GetMaxRange(); });
         // a panel whose own range is a small part of the common one shows its data squeezed
         if (axisLabel != 'Z' && !isLog && !givenMin && !givenMax && (padMax - padMin) < 0.1 * (max - min)) {
-          logger::hint("Pad {} shares its {} axis with other pads, and its own range ({:.4g} to {:.4g}) is {:.2g}% of the common one ({:.4g} to {:.4g}): its data are squeezed; a Gap() between the panels gives each its own axis.",
+          logger::hint({"squeezed-panel", padID}, "Pad {} shares its {} axis with other pads, and its own range ({:.4g} to {:.4g}) is {:.2g}% of the common one ({:.4g} to {:.4g}): its data are squeezed; a Gap() between the panels gives each its own axis.",
                        padID, static_cast<char>(std::tolower(axisLabel)), padMin, padMax, 100. * (padMax - padMin) / (max - min), min, max);
         }
         if (!givenMin || (isLog && *givenMin <= 0.)) axis.SetMinRange(min);
@@ -1352,7 +1361,7 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
       const auto axis = pad.GetAxes().find(axisLabel);
       const bool ownLabels = axis != pad.GetAxes().end() && axis->second.GetLabelSize();
       if (unshared != touching.end() && !ownLabels) {
-        logger::hint("The {} labels and title of pad {} are hidden beside pad {}, which shares no axis with it (a 3D view or a polar drawing); separate them with a Gap() to show them.",
+        logger::hint({"hidden-labels", padID}, "The {} labels and title of pad {} are hidden beside pad {}, which shares no axis with it (a 3D view or a polar drawing); separate them with a Gap() to show them.",
                      static_cast<char>(std::tolower(axisLabel)), padID, *unshared);
       }
     }

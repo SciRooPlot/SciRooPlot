@@ -3110,6 +3110,7 @@ SETTER_VALUES = {
     "value": {"plain": "x*2", "text": 'std::string("a;b$") == "a;b$" ? x : 0.'},
     "keys": {"plain": ["k1", "k2"]},
     "indexColumn": {"plain": "kIdx"},
+    "id": {"plain": "no-legend"},
     "label": TEXT,
     "legendLabel": TEXT,
     "text": TEXT,

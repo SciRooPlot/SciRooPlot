@@ -258,7 +258,7 @@ TH1* ToHist(TGraph* graph, draw_option_t option, draw_option_t fallback, bool wa
       binOfPoint[i] = static_cast<int32_t>(edges.size()) - 1;
     }
     midpointBins = !hasErrorsX;
-    if (hasErrorsX && overlaps && warn) logger::hint("The x errors of graph {} overlap: the bin edges are placed in the middle of the overlaps.", graph->GetName());
+    if (hasErrorsX && overlaps && warn) logger::hint({"overlapping-x-errors", 0}, "The x errors of graph {} overlap: the bin edges are placed in the middle of the overlaps.", graph->GetName());
   }
   if (!hasErrorsX) {
     edges.resize(n + 1);
@@ -278,7 +278,7 @@ TH1* ToHist(TGraph* graph, draw_option_t option, draw_option_t fallback, bool wa
       }
     }
     std::iota(binOfPoint.begin(), binOfPoint.end(), 1);
-    if (midpointBins && warn) logger::hint("The x errors of graph {} do not define bin edges: it is drawn with bins half way between the points.", graph->GetName());
+    if (midpointBins && warn) logger::hint({"midpoint-bins", 0}, "The x errors of graph {} do not define bin edges: it is drawn with bins half way between the points.", graph->GetName());
   }
   auto* hist = new TH1D(graph->GetName(), graph->GetTitle(), static_cast<int32_t>(edges.size()) - 1, edges.data());
   hist->SetDirectory(nullptr);
@@ -658,7 +658,7 @@ bool Divide(TH1* numerator, TH1* denominator, bool binomialErrors, bool verbose)
         if (matched < 1 || matched > denominator->GetNbinsX()) continue;
         const double_t width = numerator->GetXaxis()->GetBinWidth(bin);
         if (TMath::AreEqualRel(width, denominator->GetXaxis()->GetBinWidth(matched), 1e-9)) continue;
-        logger::hint("The bins of {} and {} differ in width (at {:.4g}: {:.4g} and {:.4g}): their ratio is right for densities, for counts it is off by the ratio of the widths (rebin both sides of the ratio with Both(), or divide them by the bin width with DivideBinWidth()).",
+        logger::hint({"bin-widths-differ", 0}, "The bins of {} and {} differ in width (at {:.4g}: {:.4g} and {:.4g}): their ratio is right for densities, for counts it is off by the ratio of the widths (rebin both sides of the ratio with Both(), or divide them by the bin width with DivideBinWidth()).",
                      numerator->GetName(), denominator->GetName(), numerator->GetXaxis()->GetBinCenter(bin), width, denominator->GetXaxis()->GetBinWidth(matched));
         break;
       }

@@ -225,6 +225,7 @@ add_library(SciRooPlot SHARED
   src/DataTransforms.h
   src/BoxPlacer.h
   src/PlotHints.h
+  src/HintIds.h
   src/Placeholders.h
   src/DataFrameRequest.h
   src/Validation.h

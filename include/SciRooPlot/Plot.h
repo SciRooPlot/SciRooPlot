@@ -755,6 +755,7 @@ class Plot::Pad : public FillSetters<Pad>
   Pad& SetFrameBorderWidth(float_t width);
   Pad& SetFrameTransparent();
   Pad& SetRedrawAxes(bool redraw = true);
+  Pad& AcceptHint(const std::string& id);  // the hint with this id (printed after it) is meant: not given again for this pad (pad 0: for all pads)
 
  protected:
   friend class PlotManager;
@@ -821,6 +822,7 @@ class Plot::Pad : public FillSetters<Pad>
   const auto& GetDefaultBoxCoordinates() const { return mBoxCoordinates; }
   const auto& GetDefaultShapeCoordinates() const { return mShapeCoordinates; }
   const auto& GetRedrawAxes() const { return mRedrawAxes; }
+  const auto& GetAcceptedHints() const { return mAcceptedHints; }
   bool GetIsEmptyCell() const { return mIsEmptyCell; }
   const auto& GetColorScaleOf() const { return mColorScaleOf; }
   const auto& GetHiddenNextTo() const { return mHiddenNextTo; }
@@ -889,6 +891,7 @@ class Plot::Pad : public FillSetters<Pad>
   std::optional<coordinates_t> mShapeCoordinates;
   palette_defaults_t mPalette;
   std::optional<bool> mRedrawAxes;
+  std::optional<std::vector<std::string>> mAcceptedHints;
   bool mIsEmptyCell{};                   // an Empty() cell of a PanelLayout: room for a legend or a text, nothing to warn about when left blank
   std::optional<uint8_t> mColorScaleOf;  // a ColorScale() cell of a PanelLayout: shows the colour scale of the z group of this pad
   // set by a PanelLayout, kept apart from the axis settings: title offsets for a flat frame (a 3D view has its own) and the defaults of the

@@ -303,7 +303,7 @@ void export_logging(py::module_& m)
   loggerModule.def("print_separator", []() { logger::print_separator(); });
   loggerModule.def("info", [](std::string_view s) { logger::info("{}", s); }, arg("message"));
   loggerModule.def("log", [](std::string_view s) { logger::log("{}", s); }, arg("message"));
-  loggerModule.def("hint", [](std::string_view s) { logger::hint("{}", s); }, arg("message"));
+  loggerModule.def("hint", [](std::string_view s) { logger::hint({}, "{}", s); }, arg("message"));
   loggerModule.def("debug", [](std::string_view s) { logger::debug("{}", s); }, arg("message"));
   loggerModule.def("warning", [](std::string_view s) { logger::warning("{}", s); }, arg("message"));
   loggerModule.def("error", [](std::string_view s) { logger::error("{}", s); }, arg("message"));
@@ -692,6 +692,7 @@ void export_pad(py::module_& m)
   def_fill_setters(pad);
   pad
     .def("SetTransparent", &Pad::SetTransparent, ref_int)
+    .def("AcceptHint", &Pad::AcceptHint, arg("id"), ref_int)
     .def("SetFrameFill", &Pad::SetFrameFill, arg("style"), arg("color"), arg("alpha") = 1.f, ref_int)
     .def("SetFrameFillColor", &Pad::SetFrameFillColor, arg("color"), ref_int)
     .def("SetFrameFillStyle", &Pad::SetFrameFillStyle, arg("style"), ref_int)

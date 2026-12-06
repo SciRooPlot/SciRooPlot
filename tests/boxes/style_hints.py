@@ -7,11 +7,16 @@ values far out setting the range beside a reference line; marker styles ROOT dra
 one-pixel dot marker, a colour that hardly stands out from the frame, colours close to each other; an input drawn with another look in
 the ratio pad, and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour);
 data in several colours without a legend, axes without title, data in a narrow part of the x axis, a map in colours without colour scale.
+Each hint ends with its id; a hint accepted for its pad or for all pads (AcceptHint) is not given.
 Cases: one pair of plots per hint, differing in the one setting the hint is about; as files of the plot and as pictures at bitmapscale 2.
 Reference: the pair itself (the hint for the first plot, none of that kind for the second).
 """
 
-from srptest import ROOT, Project, S, add_data, check, finish
+import glob
+import os
+import re
+
+from srptest import ROOT, SOURCE, Project, S, add_data, check, finish
 
 LONG = "a title that goes on and on about the quantity it names, its definition, its normalisation and the unit it is given in"
 
@@ -97,6 +102,12 @@ def labelled(plot, names, colors=(S.kBlue + 1, S.kRed + 1, S.kGreen + 2)):
     pad.AddLegend()
 
 
+def two_colours(plot):
+    """two own inputs in different colours without a legend"""
+    for name, color in (("low", S.kBlue + 1), ("high", S.kRed + 1)):
+        framed(plot).AddData(name, "own").SetColor(color)
+
+
 def unframed(plot, name, log=""):
     """an own input in the frame it sets, with these axes logarithmic; returns the pad"""
     plot[1].AddData(name, "own")
@@ -133,7 +144,10 @@ PAIRS = {
     "close_colours": ("colours hard to tell apart", "1d", lambda p: labelled(p, ["low", "high"], (S.kRed + 1, S.kRed + 2)), lambda p: labelled(p, ["low", "high"], (S.kRed + 1, S.kBlue + 1))),
     "ratio_look": ("show the same input", "1d_ratio", lambda p: ratio(p, False, S.kGreen + 2), lambda p: ratio(p, True, S.kGreen + 2)),
     "reference_line": ("The reference line of pad 2 is not in the colour", "1d_ratio", lambda p: ratio(p, True, S.kGray + 2), lambda p: ratio(p, True, S.kGreen + 2)),
-    "no_legend": ("and the plot has no legend", "1d", lambda p: [framed(p).AddData(n, "own").SetColor(c) for n, c in (("low", S.kBlue + 1), ("high", S.kRed + 1))], lambda p: labelled(p, ["low", "high"])),
+    "no_legend": ("and the plot has no legend", "1d", two_colours, lambda p: labelled(p, ["low", "high"])),
+    "accepted": ("and the plot has no legend", "1d", two_colours, lambda p: (two_colours(p), p[1].AcceptHint("no-legend"))),
+    "accepted_all": ("and the plot has no legend", "1d", two_colours, lambda p: (two_colours(p), p[0].AcceptHint("no-legend"))),
+    "accepted_untitled": ("labels but no title", "1d", lambda p: unframed(p, "rising"), lambda p: (unframed(p, "rising"), p[1].AcceptHint("untitled-axis"))),
     "untitled": ("labels but no title", "1d", lambda p: unframed(p, "rising"), lambda p: (unframed(p, "rising")["X"].SetTitle("x"), p[1]["Y"].SetTitle("y"))),
     "narrow_x": ("of the width of its x axis", "1d", lambda p: unframed(p, "rising")["X"].SetRange(0, 100), lambda p: unframed(p, "rising")["X"].SetRange(0, 12)),
     "map_scale": ("and the plot has no colour scale", "2d", lambda p: add_data(p[1], "hist2d").SetDrawOption("col"), lambda p: add_data(p[1], "hist2d").SetDrawOption("colz")),
@@ -160,5 +174,14 @@ for scale in (1, 2):
         got = {variant: [line for line in hints if f"Plot {name}_{variant} from group " in line] for variant in ("flawed", "clean")}
         check(f"scale {scale}: the hint '{text}' is given for the plot with the flaw: {name}", len(got["flawed"]) >= 1, f"hints of the plot: {run.hints(f'Plot {name}_flawed from group ')}")
         check(f"scale {scale}: the hint '{text}' is not given for the plot without the flaw: {name}", not got["clean"], f"{got['clean']}")
+    without_id = [line for line in run.hints("") if not re.search(r" \[[a-z0-9-]+\]$", line)]
+    check(f"scale {scale}: every hint ends with its id", not without_id, " | ".join(without_id[:3]))
+
+# the ids AcceptHint takes are those the hints give
+used = set()
+for path in glob.glob(os.path.join(SOURCE, "src", "*.cpp")):
+    used |= set(re.findall(r'[Hh]int\(\{"([a-z0-9-]+)"', open(path).read()))
+listed = set(re.findall(r'"([a-z0-9-]+)"', open(os.path.join(SOURCE, "src", "HintIds.h")).read()))
+check("the ids of the hints are the ids AcceptHint takes", used == listed, f"not listed: {sorted(used - listed)}, not given: {sorted(listed - used)}")
 
 finish()

@@ -46,6 +46,7 @@
 #include <utility>
 #include <vector>
 
+#include "HintIds.h"
 #include "Validation.h"
 #include "util/Optional.h"
 #include "util/Paths.h"
@@ -1105,6 +1106,23 @@ auto Plot::Pad::SetRedrawAxes(bool redraw) -> decltype(*this)
 
 //**************************************************************************************************
 /**
+ * Accept a hint: what it points at is meant, it is not given again for this pad (for pad 0: for all pads of the plot). The id is the one
+ * printed after the hint.
+ */
+//**************************************************************************************************
+auto Plot::Pad::AcceptHint(const string& id) -> decltype(*this)
+{
+  if (std::find(kHintIds.begin(), kHintIds.end(), id) == kHintIds.end()) {
+    logger::error("AcceptHint(\"{}\") is ignored: there is no hint with this id. The ids are printed after the hints: {}.", id, util::join_strings(vector<string>(kHintIds.begin(), kHintIds.end()), ", "));
+    return *this;
+  }
+  if (!mAcceptedHints) mAcceptedHints.emplace();
+  if (std::find(mAcceptedHints->begin(), mAcceptedHints->end(), id) == mAcceptedHints->end()) mAcceptedHints->push_back(id);
+  return *this;
+}
+
+//**************************************************************************************************
+/**
  * Set text size
  */
 //**************************************************************************************************
@@ -1687,6 +1705,7 @@ Plot::Pad::Pad(const ptree& padTree)
   ReadNamed(padTree, mBoxCoordinates, "default_box_coordinates");
   ReadNamed(padTree, mShapeCoordinates, "default_shape_coordinates");
   read_from_tree(padTree, mRedrawAxes, "redraw_axes");
+  read_from_tree(padTree, mAcceptedHints, "accepted_hints");
   mIsEmptyCell = get_from_tree<bool>(padTree, "empty_cell").value_or(false);
   read_from_tree(padTree, mColorScaleOf, "color_scale_of");
   if (auto hiddenTree = padTree.get_child_optional("hidden_next_to")) {
@@ -1824,6 +1843,7 @@ ptree Plot::Pad::GetPropertyTree() const
   PutNamed(padTree, mBoxCoordinates, "default_box_coordinates");
   PutNamed(padTree, mShapeCoordinates, "default_shape_coordinates");
   put_in_tree(padTree, mRedrawAxes, "redraw_axes");
+  put_in_tree(padTree, mAcceptedHints, "accepted_hints");
   if (mIsEmptyCell) padTree.put("empty_cell", true);
   put_in_tree(padTree, mColorScaleOf, "color_scale_of");
   for (const auto& [axisLabel, pads] : mHiddenNextTo) {
@@ -1910,6 +1930,9 @@ void Plot::Pad::operator+=(const Pad& pad)
     mPalette.colorGradient = {{}, pad.mPalette.colorGradient.alpha, {}};
   }
   if (pad.mRedrawAxes) mRedrawAxes = pad.mRedrawAxes;
+  for (const string& id : pad.mAcceptedHints.value_or(vector<string>{})) {  // a base plot's accepted hints stay accepted
+    AcceptHint(id);
+  }
   if (pad.mIsEmptyCell) mIsEmptyCell = true;
   if (pad.mColorScaleOf) mColorScaleOf = pad.mColorScaleOf;
   for (const auto& [axisLabel, pads] : pad.mHiddenNextTo) {

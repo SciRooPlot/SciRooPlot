@@ -680,7 +680,7 @@ void PanelLayout::ApplyGeometry(Plot& plot, grid_t& grid) const
       unsharedBelow = unsharedBelow || otherLength(r1 + 1, c, false);
     for (const bool isBelow : {false, true}) {
       if (!((isBelow) ? unsharedBelow : unsharedLeft)) continue;
-      logger::hint("Layout: pad {} touches a panel of another {} {}: their {} axes cannot be shared, yet the labels between them are hidden. Separate them with a Gap().",
+      logger::hint({"hidden-labels", padID}, "Layout: pad {} touches a panel of another {} {}: their {} axes cannot be shared, yet the labels between them are hidden. Separate them with a Gap().",
                    padID, isBelow ? "width" : "height", isBelow ? "below it" : "left of it", isBelow ? "x" : "y");
     }
   }

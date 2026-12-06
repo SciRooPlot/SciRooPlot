@@ -13,7 +13,7 @@ AREA = {"Config.cpp": "Projects and settings", "Paths.cpp": "Projects and settin
         "Grid.cpp": "Data, files and plotting", "PropertyTree.h": "Projects and settings", "Strings.h": "Plot definitions",
         "PlotPainter.cpp": "Drawing", "DataTransforms.cpp": "Drawing", "BoxPlacer.h": "Drawing", "BoxPlacer.cpp": "Drawing", "PlotHints.cpp": "Drawing", "Placeholders.cpp": "Drawing", "SciRooPlotApp.cpp": "Command line", "PlotApp.cpp": "Command line", "env.sh.in": "Command line"}
 KIND = {"error": "error", "warning": "warning", "hint": "hint (srp verbosity hint)", "throw_invalid_argument": "error, stops the program"}
-CALL = re.compile(r'logger::(error|warning|hint|throw_invalid_argument)\s*\(\s*((?:"(?:[^"\\]|\\.)*"\s*)+)')
+CALL = re.compile(r'logger::(error|warning|hint|throw_invalid_argument)\s*\(\s*(?:\{[^{}]*\},\s*)?((?:"(?:[^"\\]|\\.)*"\s*)+)')  # a hint: its id first
 # warnings about one data item of a pad go through the painter's Warn(state, ...) (said once, not for the frame copy)
 WARN = re.compile(r'(?<![\w:])Warn\((?:at, )?state,\s*((?:"(?:[^"\\]|\\.)*"\s*)+)')
 LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)"')

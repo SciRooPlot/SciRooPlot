@@ -19,6 +19,7 @@
 #ifndef SRC_PLOTPAINTER_H_
 #define SRC_PLOTPAINTER_H_
 
+#include "SciRooPlot/Logger.h"
 #include "SciRooPlot/Plot.h"
 
 #include <array>
@@ -449,7 +450,7 @@ class PlotPainter
   template <typename... Args>
   static void Warn(warn_at_t at, const item_state_t& state, Args&&... args);
   template <typename... Args>
-  static void Hint(const item_state_t& state, Args&&... args);
+  static void Hint(logger::hint_id_t about, const item_state_t& state, Args&&... args);
   static std::string DataName(const std::string& name, const std::string& dataSource, const std::optional<std::string>& label = std::nullopt);
   static std::string DataName(const Plot::Pad::Data& data);
   // what the placeholders show of the definition of drawn data (its getters are for the painter)
