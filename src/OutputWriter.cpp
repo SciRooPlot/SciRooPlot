@@ -789,7 +789,8 @@ void PlotManager::OutputWriter::RepairMacro(const string& path)
     const size_t call = line.find("->SetLineColor(");
     if (call != string::npos) withoutColor.erase(line.substr(indent(line).size(), call - indent(line).size()));
   }
-  std::ofstream out(path);
+  const string tmpPath = util::temporary_file(path);
+  std::ofstream out(tmpPath);
   string made;  // a histogram without line colour, whose constructor statement has not ended yet
   string madeIndent;
   for (const auto& line : lines) {
@@ -807,7 +808,12 @@ void PlotManager::OutputWriter::RepairMacro(const string& path)
       out << match[1] << match[2] << "->SetMaxDigits(" << std::stoll(match[3]) / 1000000 << ");\n";
     }
   }
-  if (!out) logger::warning("Could not complete the macro {}.", path);
+  out.close();
+  std::error_code ec;
+  if (!out || !util::replace_file(tmpPath, path, ec)) {
+    std::filesystem::remove(tmpPath, ec);
+    logger::warning("Could not complete the macro {}.", path);
+  }
 }
 
 //**************************************************************************************************

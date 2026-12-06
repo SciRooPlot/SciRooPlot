@@ -1809,12 +1809,17 @@ bool PlotManager::Impl::SaveProject() const
 
   // the plot names for the tab completion of plot
   const auto tabCompPath = Config::Get().ProjectPath(mProjectName) / "tabcomp.csv";
-  std::ofstream tabCompFile(tabCompPath);
+  const string tabCompTmp = util::temporary_file(tabCompPath.string());
+  std::ofstream tabCompFile(tabCompTmp);
   for (const auto& plot : mPlots) {
     tabCompFile << plot.GetName() << "," << plot.GetGroup() << "\n";
   }
   tabCompFile.close();
-  if (!tabCompFile) logger::warning("Cannot write {}: the tab completion of plot misses the plots of project {}.", tabCompPath.string(), mProjectName);
+  std::error_code tabCompError;
+  if (!tabCompFile || !util::replace_file(tabCompTmp, tabCompPath.string(), tabCompError)) {
+    std::filesystem::remove(tabCompTmp, tabCompError);
+    logger::warning("Cannot write {}: the tab completion of plot misses the plots of project {}.", tabCompPath.string(), mProjectName);
+  }
 
   // a program run by hand says what it did and how the plots are made (plot and srp init-* run it with SCIROOPLOT_RUN_BY_PLOT)
   if (saved && !std::getenv("SCIROOPLOT_RUN_BY_PLOT") && Config::Get().Exists(mProjectName)) {
