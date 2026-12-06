@@ -380,7 +380,8 @@ check("a number in a legend label is left as it is, with a warning", labels("leg
 found = labels("legend_title_entry", "texts")
 check("a legend title and a row without data name their data by number as texts do", found == ["1000 in total", "data", "1000 entries", "<mean>"], f"{found}")
 found = labels("legend_other_pad", "texts")
-check("a legend title and a row without data name the data of a pad drawn later", found == ["h below", "data", "h in pad 2"] and not run.messages("legend_other_pad", "texts"), f"{found} {run.messages('legend_other_pad', 'texts')}")
+said = [m for m in run.messages("legend_other_pad", "texts") if "[ HINT" not in m]  # what the plot shows (axes without titles) aside
+check("a legend title and a row without data name the data of a pad drawn later", found == ["h below", "data", "h in pad 2"] and not said, f"{found} {said}")
 check("a legend row without data and a placeholder without number: a warning", sum("<mean> in a text needs the number" in m for m in run.messages("legend_title_entry", "texts")) == 1, " | ".join(run.messages("legend_title_entry", "texts")))
 for name in ("stats_title", "stats_title_graph"):
     padObj = run.pad(name, "texts")

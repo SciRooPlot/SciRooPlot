@@ -28,6 +28,7 @@
 #include <TGraphPolar.h>
 #include <TH1.h>
 #include <TH2Poly.h>
+#include <TH3.h>
 #include <TLegend.h>
 #include <TLegendEntry.h>
 #include <TPave.h>
@@ -389,17 +390,23 @@ void PlotHints::HintAlikeData(TPad* pad) const
  * Hints at 1d data squeezed into a small part of the height of a flat pad with a linear y axis and only 1d data (counted are the values
  * within the x range of the frame with their error bars, a filled histogram, the area filled below a graph and its bars down to zero, and functions between their lowest and highest
  * value there): all data of the pad within less than a tenth of the y range, so that it looks flat (a range set too wide); data without
- * any spread is left alone. Only at verbosity hint.
+ * any spread is left alone. Likewise along a linear x axis: all data (bins with contents, points, functions) within less than a quarter of
+ * its width, the rest of the frame empty (a range set too wide, or a histogram booked wider than it was filled). Only at verbosity hint.
  */
 //**************************************************************************************************
 void PlotHints::HintSqueezedData(TPad* pad) const
 {
-  if (logger::muted() || logger::detail::verbosity() < logger::detail::level::hint || pad->GetLogy()) return;
+  if (logger::muted() || logger::detail::verbosity() < logger::detail::level::hint) return;
   const auto frame = PlotPainter::CountedFrame(pad);
   const double_t frameHeight = frame[3] - frame[1];
   if (!(frameHeight > 0.)) return;
-  // the lowest and highest value of the data within the frame
-  optional<std::pair<double_t, double_t>> extent;
+  // the lowest and highest value of the data within the frame, and where along x the data lies
+  optional<std::pair<double_t, double_t>> extent, extentX;
+  auto addX = [&](double_t low, double_t high) {
+    low = std::max(low, frame[0]);
+    high = std::min(high, frame[2]);
+    if (low <= high) extentX = (extentX) ? std::pair{std::min(extentX->first, low), std::max(extentX->second, high)} : std::pair{low, high};
+  };
   for (TObjLink* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
     TObject* obj = link->GetObject();
     const auto* mapHist = dynamic_cast<TH1*>(obj);
@@ -416,6 +423,7 @@ void PlotHints::HintSqueezedData(TPad* pad) const
     if (auto* hist = dynamic_cast<TH1*>(obj); hist && hist->GetDimension() == 1) {
       const optional<double_t> base = FillBase(pad, hist, link->GetOption());
       for (int32_t bin = hist->GetXaxis()->GetFirst(); bin <= hist->GetXaxis()->GetLast(); ++bin) {  // the bins drawn
+        if (hist->GetBinContent(bin) != 0.) addX(hist->GetXaxis()->GetBinLowEdge(bin), hist->GetXaxis()->GetBinUpEdge(bin));
         if (hist->GetBinContent(bin) == 0. && !base) continue;
         const auto [low, high] = VerticalExtent(hist, bin, base);
         add(hist->GetXaxis()->GetBinCenter(bin), low, high);
@@ -425,15 +433,21 @@ void PlotHints::HintSqueezedData(TPad* pad) const
       for (int32_t i = 0; i < graph->GetN(); ++i) {
         const auto [low, high] = VerticalExtent(graph, i, base);
         add(graph->GetPointX(i), low, high);
+        addX(graph->GetPointX(i), graph->GetPointX(i));
       }
     } else if (auto* func = dynamic_cast<TF1*>(obj); func && func->GetNdim() == 1) {
       const double_t xLow = std::max(frame[0], func->GetXmin()), xHigh = std::min(frame[2], func->GetXmax());
       if (xLow < xHigh) add(0.5 * (xLow + xHigh), func->GetMinimum(xLow, xHigh), func->GetMaximum(xLow, xHigh));
+      addX(func->GetXmin(), func->GetXmax());
     }
   }
   // data without any spread (a constant, a single point) looks flat in every range
-  if (extent && extent->second > extent->first && extent->second - extent->first < frameHeight / 10.) {
+  if (!pad->GetLogy() && extent && extent->second > extent->first && extent->second - extent->first < frameHeight / 10.) {
     logger::hint("The data of pad {} fill only {:.2g}% of the height of its y axis and look flat: a narrower y range (or the automatic one) shows them.", pad->GetNumber(), 100. * (extent->second - extent->first) / frameHeight);
+  }
+  const double_t frameWidth = frame[2] - frame[0];
+  if (!pad->GetLogx() && extentX && extentX->second > extentX->first && extentX->second - extentX->first < frameWidth / 4.) {
+    logger::hint("The data of pad {} lie within {:.2g}% of the width of its x axis, from {:.3g} to {:.3g}, the rest of the frame is empty: an X range around them (SetRange) shows them.", pad->GetNumber(), 100. * (extentX->second - extentX->first) / frameWidth, extentX->first, extentX->second);
   }
 }
 
@@ -949,6 +963,87 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
       }
       break;
     }
+  }
+}
+
+//**************************************************************************************************
+/**
+ * Hints at what a reader needs to read a plot and that a picture shows only to whoever knows what is missing: data in different colours
+ * without a legend anywhere in the plot, axes of a flat frame with labels but without title, and maps drawn in colours without a colour
+ * scale anywhere in the plot. Only at verbosity hint.
+ */
+//**************************************************************************************************
+void PlotHints::HintUnreadable(TCanvas* canvas) const
+{
+  if (logger::muted() || logger::detail::verbosity() < logger::detail::level::hint) return;
+  bool hasLegend{}, hasScale{};
+  std::set<int32_t> padsWithLegend;                                            // a legend can name the colours of a map (categories, regions)
+  std::map<int32_t, std::set<std::tuple<Color_t, Color_t, Color_t>>> colours;  // by pad: line, marker and fill colour of each 1d data item
+  vector<std::pair<int32_t, uint32_t>> colouredMaps;                           // pad and number of maps drawn in colours
+  for (TObject* padObj : *canvas->GetListOfPrimitives()) {
+    auto* pad = dynamic_cast<TPad*>(padObj);
+    if (!pad) continue;
+    for (TObjLink* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
+      TObject* obj = link->GetObject();
+      if (util::str_starts_with(obj->GetName(), PlotPainter::kLegendBoxPrefix)) {
+        hasLegend = true;
+        padsWithLegend.insert(pad->GetNumber());
+      }
+      if (auto* hist = dynamic_cast<TH1*>(obj)) {
+        const TObject* palette = hist->GetListOfFunctions()->FindObject("palette");
+        hasScale = hasScale || (palette && palette->InheritsFrom("TPaletteAxis"));
+      }
+      const auto number = PlotPainter::DataNumber(obj);
+      if (!number || number == 0u) continue;  // not data, or the reference function
+      if (const auto attributes = Attributes1d(obj)) {
+        colours[pad->GetNumber()].emplace(attributes->line->GetLineColor(), attributes->marker->GetMarkerColor(), attributes->fill->GetFillColor());
+        continue;
+      }
+      // a map in colours: COL, or contours filled with colours (CONT, CONT0, CONT4; CONT1 to CONT3 draw lines)
+      TString option = link->GetOption();
+      option.ToUpper();
+      const bool map = (dynamic_cast<TH2*>(obj) && !dynamic_cast<TH3*>(obj)) || obj->InheritsFrom(TGraph2D::Class());
+      const bool filledContours = option.Contains("CONT") && !option.Contains("CONT1") && !option.Contains("CONT2") && !option.Contains("CONT3");
+      // a strip of one row or column is a key of its own (labelled along its axis)
+      const auto* hist = dynamic_cast<TH1*>(obj);
+      const bool strip = hist && (hist->GetNbinsX() == 1 || hist->GetNbinsY() == 1);
+      if (map && !strip && !pad->GetView() && (option.Contains("COL") || filledContours)) colouredMaps.emplace_back(pad->GetNumber(), *number);
+    }
+  }
+  if (!hasLegend) {
+    for (const auto& [padID, looks] : colours) {
+      if (looks.size() > 1) logger::hint("Pad {} draws data in {} different colours, and the plot has no legend: nothing tells the reader what they are. AddLegend() lists them by their labels.", padID, looks.size());
+    }
+  }
+  if (!hasScale) {
+    for (const auto& [padID, number] : colouredMaps) {
+      if (!padsWithLegend.count(padID)) logger::hint("Data {} of pad {} is a map drawn in colours, and the plot has no colour scale: its colours cannot be read as values. Drawing option colz adds one.", number, padID);
+    }
+  }
+  // a title common to several panels is drawn once beside them, their own titles are empty
+  auto commonTitle = [&](char axisLabel) {
+    for (TObject* obj : *canvas->GetListOfPrimitives()) {
+      if (util::str_starts_with(obj->GetName(), fmt::format("common_title_{}_", axisLabel))) return true;
+    }
+    return false;
+  };
+  const bool commonX = commonTitle('X'), commonY = commonTitle('Y');
+  vector<string> untitled;
+  for (const auto& [padID, frame] : mPainter.mResult.frameHists) {
+    auto* pad = dynamic_cast<TPad*>(canvas->GetPrimitive(fmt::format("Pad_{}", padID).data()));
+    if (!pad || pad->GetView()) continue;
+    const bool hbars = PlotPainter::IsHBarFrame(pad, frame);
+    for (char axisLabel : {'X', 'Y'}) {
+      const TAxis* axis = ((axisLabel == 'X') != hbars) ? frame->GetXaxis() : frame->GetYaxis();
+      // labels shown (not hidden beside a touching panel), and they are numbers: bin labels name their bins themselves, a time axis tells
+      // what it is by its labels
+      if ((axisLabel == 'X') ? commonX : commonY) continue;
+      if (axis->GetLabelSize() > 0.f && !axis->GetLabels() && !axis->GetTimeDisplay() && std::string_view(axis->GetTitle()).empty()) untitled.push_back(fmt::format("the {} axis of pad {}", axisLabel, padID));
+    }
+  }
+  if (!untitled.empty()) {
+    untitled.front().front() = 'T';
+    logger::hint("{} {} labels but no title: a reader needs the quantity and its unit. Axis::SetTitle (on pad 0 for all pads) names them.", util::join_strings(untitled, ", "), (untitled.size() == 1) ? "has" : "have");
   }
 }
 

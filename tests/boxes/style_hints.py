@@ -5,7 +5,8 @@ rows with the same label, showing an object name, all repeating the same words o
 longer than its room, a log axis with one label, values cut off (with how far they reach), points over decades on a linear axis, a few
 values far out setting the range beside a reference line; marker styles ROOT draws at unequal sizes, markers merging into a band, the
 one-pixel dot marker, a colour that hardly stands out from the frame, colours close to each other; an input drawn with another look in
-the ratio pad, and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour).
+the ratio pad, and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour);
+data in several colours without a legend, axes without title, data in a narrow part of the x axis, a map in colours without colour scale.
 Cases: one pair of plots per hint, differing in the one setting the hint is about; as files of the plot and as pictures at bitmapscale 2.
 Reference: the pair itself (the hint for the first plot, none of that kind for the second).
 """
@@ -132,10 +133,14 @@ PAIRS = {
     "close_colours": ("colours hard to tell apart", "1d", lambda p: labelled(p, ["low", "high"], (S.kRed + 1, S.kRed + 2)), lambda p: labelled(p, ["low", "high"], (S.kRed + 1, S.kBlue + 1))),
     "ratio_look": ("show the same input", "1d_ratio", lambda p: ratio(p, False, S.kGreen + 2), lambda p: ratio(p, True, S.kGreen + 2)),
     "reference_line": ("The reference line of pad 2 is not in the colour", "1d_ratio", lambda p: ratio(p, True, S.kGray + 2), lambda p: ratio(p, True, S.kGreen + 2)),
+    "no_legend": ("and the plot has no legend", "1d", lambda p: [framed(p).AddData(n, "own").SetColor(c) for n, c in (("low", S.kBlue + 1), ("high", S.kRed + 1))], lambda p: labelled(p, ["low", "high"])),
+    "untitled": ("labels but no title", "1d", lambda p: unframed(p, "rising"), lambda p: (unframed(p, "rising")["X"].SetTitle("x"), p[1]["Y"].SetTitle("y"))),
+    "narrow_x": ("of the width of its x axis", "1d", lambda p: unframed(p, "rising")["X"].SetRange(0, 100), lambda p: unframed(p, "rising")["X"].SetRange(0, 12)),
+    "map_scale": ("and the plot has no colour scale", "2d", lambda p: add_data(p[1], "hist2d").SetDrawOption("col"), lambda p: add_data(p[1], "hist2d").SetDrawOption("colz")),
     "reference_line_black": ("The reference line of pad 2 is not in the colour", "1d_ratio", lambda p: ratio_with_copy(p, S.kGreen + 2, S.kGray + 2), lambda p: ratio_with_copy(p, S.kBlack, S.kBlack)),
 }
 
-p = Project("style_hints", bases=("1d", "1d_ratio"))
+p = Project("style_hints", bases=("1d", "1d_ratio", "2d"))
 p.inputs()
 p.source("own", OWN)
 for name, (text, base, flawed, clean) in PAIRS.items():

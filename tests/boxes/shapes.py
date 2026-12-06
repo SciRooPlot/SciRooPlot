@@ -320,7 +320,7 @@ def frame_extent(polygon):
 extents = [frame_extent(o) for o in polygons] if logPad else []
 check(
     "an ellipse in fractions of the frame on a log pad: the ellipse asked for (fill and outline), an arc as a sector",
-    len(polygons) == 4 and extents[0] == extents[1] == [0.3, 0.7, 0.4, 0.6] and extents[2] == extents[3] == [0.5, 0.7, 0.5, 0.6] and not besideRun.messages("log_ellipse", "beside"),
+    len(polygons) == 4 and extents[0] == extents[1] == [0.3, 0.7, 0.4, 0.6] and extents[2] == extents[3] == [0.5, 0.7, 0.5, 0.6] and not [m for m in besideRun.messages("log_ellipse", "beside") if "distorted" in m],
     f"{extents} | {' | '.join(besideRun.messages('log_ellipse', 'beside'))}",
 )
 for name in ("rotated_log", "rotated_linear"):
