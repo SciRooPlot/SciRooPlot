@@ -29,18 +29,117 @@
 
 namespace SciRooPlot
 {
-// output modes of GeneratePlots, explained by srp help; a + joins the plots into one file: pdf+ a pdf, root+ a ROOT file, gif+ an
-// animation (also gif+<centiseconds between frames>[++[<repeats>]])
+// one mode of GeneratePlots (a valid one, not several given together), parsed once
+struct plot_mode_t {
+  enum kind_t { show,
+                spread,
+                print,
+                data,
+                macro,
+                pdf,
+                pdf_joined,
+                eps,
+                ps,
+                svg,
+                png,
+                jpg,
+                gif,
+                gif_joined,
+                html,
+                json,
+                xml,
+                root,
+                root_joined };
+  // the modes by name, one per kind in the order of kind_t; a + joins the plots into one file: pdf+ a pdf, root+ a ROOT file, gif+
+  // an animation (also gif+<centiseconds between frames>[++[<repeats>]]); filePerPlot: writes one file per plot (such modes can be
+  // given together: pdf,png)
+  struct entry_t {
+    std::string_view name;
+    kind_t kind;
+    bool filePerPlot;
+  };
+  static constexpr entry_t kModes[]{
+    {"show", show, false},
+    {"spread", spread, false},
+    {"print", print, false},
+    {"data", data, false},
+    {"macro", macro, false},
+    {"pdf", pdf, true},
+    {"pdf+", pdf_joined, false},
+    {"eps", eps, true},
+    {"ps", ps, true},
+    {"svg", svg, true},
+    {"png", png, true},
+    {"jpg", jpg, true},
+    {"gif", gif, true},
+    {"gif+", gif_joined, false},
+    {"html", html, true},
+    {"json", json, true},
+    {"xml", xml, true},
+    {"root", root, true},
+    {"root+", root_joined, false}};
+
+  std::string name;  // as given (gif+20++3 with its timing)
+  kind_t kind{pdf};
+  // gif+[<centiseconds>[++[<repeats>]]]: how long a frame is shown, whether the animation is played more than once, how often ("" endlessly)
+  std::string gifDelay{"50"};
+  bool gifLoops{};
+  std::string gifRepeats;
+
+  explicit plot_mode_t(const std::string& mode) : name(mode)
+  {
+    for (const auto& entry : kModes) {
+      if (entry.name != mode) continue;
+      kind = entry.kind;
+      return;
+    }
+    kind = gif_joined;  // gif+<centiseconds>[++[<repeats>]] (is_valid_plot_mode accepts no other form)
+    const size_t loopPos = mode.find("++");
+    gifDelay = mode.substr(4, (loopPos == std::string::npos) ? std::string::npos : loopPos - 4);
+    gifLoops = (loopPos != std::string::npos);
+    if (gifLoops) gifRepeats = mode.substr(loopPos + 2);
+  }
+  bool operator==(kind_t other) const { return kind == other; }
+  bool operator!=(kind_t other) const { return kind != other; }
+  bool IsInteractive() const { return kind == show || kind == spread; }  // the plots are shown in windows
+  bool NeedsDisplay() const { return IsInteractive() || kind == macro; }
+  bool IsBitmap() const { return kind == png || kind == jpg || kind == gif || kind == gif_joined; }
+  bool IsPdf() const { return kind == pdf || kind == pdf_joined; }
+};
+
+// every kind has its entry in plot_mode_t::kModes, at its own place
+static_assert(
+  [] {
+    size_t index = 0;
+    for (const auto& entry : plot_mode_t::kModes) {
+      if (entry.kind != static_cast<plot_mode_t::kind_t>(index++)) return false;
+    }
+    return index == plot_mode_t::root_joined + 1;
+  }(),
+  "plot_mode_t::kModes needs one entry per kind, in the order of kind_t");
+
+// the names of the modes of GeneratePlots (explained by srp help)
 inline const std::vector<std::string>& plot_modes()
 {
-  static const std::vector<std::string> modes{"show", "spread", "print", "data", "macro", "pdf", "pdf+", "eps", "ps", "svg", "png", "jpg", "gif", "gif+", "html", "json", "xml", "root", "root+"};
+  static const std::vector<std::string> modes = [] {
+    std::vector<std::string> names;
+    for (const auto& entry : plot_mode_t::kModes)
+      names.emplace_back(entry.name);
+    return names;
+  }();
   return modes;
 }
 
 // the modes writing one file per plot (they can be given together: pdf,png)
 inline const std::vector<std::string>& file_per_plot_modes()
 {
-  static const std::vector<std::string> modes{"pdf", "eps", "ps", "svg", "png", "jpg", "gif", "html", "json", "xml", "root"};
+  static const std::vector<std::string> modes = [] {
+    std::vector<std::string> names;
+    for (const auto& entry : plot_mode_t::kModes) {
+      if (entry.filePerPlot) names.emplace_back(entry.name);
+    }
+    return names;
+  }();
   return modes;
 }
 
@@ -74,61 +173,13 @@ inline bool is_valid_plot_mode(const std::string& mode)
 inline std::string invalid_plot_mode_message(const std::string& mode)
 {
   if (mode.find(',') != std::string::npos) {
-    return "Invalid plot modes '" + mode + "': modes given together must each write one file per plot (pdf, eps, ps, svg, png, jpg, gif, html, json, xml, root) and be named once.";
+    std::string fileModes;
+    for (const auto& fileMode : file_per_plot_modes())
+      fileModes += (fileModes.empty() ? "" : ", ") + fileMode;
+    return "Invalid plot modes '" + mode + "': modes given together must each write one file per plot (" + fileModes + ") and be named once.";
   }
   return "Invalid plot mode '" + mode + "' (srp help lists the modes).";
 }
-
-// one mode of GeneratePlots (a valid one, not several given together), parsed once
-struct plot_mode_t {
-  enum kind_t { show,
-                spread,
-                print,
-                data,
-                macro,
-                pdf,
-                pdf_joined,
-                eps,
-                ps,
-                svg,
-                png,
-                jpg,
-                gif,
-                gif_joined,
-                html,
-                json,
-                xml,
-                root,
-                root_joined };
-  std::string name;  // as given (gif+20++3 with its timing)
-  kind_t kind{pdf};
-  // gif+[<centiseconds>[++[<repeats>]]]: how long a frame is shown, whether the animation is played more than once, how often ("" endlessly)
-  std::string gifDelay{"50"};
-  bool gifLoops{};
-  std::string gifRepeats;
-
-  explicit plot_mode_t(const std::string& mode) : name(mode)
-  {
-    static const std::vector<std::pair<std::string, kind_t>> kinds{
-      {"show", show}, {"spread", spread}, {"print", print}, {"data", data}, {"macro", macro}, {"pdf", pdf}, {"pdf+", pdf_joined}, {"eps", eps}, {"ps", ps}, {"svg", svg}, {"png", png}, {"jpg", jpg}, {"gif", gif}, {"html", html}, {"json", json}, {"xml", xml}, {"root", root}, {"root+", root_joined}};
-    for (const auto& [modeName, modeKind] : kinds) {
-      if (modeName != mode) continue;
-      kind = modeKind;
-      return;
-    }
-    kind = gif_joined;  // gif+<centiseconds>[++[<repeats>]]
-    const size_t loopPos = mode.find("++");
-    if (mode.size() > 4) gifDelay = mode.substr(4, (loopPos == std::string::npos) ? std::string::npos : loopPos - 4);
-    gifLoops = (loopPos != std::string::npos);
-    if (gifLoops) gifRepeats = mode.substr(loopPos + 2);
-  }
-  bool operator==(kind_t other) const { return kind == other; }
-  bool operator!=(kind_t other) const { return kind != other; }
-  bool IsInteractive() const { return kind == show || kind == spread; }  // the plots are shown in windows
-  bool NeedsDisplay() const { return IsInteractive() || kind == macro; }
-  bool IsBitmap() const { return kind == png || kind == jpg || kind == gif || kind == gif_joined; }
-  bool IsPdf() const { return kind == pdf || kind == pdf_joined; }
-};
 
 // returns the first illegal character (for non-ASCII characters the complete UTF-8 sequence, so it can be printed)
 inline std::optional<std::string> find_illegal_name_char(const std::string& name, bool allowSlash = false)
