@@ -3687,22 +3687,7 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
   if (!axis_ptr) return;
 
   // first apply default pad values and then settings for this specific pad
-  auto merged = MergeAxisSettings(padState, axisLabel, axis_ptr);
-  auto& textFontTitle = merged.textFontTitle;
-  auto& textSizeTitle = merged.textSizeTitle;
-  auto& textColorTitle = merged.textColorTitle;
-  auto& textAlphaTitle = merged.textAlphaTitle;
-  auto& textFontLabel = merged.textFontLabel;
-  auto& textSizeLabel = merged.textSizeLabel;
-  auto& textColorLabel = merged.textColorLabel;
-  auto& textAlphaLabel = merged.textAlphaLabel;
-  auto& labelAngle = merged.labelAngle;
-  auto& userRangeMin = merged.userRangeMin;
-  auto& userRangeMax = merged.userRangeMax;
-  auto& userTitleOffset = merged.userTitleOffset;
-  auto& userTitleCenter = merged.userTitleCenter;
-  auto& axisColor = merged.axisColor;
-  auto& axisAlpha = merged.axisAlpha;
+  auto [textFontTitle, textSizeTitle, textColorTitle, textAlphaTitle, textFontLabel, textSizeLabel, textColorLabel, textAlphaLabel, labelAngle, userRangeMin, userRangeMax, userTitleOffset, userTitleCenter, axisColor, axisAlpha] = MergeAxisSettings(padState, axisLabel, axis_ptr);
   axis_ptr->SetAxisColor(ColorWithAlpha(axis_ptr->GetAxisColor(), axisColor, axisAlpha));
   // the title set above or stored with the input
   if (string title = axis_ptr->GetTitle(); title.find('\\') != string::npos) {
@@ -3813,7 +3798,7 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
   const bool isDependentAxis = (frameDim < 3) && (histLabel == ((frameDim == 2) ? 'Z' : 'Y'));  // the z axis of 3d data is binned
   if (!pad_ptr->GetView() || !isDependentAxis) {
     const bool isLog = (axisLabel == 'X') ? pad_ptr->GetLogx() : ((axisLabel == 'Y') ? pad_ptr->GetLogy() : pad_ptr->GetLogz());
-    auto disableLog = [&]() {
+    auto disableLog = [&, &userRangeMax = userRangeMax]() {
       if (axisLabel == 'X')
         pad_ptr->SetLogx(false);
       else if (axisLabel == 'Y')
@@ -3928,21 +3913,7 @@ PlotPainter::merged_axis_t PlotPainter::MergeAxisSettings(pad_state_t& padState,
   const auto& padID = padState.padID;
   auto& pad_ptr = padState.pad_ptr;
   merged_axis_t merged{padState.textFont, padState.textSize, padState.textColor, padState.textAlpha, padState.textFont, padState.textSize, padState.textColor, padState.textAlpha};
-  auto& textFontTitle = merged.textFontTitle;
-  auto& textSizeTitle = merged.textSizeTitle;
-  auto& textColorTitle = merged.textColorTitle;
-  auto& textAlphaTitle = merged.textAlphaTitle;
-  auto& textFontLabel = merged.textFontLabel;
-  auto& textSizeLabel = merged.textSizeLabel;
-  auto& textColorLabel = merged.textColorLabel;
-  auto& textAlphaLabel = merged.textAlphaLabel;
-  auto& labelAngle = merged.labelAngle;
-  auto& userRangeMin = merged.userRangeMin;
-  auto& userRangeMax = merged.userRangeMax;
-  auto& userTitleOffset = merged.userTitleOffset;
-  auto& userTitleCenter = merged.userTitleCenter;
-  auto& axisColor = merged.axisColor;
-  auto& axisAlpha = merged.axisAlpha;
+  auto& [textFontTitle, textSizeTitle, textColorTitle, textAlphaTitle, textFontLabel, textSizeLabel, textColorLabel, textAlphaLabel, labelAngle, userRangeMin, userRangeMax, userTitleOffset, userTitleCenter, axisColor, axisAlpha] = merged;
   for (const auto* axisSettings : AxisSettings(pad, padDefaults, axisLabel)) {
     const auto& axisLayout = *axisSettings;
     if (axisLayout.GetTitle()) axis_ptr->SetTitle((*axisLayout.GetTitle()).data());
