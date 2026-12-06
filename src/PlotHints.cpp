@@ -275,7 +275,11 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
     }
     auto definition = mPainter.mPaint.dataDefinitions.find(obj);
     const string dataName = (definition != mPainter.mPaint.dataDefinitions.end()) ? PlotPainter::DataName(*definition->second) : PlotPainter::DrawnName(obj);
-    // (data wholly on one side of the frame gets the warning below instead)
+    // (data wholly on one side of the frame gets the warning below instead; on a log axis the values below it are a tail cut on purpose)
+    if (pad->GetLogy()) {
+      counted.below = 0;
+      lowestCut = yMin;
+    }
     if ((inside || (left + right + below + above) != 1) && (counted.above || counted.below)) {
       string where = (counted.above) ? "above it" : "below it";
       if (counted.above && counted.below) where = fmt::format("above and below it ({} above)", counted.above);

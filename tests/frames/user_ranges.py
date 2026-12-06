@@ -5,7 +5,7 @@ bins of a histogram the frame shows whole bins (ROOT): it ends at the edges of t
 functions have no bins: their frame ends exactly at the values.
 Also: no histogram bin outside the frame is drawn, and widening x around all the data leaves the automatic y range as it is. Values of 1d
 histograms (bins that are not empty) and graphs (points) within the x range of the frame but above or below it are cut off: a hint says how
-many of how many, and no hint is given where none are (values at a range end are on the frame, also on a log axis: no hint, and no
+many of how many (below a log y axis they are a tail cut on purpose: not counted), and no hint is given where none are (values at a range end are on the frame, also on a log axis: no hint, and no
 warning that a graph of such values lies entirely beyond the frame). A formula of
 the plot definition without a range of its own that gives the frame spans the pad range (it has no range but ROOT's default 0 to 1): it is
 drawn across the whole frame, and the automatic y range (colour scale) is that of the drawn function, also of a function drawn
@@ -221,13 +221,13 @@ for i, case in enumerate(todo):
             elif obj.InheritsFrom("TGraph") and not obj.InheritsFrom("TGraph2D") and obj.GetFillStyle() == 0:
                 values += [(obj.GetPointX(k), obj.GetPointY(k)) for k in range(obj.GetN())]
         values = [y for x, y in values if x0 <= x <= x1 and math.isfinite(y) and not (logY and y <= 0)]
-        cut = sum(y > y1 or y < y0 for y in values)
+        cut = sum(y > y1 or (y < y0 and not logY) for y in values)  # below a log axis: a tail cut on purpose, not hinted at
         said = [m for m in run.messages(f"c{i}", "ranges") if "within the x range of the frame of pad 1 lie" in m]
         counts = [tuple(int(n) for n in re.search(r": (\d+) of the (\d+) ", m).groups()) for m in said]
+        entirely = [m for m in run.messages(f"c{i}", "ranges") if "lies entirely" in m and "nothing of it is visible" in m]
         if cut:  # data wholly on one side of the frame gets a warning instead
-            entirely = [m for m in run.messages(f"c{i}", "ranges") if "lies entirely" in m and "nothing of it is visible" in m]
             check(f"values cut off at the frame: a hint with their number: {what}", counts == [(cut, len(values))] or (cut == len(values) and not said and len(entirely) == 1), f"{cut} of {len(values)}; " + " | ".join(said + entirely))
-        elif not cut:
+        else:
             check(f"no value cut off at the frame: no hint: {what}", not said, " | ".join(said))
 
     if case["axis"] == "X" and case["range"] in CONTAINS_DATA and case["kind"] not in DATA_2D:
@@ -270,7 +270,10 @@ for i, (kind, x, log) in enumerate(FORMULA_CASES):
 for i, (log, r) in enumerate(EDGE_RANGES):
     said = [m for m in run.messages(f"edge{i}", "ranges") if "within the x range of the frame of pad 1 lie" in m]
     want = "2 of the 10 bins" if r == (1, 8) else "4 of the 10 bins"
-    check(f"values at the ends of a y range {r[0]} to {r[1]} are not cut off" + " (log y)" * log, len(said) == 1 and want in said[0], " | ".join(said))
+    if log and r == (5, 10):  # the four bins below a log axis are a tail cut on purpose: no hint
+        check("values at the ends of a y range 5 to 10 are not cut off, those below it not hinted at (log y)", not said, " | ".join(said))
+    else:
+        check(f"values at the ends of a y range {r[0]} to {r[1]} are not cut off" + " (log y)" * log, len(said) == 1 and want in said[0], " | ".join(said))
     beyond = [m for m in run.messages(f"edge{i}", "ranges") if "lies entirely" in m]
     check(f"graphs at the ends of a y range {r[0]} to {r[1]} are not beyond the frame" + " (log y)" * log, not beyond, " | ".join(beyond))
 

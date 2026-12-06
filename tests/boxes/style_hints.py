@@ -3,7 +3,7 @@ positions on or close to the ticks of the frame, on or touching data (with the f
 or with overlapping contents; a legend without free room (with the room that holds it); text much smaller than the axis labels; legend
 rows with the same label, showing an object name, all repeating the same words or in the reverse order of the curves; an axis title
 longer than its room, a log axis with one label, values cut off (with how far they reach), points over decades on a linear axis, a few
-values far out setting the range beside a reference line; marker styles ROOT draws at unequal sizes, markers merging into a band, the
+values far out setting the range beside a reference line (values below a log axis are a tail cut on purpose); marker styles ROOT draws at unequal sizes, markers merging into a band, the
 one-pixel dot marker, a colour that hardly stands out from the frame, colours close to each other; an input drawn with another look in
 the ratio pad, and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour);
 data in several colours without a legend, axes without title, data in a narrow part of the x axis, a map in colours without colour scale;
@@ -136,6 +136,7 @@ PAIRS = {
     "long_title": ("is longer than its room", "1d", lambda p: (add_data(p[1], "hist"), p[1]["Y"].SetTitle(LONG)), lambda p: (add_data(p[1], "hist"), p[1]["Y"].SetTitle("a title"))),
     "one_log_label": ("holds one power of ten", "1d", lambda p: unframed(p, "rising", "Y")["Y"].SetRange(2, 50), lambda p: unframed(p, "rising", "Y")["Y"].SetRange(0.5, 500)),
     "cut_off": ("they reach up to 10; the first data, or the data set with SetDefinesFrame, decides the frame: a Y range holding that shows them: plot[1]['Y'].SetRange(0, 11)", "1d", lambda p: unframed(p, "rising")["Y"].SetRange(0, 6), lambda p: unframed(p, "rising")["Y"].SetRange(0, 12)),
+    "log_tail": ("lie below it: cut off", "1d", lambda p: unframed(p, "rising")["Y"].SetRange(2, 50), lambda p: unframed(p, "rising", "Y")["Y"].SetRange(2, 50)),
     "log_x": ("a log X axis (plot[1]['X'].SetLog())", "1d", lambda p: unframed(p, "decades_x"), lambda p: unframed(p, "decades_x", "X")),
     "log_y": ("a log Y axis", "1d", lambda p: unframed(p, "decades_y"), lambda p: unframed(p, "decades_y", "Y")),
     "far_out": ("a few values far out set the range", "1d", lambda p: unframed(p, "far_out").SetRefFunc("1"), lambda p: unframed(p, "near_one").SetRefFunc("1")),
