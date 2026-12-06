@@ -1241,7 +1241,7 @@ void PlotPainter::MoveColorScale(pad_state_t& padState)
     auto* hist = dynamic_cast<TH1*>(primitive);
     TObject* found = (hist) ? hist->GetListOfFunctions()->FindObject("palette") : nullptr;
     if (!found || !found->InheritsFrom("TPaletteAxis") || static_cast<TPave*>(found)->GetX2NDC() < 0.999) continue;
-    logger::hint({"colour-scale-edge", padState.padID}, "The colour scale of pad {} reaches the edge of the pad, its labels have no room: give the pad a right margin, or use a base plot with room for a scale (2d).", padState.padID);
+    logger::hint({"colour-scale-edge", padState.padID}, "The colour scale of pad {} reaches the edge of the pad, its labels have no room: plot[{}].SetRightMargin(0.15) gives them room, as a base plot made for a scale does (2d).", padState.padID, padState.padID);
     break;
   }
 }
@@ -1418,7 +1418,7 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
       }
       if (overlap) {
         if (mReportedIgnored.insert("overlapping x labels " + std::to_string(padID)).second) {
-          logger::hint({"crowded-labels", padID}, "The labels of the X axis in pad {} run into each other: fewer divisions (SetNumDivisions), or SetNoExponent(false) for ROOT's power of ten (with room for it at the end of the axis, e.g. a right margin).", padID);
+          logger::hint({"crowded-labels", padID}, "The labels of the X axis in pad {} run into each other: fewer divisions (plot[{}]['X'].SetNumDivisions(505)), or SetNoExponent(false) for ROOT's power of ten (with room for it at the end of the axis, e.g. a right margin).", padID, padID);
         }
       }
     }
@@ -1430,9 +1430,9 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
       const TAxis* axis = ((axisLabel == 'X') != hbarFrame) ? axisHist_ptr->GetXaxis() : axisHist_ptr->GetYaxis();
       const auto [low, high] = FrameRange(pad_ptr, axisLabel);  // the exponents of the ends
       if (axis->GetLabelSize() > 0.f && !axis->GetMoreLogLabels() && std::floor(high + 1e-9) < std::ceil(low - 1e-9)) {
-        logger::hint({"log-no-power", padID}, "The log {} axis of pad {} ({:.3g} to {:.3g}) holds no power of ten, so ROOT draws no labels on it: widen its range to one, label 2 to 9 times the powers of ten (SetMoreLogLabels), or use a linear axis.", axisLabel, padID, std::pow(10., low), std::pow(10., high));
+        logger::hint({"log-no-power", padID}, "The log {} axis of pad {} ({:.3g} to {:.3g}) holds no power of ten, so ROOT draws no labels on it: widen its range to one, label 2 to 9 times the powers of ten (plot[{}]['{}'].SetMoreLogLabels()), or use a linear axis.", axisLabel, padID, std::pow(10., low), std::pow(10., high), padID, axisLabel);
       } else if (axis->GetLabelSize() > 0.f && !axis->GetMoreLogLabels() && std::floor(high + 1e-9) == std::ceil(low - 1e-9)) {
-        logger::hint({"log-one-power", padID}, "The log {} axis of pad {} ({:.3g} to {:.3g}) holds one power of ten, so it shows a single label: SetMoreLogLabels labels 2 to 9 times the powers of ten too.", axisLabel, padID, std::pow(10., low), std::pow(10., high));
+        logger::hint({"log-one-power", padID}, "The log {} axis of pad {} ({:.3g} to {:.3g}) holds one power of ten, so it shows a single label: plot[{}]['{}'].SetMoreLogLabels() labels 2 to 9 times the powers of ten too.", axisLabel, padID, std::pow(10., low), std::pow(10., high), padID, axisLabel);
       }
     }
   }
@@ -1454,7 +1454,8 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
       const double_t middle = 0.5 * (low + high);
       const double_t room = padPixel * ((axis->GetCenterTitle()) ? 2. * std::min(middle, 1. - middle) : high);
       if (length > room) {
-        logger::hint({"long-title", padID}, "The title of the {} axis of pad {} is longer than its room along the axis ({:.0f} of {:.0f} pixels) and cut off at the edge of the pad: a shorter title or a smaller title size shows it in full.", axisLabel, padID, length / mScale, room / mScale);
+        logger::hint({"long-title", padID}, "The title of the {} axis of pad {} is longer than its room along the axis ({:.0f} of {:.0f} pixels) and cut off at the edge of the pad: a shorter title, or a title size of {:.2g} times the one set (SetTitleSize), shows it in full.", axisLabel, padID, length / mScale, room / mScale,
+                     0.95 * room / length);
       }
     }
   }

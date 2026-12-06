@@ -10,7 +10,7 @@ data in several colours without a legend, axes without title, data in a narrow p
 Each hint ends with its id; a hint accepted for its pad or for all pads (AcceptHint) is not given. The run ends with the number of hints;
 with SCIROOPLOT_STRICT a hint fails it (exit status 1, the hints shown at any verbosity), a run without hints passes.
 Cases: one pair of plots per hint, differing in the one setting the hint is about; as files of the plot and as pictures at bitmapscale 2.
-Reference: the pair itself (the hint for the first plot, none of that kind for the second).
+Reference: the pair itself (the hint for the first plot, none of that kind for the second); some hints with the call they name.
 """
 
 import glob
@@ -134,13 +134,13 @@ PAIRS = {
     "legend_order": ("run from the lowest curve to the highest", "1d", lambda p: labelled(p, ["low", "mid", "high"]), lambda p: labelled(p, ["high", "mid", "low"])),
     "long_title": ("is longer than its room", "1d", lambda p: (add_data(p[1], "hist"), p[1]["Y"].SetTitle(LONG)), lambda p: (add_data(p[1], "hist"), p[1]["Y"].SetTitle("a title"))),
     "one_log_label": ("holds one power of ten", "1d", lambda p: unframed(p, "rising", "Y")["Y"].SetRange(2, 50), lambda p: unframed(p, "rising", "Y")["Y"].SetRange(0.5, 500)),
-    "cut_off": ("they reach up to 10", "1d", lambda p: unframed(p, "rising")["Y"].SetRange(0, 6), lambda p: unframed(p, "rising")["Y"].SetRange(0, 12)),
-    "log_x": ("a log X axis", "1d", lambda p: unframed(p, "decades_x"), lambda p: unframed(p, "decades_x", "X")),
+    "cut_off": ("they reach up to 10; the first data, or the data set with SetDefinesFrame, decides the frame: a Y range holding that shows them: plot[1]['Y'].SetRange(0, 11)", "1d", lambda p: unframed(p, "rising")["Y"].SetRange(0, 6), lambda p: unframed(p, "rising")["Y"].SetRange(0, 12)),
+    "log_x": ("a log X axis (plot[1]['X'].SetLog())", "1d", lambda p: unframed(p, "decades_x"), lambda p: unframed(p, "decades_x", "X")),
     "log_y": ("a log Y axis", "1d", lambda p: unframed(p, "decades_y"), lambda p: unframed(p, "decades_y", "Y")),
     "far_out": ("a few values far out set the range", "1d", lambda p: unframed(p, "far_out").SetRefFunc("1"), lambda p: unframed(p, "near_one").SetRefFunc("1")),
     "marker_size": ("of the area of those of data", "1d", lambda p: markers(p[1], S.kFullDiamond), lambda p: markers(p[1], S.kFullSquare)),
     "merging": ("merge into a band", "1d", lambda p: framed(p).AddData("dense", "own").SetMarkerStyle(S.kFullCircle), lambda p: framed(p).AddData("sparse", "own").SetMarkerStyle(S.kFullCircle)),
-    "dot_marker": ("the dot marker of one pixel", "1d", lambda p: markers(p[1], S.kDot), lambda p: markers(p[1], S.kFullSquare)),
+    "dot_marker": ("the dot marker of one pixel: SetMarkerStyle(kFullCircle)", "1d", lambda p: markers(p[1], S.kDot), lambda p: markers(p[1], S.kFullSquare)),
     "faint": ("hardly stands out from the background", "1d", lambda p: markers(p[1], S.kFullSquare, S.kYellow), lambda p: markers(p[1], S.kFullSquare, S.kOrange + 7)),
     "close_colours": ("colours hard to tell apart", "1d", lambda p: labelled(p, ["low", "high"], (S.kRed + 1, S.kRed + 2)), lambda p: labelled(p, ["low", "high"], (S.kRed + 1, S.kBlue + 1))),
     "ratio_look": ("show the same input", "1d_ratio", lambda p: ratio(p, False, S.kGreen + 2), lambda p: ratio(p, True, S.kGreen + 2)),
@@ -150,7 +150,7 @@ PAIRS = {
     "accepted_all": ("and the plot has no legend", "1d", two_colours, lambda p: (two_colours(p), p[0].AcceptHint("no-legend"))),
     "accepted_untitled": ("labels but no title", "1d", lambda p: unframed(p, "rising"), lambda p: (unframed(p, "rising"), p[1].AcceptHint("untitled-axis"))),
     "untitled": ("labels but no title", "1d", lambda p: unframed(p, "rising"), lambda p: (unframed(p, "rising")["X"].SetTitle("x"), p[1]["Y"].SetTitle("y"))),
-    "narrow_x": ("of the width of its x axis", "1d", lambda p: unframed(p, "rising")["X"].SetRange(0, 100), lambda p: unframed(p, "rising")["X"].SetRange(0, 12)),
+    "narrow_x": ("of the width of its x axis, from 1 to 9.1, the rest of the frame is empty: plot[1]['X'].SetRange(0.6, 9.5)", "1d", lambda p: unframed(p, "rising")["X"].SetRange(0, 100), lambda p: unframed(p, "rising")["X"].SetRange(0, 12)),
     "map_scale": ("and the plot has no colour scale", "2d", lambda p: add_data(p[1], "hist2d").SetDrawOption("col"), lambda p: add_data(p[1], "hist2d").SetDrawOption("colz")),
     "reference_line_black": ("The reference line of pad 2 is not in the colour", "1d_ratio", lambda p: ratio_with_copy(p, S.kGreen + 2, S.kGray + 2), lambda p: ratio_with_copy(p, S.kBlack, S.kBlack)),
 }
