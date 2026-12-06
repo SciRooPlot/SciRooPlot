@@ -469,7 +469,7 @@ bool Divide(TGraph* numerator, TGraph* denominator, bool binomialErrors, bool ve
       }
     }
     if (nOutside) {
-      if (verbose) logger::warning("{} of {} points of {} are outside the range [{}, {}] of {} (up to {} beyond); the denominator is extrapolated there.", nOutside, numN, numerator->GetName(), xMin, xMax, denominator->GetName(), maxDistance);
+      if (verbose) logger::warning("{} of {} points of {} are outside the range [{:g}, {:g}] of {} (up to {:.3g} beyond); the denominator is extrapolated there.", nOutside, numN, numerator->GetName(), xMin, xMax, denominator->GetName(), maxDistance);
     }
     // the cubic spline can overshoot between steep points: a denominator of one sign interpolated to zero or the other sign
     const double_t* knotY = denominator->GetY();
