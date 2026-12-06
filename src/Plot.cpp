@@ -4579,38 +4579,35 @@ void Plot::Pad::TextBox::ShiftDataIDsOfPads(const std::map<uint8_t, uint16_t>& o
 }
 bool Plot::NamesOtherPads(const string& text)
 {
-  // the placeholder grammar of the painter: a range in parentheses, and a format in brackets (which may contain < or >) before or after :n@p
-  static const std::regex otherPadRegex("<[a-z]+(?:\\([^()<>\\[\\]]*\\))?(?:\\[[^\\]]*\\])?:\\d+@\\d+(?:\\[[^\\]]*\\])?>");
+  static const std::regex otherPadRegex(placeholder_pattern("[a-z]+", "\\d+", "\\d+"));
   return text.find('@') != string::npos && std::regex_search(text, otherPadRegex);
 }
 void Plot::ShiftPlaceholders(string& text, uint16_t offset)
 {
   // the data of the pad the text is added to come first: <mean:1> becomes <mean:(1 + offset)>, references to other pads are kept
   if (offset == 0 || text.find('<') == string::npos) return;
-  static const std::regex refRegex("(<[a-z]+(?:\\([^()<>\\[\\]]*\\))?(?:\\[[^\\]]*\\])?:)(\\d{1,5})((?:\\[[^\\]]*\\])?)>");
-  string shifted;
-  auto last = text.cbegin();
-  for (auto match = std::sregex_iterator(text.begin(), text.end(), refRegex); match != std::sregex_iterator(); ++match) {
-    shifted.append(last, (*match)[0].first);
-    shifted += (*match)[1].str() + std::to_string(std::stoul((*match)[2].str()) + offset) + (*match)[3].str() + ">";
-    last = (*match)[0].second;
-  }
-  shifted.append(last, text.cend());
-  text = std::move(shifted);
+  ShiftDataNumbers(text, false, [offset](uint16_t) { return offset; });
 }
 void Plot::ShiftPlaceholdersOfPads(string& text, const std::map<uint8_t, uint16_t>& offsets)
 {
   // <mean:1@2> names the first data of pad 2: when plots are added, the data of pad 2 move up by the data pad 2 had before
   if (text.find('@') == string::npos) return;
-  static const std::regex refRegex("(<[a-z]+(?:\\([^()<>\\[\\]]*\\))?(?:\\[[^\\]]*\\])?:)(\\d{1,5})@(\\d{1,3})((?:\\[[^\\]]*\\])?)>");
+  ShiftDataNumbers(text, true, [&offsets](uint16_t padID) -> uint16_t {
+    return (padID <= std::numeric_limits<uint8_t>::max() && offsets.count(static_cast<uint8_t>(padID))) ? offsets.at(static_cast<uint8_t>(padID)) : 0;
+  });
+}
+void Plot::ShiftDataNumbers(string& text, bool ofPads, const std::function<uint16_t(uint16_t)>& offsetOf)
+{
+  // the placeholders naming data of the pad (<mean:1>) or of a pad (<mean:1@2>): the number of the data gets the offset of the pad
+  static const std::regex ofPadRegex(placeholder_pattern("[a-z]+", "\\d{1,5}", "\\d{1,3}"));
+  static const std::regex inPadRegex(placeholder_pattern("[a-z]+", "\\d{1,5}", ""));
   string shifted;
   auto last = text.cbegin();
-  for (auto match = std::sregex_iterator(text.begin(), text.end(), refRegex); match != std::sregex_iterator(); ++match) {
-    const auto padID = std::stoul((*match)[3].str());
-    const auto offset = (padID <= std::numeric_limits<uint8_t>::max() && offsets.count(static_cast<uint8_t>(padID))) ? offsets.at(static_cast<uint8_t>(padID)) : 0;
-    shifted.append(last, (*match)[0].first);
-    shifted += (*match)[1].str() + std::to_string(std::stoul((*match)[2].str()) + offset) + "@" + (*match)[3].str() + (*match)[4].str() + ">";
-    last = (*match)[0].second;
+  for (auto match = std::sregex_iterator(text.begin(), text.end(), (ofPads) ? ofPadRegex : inPadRegex); match != std::sregex_iterator(); ++match) {
+    const auto& dataID = (*match)[4];
+    shifted.append(last, dataID.first);
+    shifted += std::to_string(std::stoul(dataID.str()) + offsetOf((ofPads) ? static_cast<uint16_t>(std::stoul((*match)[5].str())) : 0));
+    last = dataID.second;
   }
   shifted.append(last, text.cend());
   text = std::move(shifted);

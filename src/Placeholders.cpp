@@ -40,6 +40,7 @@
 #include <vector>
 
 #include "DataTransforms.h"
+#include "Validation.h"
 #include "util/ScopeGuard.h"
 #include "util/Strings.h"
 
@@ -66,7 +67,7 @@ void Placeholders::Replace(string& str, TNamed* rowData, const std::function<TNa
   // the last two in either order: groups 1 word, 2 range, 3 format before the reference, 4 data, 5 pad, 6 format after the reference
   static const string words = "name|title|source|projection|selection|entries|integral|mean|stddev|median|maximum|minimum|underflow|overflow|scale|date";
   static const std::regex wordRegex(words);
-  static const std::regex placeholderRegex("<(" + words + ")(?:\\(([^()<>\\[\\]]*)\\))?(?:\\[([^\\]]*)\\])?(?::(\\d{1,9})(?:@(\\d{1,9}))?)?(?:\\[([^\\]]*)\\])?>");
+  static const std::regex placeholderRegex(placeholder_pattern(words, "\\d{1,9}", "\\d{1,9}", true));
   // what may be meant as a placeholder but is none: a known word with a malformed reference or format (<mean:1@>, <mean: 1>), or an
   // unknown word with a reference, e.g. a typo as <meen:1> (an unknown word with brackets alone, e.g. <x[cm]>, may be text)
   static const std::regex candidateRegex("<([A-Za-z]+)((?:\\[[^\\]]*\\]|[^<>\\[])*)>");

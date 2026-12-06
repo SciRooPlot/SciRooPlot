@@ -570,6 +570,8 @@ class Plot : public FillSetters<Plot>
   static bool NamesOtherPads(const std::string& text);
   static void ShiftPlaceholders(std::string& text, uint16_t offset);
   static void ShiftPlaceholdersOfPads(std::string& text, const std::map<uint8_t, uint16_t>& offsets);
+  // adds offsetOf(pad) to the data numbers of the placeholders naming data of the pad (ofPads false, pad 0) or of a pad (true, up to 999)
+  static void ShiftDataNumbers(std::string& text, bool ofPads, const std::function<uint16_t(uint16_t)>& offsetOf);
   static bool CheckNotNegative(double value, const std::string& what);
   static bool CheckPositive(double value, const std::string& what);
   static bool CheckFraction(double value, const std::string& what);                     // 0 to 1

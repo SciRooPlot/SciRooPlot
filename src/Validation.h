@@ -196,5 +196,16 @@ inline std::optional<std::string> find_illegal_name_char(const std::string& name
   }
   return name.substr(pos, length);
 }
+
+// the grammar of the placeholders of labels and texts: <word(range)[format]:data@pad[format]>, a range in x in parentheses and a format
+// in brackets (which may contain < or >) before or after the reference :data@pad; word, data and pad: the patterns of the word and of the
+// numbers (pad empty: no pad), optionalReference: the reference and its pad may be left out
+// groups: 1 word, 2 range, 3 format before the reference, 4 data, 5 pad, then (5 without a pad) the format after the reference
+inline std::string placeholder_pattern(const std::string& word, const std::string& data, const std::string& pad, bool optionalReference = false)
+{
+  const std::string maybe = (optionalReference) ? "?" : "";
+  const std::string padReference = (pad.empty()) ? "" : "(?:@(" + pad + "))" + maybe;
+  return "<(" + word + ")(?:\\(([^()<>\\[\\]]*)\\))?(?:\\[([^\\]]*)\\])?(?::(" + data + ")" + padReference + ")" + maybe + "(?:\\[([^\\]]*)\\])?>";
+}
 }  // end namespace SciRooPlot
 #endif  // SRC_VALIDATION_H_
