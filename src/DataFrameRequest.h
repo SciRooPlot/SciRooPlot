@@ -53,6 +53,26 @@
 
 namespace SciRooPlot
 {
+// calls f with a value of the basic type of a column as RDataFrame names it (branches as ROOT does, defined columns as C++ does, RNTuple
+// fields with fixed widths); false for other types (strings, collections, classes, long double)
+template <typename F>
+bool with_basic_type(const std::string& type, F&& f)
+{
+  auto as = [&](auto value, std::initializer_list<const char*> names) {
+    for (const char* name : names) {
+      if (type == name) return f(value), true;
+    }
+    return false;
+  };
+  return as(Float_t{}, {"Float_t", "float", "Float16_t"}) || as(Double_t{}, {"Double_t", "double", "Double32_t"}) || as(Int_t{}, {"Int_t", "int"}) ||
+         as(UInt_t{}, {"UInt_t", "unsigned int"}) || as(Short_t{}, {"Short_t", "short"}) || as(UShort_t{}, {"UShort_t", "unsigned short"}) ||
+         as(Char_t{}, {"Char_t", "char"}) || as(UChar_t{}, {"UChar_t", "unsigned char"}) || as(static_cast<signed char>(0), {"signed char"}) ||
+         as(Long64_t{}, {"Long64_t", "long long"}) || as(ULong64_t{}, {"ULong64_t", "unsigned long long"}) || as(Long_t{}, {"Long_t", "long"}) ||
+         as(ULong_t{}, {"ULong_t", "unsigned long"}) || as(Bool_t{}, {"Bool_t", "bool"}) || as(std::int32_t{}, {"std::int32_t"}) ||
+         as(std::uint32_t{}, {"std::uint32_t"}) || as(std::int64_t{}, {"std::int64_t"}) || as(std::uint64_t{}, {"std::uint64_t"}) ||
+         as(std::int16_t{}, {"std::int16_t"}) || as(std::uint16_t{}, {"std::uint16_t"}) || as(std::int8_t{}, {"std::int8_t"}) || as(std::uint8_t{}, {"std::uint8_t"});
+}
+
 //**************************************************************************************************
 /**
  * One data request (projection, profile, scatter plot) of a tree or table, booked on an RDataFrame.
@@ -296,34 +316,11 @@ bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, const std::vecto
     // no C++ identifiers (CSV headers like "pT [GeV]"), which an expression cannot name
     if (const std::string column = Rename(expression); node.HasColumn(column)) {
       columnType = node.GetColumnType(column);
-      auto defineTyped = [&](auto value) {
+      const bool isBasic = with_basic_type(columnType, [&](auto value) {
         using value_t = decltype(value);
         node = node.Define(colName, [](value_t v) { return static_cast<double>(v); }, {column});
-        return true;
-      };
-      // ROOT names the types of branches like Float_t, those of defined columns like float
-      if (columnType == "Float_t" || columnType == "float") return defineTyped(float{});
-      if (columnType == "Double_t" || columnType == "double") return defineTyped(double{});
-      if (columnType == "Int_t" || columnType == "int") return defineTyped(int{});
-      if (columnType == "UInt_t" || columnType == "unsigned int") return defineTyped(unsigned{});
-      if (columnType == "Bool_t" || columnType == "bool") return defineTyped(bool{});
-      if (columnType == "Short_t" || columnType == "short") return defineTyped(Short_t{});
-      if (columnType == "UShort_t" || columnType == "unsigned short") return defineTyped(UShort_t{});
-      if (columnType == "Char_t" || columnType == "char") return defineTyped(char{});
-      if (columnType == "UChar_t" || columnType == "unsigned char") return defineTyped(static_cast<unsigned char>(0));
-      if (columnType == "Long64_t" || columnType == "long long") return defineTyped(Long64_t{});
-      if (columnType == "ULong64_t" || columnType == "unsigned long long") return defineTyped(ULong64_t{});
-      if (columnType == "Long_t" || columnType == "long") return defineTyped(Long_t{});
-      if (columnType == "ULong_t" || columnType == "unsigned long") return defineTyped(ULong_t{});
-      // RNTuple fields have fixed-width types
-      if (columnType == "std::int32_t") return defineTyped(std::int32_t{});
-      if (columnType == "std::uint32_t") return defineTyped(std::uint32_t{});
-      if (columnType == "std::int64_t") return defineTyped(std::int64_t{});
-      if (columnType == "std::uint64_t") return defineTyped(std::uint64_t{});
-      if (columnType == "std::int16_t") return defineTyped(std::int16_t{});
-      if (columnType == "std::uint16_t") return defineTyped(std::uint16_t{});
-      if (columnType == "std::int8_t") return defineTyped(std::int8_t{});
-      if (columnType == "std::uint8_t") return defineTyped(std::uint8_t{});
+      });
+      if (isBasic) return true;
       // other types (collections, strings, long double, classes) take the general way below
     }
     const std::string typeColumn = colName + "_TYPE";

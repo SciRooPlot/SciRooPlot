@@ -1985,25 +1985,31 @@ struct PlotManager::DataReader::join_match_t {
   // a joined tree without rows: its columns (alias.column, column) defined in every row
   vector<std::pair<string, string>> renames;
 
-  // the types of basic columns as RDataFrame names them (branches as ROOT does, defined columns as C++ does), with the value of each in rows
-  // without a match: NaN for floating point, 0 for integers and bool, empty for strings and arrays (and calls f with that value)
+  // the types of basic columns, strings and collections of them (RVec, vector) as RDataFrame names them (see with_basic_type), with the value of
+  // each in rows without a match: NaN for floating point, 0 for integers and bool, empty for strings and arrays (and calls f with that value)
   template <typename F>
   static bool WithDefaultOf(const string& type, F&& f)
   {
-    auto as = [&](auto value, std::initializer_list<const char*> names) {
+    // the element type of a collection, and the collection of that type
+    for (const string collection : {"ROOT::VecOps::RVec<", "vector<", "std::vector<"}) {
+      if (!str_starts_with(type, collection) || !str_ends_with(type, ">")) continue;
+      const string element = type.substr(collection.size(), type.size() - collection.size() - 1);
+      auto empty = [&](auto value) {
+        using T = decltype(value);
+        if (collection == "ROOT::VecOps::RVec<") {
+          f(ROOT::RVec<T>{});
+        } else {
+          f(vector<T>{});
+        }
+      };
+      if (element == "string" || element == "std::string") return empty(string{}), true;
+      return with_basic_type(element, empty);
+    }
+    if (type == "string" || type == "std::string") return f(string{}), true;
+    return with_basic_type(type, [&](auto value) {
       using T = decltype(value);
-      for (const char* name : names) {
-        if (type == name) return f(std::numeric_limits<T>::has_quiet_NaN ? std::numeric_limits<T>::quiet_NaN() : T{}), true;
-        if (type == string("ROOT::VecOps::RVec<") + name + ">") return f(ROOT::RVec<T>{}), true;
-        if (type == string("vector<") + name + ">" || type == string("std::vector<") + name + ">") return f(vector<T>{}), true;
-      }
-      return false;
-    };
-    return as(Float_t{}, {"Float_t", "float", "Float16_t"}) || as(Double_t{}, {"Double_t", "double", "Double32_t"}) || as(Int_t{}, {"Int_t", "int"}) || as(UInt_t{}, {"UInt_t", "unsigned int"}) ||
-           as(Short_t{}, {"Short_t", "short"}) || as(UShort_t{}, {"UShort_t", "unsigned short"}) || as(Char_t{}, {"Char_t", "char"}) ||
-           as(UChar_t{}, {"UChar_t", "unsigned char"}) || as(static_cast<signed char>(0), {"signed char"}) || as(Long64_t{}, {"Long64_t", "long long"}) ||
-           as(ULong64_t{}, {"ULong64_t", "unsigned long long"}) || as(Long_t{}, {"Long_t", "long"}) || as(ULong_t{}, {"ULong_t", "unsigned long"}) ||
-           as(Bool_t{}, {"Bool_t", "bool"}) || as(string{}, {"string", "std::string"});
+      f(std::numeric_limits<T>::has_quiet_NaN ? std::numeric_limits<T>::quiet_NaN() : T{});
+    });
   }
   // a joined column with its default value in rows without a match (whose joined row is only a stand-in: ROOT cannot read arrays with a separate
   // size column in a missing row); false if its type has no default
