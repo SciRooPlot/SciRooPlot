@@ -23,11 +23,13 @@
 
 #include <boost/property_tree/info_parser.hpp>
 
+#include <array>
 #include <filesystem>
 #include <map>
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace SciRooPlot
@@ -41,9 +43,11 @@ class Config
 
   using LogLevel = logger::detail::level;
   static std::string LogLevelName(int level);
+  static std::string LogLevelNames();  // all, from the most verbose one: debug | hint | ... | silent
 
   using ColorMode = logger::detail::color_mode;
   static std::string ColorModeName(int mode);
+  static std::string ColorModeNames();  // bright | dark | off
 
   int Verbosity() const { return mLogLevelOverride.value_or(mLogLevel); }
   int VerbositySetting() const { return mLogLevel; }  // srp verbosity, without SCIROOPLOT_VERBOSITY
@@ -114,6 +118,9 @@ class Config
   Config();
   static Config& Instance();
   void LoadConfig();
+  // the names of the verbosity levels and of the colour modes, at the place of their value
+  static constexpr std::array<std::string_view, LogLevel::debug + 1> kLogLevelNames{"silent", "error", "warning", "info", "log", "hint", "debug"};
+  static constexpr std::array<std::string_view, ColorMode::off + 1> kColorModeNames{"bright", "dark", "off"};
   static std::optional<int> ParseLogLevel(const std::string& name);
   static std::optional<int> ParseColorMode(const std::string& name);
   static std::optional<double> ParseScale(const std::string& value);  // a screen or bitmap scale: a finite positive number

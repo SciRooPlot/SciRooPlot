@@ -158,7 +158,7 @@ const vector<command_t>& commands()
     {"clean", Kind::Program, 0, 0, "", [](const vector<string>&) { return saved(Config::GetMutable().Clean()); }},
     {"reset", Kind::Program, 0, 0, "", [](const vector<string>&) { return saved(Config::GetMutable().Reset()); }},
     setting("verbosity", 1, "[<level>]"),
-    setting("color", 1, "[bright | dark | off]"),
+    setting("color", 1, "[" + Config::ColorModeNames() + "]"),
     setting("plotmode", 1, "[<mode>]"),
     setting("matchmode", 1, "[exact | contains]"),
     setting("matchcase", 1, "[sensitive | insensitive]"),
@@ -338,7 +338,7 @@ int command_help(const vector<string>&)
   heading("Settings");
   row("srp settings", "show the settings (a setting without value: its value)");
   row("srp plotmode <mode>", "default plot mode (initially show)");
-  row("srp color (bright | dark | off)", "colours of the messages");
+  row("srp color (" + Config::ColorModeNames() + ")", "colours of the messages");
   row("srp verbosity <level>", "lowest level of messages shown");
   row("srp matchmode (exact | contains)", "patterns match whole names or parts");
   row("srp matchcase (sensitive | insensitive)", "case sensitivity of the patterns");
@@ -370,7 +370,7 @@ int command_help(const vector<string>&)
   row("<setting>", "declared and read by the program with Setting");
   row("<group> <name>", "regular expressions for plot groups and names");
   row("<mode>", "one of the plot modes");
-  row("<level>", "debug | hint | log | info | warning | error | silent");
+  row("<level>", Config::LogLevelNames());
   return 0;
 }
 

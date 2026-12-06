@@ -65,24 +65,17 @@ using util::expand_path;
 //**************************************************************************************************
 string Config::LogLevelName(int level)
 {
-  switch (level) {
-    case LogLevel::silent:
-      return "silent";
-    case LogLevel::error:
-      return "error";
-    case LogLevel::warning:
-      return "warning";
-    case LogLevel::info:
-      return "info";
-    case LogLevel::log:
-      return "log";
-    case LogLevel::hint:
-      return "hint";
-    case LogLevel::debug:
-      return "debug";
-    default:
-      return "unknown";
-  }
+  return (level >= 0 && level < static_cast<int>(kLogLevelNames.size())) ? string(kLogLevelNames[level]) : "unknown";
+}
+
+//**************************************************************************************************
+/**
+ * The names of all verbosity levels, from the most verbose one (debug | hint | ... | silent).
+ */
+//**************************************************************************************************
+string Config::LogLevelNames()
+{
+  return util::join_strings(vector<string>(kLogLevelNames.rbegin(), kLogLevelNames.rend()), " | ");
 }
 
 //**************************************************************************************************
@@ -92,14 +85,9 @@ string Config::LogLevelName(int level)
 //**************************************************************************************************
 optional<int> Config::ParseLogLevel(const string& name)
 {
-  if (name == "silent") return LogLevel::silent;
-  if (name == "error") return LogLevel::error;
-  if (name == "warning") return LogLevel::warning;
-  if (name == "info") return LogLevel::info;
-  if (name == "log") return LogLevel::log;
-  if (name == "hint") return LogLevel::hint;
-  if (name == "debug") return LogLevel::debug;
-  return std::nullopt;
+  const auto level = std::find(kLogLevelNames.begin(), kLogLevelNames.end(), name);
+  if (level == kLogLevelNames.end()) return std::nullopt;
+  return static_cast<int>(level - kLogLevelNames.begin());
 }
 
 //**************************************************************************************************
@@ -109,16 +97,17 @@ optional<int> Config::ParseLogLevel(const string& name)
 //**************************************************************************************************
 string Config::ColorModeName(int mode)
 {
-  switch (mode) {
-    case ColorMode::bright:
-      return "bright";
-    case ColorMode::dark:
-      return "dark";
-    case ColorMode::off:
-      return "off";
-    default:
-      return "unknown";
-  }
+  return (mode >= 0 && mode < static_cast<int>(kColorModeNames.size())) ? string(kColorModeNames[mode]) : "unknown";
+}
+
+//**************************************************************************************************
+/**
+ * The names of all colour modes (bright | dark | off).
+ */
+//**************************************************************************************************
+string Config::ColorModeNames()
+{
+  return util::join_strings(vector<string>(kColorModeNames.begin(), kColorModeNames.end()), " | ");
 }
 
 //**************************************************************************************************
@@ -128,10 +117,9 @@ string Config::ColorModeName(int mode)
 //**************************************************************************************************
 optional<int> Config::ParseColorMode(const string& name)
 {
-  if (name == "bright") return ColorMode::bright;
-  if (name == "dark") return ColorMode::dark;
-  if (name == "off") return ColorMode::off;
-  return std::nullopt;
+  const auto mode = std::find(kColorModeNames.begin(), kColorModeNames.end(), name);
+  if (mode == kColorModeNames.end()) return std::nullopt;
+  return static_cast<int>(mode - kColorModeNames.begin());
 }
 
 //**************************************************************************************************
@@ -1318,8 +1306,8 @@ ptree Config::Project::GetTree() const
 //**************************************************************************************************
 bool Config::SetSetting(const string& key, const string& value)
 {
-  static const std::map<string, string> hints{{"verbosity", "debug | hint | log | info | warning | error | silent"},
-                                              {"color", "bright | dark | off"},
+  static const std::map<string, string> hints{{"verbosity", LogLevelNames()},
+                                              {"color", ColorModeNames()},
                                               {"plotmode", "srp help lists the modes"},
                                               {"matchmode", "exact | contains"},
                                               {"matchcase", "sensitive | insensitive"},
