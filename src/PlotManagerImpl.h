@@ -87,6 +87,7 @@ class PlotManager::Impl
   Plot* FindBasePlot(const std::string& name);
   void LogCreated(const Plot& plot) const;
   std::optional<std::string> PositionReport(TObject* selected, TVirtualPad* pad) const;
+  static std::optional<std::pair<double_t, double_t>> EllipseRadii(const std::vector<std::pair<double_t, double_t>>& points, double_t cx, double_t cy);
   void LogReport(const Plot& plot, TCanvas* canvas, const PlotPainter& painter) const;
   static std::function<bool(const std::string&, const std::string&)> PlotMatcher(const std::string& name, const std::string& group);
   static std::pair<std::string, std::string> NameAndGroup(const std::string& uniqueName);

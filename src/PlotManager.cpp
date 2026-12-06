@@ -1615,32 +1615,9 @@ optional<string> PlotManager::Impl::PositionReport(TObject* selected, TVirtualPa
         cx += px / points.size(), cy += py / points.size();
       }
     }
-    // the centred conic a u^2 + b u v + c v^2 = 1 through the points (least squares)
-    double_t m[3][4]{};
-    for (const auto& [px, py] : points) {
-      const double_t row[3] = {(px - cx) * (px - cx), (px - cx) * (py - cy), (py - cy) * (py - cy)};
-      for (int32_t i = 0; i < 3; ++i) {
-        for (int32_t j = 0; j < 3; ++j)
-          m[i][j] += row[i] * row[j];
-        m[i][3] += row[i];
-      }
-    }
-    for (int32_t i = 0; i < 3; ++i) {  // Gauss-Jordan
-      for (int32_t k = 0; k < 3; ++k) {
-        if (k == i || m[i][i] == 0.) continue;
-        const double_t f = m[k][i] / m[i][i];
-        for (int32_t j = i; j < 4; ++j)
-          m[k][j] -= f * m[i][j];
-      }
-    }
-    if (m[0][0] == 0. || m[1][1] == 0. || m[2][2] == 0.) return nullopt;
-    const double_t a = m[0][3] / m[0][0], b = m[1][3] / m[1][1], c = m[2][3] / m[2][2];
-    const double_t t = 0.5 * std::atan2(b, a - c);  // direction of a principal axis
-    const double_t alongT = a * std::cos(t) * std::cos(t) + b * std::sin(t) * std::cos(t) + c * std::sin(t) * std::sin(t);
-    const double_t acrossT = a + c - alongT;
-    if (!(alongT > 0.) || !(acrossT > 0.)) return nullopt;
-    const bool tNearX = std::abs(t) <= 0.25 * TMath::Pi();
-    const double_t rx = 1. / std::sqrt((tNearX) ? alongT : acrossT) / width, ry = 1. / std::sqrt((tNearX) ? acrossT : alongT) / height;
+    const auto radii = EllipseRadii(points, cx, cy);
+    if (!radii) return nullopt;
+    const double_t rx = radii->first / width, ry = radii->second / height;
     const bool inFrame = (id->coordinates == frame_coordinates);
     position = point(axisValue(cx / width, true), axisValue(cy / height, false)) + ", " + number(rx / ((inFrame) ? frame[2] - frame[0] : 1.), id->coordinates) + ", " +
                number(ry / ((inFrame) ? frame[3] - frame[1] : 1.), id->coordinates);
@@ -1653,6 +1630,42 @@ optional<string> PlotManager::Impl::PositionReport(TObject* selected, TVirtualPa
     return nullopt;
   }
   return line(Shape::KindLabel(id->kind) + " " + std::to_string(id->number), position);
+}
+
+//**************************************************************************************************
+/**
+ * The radii of the ellipse around the centre (cx, cy) through the points (least squares), the one along the principal axis nearer to x
+ * first; none if the points lie on no ellipse.
+ */
+//**************************************************************************************************
+optional<std::pair<double_t, double_t>> PlotManager::Impl::EllipseRadii(const vector<std::pair<double_t, double_t>>& points, double_t cx, double_t cy)
+{
+  // the centred conic a u^2 + b u v + c v^2 = 1 through the points (least squares)
+  double_t m[3][4]{};
+  for (const auto& [px, py] : points) {
+    const double_t row[3] = {(px - cx) * (px - cx), (px - cx) * (py - cy), (py - cy) * (py - cy)};
+    for (int32_t i = 0; i < 3; ++i) {
+      for (int32_t j = 0; j < 3; ++j)
+        m[i][j] += row[i] * row[j];
+      m[i][3] += row[i];
+    }
+  }
+  for (int32_t i = 0; i < 3; ++i) {  // Gauss-Jordan
+    for (int32_t k = 0; k < 3; ++k) {
+      if (k == i || m[i][i] == 0.) continue;
+      const double_t f = m[k][i] / m[i][i];
+      for (int32_t j = i; j < 4; ++j)
+        m[k][j] -= f * m[i][j];
+    }
+  }
+  if (m[0][0] == 0. || m[1][1] == 0. || m[2][2] == 0.) return nullopt;
+  const double_t a = m[0][3] / m[0][0], b = m[1][3] / m[1][1], c = m[2][3] / m[2][2];
+  const double_t t = 0.5 * std::atan2(b, a - c);  // direction of a principal axis
+  const double_t alongT = a * std::cos(t) * std::cos(t) + b * std::sin(t) * std::cos(t) + c * std::sin(t) * std::sin(t);
+  const double_t acrossT = a + c - alongT;
+  if (!(alongT > 0.) || !(acrossT > 0.)) return nullopt;
+  const bool tNearX = std::abs(t) <= 0.25 * TMath::Pi();
+  return std::pair{1. / std::sqrt((tNearX) ? alongT : acrossT), 1. / std::sqrt((tNearX) ? acrossT : alongT)};
 }
 
 //**************************************************************************************************
