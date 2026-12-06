@@ -336,6 +336,22 @@ std::pair<double_t, double_t> PlotHints::VerticalExtent(const TObject* obj, int3
 
 //**************************************************************************************************
 /**
+ * The line, marker and fill of 1d data (a histogram, graph or function); none for 2d and 3d data, coloured by the palette.
+ */
+//**************************************************************************************************
+optional<PlotHints::attributes_t> PlotHints::Attributes1d(const TObject* obj)
+{
+  const auto* hist = dynamic_cast<const TH1*>(obj);
+  if ((hist && hist->GetDimension() > 1) || obj->InheritsFrom(TGraph2D::Class()) || obj->InheritsFrom(TF2::Class())) return nullopt;
+  const auto* line = dynamic_cast<const TAttLine*>(obj);
+  const auto* marker = dynamic_cast<const TAttMarker*>(obj);
+  const auto* fill = dynamic_cast<const TAttFill*>(obj);
+  if (!line || !marker || !fill) return nullopt;
+  return attributes_t{line, marker, fill};
+}
+
+//**************************************************************************************************
+/**
  * Hints at data of a pad drawn alike, which nothing tells apart: the same drawing option and the same colours, styles and sizes of lines,
  * markers and fills (2d data, coloured by the palette, and the reference function are not compared). Only at verbosity hint.
  */
@@ -350,12 +366,9 @@ void PlotHints::HintAlikeData(TPad* pad) const
     TObject* obj = link->GetObject();
     const auto number = PlotPainter::DataNumber(obj);
     if (!number || number == 0u) continue;  // not data, or the reference function
-    const auto* hist = dynamic_cast<TH1*>(obj);
-    if ((hist && hist->GetDimension() > 1) || obj->InheritsFrom(TGraph2D::Class()) || obj->InheritsFrom(TF2::Class())) continue;
-    const auto* line = dynamic_cast<TAttLine*>(obj);
-    const auto* marker = dynamic_cast<TAttMarker*>(obj);
-    const auto* fill = dynamic_cast<TAttFill*>(obj);
-    if (!line || !marker || !fill) continue;
+    const auto attributes = Attributes1d(obj);
+    if (!attributes) continue;
+    const auto [line, marker, fill] = *attributes;
     // the drawing option without SAME (all but the first data have it)
     TString option = link->GetOption();
     option.ToUpper();
@@ -476,12 +489,9 @@ void PlotHints::HintInvisibleData(TPad* pad) const
     TObject* obj = link->GetObject();
     const auto number = PlotPainter::DataNumber(obj);
     if (!number || number == 0u) continue;  // not data, or the reference function
-    const auto* hist = dynamic_cast<TH1*>(obj);
-    if ((hist && hist->GetDimension() > 1) || obj->InheritsFrom(TGraph2D::Class()) || obj->InheritsFrom(TF2::Class())) continue;
-    const auto* line = dynamic_cast<TAttLine*>(obj);
-    const auto* marker = dynamic_cast<TAttMarker*>(obj);
-    const auto* fill = dynamic_cast<TAttFill*>(obj);
-    if (!line || !marker || !fill) continue;
+    const auto attributes = Attributes1d(obj);
+    if (!attributes) continue;
+    const auto [line, marker, fill] = *attributes;
     const PlotPainter::legend_symbol_t symbol = PlotPainter::GetLegendSymbol(obj, link->GetOption());
     const string elements = str_upper(symbol.elements);
     if (elements.empty()) {
@@ -883,12 +893,9 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
       if (const auto* ratio = dynamic_cast<const Plot::Pad::Ratio*>(definition->second.get())) {
         references[pad->GetNumber()].denominators.insert(PlotPainter::DenominatorKey(*ratio));
       }
-      const auto* hist = dynamic_cast<TH1*>(obj);
-      if ((hist && hist->GetDimension() > 1) || obj->InheritsFrom(TGraph2D::Class()) || obj->InheritsFrom(TF2::Class())) continue;
-      const auto* line = dynamic_cast<TAttLine*>(obj);
-      const auto* marker = dynamic_cast<TAttMarker*>(obj);
-      const auto* fill = dynamic_cast<TAttFill*>(obj);
-      if (!line || !marker || !fill) continue;
+      const auto attributes = Attributes1d(obj);
+      if (!attributes) continue;
+      const auto [line, marker, fill] = *attributes;
       const string symbol = PlotPainter::GetLegendSymbol(obj, PlotPainter::DrawOption(pad, obj)).elements;
       const bool hasMarker = symbol.find('P') != string::npos;
       const Color_t index = (hasMarker) ? marker->GetMarkerColor() : ((symbol.find('L') != string::npos || symbol.find('F') == string::npos) ? line->GetLineColor() : fill->GetFillColor());

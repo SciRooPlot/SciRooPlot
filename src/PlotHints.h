@@ -58,6 +58,12 @@ class PlotHints
   static std::optional<double_t> FillBase(const TVirtualPad* pad, const TObject* obj, TString option);
   // how far bin or point i of a 1d histogram or graph reaches along y: its error bars, and to the base of its fill
   static std::pair<double_t, double_t> VerticalExtent(const TObject* obj, int32_t i, const std::optional<double_t>& fillBase);
+  struct attributes_t {
+    const TAttLine* line;
+    const TAttMarker* marker;
+    const TAttFill* fill;
+  };
+  static std::optional<attributes_t> Attributes1d(const TObject* obj);
   static Color_t BackgroundColor(TPad* pad);
   static std::vector<std::pair<double_t, double_t>> PointsInFrame(TPad* pad, const TObject* obj);
 
