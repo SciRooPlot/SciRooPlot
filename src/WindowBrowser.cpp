@@ -455,6 +455,18 @@ optional<size_t> PlotManager::WindowBrowser::NextBrowseIndex(size_t index, bool 
 
 //**************************************************************************************************
 /**
+ * The plot shown in a canvas (titled <name>:<group>), nullptr if there is none.
+ */
+//**************************************************************************************************
+Plot* PlotManager::WindowBrowser::PlotOf(const TCanvas* canvas)
+{
+  const string uniqueName = canvas->GetTitle();
+  auto plot = std::find_if(mManager.mPlots.begin(), mManager.mPlots.end(), [&](const Plot& candidate) { return candidate.GetUniqueName() == uniqueName; });
+  return (plot != mManager.mPlots.end()) ? &*plot : nullptr;
+}
+
+//**************************************************************************************************
+/**
  * The line a double-click in show mode prints: for a legend, text, statistics box, image or shape its position (PositionReport), for an
  * axis of a flat frame or a colour scale the range shown (zooms made by hand included), as the call that sets it, to be copied into the
  * code: "Pad 1, x axis: plot[1]['X'].SetRange(0.5, 20)". Pads sharing the axis have one range: the line names the first of them setting
@@ -470,9 +482,8 @@ optional<string> PlotManager::WindowBrowser::ClickReport(TCanvas* canvas)
   const string axisName = (axis) ? axis->GetName() : "";
   const bool isScale = selected && selected->InheritsFrom("TPaletteAxis");
   if ((axisName != "xaxis" && axisName != "yaxis" && !isScale) || !pad || pad->GetView() || !str_starts_with(pad->GetName(), "Pad_")) return nullopt;
-  const string uniqueName = canvas->GetTitle();  // <name>:<group>
-  auto plot = std::find_if(mManager.mPlots.begin(), mManager.mPlots.end(), [&](const Plot& candidate) { return candidate.GetUniqueName() == uniqueName; });
-  auto fullPlot = (plot != mManager.mPlots.end()) ? mManager.FullPlot(*plot) : nullopt;
+  Plot* plot = PlotOf(canvas);
+  auto fullPlot = (plot) ? mManager.FullPlot(*plot) : nullopt;
   if (!fullPlot) return nullopt;
   // the axis as the pad shows it and the code sets it: with hbars the x axis of the histogram is the vertical one (Y)
   char axisLabel = (isScale) ? 'Z' : PlotPainter::PadAxis(pad, axis);
@@ -601,9 +612,8 @@ shared_ptr<TCanvas> PlotManager::WindowBrowser::SwitchLog(TCanvas* canvas)
   } else if (selected && selected->InheritsFrom("TPaletteAxis")) {
     axisLabel = 'Z';
   }
-  const string uniqueName = canvas->GetTitle();  // <name>:<group>
-  auto plot = std::find_if(mManager.mPlots.begin(), mManager.mPlots.end(), [&](const Plot& candidate) { return candidate.GetUniqueName() == uniqueName; });
-  auto fullPlot = (axisLabel && str_starts_with(padName, "Pad_") && plot != mManager.mPlots.end()) ? mManager.FullPlot(*plot) : nullopt;
+  Plot* plot = PlotOf(canvas);
+  auto fullPlot = (axisLabel && str_starts_with(padName, "Pad_") && plot) ? mManager.FullPlot(*plot) : nullopt;
   if (!fullPlot) {
     // asked for: shown at any verbosity (not in a 3d view, which ROOT turns with this key)
     if (!selectedPad || !selectedPad->GetView()) logger::print("Key l switches the log scale of the axis under the pointer: move the pointer onto an axis.");
@@ -625,7 +635,7 @@ shared_ptr<TCanvas> PlotManager::WindowBrowser::SwitchLog(TCanvas* canvas)
       if (std::find(candidate.pads.begin(), candidate.pads.end(), padID) != candidate.pads.end()) group = candidate.pads;
     }
   }
-  auto& switched = mWindowLogScales[uniqueName];
+  auto& switched = mWindowLogScales[plot->GetUniqueName()];
   const auto switchedBefore = switched;
   uint8_t setterPad = padID;
   for (auto member = group.rbegin(); member != group.rend(); ++member) {
@@ -639,7 +649,7 @@ shared_ptr<TCanvas> PlotManager::WindowBrowser::SwitchLog(TCanvas* canvas)
   shared_ptr<TCanvas> repainted;
   if (!mManager.GeneratePlot(*plot, plot_mode_t("show"), &repainted) || !repainted) {
     mManager.ReportFailedPlot(*plot);
-    mWindowLogScales[uniqueName] = switchedBefore;  // the plot shown stays
+    mWindowLogScales[plot->GetUniqueName()] = switchedBefore;  // the plot shown stays
     return nullptr;
   }
   const bool isPython = str_ends_with(Config::Get().Program(mManager.mProjectName), ".py");
@@ -719,9 +729,8 @@ void PlotManager::WindowBrowser::CopyToClipboard(TCanvas* canvas)
 //**************************************************************************************************
 void PlotManager::WindowBrowser::SaveShown(TCanvas* canvas)
 {
-  const string uniqueName = canvas->GetTitle();  // <name>:<group>
-  auto plot = std::find_if(mManager.mPlots.begin(), mManager.mPlots.end(), [&](const Plot& candidate) { return candidate.GetUniqueName() == uniqueName; });
-  if (plot == mManager.mPlots.end()) return;
+  Plot* plot = PlotOf(canvas);
+  if (!plot) return;
   const string label = Plot::Label(*plot);
   if (mManager.mWriter.OutputFolder().empty() && !Config::Get().OutputDirOverride()) {
     logger::error("Plot {} was not saved: no output directory was specified (set one with {}).", label, mManager.mWriter.HowToSetOutputDirectory());
