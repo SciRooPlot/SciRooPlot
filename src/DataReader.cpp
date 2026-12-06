@@ -2049,6 +2049,18 @@ struct PlotManager::DataReader::join_match_t {
 
 //**************************************************************************************************
 /**
+ * The local copy of a remote file read with srp cache on: the cache folder followed by the path of the url; empty for a local file or
+ * without the cache.
+ */
+//**************************************************************************************************
+string PlotManager::DataReader::CachedCopy(const string& fileName)
+{
+  if (!is_remote(fileName) || string(TFile::GetCacheFileDir()).empty()) return "";
+  return TFile::GetCacheFileDir() + string(TUrl(fileName.data()).GetFile());
+}
+
+//**************************************************************************************************
+/**
  * Input file opened for reading: a remote one once per reading of the data.
  */
 //**************************************************************************************************
@@ -2061,7 +2073,7 @@ shared_ptr<TFile> PlotManager::DataReader::OpenInput(const string& fileName) con
   // a cached copy (srp cache on) whose remote file changed: ROOT copies the file again, but keeps the old copy if one exists (ROOT bug 86);
   // the old copy (ROOT names it by the path of the URL) is removed when ROOT finds it outdated, so that the new copy takes its place (the
   // first open of a remote file in a reading is this one)
-  const string cachedCopy = (remote && !string(TFile::GetCacheFileDir()).empty()) ? TFile::GetCacheFileDir() + string(TUrl(fileName.data()).GetFile()) : "";
+  const string cachedCopy = CachedCopy(fileName);
   auto cacheUpdateGuard = filter_root_messages([&cachedCopy](Int_t level, Bool_t, const char* location, const char* msg) {
     if (cachedCopy.empty() || level != kWarning || !location || string(location) != "TFile::OpenFromCache" || !str_contains(msg, "forcing an update")) return false;
     std::error_code ec;
@@ -2314,7 +2326,9 @@ struct PlotManager::DataReader::join_attach_t {
     const string file = part.substr(0, part.find('|'));
     const string treePath = part.substr(part.find('|') + 1);
     vector<string> samples{file + "/" + treePath};
-    if (is_remote(file) && !string(TFile::GetCacheFileDir()).empty()) samples.push_back(TFile::GetCacheFileDir() + string(TUrl(file.data()).GetFile()) + "/" + treePath);
+    if (const string copy = CachedCopy(file); !copy.empty()) {
+      samples.push_back(copy + "/" + treePath);
+    }
     return samples;
   }
   // a join keeping rows without a match to a tree without rows in any input: no row has a match, and the columns of the tree have their
