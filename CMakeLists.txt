@@ -313,7 +313,7 @@ list(APPEND ALL_TARGETS srp plot)
 # the version srp reports, from git describe at every build: a build after new commits names them without configuring again
 set(SCIROOPLOT_VERSION_HEADER "${CMAKE_CURRENT_BINARY_DIR}/generated/SciRooPlotVersion.h")
 add_custom_target(scirooplot_version ALL
-  COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_SOURCE_DIR} -DVERSION=${PROJECT_VERSION} -DOUTPUT=${SCIROOPLOT_VERSION_HEADER}
+  COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DVERSION=${PROJECT_VERSION} -DOUTPUT=${SCIROOPLOT_VERSION_HEADER}
           -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/GitVersion.cmake
   BYPRODUCTS ${SCIROOPLOT_VERSION_HEADER}
   COMMENT "Checking the version of the source tree"
