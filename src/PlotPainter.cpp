@@ -3479,7 +3479,7 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
     TList* primitives = pad_ptr->GetListOfPrimitives();
     while (primitives->Remove(axisHist_ptr)) {
     }
-    delete axisHist_ptr;
+    DropData(axisHist_ptr);
     axisHist_ptr = extended;
     axisHist_ptr->Draw(drawOption.data());
     axisHist_ptr->Draw((drawOption + drawOptAxis).data());
@@ -5299,7 +5299,7 @@ bool PlotPainter::PrepareRatioNumerator(item_state_t& state, data_ptr_t& numerat
       if (sampled->GetN() > 0) {
         sampled->SetName((*func)->GetName());
         sampled->SetTitle((*func)->GetTitle());
-        delete *func;
+        ReplaceData(*func, sampled);
         numerator = sampled;
       } else {
         delete sampled;  // reported above, or a denominator of another kind: reported as unsupported division below
@@ -8376,6 +8376,7 @@ void PlotPainter::MoveRecords(const TObject* from, const TObject* to)
     }
   };
   move(mPaint.sourceHists);
+  move(mPaint.flowContents);
   move(mPaint.projectionAxisTitles);
 }
 void PlotPainter::DropRecords(const TObject* obj)
