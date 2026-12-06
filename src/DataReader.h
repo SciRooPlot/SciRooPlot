@@ -166,6 +166,8 @@ class PlotManager::DataReader
   // an input file opened for reading; a remote one is opened once per reading of the data (each open costs a round trip, on the grid
   // a catalogue lookup) and kept open until it ends, also if it cannot be opened
   std::shared_ptr<TFile> OpenInput(const std::string& fileName) const;
+  // null if it cannot be opened (reported)
+  std::shared_ptr<TFile> OpenInputOrWarn(const std::string& fileName, const std::string& dataSource) const;
   mutable std::map<std::string, std::shared_ptr<TFile>> mRemoteFiles;  // remote input -> its file while the data is read (null: cannot be opened)
   std::optional<std::string> AttachJoin(TChain& chain, const std::string& treeName, const std::vector<tree_input_t>& treeInputs,
                                         const Plot::Pad::Data::data_info_t::join_t& join, std::vector<std::shared_ptr<TChain>>& joinedChains,

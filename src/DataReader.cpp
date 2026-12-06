@@ -664,17 +664,10 @@ vector<string> PlotManager::DataReader::ExpandInputs(const string& dataSource) c
   };
 
   // folders matching the (wildcard) path within a root file, e.g. DF_* or run*/sub
-  // (nullopt for a file that cannot be opened, reported here, ROOT's own messages left out)
+  // (nullopt for a file that cannot be opened, reported)
   auto expandFolders = [&](const string& fileName, const string& folderPattern) -> optional<vector<string>> {
-    shared_ptr<TFile> file;
-    {
-      auto quiet = ignore_root_messages_below(kFatal);
-      file = OpenInput(fileName);
-    }
-    if (!file || file->IsZombie()) {
-      logger::warning("Cannot open input file {} (data source {}){}.", fileName, dataSource, util::open_failure_reason(fileName));
-      return nullopt;
-    }
+    shared_ptr<TFile> file = OpenInputOrWarn(fileName, dataSource);
+    if (!file) return nullopt;
     return MatchFolders(file.get(), folderPattern);
   };
 
@@ -1174,15 +1167,8 @@ void PlotManager::DataReader::ReadSourceGroup(const string& baseSource, const ve
         logger::warning("Input file {} not found{} (data source {}).", fileName, existsError ? " (" + existsError.message() + ")" : "", baseSource);
         continue;
       }
-      {
-        auto quiet = ignore_root_messages_below(kFatal);  // reported below, ROOT's own messages left out
-        openFile.file = OpenInput(fileName);
-      }
-      if (!openFile.file || openFile.file->IsZombie()) {
-        logger::warning("Cannot open input file {} (data source {}){}.", fileName, baseSource, util::open_failure_reason(fileName));
-        openFile.file.reset();
-        continue;
-      }
+      openFile.file = OpenInputOrWarn(fileName, baseSource);
+      if (!openFile.file) continue;
       openFile.name = fileName;
     }
     TFile& inputFile = *openFile.file;
@@ -2076,6 +2062,23 @@ shared_ptr<TFile> PlotManager::DataReader::OpenInput(const string& fileName) con
   shared_ptr<TFile> file = open_input_file(fileName);
   if (remote) mRemoteFiles[fileName] = (file && !file->IsZombie()) ? file : nullptr;
   return file;
+}
+
+//**************************************************************************************************
+/**
+ * Input file of a data source opened for reading (see OpenInput), null if it cannot be opened: reported, ROOT's own messages left out.
+ */
+//**************************************************************************************************
+shared_ptr<TFile> PlotManager::DataReader::OpenInputOrWarn(const string& fileName, const string& dataSource) const
+{
+  shared_ptr<TFile> file;
+  {
+    auto quiet = ignore_root_messages_below(kFatal);
+    file = OpenInput(fileName);
+  }
+  if (file && !file->IsZombie()) return file;
+  logger::warning("Cannot open input file {} (data source {}){}.", fileName, dataSource, util::open_failure_reason(fileName));
+  return nullptr;
 }
 
 //**************************************************************************************************
