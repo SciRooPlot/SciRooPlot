@@ -465,6 +465,13 @@ class PlotPainter
   void ApplyModifiers(item_state_t& state, PtrT& ptr, const Plot::Pad::Data::modify_t& m);
   void IgnoreModifier(item_state_t& state, const TObject* obj, const std::string& setting, const std::string& reason);
   void WarnUnsupported(item_state_t& state, const TObject* obj, bool requested, const char* what);
+  // reports the requested modifiers only histograms take (rebinning, DivideBinWidth, ShowOverflowBins, Cumulative, NormalizeColumns/Rows)
+  void WarnUnsupportedBinning(item_state_t& state, const TObject* obj, const Plot::Pad::Data::modify_t& m);
+  // the axes (x, y, z) the modifiers rebin, by groups of bins or to edges
+  static std::array<bool, 3> RebinnedAxes(const Plot::Pad::Data::modify_t& m);
+  // whether the modifiers compute new contents from the old ones (normalising, scaling, rebinning, Cumulative, DivideBinWidth); not
+  // Smooth, ScaleX or ShowOverflowBins
+  static bool ChangesContents(const Plot::Pad::Data::modify_t& m);
   static void MultiplyFactor(std::optional<double_t>& product, const std::optional<double_t>& factor);
   template <typename PtrT>
   void ScaleDataAxis(item_state_t& state, PtrT ptr, int16_t axisIndex, const std::optional<double_t>& factor);

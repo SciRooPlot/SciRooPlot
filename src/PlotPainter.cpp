@@ -4371,14 +4371,8 @@ template <typename PtrT>
 void PlotPainter::ApplyModifiers(item_state_t& state, PtrT& ptr, const Plot::Pad::Data::modify_t& m)
 {
   using ptr_type = std::decay_t<decltype(ptr)>;
-  // only modifiers that change something drop the stored fits (not DivideBinWidth(false), Scale(1), Rebin(1), nor a
-  // scale factor that is not positive, which the setter refuses)
-  auto changes = [](const auto& value, auto neutral) { return value && *value != neutral; };
-  auto scales = [](const optional<double_t>& factor) { return factor && *factor != 1.; };
-  if (m.scaleBinWidthNorm || m.normMaximum || m.normColumns || m.cumulative || m.divideBinWidth.value_or(false) || scales(m.scaleFactor) ||
-      changes(m.rebinGroupX, 1) || changes(m.rebinGroupY, 1) || changes(m.rebinGroupZ, 1) || m.rebinEdgesX || m.rebinEdgesY || m.rebinEdgesZ || scales(m.scaleAxisX) ||
-      scales(m.scaleAxisY) || scales(m.scaleAxisZ) || changes(m.nIterSmooth, 0))
-    DropStoredFunctions(state, ptr, "modifiers of the data");
+  // only modifiers that change something drop the stored fits (not DivideBinWidth(false), Scale(1), Rebin(1))
+  if (ChangesContents(m) || (m.scaleAxisX && *m.scaleAxisX != 1.) || (m.nIterSmooth && *m.nIterSmooth != 0)) DropStoredFunctions(state, ptr, "modifiers of the data");
   ScaleDataAxis(state, ptr, 0, m.scaleAxisX);
   ScaleDataAxis(state, ptr, 1, m.scaleAxisY);
   ScaleDataAxis(state, ptr, 2, m.scaleAxisZ);
@@ -4386,9 +4380,7 @@ void PlotPainter::ApplyModifiers(item_state_t& state, PtrT& ptr, const Plot::Pad
   if constexpr (is_hist<ptr_type>()) {
     RebinHist(state, ptr, m);
     RebinToEdges(state, ptr, m);
-    const bool rebinsX = m.rebinGroupX || m.rebinEdgesX;
-    const bool rebinsY = m.rebinGroupY || m.rebinEdgesY;
-    const bool rebinsZ = m.rebinGroupZ || m.rebinEdgesZ;
+    const auto [rebinsX, rebinsY, rebinsZ] = RebinnedAxes(m);
     // ROOT keeps all labels of a rebinned axis: an axis that can extend is doubled to show them when painted (or its overflow is set)
     if ((rebinsX && ptr->GetXaxis()->GetLabels()) || (rebinsY && ptr->GetYaxis()->GetLabels()) || (rebinsZ && ptr->GetZaxis()->GetLabels())) {
       ptr->SetCanExtend(TH1::kNoAxis);
@@ -4423,6 +4415,49 @@ void PlotPainter::IgnoreModifier(item_state_t& state, const TObject* obj, const 
 void PlotPainter::WarnUnsupported(item_state_t& state, const TObject* obj, bool requested, const char* what)
 {
   if (requested) IgnoreModifier(state, obj, what, fmt::format("it is not supported for a {}", obj->ClassName()));
+}
+
+//**************************************************************************************************
+/**
+ * Reports the requested modifiers only histograms take: those of their bins, for data without bins (graphs, functions).
+ */
+//**************************************************************************************************
+void PlotPainter::WarnUnsupportedBinning(item_state_t& state, const TObject* obj, const Plot::Pad::Data::modify_t& m)
+{
+  const auto [rebinsX, rebinsY, rebinsZ] = RebinnedAxes(m);
+  WarnUnsupported(state, obj, rebinsX, "RebinX");
+  WarnUnsupported(state, obj, rebinsY, "RebinY");
+  WarnUnsupported(state, obj, rebinsZ, "RebinZ");
+  WarnUnsupported(state, obj, m.divideBinWidth.value_or(false), "DivideBinWidth");
+  WarnUnsupported(state, obj, m.showOverflowBins.has_value(), "ShowOverflowBins");
+  WarnUnsupported(state, obj, m.cumulative.has_value(), "Cumulative");
+  WarnUnsupported(state, obj, m.normColumns.has_value(), (m.normColumns.value_or(true)) ? "NormalizeColumns" : "NormalizeRows");
+}
+
+//**************************************************************************************************
+/**
+ * The axes (x, y, z) the modifiers rebin, by groups of bins or to edges.
+ */
+//**************************************************************************************************
+array<bool, 3> PlotPainter::RebinnedAxes(const Plot::Pad::Data::modify_t& m)
+{
+  return {m.rebinGroupX || m.rebinEdgesX, m.rebinGroupY || m.rebinEdgesY, m.rebinGroupZ || m.rebinEdgesZ};
+}
+
+//**************************************************************************************************
+/**
+ * Whether the modifiers compute new contents from the old ones: normalising, scaling (Scale, ScaleY, ScaleZ), rebinning, Cumulative,
+ * DivideBinWidth (not DivideBinWidth(false), Scale(1), Rebin(1)). They drop the stored fits and can push the contents beyond the float
+ * range; Smooth and ScaleX only drop the fits.
+ */
+//**************************************************************************************************
+bool PlotPainter::ChangesContents(const Plot::Pad::Data::modify_t& m)
+{
+  auto scales = [](const optional<double_t>& factor) { return factor && *factor != 1.; };
+  auto regroups = [](const optional<uint16_t>& group) { return group && *group != 1; };
+  return m.scaleBinWidthNorm || m.normMaximum || m.normColumns || m.cumulative || m.divideBinWidth.value_or(false) || scales(m.scaleFactor) ||
+         regroups(m.rebinGroupX) || regroups(m.rebinGroupY) || regroups(m.rebinGroupZ) || m.rebinEdgesX || m.rebinEdgesY || m.rebinEdgesZ ||
+         scales(m.scaleAxisY) || scales(m.scaleAxisZ);
 }
 
 //**************************************************************************************************
@@ -4490,9 +4525,7 @@ template <typename PtrT>
 void PlotPainter::RebinHist(item_state_t& state, PtrT ptr, const Plot::Pad::Data::modify_t& m)
 {
   using ptr_type = std::decay_t<decltype(ptr)>;
-  const bool rebinsX = m.rebinGroupX || m.rebinEdgesX;
-  const bool rebinsY = m.rebinGroupY || m.rebinEdgesY;
-  const bool rebinsZ = m.rebinGroupZ || m.rebinEdgesZ;
+  const auto [rebinsX, rebinsY, rebinsZ] = RebinnedAxes(m);
   [[maybe_unused]] TH2Poly* poly = (is_hist_2d<ptr_type>()) ? dynamic_cast<TH2Poly*>(ptr) : nullptr;
   // ROOT merges the bins of a labelled axis but keeps the first labels, so the drawn categories are wrong
   auto warnLabelled = [&](const TAxis* axis, bool rebins, const char* what) {
@@ -4959,16 +4992,7 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
 template <typename PtrT>
 void PlotPainter::ApplyGraphModifiers(item_state_t& state, PtrT ptr, const Plot::Pad::Data::modify_t& m)
 {
-  const bool rebinsX = m.rebinGroupX || m.rebinEdgesX;
-  const bool rebinsY = m.rebinGroupY || m.rebinEdgesY;
-  const bool rebinsZ = m.rebinGroupZ || m.rebinEdgesZ;
-  WarnUnsupported(state, ptr, rebinsX, "RebinX");
-  WarnUnsupported(state, ptr, rebinsY, "RebinY");
-  WarnUnsupported(state, ptr, rebinsZ, "RebinZ");
-  WarnUnsupported(state, ptr, m.divideBinWidth.value_or(false), "DivideBinWidth");
-  WarnUnsupported(state, ptr, m.showOverflowBins.has_value(), "ShowOverflowBins");
-  WarnUnsupported(state, ptr, m.cumulative.has_value(), "Cumulative");
-  WarnUnsupported(state, ptr, m.normColumns.has_value(), (m.normColumns.value_or(true)) ? "NormalizeColumns" : "NormalizeRows");
+  WarnUnsupportedBinning(state, ptr, m);
   if (m.nIterSmooth) {
     if (ptr->GetN() < 4) {
       IgnoreModifier(state, ptr, "Smooth", fmt::format("it needs at least 4 points, the graph has {}", ptr->GetN()));
@@ -5036,17 +5060,8 @@ void PlotPainter::ApplyGraphModifiers(item_state_t& state, PtrT ptr, const Plot:
 template <typename PtrT>
 void PlotPainter::ApplyGraph2DModifiers(item_state_t& state, PtrT ptr, const Plot::Pad::Data::modify_t& m)
 {
-  const bool rebinsX = m.rebinGroupX || m.rebinEdgesX;
-  const bool rebinsY = m.rebinGroupY || m.rebinEdgesY;
-  const bool rebinsZ = m.rebinGroupZ || m.rebinEdgesZ;
-  WarnUnsupported(state, ptr, rebinsX, "RebinX");
-  WarnUnsupported(state, ptr, rebinsY, "RebinY");
-  WarnUnsupported(state, ptr, rebinsZ, "RebinZ");
-  WarnUnsupported(state, ptr, m.divideBinWidth.value_or(false), "DivideBinWidth");
+  WarnUnsupportedBinning(state, ptr, m);
   WarnUnsupported(state, ptr, m.nIterSmooth.has_value(), "Smooth");
-  WarnUnsupported(state, ptr, m.showOverflowBins.has_value(), "ShowOverflowBins");
-  WarnUnsupported(state, ptr, m.cumulative.has_value(), "Cumulative");
-  WarnUnsupported(state, ptr, m.normColumns.has_value(), (m.normColumns.value_or(true)) ? "NormalizeColumns" : "NormalizeRows");
   WarnUnsupported(state, ptr, m.scaleBinWidthNorm.has_value(), "Normalize");
   optional<double_t> scaleFactor;
   if (m.normMaximum.value_or(false)) {
@@ -5082,19 +5097,10 @@ template <typename PtrT>
 void PlotPainter::ApplyFuncModifiers(item_state_t& state, PtrT& ptr, const Plot::Pad::Data::modify_t& m)
 {
   using ptr_type = std::decay_t<decltype(ptr)>;
-  const bool rebinsX = m.rebinGroupX || m.rebinEdgesX;
-  const bool rebinsY = m.rebinGroupY || m.rebinEdgesY;
-  const bool rebinsZ = m.rebinGroupZ || m.rebinEdgesZ;
-  WarnUnsupported(state, ptr, rebinsX, "RebinX");
-  WarnUnsupported(state, ptr, rebinsY, "RebinY");
-  WarnUnsupported(state, ptr, rebinsZ, "RebinZ");
-  WarnUnsupported(state, ptr, m.divideBinWidth.value_or(false), "DivideBinWidth");
+  WarnUnsupportedBinning(state, ptr, m);
   WarnUnsupported(state, ptr, m.nIterSmooth.has_value(), "Smooth");
   WarnUnsupported(state, ptr, m.normMaximum.value_or(false), "NormalizeToMaximum");
   WarnUnsupported(state, ptr, m.scaleBinWidthNorm.has_value(), "Normalize");
-  WarnUnsupported(state, ptr, m.showOverflowBins.has_value(), "ShowOverflowBins");
-  WarnUnsupported(state, ptr, m.cumulative.has_value(), "Cumulative");
-  WarnUnsupported(state, ptr, m.normColumns.has_value(), (m.normColumns.value_or(true)) ? "NormalizeColumns" : "NormalizeRows");
   if constexpr (is_func_1d<ptr_type>()) {
     WarnUnsupported(state, ptr, m.scaleAxisZ.has_value(), "ScaleZ");
   }
@@ -5458,9 +5464,8 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
 
     // modifiers on the ratio itself are applied as requested, but most of them are rarely meaningful there
     constexpr auto hint = "use Numer() / Denom() to apply it to the inputs before the division";
-    const auto& resultModify = data->Modify();
-    if (resultModify.rebinGroupX || resultModify.rebinGroupY || resultModify.rebinGroupZ || resultModify.rebinEdgesX || resultModify.rebinEdgesY ||
-        resultModify.rebinEdgesZ) {
+    const auto [rebinsX, rebinsY, rebinsZ] = RebinnedAxes(data->Modify());
+    if (rebinsX || rebinsY || rebinsZ) {
       Warn(state, "Rebinning ratio {} sums ratio values; {}.", data_ptr->GetName(), hint);
     }
     if (data->GetCumulative()) {
@@ -5475,11 +5480,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
   }  // end ratio code
 
   // modifiers that change the contents can push them beyond the float range or to infinity: the contents are checked again after them
-  const auto& m = data->Modify();
-  const bool changesContents = m.scaleBinWidthNorm || m.normMaximum || m.normColumns || m.cumulative || m.showOverflowBins.value_or(false) ||
-                               m.divideBinWidth.value_or(false) || (m.scaleFactor && *m.scaleFactor > 0. && *m.scaleFactor != 1.) ||
-                               m.rebinGroupX.value_or(1) > 1 || m.rebinGroupY.value_or(1) > 1 || m.rebinGroupZ.value_or(1) > 1 || m.rebinEdgesX || m.rebinEdgesY || m.rebinEdgesZ ||
-                               (m.scaleAxisY && *m.scaleAxisY != 1.) || (m.scaleAxisZ && *m.scaleAxisZ != 1.);
+  const bool changesContents = ChangesContents(data->Modify()) || data->GetShowOverflowBins().value_or(false);
   RemoveInvalid(state, data_ptr, DataName(*data), !changesContents);
 
   ApplyModifiers(state, data_ptr, data->Modify());
