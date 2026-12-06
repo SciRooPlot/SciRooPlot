@@ -3445,14 +3445,7 @@ string Plot::Pad::Data::data_info_t::join_t::ToString() const
 }
 auto Plot::Pad::Data::data_info_t::join_t::FromString(const string& str) -> join_t
 {
-  vector<string> fields(1);
-  for (char c : str) {
-    if (c == '|') {
-      fields.emplace_back();
-    } else {
-      fields.back() += c;
-    }
-  }
+  vector<string> fields = util::split_string(str, '|');
   fields.resize(6);
   join_t join{fields[0], fields[1], {}, fields[3], fields[4], fields[5] == "keep"};
   if (!fields[2].empty()) join.keys = util::split_string(fields[2], ',');
@@ -4554,11 +4547,7 @@ auto Plot::Pad::TextBox::SetText(const string& text) -> decltype(*this)
 }
 auto Plot::Pad::TextBox::SetText(const vector<string>& lines) -> decltype(*this)
 {
-  mText.clear();
-  for (size_t i = 0; i < lines.size(); ++i) {
-    if (i) mText += "\n";
-    mText += lines[i];
-  }
+  mText = join_strings(lines, "\n");
   return *this;
 }
 auto Plot::Pad::TextBox::SetText(std::initializer_list<string> lines) -> decltype(*this)
@@ -4573,12 +4562,8 @@ auto Plot::Pad::TextBox::SetText(std::initializer_list<string> lines) -> decltyp
 //**************************************************************************************************
 vector<string> Plot::Pad::TextBox::GetLines() const
 {
-  vector<string> lines;
-  size_t last{};
-  for (size_t pos{}; (pos = mText.find('\n', last)) != string::npos; last = pos + 1)
-    lines.push_back(mText.substr(last, pos - last));
-  lines.push_back(mText.substr(last));
-  return lines;
+  // an empty text is one empty line
+  return (mText.empty()) ? vector<string>{""} : util::split_string(mText, '\n');
 }
 bool Plot::Pad::TextBox::RefersToOtherPads() const
 {
