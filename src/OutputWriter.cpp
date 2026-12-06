@@ -141,8 +141,7 @@ bool PlotManager::OutputWriter::SavePlotsToRootFile()
       logger::warning("The plots are saved to {}: {} is the file of mode data.", InOutputFolder(filePath), mDataRootFile);
     }
     const string fileName = std::filesystem::path(filePath).filename().string();
-    std::error_code folderError;
-    std::filesystem::create_directories(std::filesystem::path(filePath).parent_path(), folderError);
+    if (!CreateFolder(std::filesystem::path(filePath).parent_path().string())) return false;
     const string tmpPath = util::temporary_file(filePath);
     TFile outputFile(tmpPath.data(), "RECREATE");
     if (outputFile.IsZombie()) {
