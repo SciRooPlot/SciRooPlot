@@ -496,6 +496,8 @@ class PlotPainter
   bool PrepareOperand(item_state_t& state, data_ptr_t& operand, const Plot::Pad::Data::modify_t& operandModify, const std::string& name);
   bool PrepareRatioNumerator(item_state_t& state, data_ptr_t& numerator);
   template <typename T>
+  void DivideRatio(item_state_t& state, T& data_ptr);
+  template <typename T>
   void ProcessData(item_state_t& state, T&& data_ptr);
   template <class DataPtr>
   static size_t FrameDataIndex(const std::vector<DataPtr>& data, const data_buffer_t& dataBuffer);  // the data of a pad or those drawn
