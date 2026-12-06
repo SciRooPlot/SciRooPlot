@@ -4,8 +4,8 @@ matchcase insensitive; a group pattern also selects the subgroups of the groups 
 group name there (group/ is group and its subgroups, in contains mode also other/group, never groupx), reported in one info line. The
 reference is that rule written with Python's re, for every combination of the settings, over groups and names with regex characters,
 subgroups and case variants. It exits 1 with one error when nothing matches (naming shell wildcards it suspects), for an invalid pattern
-(naming it), an invalid mode (before the plots are looked up), wrong arguments or no selected project; srp plotmode sets the mode used
-when none is given.
+(naming it), an invalid mode (before the plots are looked up) or no selected project, and 2 for wrong arguments, as srp; srp plotmode sets
+the mode used when none is given.
 Mode list names each selected plot in a line, a plot with a description (Plot::SetDescription) with it in a line below.
 Covers: trailing slash ends the group name, wildcard hint keeps \\d*, invalid mode rejected
 early, exit codes."""
@@ -98,9 +98,9 @@ for group, name in (("a", "p"), ("nosuchgroup", "p")):
     out = run(PLOT, group, name, "nosuchmode")
     check(f"invalid mode refused before reading the plots ({group})", out.rc == 1 and any("Invalid plot mode 'nosuchmode'" in line for line in out.errors()) and not out.lines("Found no plots") and not listed(out), out.tail())
 out = run(PLOT, "a", "p", "list", "extra")
-check("too many arguments refused", out.rc == 1 and any("Too many arguments" in line for line in out.errors()), out.tail())
+check("too many arguments refused", out.rc == 2 and any("Too many arguments" in line for line in out.errors()), out.tail())
 out = run(PLOT, "a")
-check("a missing name refused", out.rc == 1 and any("Specify the group and the name" in line for line in out.errors()), out.tail())
+check("a missing name refused", out.rc == 2 and any("Specify the group and the name" in line for line in out.errors()), out.tail())
 p.srp("plotmode", "list")
 out = run(PLOT, "a", "p")
 check("srp plotmode sets the mode used without one", out.rc == 0 and listed(out) == reference("a", "p", "exact")[0], out.tail())

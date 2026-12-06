@@ -20,21 +20,19 @@
 #include "SciRooPlot/Plot.h"
 #include "SciRooPlot/PlotManager.h"
 
-#include <boost/program_options.hpp>
-
 #include <filesystem>
 #include <string>
 #include <sys/stat.h>
-#include <vector>
 
 #include "Config.h"
 #include "Validation.h"
 
 using std::string;
-using std::vector;
 
 using namespace SciRooPlot;
-namespace po = boost::program_options;
+
+// the exit status for a command line that plot cannot take, as in srp
+constexpr int kUsageError = 2;
 
 //**************************************************************************************************
 /**
@@ -64,36 +62,14 @@ int main(int argc, char* argv[])
       }
     }
 
-    string group;
-    string name;
-    string mode;
-
-    // handle user inputs
-    po::options_description arguments("positional arguments");
-    arguments.add_options()("group", po::value<string>(), "group")("name", po::value<string>(), "name")("mode", po::value<string>(), "mode");
-    po::positional_options_description pos;
-    pos.add("group", 1);
-    pos.add("name", 1);
-    pos.add("mode", 1);
-
     if (argc > 4) {
       logger::error("Too many arguments: plot <group> <name> [<mode>] (quote regular expressions, e.g. plot myGroup '.+' pdf).");
-      return 1;
+      return kUsageError;
     }
-    po::variables_map vm;
-    // no options, so an argument starting with a dash is an ordinary positional one
-    po::store(po::command_line_parser(argc, argv).options(arguments).positional(pos).style(po::command_line_style::unix_style & ~(po::command_line_style::allow_short | po::command_line_style::allow_long)).run(), vm);
-    po::notify(vm);
-
-    if (vm.count("group")) {
-      group = vm["group"].as<string>();
-    }
-    if (vm.count("name")) {
-      name = vm["name"].as<string>();
-    }
-    if (vm.count("mode")) {
-      mode = vm["mode"].as<string>();
-    }
+    // no options: a word starting with a dash is an ordinary argument
+    const string group = (argc > 1) ? argv[1] : "";
+    const string name = (argc > 2) ? argv[2] : "";
+    string mode = (argc > 3) ? argv[3] : "";
 
     if (mode.empty()) mode = Config::Get().PlotMode();
     if (mode != "list" && !is_valid_plot_mode(mode)) {  // before the plots are looked up: also when none match
@@ -103,7 +79,7 @@ int main(int argc, char* argv[])
 
     if (group.empty() || name.empty()) {
       logger::error("Specify the group and the name of the plots: plot <group> <name> [<mode>] (e.g. plot myGroup .+ pdf).");
-      return 1;
+      return kUsageError;
     }
 
     // create plotting environment
