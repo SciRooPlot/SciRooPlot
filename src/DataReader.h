@@ -73,6 +73,14 @@ class PlotManager::DataReader
   void ClearDataBuffer();
 
   const data_buffer_t& Buffer() const { return mDataBuffer; }
+  // whether data was read under the key (the name with the suffix of its request)
+  bool Has(const std::string& dataSource, const std::string& key) const
+  {
+    auto source = mDataBuffer.find(dataSource);
+    if (source == mDataBuffer.end()) return false;
+    auto data = source->second.find(key);
+    return data != source->second.end() && data->second;
+  }
   // a request of the data a plot needs: data read as it is (a function drawn in a reference) or as info asks for it
   void RequestData(const std::string& dataSource, const std::string& name);
   void RequestData(const std::string& dataSource, const std::string& name, const Plot::Pad::Data::data_info_t& info);

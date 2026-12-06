@@ -982,12 +982,7 @@ vector<tuple<string, string, Plot::Pad::Data::data_info_t>> PlotManager::Impl::G
   vector<tuple<string, string, Plot::Pad::Data::data_info_t>> missing;
   for (auto& item : GetNeededData(plot)) {
     const auto& [dataSource, name, dataInfo] = item;
-    auto sourceIt = mReader.Buffer().find(dataSource);
-    if (sourceIt != mReader.Buffer().end()) {
-      auto nameIt = sourceIt->second.find(name + dataInfo.GetNameSuffix());
-      if (nameIt != sourceIt->second.end() && nameIt->second) continue;  // found and not null
-    }
-    missing.push_back(std::move(item));
+    if (!mReader.Has(dataSource, name + dataInfo.GetNameSuffix())) missing.push_back(std::move(item));
   }
   return missing;
 }

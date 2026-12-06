@@ -227,12 +227,7 @@ void PlotManager::OutputWriter::ReserveColorIndices(TCanvas* canvas)
 bool PlotManager::OutputWriter::SaveDataToRootFile(const set<std::pair<string, string>>& keys) const
 {
   // none of the data was read (every plot lacks its data): nothing is written, an earlier file of the name stays (as for the file of mode root+)
-  const bool anyData = std::any_of(keys.begin(), keys.end(), [&](const auto& key) {
-    auto source = mManager.mReader.Buffer().find(key.first);
-    if (source == mManager.mReader.Buffer().end()) return false;
-    auto data = source->second.find(key.second);
-    return data != source->second.end() && data->second;
-  });
+  const bool anyData = std::any_of(keys.begin(), keys.end(), [&](const auto& key) { return mManager.mReader.Has(key.first, key.second); });
   if (!anyData) return true;
   if (!CreateOutputDirectory()) return false;
   const string filePath = OutputFolder() + "/" + mDataRootFile;
