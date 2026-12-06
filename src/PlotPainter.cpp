@@ -127,7 +127,6 @@ using transforms::Divide;
 using transforms::GetAxis;
 using transforms::GetAxisStr;
 using transforms::LimitToFrame;
-using transforms::RemoveGraphPoint;
 using transforms::RemoveGraphPoints;
 using transforms::RemoveGraphPointsOutside;
 using transforms::ScaleAxis;
@@ -2703,24 +2702,8 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
         mPaint.graphFrames[data_ptr] = {pad_ptr, axisHist_ptr};
         // the points inside the data range: ROOT paints a 2d graph through a histogram it makes when painting and does not store, so a
         // range on that one would be lost in the saved canvas
-        if (hasRangeX || hasRangeY) {
-          auto outside = [&](int32_t i) {
-            const double_t x = data_ptr->GetX()[i];
-            const double_t y = data_ptr->GetY()[i];
-            return (data->GetMinRangeX() && x < *data->GetMinRangeX()) || (data->GetMaxRangeX() && x > *data->GetMaxRangeX()) || (data->GetMinRangeY() && y < *data->GetMinRangeY()) ||
-                   (data->GetMaxRangeY() && y > *data->GetMaxRangeY());
-          };
-          int32_t nInside{};
-          for (int32_t i = 0; i < data_ptr->GetN(); ++i) {
-            if (!outside(i)) ++nInside;
-          }
-          if (nInside == 0) {
-            logger::warning("The range of {} contains none of its points: all points are drawn.", DataName(*data));
-          } else {
-            for (int32_t i = data_ptr->GetN() - 1; i >= 0; --i) {  // from the back, so that the indices of the remaining points stay valid
-              if (outside(i)) RemoveGraphPoint(data_ptr, i);
-            }
-          }
+        if (!RemoveGraphPointsOutside(data_ptr, data->GetMinRangeX(), data->GetMaxRangeX(), data->GetMinRangeY(), data->GetMaxRangeY(), true)) {
+          logger::warning("The range of {} contains none of its points: all points are drawn.", DataName(*data));
         }
       }
     }
@@ -5163,16 +5146,13 @@ void PlotPainter::RemoveInvalid(item_state_t& state, ObjT* ptr, const string& na
     });
     if (nInvalid) warnOnce(fmt::format("{} has {} with NaN or infinite values, which are not drawn.", name, plural(nInvalid, "point")));
   } else if constexpr (is_graph_2d<ptr_type>()) {
-    // point by point: TGraph2D::RemovePoint also drops the triangulation and histogram made from the points
     int32_t nInvalid{};
-    for (int32_t i = ptr->GetN() - 1; i >= 0; --i) {
+    RemoveGraphPoints(ptr, [&](int32_t i) {
       const bool invalid = !std::isfinite(ptr->GetX()[i]) || !std::isfinite(ptr->GetY()[i]) || !std::isfinite(ptr->GetZ()[i]) ||
                            !std::isfinite(ptr->GetErrorX(i)) || !std::isfinite(ptr->GetErrorY(i)) || !std::isfinite(ptr->GetErrorZ(i));
-      if (invalid) {
-        RemoveGraphPoint(ptr, i);
-        ++nInvalid;
-      }
-    }
+      nInvalid += invalid;
+      return invalid;
+    });
     if (nInvalid) warnOnce(fmt::format("{} has {} with NaN or infinite values, which are not drawn.", name, plural(nInvalid, "point")));
   }
 }

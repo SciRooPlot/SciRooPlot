@@ -930,6 +930,43 @@ bool RemoveGraphPointsOutside(TGraph* graph, optional<double_t> minX, optional<d
 
 //**************************************************************************************************
 /**
+ * Removes the points i of a 2d graph for which remove(i) is true, point by point from the back (the indices before stay valid):
+ * TGraph2D::RemovePoint also drops the triangulation and histogram made from the points.
+ */
+//**************************************************************************************************
+void RemoveGraphPoints(TGraph2D* graph, const std::function<bool(int32_t)>& remove)
+{
+  for (int32_t i = graph->GetN() - 1; i >= 0; --i) {
+    if (remove(i)) RemoveGraphPoint(graph, i);
+  }
+}
+
+//**************************************************************************************************
+/**
+ * Removes the points of a 2d graph outside of the given x and y limits. With keepAll, a graph without any point inside keeps all of
+ * them: false then.
+ */
+//**************************************************************************************************
+bool RemoveGraphPointsOutside(TGraph2D* graph, optional<double_t> minX, optional<double_t> maxX, optional<double_t> minY, optional<double_t> maxY, bool keepAll)
+{
+  if (!minX && !maxX && !minY && !maxY) return true;
+  auto outside = [&](int32_t i) {
+    const double_t x = graph->GetX()[i];
+    const double_t y = graph->GetY()[i];
+    return (minX && x < *minX) || (maxX && x > *maxX) || (minY && y < *minY) || (maxY && y > *maxY);
+  };
+  if (keepAll && graph->GetN() > 0) {
+    int32_t i = 0;
+    while (i < graph->GetN() && outside(i))
+      ++i;
+    if (i == graph->GetN()) return false;
+  }
+  RemoveGraphPoints(graph, outside);
+  return true;
+}
+
+//**************************************************************************************************
+/**
  * Scales histogram axis by a constant value.
  */
 //**************************************************************************************************
