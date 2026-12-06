@@ -1422,9 +1422,9 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   {                                                                            \
     if (mModMode == modified_t::result) Data::METHOD(args...);                 \
     if (mModMode == modified_t::numer || mModMode == modified_t::both) {       \
-      std::swap(Modify(), mNumModify);                                         \
+      std::swap(Modify(), mNumerModify);                                       \
       Data::METHOD(args...);                                                   \
-      std::swap(Modify(), mNumModify);                                         \
+      std::swap(Modify(), mNumerModify);                                       \
     }                                                                          \
     if (mModMode == modified_t::denom || mModMode == modified_t::both) {       \
       SwapDenominator(false);                                                  \
@@ -1516,7 +1516,7 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   const auto& GetErrors() const { return mErrors; }
   const auto& GetDenomDataInfo() const { return mDenomDataInfo; }
   const auto& GetDenomProjInfo() const { return mDenomProjInfo; }
-  const auto& GetNumModify() const { return mNumModify; }
+  const auto& GetNumerModify() const { return mNumerModify; }
   const auto& GetDenomModify() const { return mDenomModify; }
 
  private:
@@ -1527,7 +1527,7 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   modified_t mModMode = modified_t::result;
   template <typename Select>
   Ratio& SelectInput(const char* call, Select select);  // a selection of input data on numerator and/or denominator (Numer(), Denom(), Both())
-  modify_t mNumModify;
+  modify_t mNumerModify;
   modify_t mDenomModify;
   std::string mDenomName;
   std::string mDenomDataSource;

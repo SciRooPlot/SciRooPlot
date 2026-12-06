@@ -2399,7 +2399,7 @@ auto Plot::Pad::Data::operator()(const string& name, const optional<string>& dat
   // of a ratio: its numerator in full (selection and modifiers) with the ratio's look (also whether over- and underflow bins are shown), not
   // what the ratio's own modifiers do to the result
   if (const auto* ratio = dynamic_cast<const Ratio*>(this)) {
-    data.mModify = ratio->GetNumModify();
+    data.mModify = ratio->GetNumerModify();
     data.mModify.showOverflowBins = mModify.showOverflowBins;
   }
   if (dataSource) data.mDataSource = *dataSource;
@@ -3670,10 +3670,10 @@ Plot::Pad::Ratio::Ratio(const Data& numerator, const Data& denominator)
     logger::throw_invalid_argument("The numerator of a ratio needs a data source ({}).", numerator.mName);
   }
   static_cast<Data&>(*this) = numerator;
-  mNumModify = numerator.mModify;
+  mNumerModify = numerator.mModify;
   mModify = {};
   // showing the over- and underflow bins is part of the look the ratio takes from the numerator
-  std::swap(mModify.showOverflowBins, mNumModify.showOverflowBins);
+  std::swap(mModify.showOverflowBins, mNumerModify.showOverflowBins);
   mDenomDataInfo = denominator.mDataInfo;
   mDenomProjInfo = denominator.mProjInfo;
   mDenomModify = denominator.mModify;
@@ -3707,7 +3707,7 @@ Plot::Pad::Ratio::Ratio(const ptree& dataTree) : Data(dataTree)
     logger::throw_invalid_argument("Could not construct ratio from ptree: {}", e.what());
   }
 
-  ReadModify(dataTree, mNumModify, "numer_");
+  ReadModify(dataTree, mNumerModify, "numer_");
   ReadModify(dataTree, mDenomModify, "denom_");
 
   ReadDataInfo(dataTree, mDenomDataInfo, "denom_data_");
@@ -3726,7 +3726,7 @@ ptree Plot::Pad::Ratio::GetPropertyTree() const
   dataTree.put("denom_data_source", mDenomDataSource);
   dataTree.put("is_correlated", mCorrelated);
   Plot::PutNamed(dataTree, mErrors, "ratio_errors");
-  PutModify(dataTree, mNumModify, "numer_");
+  PutModify(dataTree, mNumerModify, "numer_");
   PutModify(dataTree, mDenomModify, "denom_");
 
   PutDataInfo(dataTree, mDenomDataInfo, "denom_data_");

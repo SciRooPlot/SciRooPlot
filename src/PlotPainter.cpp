@@ -5239,7 +5239,7 @@ bool PlotPainter::PrepareRatioNumerator(item_state_t& state, data_ptr_t& numerat
   bool failed{};
   std::visit([&](auto* ptr) { DropStoredFunctions(state, ptr, "division"); }, numerator);
   auto ratio = std::dynamic_pointer_cast<Plot::Pad::Ratio>(data);
-  state.numeratorMeans = PrepareOperand(state, numerator, ratio->GetNumModify(), DataName(data->GetName(), data->GetDataSource(), data->GetLegendLabel()));
+  state.numeratorMeans = PrepareOperand(state, numerator, ratio->GetNumerModify(), DataName(data->GetName(), data->GetDataSource(), data->GetLegendLabel()));
   if (auto* func = std::get_if<TF1*>(&numerator)) {
     if (optional<data_ptr_t> denom = DenominatorClone(*ratio, dataBuffer)) {
       state.repeated = true;  // reported when it is divided by

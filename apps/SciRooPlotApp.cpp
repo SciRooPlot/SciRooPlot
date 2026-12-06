@@ -514,8 +514,8 @@ int command_plot(const vector<string>& words)
     if (!plotManager.GeneratePlots("show")) return 1;
     return 0;
   }
-  const string& project = words[0];
-  const string& property = words[1];
+  const string& source = words[0];
+  const string& nameOrPattern = words[1];
   const string input = inputs[0].file + (inputs[0].path.empty() ? "" : ":" + inputs[0].path);
   // the objects to show: the one of the name, and every histogram, graph and function whose path matches the name as a pattern (as plot
   // matches the names of plots); 2d data gets the base plot with colour scale
@@ -533,15 +533,15 @@ int command_plot(const vector<string>& words)
       logger::error("{} is no folder of {}: srp print {} lists its contents; objects drawn into one frame are each given as <file>:<object>.", inputs[0].path, inputs[0].file, inputs[0].file);
       return 1;
     }
-    TObject* object = (root) ? find_in_file(root, property) : nullptr;
-    if (!isShown(object, root && is_ntuple_in_file(root, property), property, fmt::format("srp print {}{}{}", project, inputs[0].path.empty() ? ":" : "/", property), fmt::format("srp plot {} '{}/.+'", project, property))) return 1;
-    const util::RegexMatcher pattern(property, Config::Get().MatchContains(), Config::Get().MatchCaseInsensitive());
+    TObject* object = (root) ? find_in_file(root, nameOrPattern) : nullptr;
+    if (!isShown(object, root && is_ntuple_in_file(root, nameOrPattern), nameOrPattern, fmt::format("srp print {}{}{}", source, inputs[0].path.empty() ? ":" : "/", nameOrPattern), fmt::format("srp plot {} '{}/.+'", source, nameOrPattern))) return 1;
+    const util::RegexMatcher pattern(nameOrPattern, Config::Get().MatchContains(), Config::Get().MatchCaseInsensitive());
     if (root && util::is_container(root->IsA()) && pattern.IsValid()) {
       // by the keys of the file: only what is shown is read
       const auto listObject = [&](const string& path, const string& className, TObject*) {
         const TClass* cl = TClass::GetClass(className.data());
         const bool showable = cl && (cl->InheritsFrom(TH1::Class()) || cl->InheritsFrom(TGraph::Class()) || cl->InheritsFrom(TGraph2D::Class()) || cl->InheritsFrom(TF1::Class()) || cl->InheritsFrom(TEfficiency::Class()));
-        if (path == property) {
+        if (path == nameOrPattern) {
           object = nullptr;  // in its place among the others
           shown.push_back({path, cl && is2d(cl, root, path)});
         } else if (showable && pattern.Matches(path)) {
@@ -550,18 +550,18 @@ int command_plot(const vector<string>& words)
       };
       walk_contents(root, "", listObject, false);
     }
-    if (object) shown.insert(shown.begin(), {property, is2d(object->IsA(), root, property)});
-    if (shown.empty() && property.find_first_of("*+?()[]{}|^$\\") != string::npos) {
-      const string asRegex = util::RegexMatcher::FromWildcards(property);
-      const string hint = asRegex.empty() ? fmt::format("srp print {} lists the objects", project) : fmt::format("patterns are regular expressions: did you mean '{}'?", asRegex);
+    if (object) shown.insert(shown.begin(), {nameOrPattern, is2d(object->IsA(), root, nameOrPattern)});
+    if (shown.empty() && nameOrPattern.find_first_of("*+?()[]{}|^$\\") != string::npos) {
+      const string asRegex = util::RegexMatcher::FromWildcards(nameOrPattern);
+      const string hint = asRegex.empty() ? fmt::format("srp print {} lists the objects", source) : fmt::format("patterns are regular expressions: did you mean '{}'?", asRegex);
       if (pattern.IsValid()) {
-        logger::error("No histogram, graph or function of {} matches '{}' ({}).", project, property, hint);
+        logger::error("No histogram, graph or function of {} matches '{}' ({}).", source, nameOrPattern, hint);
       } else {
-        logger::error("'{}' is not a valid pattern ({}).", property, hint);
+        logger::error("'{}' is not a valid pattern ({}).", nameOrPattern, hint);
       }
       return 1;
     }
-    if (shown.empty()) shown.push_back({property, false});  // a name that is not there: reported by the plot
+    if (shown.empty()) shown.push_back({nameOrPattern, false});  // a name that is not there: reported by the plot
   }
   plotManager.AddDataSource("file", input);
   std::set<string> plotNames, basePlots;

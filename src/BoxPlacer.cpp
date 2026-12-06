@@ -847,7 +847,7 @@ bool BoxPlacer::FindFreeSpace(TPad* pad, const std::array<double_t, 4>& freeArea
   coversData = false;
   if (nx <= 0 || ny <= 0) return false;
   const auto& blocked = occupancy.blocked;
-  constexpr uint8_t kObject = occupancy_t::kObject | occupancy_t::kShape, kMap = occupancy_t::kMap, kBox = occupancy_t::kBox;
+  constexpr uint8_t kAvoided = occupancy_t::kObject | occupancy_t::kShape, kMap = occupancy_t::kMap, kBox = occupancy_t::kBox;
   const double_t padWidthPixel = PlotPainter::PadSizePixel(pad).first;  // no structured binding: captured below
   const double_t padHeightPixel = PlotPainter::PadSizePixel(pad).second;
 
@@ -912,11 +912,11 @@ bool BoxPlacer::FindFreeSpace(TPad* pad, const std::array<double_t, 4>& freeArea
     }
   };
   const bool hasMaps = std::any_of(blocked.begin(), blocked.end(), [](uint8_t cell) { return cell & kMap; });
-  fillSum(kObject | kMap | kBox);
+  fillSum(kAvoided | kMap | kBox);
   search();
   if (!found && hasMaps) {
     // a map filling the frame: on top of it, avoiding only the other objects
-    fillSum(kObject | kBox);
+    fillSum(kAvoided | kBox);
     search();
   }
   if (!found) {

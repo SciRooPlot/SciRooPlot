@@ -635,7 +635,7 @@ void PanelLayout::ApplyGeometry(Plot& plot, grid_t& grid) const
     // axes shared with a touching panel: labels and title are only shown once (a label next to a panel would run into its frame); the painter
     // hides them in flat frames (a 3D view or a polar drawing shares no axis and shows its own), so they are kept apart from the axis
     // settings: the panels touching below (x) and on the left (y), named in the warning about a flat panel beside a 3D view
-    auto touching = [&](size_t rFirst, size_t rLast, size_t cFirst, size_t cLast) {
+    auto touchingPads = [&](size_t rFirst, size_t rLast, size_t cFirst, size_t cLast) {
       vector<uint8_t> pads;
       for (size_t r = rFirst; r <= rLast; ++r) {
         for (size_t c = cFirst; c <= cLast; ++c) {
@@ -647,8 +647,8 @@ void PanelLayout::ApplyGeometry(Plot& plot, grid_t& grid) const
     };
     const bool hideX = below.panel && rowSep[r1].shared;
     const bool hideY = left.panel && colSep[c0 - 1].shared;
-    if (hideX) pad.mHiddenNextTo['X'] = touching(r1 + 1, r1 + 1, c0, c1);
-    if (hideY) pad.mHiddenNextTo['Y'] = touching(r0, r1, c0 - 1, c0 - 1);
+    if (hideX) pad.mHiddenNextTo['X'] = touchingPads(r1 + 1, r1 + 1, c0, c1);
+    if (hideY) pad.mHiddenNextTo['Y'] = touchingPads(r0, r1, c0 - 1, c0 - 1);
     target['X']
       .SetTickLength(mTickLength * width / (frameWidth * height))
       .SetLabelOffset(mLabelOffset / height);
