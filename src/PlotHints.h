@@ -52,6 +52,7 @@ class PlotHints
   void HintMarkers(TPad* pad) const;
   void HintLooksAcrossPads(TCanvas* canvas) const;
   void HintUnreadable(TCanvas* canvas) const;
+  void HintTextSyntax(TCanvas* canvas) const;
   void HintAtPlacedBox(TPad* pad, const std::string& boxType, coordinates_t coordinates, double_t upperLeftX, double_t upperLeftY, double_t widthNDC, double_t heightNDC, double_t insetX = 0., double_t insetY = 0.) const;
 
  private:

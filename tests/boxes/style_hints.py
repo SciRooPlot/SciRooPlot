@@ -6,7 +6,8 @@ longer than its room, a log axis with one label, values cut off (with how far th
 values far out setting the range beside a reference line; marker styles ROOT draws at unequal sizes, markers merging into a band, the
 one-pixel dot marker, a colour that hardly stands out from the frame, colours close to each other; an input drawn with another look in
 the ratio pad, and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour);
-data in several colours without a legend, axes without title, data in a narrow part of the x axis, a map in colours without colour scale.
+data in several colours without a legend, axes without title, data in a narrow part of the x axis, a map in colours without colour scale;
+LaTeX of other programs ($, a backslash) in a title or text, an axis title or a line of text that reads as a name in code.
 Each hint ends with its id; a hint accepted for its pad or for all pads (AcceptHint) is not given. The run ends with the number of hints;
 with SCIROOPLOT_STRICT a hint fails it (exit status 1, the hints shown at any verbosity), a run without hints passes.
 Cases: one pair of plots per hint, differing in the one setting the hint is about; as files of the plot and as pictures at bitmapscale 2.
@@ -152,6 +153,10 @@ PAIRS = {
     "untitled": ("labels but no title", "1d", lambda p: unframed(p, "rising"), lambda p: (unframed(p, "rising")["X"].SetTitle("x"), p[1]["Y"].SetTitle("y"))),
     "narrow_x": ("of the width of its x axis, from 1 to 9.1, the rest of the frame is empty: plot[1]['X'].SetRange(0.6, 9.5)", "1d", lambda p: unframed(p, "rising")["X"].SetRange(0, 100), lambda p: unframed(p, "rising")["X"].SetRange(0, 12)),
     "map_scale": ("and the plot has no colour scale", "2d", lambda p: add_data(p[1], "hist2d").SetDrawOption("col"), lambda p: add_data(p[1], "hist2d").SetDrawOption("colz")),
+    "dollar": ("contains $: ROOT draws it as it is", "1d", lambda p: unframed(p, "rising")["X"].SetTitle("$p_T$ (GeV)"), lambda p: unframed(p, "rising")["X"].SetTitle("p_{T} (GeV)")),
+    "backslash": ("contains \\alpha: with a backslash ROOT draws it as TMathText", "1d", lambda p: unframed(p, "rising").AddText("\\alpha = 0.5"), lambda p: unframed(p, "rising").AddText("#alpha = 0.5")),
+    "code_title": ("('pt_reco') reads as a name in code", "1d", lambda p: unframed(p, "rising")["Y"].SetTitle("pt_reco"), lambda p: unframed(p, "rising")["Y"].SetTitle("p_{T}")),
+    "code_text": ("('nTracks') reads as a name in code", "1d", lambda p: unframed(p, "rising").AddText("nTracks"), lambda p: unframed(p, "rising").AddText("PbPb")),
     "reference_line_black": ("The reference line of pad 2 is not in the colour", "1d_ratio", lambda p: ratio_with_copy(p, S.kGreen + 2, S.kGray + 2), lambda p: ratio_with_copy(p, S.kBlack, S.kBlack)),
 }
 

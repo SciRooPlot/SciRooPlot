@@ -29,9 +29,11 @@
 #include <TH1.h>
 #include <TH2Poly.h>
 #include <TH3.h>
+#include <TLatex.h>
 #include <TLegend.h>
 #include <TLegendEntry.h>
 #include <TPave.h>
+#include <TPaveText.h>
 #include <TROOT.h>
 
 #include <algorithm>
@@ -1073,6 +1075,59 @@ void PlotHints::HintUnreadable(TCanvas* canvas) const
     untitled.front().front() = 'T';
     logger::hint({"untitled-axis", 0}, "{} {} labels but no title: a reader needs the quantity and its unit, e.g. {}.SetTitle(\"<quantity> (<unit>)\") (on pad 0: for all pads).", util::join_strings(untitled, ", "), (untitled.size() == 1) ? "has" : "have",
                  firstUntitled);
+  }
+}
+
+//**************************************************************************************************
+/**
+ * Hints at texts that ROOT draws other than meant: LaTeX of other programs ($ is drawn as it is; a backslash makes it TMathText, drawn
+ * in another font and without its spaces; TLatex writes #alpha, p_{T}), and axis titles or lines of a text that read as names in code
+ * (pt_reco, nTracks) instead of the quantity. Only at verbosity hint.
+ */
+//**************************************************************************************************
+void PlotHints::HintTextSyntax(TCanvas* canvas) const
+{
+  if (logger::muted() || logger::detail::verbosity() < logger::detail::level::hint) return;
+  // a name as programmers write them: words joined by underscores (one of at least two characters after one, p_T is TLatex), or camel case
+  // over at least six characters (not PbPb, MeV)
+  static const std::regex snakeCase("^[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*_[A-Za-z0-9]{2,}(_[A-Za-z0-9]+)*$");
+  static const std::regex camelCase("^[A-Za-z0-9]*[a-z][A-Z][A-Za-z0-9]*$");
+  static const std::regex otherLatex(R"(\\[A-Za-z]+)");
+  auto check = [&](int32_t padID, const string& what, const string& text, bool title) {
+    if (text.empty()) return;
+    if (text.find('$') != string::npos) {
+      logger::hint({"latex-syntax", padID}, "{} ('{}') contains $: ROOT draws it as it is. TLatex needs no math mode: #alpha, p_{{T}}, x^{{2}}, #sqrt{{s}}.", what, text);
+    } else if (std::smatch command; std::regex_search(text, command, otherLatex)) {
+      logger::hint({"latex-syntax", padID}, "{} ('{}') contains {}: with a backslash ROOT draws it as TMathText, in another font and without its spaces. TLatex writes #{}.", what, text, command.str(),
+                   command.str().substr(1));
+    }
+    if (title && (std::regex_match(text, snakeCase) || (text.size() >= 6 && std::regex_match(text, camelCase)))) {
+      logger::hint({"code-name", padID}, "{} ('{}') reads as a name in code, not as the quantity: a reader needs what it is and its unit, e.g. SetTitle(\"#it{{p}}_{{T}} (GeV/#it{{c}})\").", what, text);
+    }
+  };
+  for (const auto& [padID, frame] : mPainter.mResult.frameHists) {
+    for (const char axisLabel : {'X', 'Y', 'Z'}) {
+      const TAxis* axis = (axisLabel == 'X') ? frame->GetXaxis() : ((axisLabel == 'Y') ? frame->GetYaxis() : frame->GetZaxis());
+      check(padID, fmt::format("The title of the {} axis of pad {}", axisLabel, padID), axis->GetTitle(), true);
+    }
+  }
+  for (TObject* obj : *canvas->GetListOfPrimitives()) {
+    if (util::str_starts_with(obj->GetName(), "common_title_")) check(0, "A common axis title", static_cast<TLatex*>(obj)->GetTitle(), true);
+    auto* pad = dynamic_cast<TPad*>(obj);
+    if (!pad) continue;
+    for (TObject* primitive : *pad->GetListOfPrimitives()) {
+      const string name = primitive->GetName();
+      const string boxName = fmt::format("{} {} of pad {}", (str_starts_with(name, PlotPainter::kLegendBoxPrefix)) ? "Legend" : "Text", PlotPainter::BoxLabel(name), pad->GetNumber());
+      if (auto* legend = dynamic_cast<TLegend*>(primitive); legend && str_starts_with(name, PlotPainter::kLegendBoxPrefix)) {
+        for (TObject* entry : *legend->GetListOfPrimitives()) {
+          check(pad->GetNumber(), "A row of " + boxName, static_cast<TLegendEntry*>(entry)->GetLabel(), false);
+        }
+      } else if (auto* text = dynamic_cast<TPaveText*>(primitive); text && str_starts_with(name, PlotPainter::kTextBoxPrefix)) {
+        for (TObject* line : *text->GetListOfLines()) {
+          check(pad->GetNumber(), "A line of " + boxName, line->GetTitle(), true);
+        }
+      }
+    }
   }
 }
 

@@ -479,6 +479,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   }
   hints.HintLooksAcrossPads(canvas_ptr.get());
   hints.HintUnreadable(canvas_ptr.get());
+  hints.HintTextSyntax(canvas_ptr.get());
 
   CheckFontSizes(canvas_ptr->GetListOfPrimitives());
   if (mScale != 1. || mOnScreen) {
