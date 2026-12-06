@@ -664,6 +664,7 @@ class PlotPainter
     std::vector<std::string> lineStyles;
   };
   static inline std::optional<style_sizes_t> sUnscaledStyle;  // absolute sizes in gStyle before the scale of the last plot was applied
+  static style_sizes_t StyleSizes();
   static void SetStyleSizes(const style_sizes_t& sizes);
 };
 }  // end namespace SciRooPlot

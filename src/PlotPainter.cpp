@@ -258,6 +258,20 @@ void PlotPainter::RestoreStyle()
 
 //**************************************************************************************************
 /**
+ * The absolute sizes of gStyle now (line width, hatches, ends of error bars, grid style, dashes).
+ */
+//**************************************************************************************************
+PlotPainter::style_sizes_t PlotPainter::StyleSizes()
+{
+  style_sizes_t sizes{gStyle->GetLineWidth(), gStyle->GetHatchesLineWidth(), gStyle->GetEndErrorSize(), gStyle->GetGridStyle(), {}};
+  for (int32_t style = 1; style < 30; ++style) {
+    sizes.lineStyles.emplace_back(gStyle->GetLineStyleString(style));
+  }
+  return sizes;
+}
+
+//**************************************************************************************************
+/**
  * Sets the absolute sizes of gStyle (line width, hatches, ends of error bars, grid style, dashes).
  */
 //**************************************************************************************************
@@ -280,11 +294,7 @@ void PlotPainter::SetStyleSizes(const style_sizes_t& sizes)
 //**************************************************************************************************
 std::function<void()> PlotPainter::StyleSetter()
 {
-  style_sizes_t now{gStyle->GetLineWidth(), gStyle->GetHatchesLineWidth(), gStyle->GetEndErrorSize(), gStyle->GetGridStyle(), {}};
-  for (int32_t style = 1; style < 30; ++style) {
-    now.lineStyles.emplace_back(gStyle->GetLineStyleString(style));
-  }
-  return [now, unscaled = sUnscaledStyle]() {
+  return [now = StyleSizes(), unscaled = sUnscaledStyle]() {
     SetStyleSizes(now);
     sUnscaledStyle = unscaled;
   };
@@ -473,14 +483,13 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   CheckFontSizes(canvas_ptr->GetListOfPrimitives());
   if (mScale != 1. || mOnScreen) {
     // axes, hatched fill areas, the ends of error bars and the dashes of line styles are painted with the absolute sizes defined in gStyle
-    sUnscaledStyle = style_sizes_t{gStyle->GetLineWidth(), gStyle->GetHatchesLineWidth(), gStyle->GetEndErrorSize(), gStyle->GetGridStyle(), {}};
+    sUnscaledStyle = StyleSizes();
     gStyle->SetLineWidth(ScaleLineWidth(gStyle->GetLineWidth()));
     gStyle->SetHatchesLineWidth(ScaleLineWidth(static_cast<Width_t>(gStyle->GetHatchesLineWidth())));
     gStyle->SetEndErrorSize(gStyle->GetEndErrorSize() * mScale);
     // line styles are lists of dash and gap lengths (see TStyle::SetLineStyleString)
     for (int32_t style = 1; style < 30; ++style) {
-      const string dashes = gStyle->GetLineStyleString(style);
-      sUnscaledStyle->lineStyles.push_back(dashes);
+      const string& dashes = sUnscaledStyle->lineStyles[style - 1];
       string scaledDashes;
       std::istringstream stream(dashes);
       for (int32_t length{}; stream >> length;) {
