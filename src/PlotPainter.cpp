@@ -1425,11 +1425,9 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
   // a log axis without a power of ten in its range: ROOT labels only the powers of ten (unless MoreLogLabels), so it draws no labels on it
   if (padState.FlatFrame()) {
     for (const char axisLabel : {'X', 'Y'}) {
-      const bool isX = axisLabel == 'X';
-      if (!((isX) ? pad_ptr->GetLogx() : pad_ptr->GetLogy())) continue;
-      const TAxis* axis = (isX != hbarFrame) ? axisHist_ptr->GetXaxis() : axisHist_ptr->GetYaxis();
-      const double_t low = (isX) ? pad_ptr->GetUxmin() : pad_ptr->GetUymin();  // the exponents of the ends
-      const double_t high = (isX) ? pad_ptr->GetUxmax() : pad_ptr->GetUymax();
+      if (!IsLogAxis(pad_ptr, axisLabel)) continue;
+      const TAxis* axis = ((axisLabel == 'X') != hbarFrame) ? axisHist_ptr->GetXaxis() : axisHist_ptr->GetYaxis();
+      const auto [low, high] = FrameRange(pad_ptr, axisLabel);  // the exponents of the ends
       if (axis->GetLabelSize() > 0.f && !axis->GetMoreLogLabels() && std::floor(high + 1e-9) < std::ceil(low - 1e-9)) {
         logger::hint("Plot {}: the log {} axis of pad {} ({:.3g} to {:.3g}) holds no power of ten, so ROOT draws no labels on it: widen its range to one, label 2 to 9 times the powers of ten (SetMoreLogLabels), or use a linear axis.", mPaint.plotLabel, axisLabel, padID, std::pow(10., low), std::pow(10., high));
       } else if (axis->GetLabelSize() > 0.f && !axis->GetMoreLogLabels() && std::floor(high + 1e-9) == std::ceil(low - 1e-9)) {
@@ -3407,8 +3405,8 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
     }
     // the y range of a 1d frame is taken from the pad below, and ROOT computes it differently for a log scale (margins in decades):
     // the scale is applied first, so the extended frame keeps the log range (one extra paint, only for extended frames with log y)
-    if (frameDim == 1 && logY.value_or(false) && !((hbarFrame) ? pad_ptr->GetLogx() : pad_ptr->GetLogy()) && axisHist_ptr->GetMaximum() > 0.) {
-      (hbarFrame) ? pad_ptr->SetLogx(true) : pad_ptr->SetLogy(true);
+    if (frameDim == 1 && logY.value_or(false) && !IsLogAxis(pad_ptr, HBarAxis('Y', hbarFrame)) && axisHist_ptr->GetMaximum() > 0.) {
+      SetLogAxis(pad_ptr, HBarAxis('Y', hbarFrame), true);
       pad_ptr->PaintModified();
     }
     // the added empty bins must not change the automatic range of the dependent axis: keep the one of the original frame for each end not stored
@@ -3778,14 +3776,9 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
   // in a 3D view only the binned axes (the height of a lego or surface is ROOT's)
   const bool isDependentAxis = (frameDim < 3) && (histLabel == ((frameDim == 2) ? 'Z' : 'Y'));  // the z axis of 3d data is binned
   if (!pad_ptr->GetView() || !isDependentAxis) {
-    const bool isLog = (axisLabel == 'X') ? pad_ptr->GetLogx() : ((axisLabel == 'Y') ? pad_ptr->GetLogy() : pad_ptr->GetLogz());
+    const bool isLog = IsLogAxis(pad_ptr, axisLabel);
     auto disableLog = [&, &userRangeMax = userRangeMax]() {
-      if (axisLabel == 'X')
-        pad_ptr->SetLogx(false);
-      else if (axisLabel == 'Y')
-        pad_ptr->SetLogy(false);
-      else
-        pad_ptr->SetLogz(false);
+      SetLogAxis(pad_ptr, axisLabel, false);
       // a lower range left out for the log scale applies again on the linear axis
       if (ignoredRangeMin) applyUserRange(std::exchange(ignoredRangeMin, nullopt), userRangeMax, true);
     };
@@ -3836,7 +3829,7 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
       }
     }
   }
-  const bool stillLog = (axisLabel == 'X') ? pad_ptr->GetLogx() : ((axisLabel == 'Y') ? pad_ptr->GetLogy() : pad_ptr->GetLogz());
+  const bool stillLog = IsLogAxis(pad_ptr, axisLabel);
   if (ignoredRangeMin && !((histLabel == 'X') || (frameDim > 1 && histLabel == 'Y') || (frameDim == 3 && histLabel == 'Z'))) checkEmptyRange(nullopt, userRangeMax);
   if (stillLog && ignoredRangeMin && !(axisLabel == 'Z' && frameDim == 1)) {
     ReportIgnored(fmt::format("The lower range ({:g}) of the {} axis of pad {}", *ignoredRangeMin, axisLabel, padID), "a log scale shows only positive values, the axis starts at its automatic minimum");
@@ -3960,13 +3953,7 @@ PlotPainter::merged_axis_t PlotPainter::MergeAxisSettings(pad_state_t& padState,
     if (axisLayout.GetLog().value_or(false) && padState.polargram && axisLabel != 'Z') {
       ReportIgnored(fmt::format("The log scale of the {} axis of pad {}", axisLabel, padID), "a polar grid has no x and y axes");
     } else if (axisLayout.GetLog()) {
-      if (axisLabel == 'X') {
-        pad_ptr->SetLogx(*axisLayout.GetLog());
-      } else if (axisLabel == 'Y') {
-        pad_ptr->SetLogy(*axisLayout.GetLog());
-      } else if (axisLabel == 'Z') {
-        pad_ptr->SetLogz(*axisLayout.GetLog());
-      }
+      SetLogAxis(pad_ptr, axisLabel, *axisLayout.GetLog());
     }
     if (axisLabel != 'Z' && (axisLayout.GetColorScaleOffset() || axisLayout.GetColorScaleWidth())) {
       ReportIgnored(fmt::format("The colour scale offset or width of the {} axis", axisLabel), "only the Z axis (C of a 3d histogram) has a colour scale");
@@ -5698,10 +5685,7 @@ void PlotPainter::AddAxisRoom(pad_state_t& padState)
   }
   if (rooms.empty()) return;
 
-  auto isLogAxis = [pad_ptr, &histLabel](char axisLabel) {
-    const char padLabel = histLabel(axisLabel);  // the swap is its own inverse
-    return (padLabel == 'X') ? pad_ptr->GetLogx() : ((padLabel == 'Y') ? pad_ptr->GetLogy() : pad_ptr->GetLogz());
-  };
+  auto isLogAxis = [pad_ptr, &histLabel](char axisLabel) { return IsLogAxis(pad_ptr, histLabel(axisLabel)); };  // the swap is its own inverse
   // the ranges drawn so far: those of the frame, painted when it was set up (data drawn on top do not change them)
   double_t xMin{}, yMin{}, xMax{}, yMax{};
   pad_ptr->GetRangeAxis(xMin, yMin, xMax, yMax);
@@ -6667,11 +6651,10 @@ void PlotPainter::DrawShapes(pad_state_t& padState, Plot::Pad::Shape::layer_t la
         const bool isVertical = (kind == kind_t::vertical_line);
         const double_t pos = (isVertical) ? valueX(c[0]) : valueY(c[0]);
         // compared in pad coordinates: 10^log10(limit) is not always the limit, so a line at a limit of a log axis would count as outside
-        const bool logAxis = (isVertical) ? pad_ptr->GetLogx() : pad_ptr->GetLogy();
-        const double_t padPos = ToPad(pos, logAxis);
+        const double_t padPos = ToPad(pos, IsLogAxis(pad_ptr, (isVertical) ? 'X' : 'Y'));
         // in fractions of the pad it may lie beside the frame (spanning its height or width), as a region, but not outside of the pad;
         // with a tolerance: a position at an edge given in frame or pad coordinates comes back off by rounding
-        const double_t frameMin = (isVertical) ? pad_ptr->GetUxmin() : pad_ptr->GetUymin(), frameMax = (isVertical) ? pad_ptr->GetUxmax() : pad_ptr->GetUymax();
+        const auto [frameMin, frameMax] = FrameRange(pad_ptr, (isVertical) ? 'X' : 'Y');
         const double_t padMin = (isVertical) ? pad_ptr->GetX1() : pad_ptr->GetY1(), padMax = (isVertical) ? pad_ptr->GetX2() : pad_ptr->GetY2();
         if (cutAtFrame && (padPos < frameMin - 1e-9 * (frameMax - frameMin) || padPos > frameMax + 1e-9 * (frameMax - frameMin))) {
           skip("its position is outside of the frame");
@@ -7959,9 +7942,10 @@ void PlotPainter::HideClippedLabels(TPad* pad, TAxis* axis, char axisLabel)
 {
   if (axis->GetLabelSize() <= 0.f || axis->GetTimeDisplay() || axis->GetLabels()) return;
   const bool isX = (axisLabel == 'X');
-  const bool isLog = isX ? pad->GetLogx() : pad->GetLogy();
-  const double_t wmin = FromPad(isX ? pad->GetUxmin() : pad->GetUymin(), isLog);
-  const double_t wmax = FromPad(isX ? pad->GetUxmax() : pad->GetUymax(), isLog);
+  const bool isLog = IsLogAxis(pad, axisLabel);
+  const auto [padMin, padMax] = FrameRange(pad, axisLabel);
+  const double_t wmin = FromPad(padMin, isLog);
+  const double_t wmax = FromPad(padMax, isLog);
   const vector<double_t> labelValues = LabelValues(pad, axis, axisLabel);
 
   // extent of a label around its tick: half its height (y axis) or half its width (x axis), in absolute pixels
@@ -8030,9 +8014,8 @@ void PlotPainter::DrawAxisLabels(pad_state_t& padState)
       ReportIgnored(what, "the axis has the labels of its bins");
       continue;
     }
-    const bool isLog = (isX) ? pad_ptr->GetLogx() : pad_ptr->GetLogy();
-    const double_t padMin = (isX) ? pad_ptr->GetUxmin() : pad_ptr->GetUymin();
-    const double_t padMax = (isX) ? pad_ptr->GetUxmax() : pad_ptr->GetUymax();
+    const bool isLog = IsLogAxis(pad_ptr, axisLabel);
+    const auto [padMin, padMax] = FrameRange(pad_ptr, axisLabel);
     if (!(padMax > padMin)) continue;
     const double_t epsilon = 1e-9 * (padMax - padMin);
     // the labels within the frame along the axis (pad coordinates: log10 on a log axis); of labels at one value the first is drawn
@@ -8147,11 +8130,10 @@ void PlotPainter::DrawAxisLabels(pad_state_t& padState)
 //**************************************************************************************************
 vector<double_t> PlotPainter::LabelValues(TPad* pad, const TAxis* axis, char axisLabel)
 {
-  const bool isX = (axisLabel == 'X');
+  const auto [padMin, padMax] = FrameRange(pad, axisLabel);
   // THistPainter::PaintAxis scales the primary divisions of an x axis whose setting carries a max digits part (> 1000) with
   // the width of the pad relative to the canvas, so that a narrow pad gets fewer labels
-  return LabelValues(axis, isX ? pad->GetUxmin() : pad->GetUymin(), isX ? pad->GetUxmax() : pad->GetUymax(), isX ? pad->GetLogx() : pad->GetLogy(),
-                     (isX && axis->GetNdivisions() > 1000) ? pad->GetAbsWNDC() : 1.);
+  return LabelValues(axis, padMin, padMax, IsLogAxis(pad, axisLabel), (axisLabel == 'X' && axis->GetNdivisions() > 1000) ? pad->GetAbsWNDC() : 1.);
 }
 
 //**************************************************************************************************
@@ -8226,7 +8208,7 @@ vector<double_t> PlotPainter::LabelValues(const TAxis* axis, double_t padMin, do
 //**************************************************************************************************
 double_t PlotPainter::MaxLabelWidth(TPad* pad, const TAxis* axis, char axisLabel)
 {
-  return MaxLabelWidth(pad, axis, LabelValues(pad, axis, axisLabel), (axisLabel == 'X') ? pad->GetLogx() : pad->GetLogy());
+  return MaxLabelWidth(pad, axis, LabelValues(pad, axis, axisLabel), IsLogAxis(pad, axisLabel));
 }
 
 //**************************************************************************************************
@@ -8875,6 +8857,42 @@ string PlotPainter::CppQuoted(const string& text)
 
 //**************************************************************************************************
 /**
+ * Whether an axis of a pad (X horizontal, Y vertical, Z) has a log scale.
+ */
+//**************************************************************************************************
+bool PlotPainter::IsLogAxis(const TVirtualPad* pad, char axisLabel)
+{
+  return (axisLabel == 'X') ? pad->GetLogx() : ((axisLabel == 'Y') ? pad->GetLogy() : pad->GetLogz());
+}
+
+//**************************************************************************************************
+/**
+ * Sets or clears the log scale of an axis of a pad (X horizontal, Y vertical, Z).
+ */
+//**************************************************************************************************
+void PlotPainter::SetLogAxis(TVirtualPad* pad, char axisLabel, bool log)
+{
+  if (axisLabel == 'X') {
+    pad->SetLogx(log);
+  } else if (axisLabel == 'Y') {
+    pad->SetLogy(log);
+  } else if (axisLabel == 'Z') {
+    pad->SetLogz(log);
+  }
+}
+
+//**************************************************************************************************
+/**
+ * The range of the frame of a pad along X (horizontal) or Y (vertical), in pad coordinates (decades on a log axis).
+ */
+//**************************************************************************************************
+std::pair<double_t, double_t> PlotPainter::FrameRange(const TVirtualPad* pad, char axisLabel)
+{
+  return (axisLabel == 'X') ? std::pair{pad->GetUxmin(), pad->GetUxmax()} : std::pair{pad->GetUymin(), pad->GetUymax()};
+}
+
+//**************************************************************************************************
+/**
  * Width and height of a pad in pixels.
  */
 //**************************************************************************************************
@@ -8961,7 +8979,7 @@ optional<PlotPainter::frame_count_t> PlotPainter::CountInFrame(const TObject* ob
 {
   auto frame = CountedFrame(pad);
   if (hbar) frame = {frame[1], frame[0], frame[3], frame[2]};
-  const bool logValues = (hbar) ? pad->GetLogx() : pad->GetLogy();
+  const bool logValues = IsLogAxis(pad, HBarAxis('Y', hbar));
   frame_count_t counted;
   if (const auto* hist = dynamic_cast<const TH1*>(obj); hist && hist->GetDimension() == 1) {
     for (int32_t bin = 1; bin <= hist->GetNbinsX(); ++bin) {

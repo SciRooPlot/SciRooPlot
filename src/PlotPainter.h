@@ -595,6 +595,9 @@ class PlotPainter
   static std::pair<double_t, double_t> PadSizePixel(const TVirtualPad* pad);
   static double_t FromPad(double_t padValue, bool isLog) { return (isLog) ? std::pow(10., padValue) : padValue; }  // pad coordinates of a log axis are decades
   static double_t ToPad(double_t value, bool isLog) { return (isLog) ? std::log10(value) : value; }
+  static bool IsLogAxis(const TVirtualPad* pad, char axisLabel);  // X horizontal, Y vertical, Z
+  static void SetLogAxis(TVirtualPad* pad, char axisLabel, bool log);
+  static std::pair<double_t, double_t> FrameRange(const TVirtualPad* pad, char axisLabel);  // along X or Y, in pad coordinates
   static std::pair<double_t, double_t> TextPadSizePixel(const TVirtualPad* pad);
   double_t TextHeightPixel(int16_t textFont, float_t textSize, const TVirtualPad* pad) const;
 
