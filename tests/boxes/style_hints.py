@@ -135,7 +135,7 @@ PAIRS = {
     "repeated_words": ("rows of legend 1 of pad 1 repeat", "1d", lambda p: rows(p[1], ("measured cross section of process A", "measured cross section of process B", "measured cross section of process C")), lambda p: rows(p[1], ("process A", "process B", "process C"))),
     "legend_order": ("run from the lowest curve to the highest", "1d", lambda p: labelled(p, ["low", "mid", "high"]), lambda p: labelled(p, ["high", "mid", "low"])),
     "long_title": ("is longer than its room", "1d", lambda p: (add_data(p[1], "hist"), p[1]["Y"].SetTitle(LONG)), lambda p: (add_data(p[1], "hist"), p[1]["Y"].SetTitle("a title"))),
-    "one_log_label": ("holds one power of ten", "1d", lambda p: unframed(p, "rising", "Y")["Y"].SetRange(2, 50), lambda p: unframed(p, "rising", "Y")["Y"].SetRange(0.5, 500)),
+    "one_log_label": ("holds one power of ten", "1d", lambda p: unframed(p, "rising", "Y")["Y"].SetRange(2, 50).SetMoreLogLabels(False), lambda p: unframed(p, "rising", "Y")["Y"].SetRange(0.5, 500)),
     "cut_off": ("they reach up to 10; the first data, or the data set with SetDefinesFrame, decides the frame: a Y range holding that shows them: plot[1]['Y'].SetRange(0, 11)", "1d", lambda p: unframed(p, "rising")["Y"].SetRange(0, 6), lambda p: unframed(p, "rising")["Y"].SetRange(0, 12)),
     "log_tail": ("lie below it: cut off", "1d", lambda p: unframed(p, "rising")["Y"].SetRange(2, 50), lambda p: unframed(p, "rising", "Y")["Y"].SetRange(2, 50)),
     "log_x": ("a log X axis (plot[1]['X'].SetLog())", "1d", lambda p: unframed(p, "decades_x"), lambda p: unframed(p, "decades_x", "X")),

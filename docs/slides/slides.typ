@@ -2172,6 +2172,7 @@
         [#names("SetNumDivisions(n)", "SetMaxDigits(n)", "SetTickLength(len)")], [Tick divisions, max digits before scientific notation, and tick length.],
         [#names("SetLog(isLog = true)", "SetGrid(isGrid = true)")], [Logarithmic axis, or grid lines.],
         [`SetMoreLogLabels(isMoreLogLabels = true)`], [Log axis: also label 2 to 9 times the powers of ten.],
+        [`SetMoreLogLabelsIfFew(isMoreLogLabelsIfFew = true)`], [The same where the range holds fewer than three powers of ten (on x in the base plots).],
         [#names("SetColorScaleOffset(offset)", "SetColorScaleWidth(width)")], [Distance and width of the colour scale (Z; C of a 3d histogram).],
       ))
     ],

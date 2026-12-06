@@ -3946,6 +3946,7 @@ Plot::Pad::Axis::Axis(const ptree& axisTree) : Axis()
   read_from_tree(axisTree, mAxisFrame.isOppositeTicks, "is_opposite_ticks");
   read_from_tree(axisTree, mAxisFrame.isNoExponent, "is_no_exponent");
   read_from_tree(axisTree, mAxisFrame.isMoreLogLabels, "is_more_log_labels");
+  read_from_tree(axisTree, mAxisFrame.isMoreLogLabelsIfFew, "is_more_log_labels_if_few");
   read_from_tree(axisTree, mAxisFrame.hideClippedLabels, "hide_clipped_labels");
   read_from_tree(axisTree, mAxisFrame.colorScaleOffset, "color_scale_offset");
   read_from_tree(axisTree, mAxisFrame.colorScaleWidth, "color_scale_width");
@@ -3986,6 +3987,7 @@ ptree Plot::Pad::Axis::GetPropertyTree() const
   put_in_tree(axisTree, mAxisFrame.isOppositeTicks, "is_opposite_ticks");
   put_in_tree(axisTree, mAxisFrame.isNoExponent, "is_no_exponent");
   put_in_tree(axisTree, mAxisFrame.isMoreLogLabels, "is_more_log_labels");
+  put_in_tree(axisTree, mAxisFrame.isMoreLogLabelsIfFew, "is_more_log_labels_if_few");
   put_in_tree(axisTree, mAxisFrame.hideClippedLabels, "hide_clipped_labels");
   put_in_tree(axisTree, mAxisFrame.colorScaleOffset, "color_scale_offset");
   put_in_tree(axisTree, mAxisFrame.colorScaleWidth, "color_scale_width");
@@ -4020,6 +4022,7 @@ void Plot::Pad::Axis::operator+=(const Axis& axis)
   if (axis.mAxisFrame.isOppositeTicks) mAxisFrame.isOppositeTicks = axis.mAxisFrame.isOppositeTicks;
   if (axis.mAxisFrame.isNoExponent) mAxisFrame.isNoExponent = axis.mAxisFrame.isNoExponent;
   if (axis.mAxisFrame.isMoreLogLabels) mAxisFrame.isMoreLogLabels = axis.mAxisFrame.isMoreLogLabels;
+  if (axis.mAxisFrame.isMoreLogLabelsIfFew) mAxisFrame.isMoreLogLabelsIfFew = axis.mAxisFrame.isMoreLogLabelsIfFew;
   if (axis.mAxisFrame.hideClippedLabels) mAxisFrame.hideClippedLabels = axis.mAxisFrame.hideClippedLabels;
   if (axis.mAxisFrame.colorScaleOffset) mAxisFrame.colorScaleOffset = axis.mAxisFrame.colorScaleOffset;
   if (axis.mAxisFrame.colorScaleWidth) mAxisFrame.colorScaleWidth = axis.mAxisFrame.colorScaleWidth;
@@ -4214,6 +4217,11 @@ auto Plot::Pad::Axis::SetNoExponent(bool isNoExponent) -> decltype(*this)
 auto Plot::Pad::Axis::SetMoreLogLabels(bool isMoreLogLabels) -> decltype(*this)
 {
   mAxisFrame.isMoreLogLabels = isMoreLogLabels;
+  return *this;
+}
+auto Plot::Pad::Axis::SetMoreLogLabelsIfFew(bool isMoreLogLabelsIfFew) -> decltype(*this)
+{
+  mAxisFrame.isMoreLogLabelsIfFew = isMoreLogLabelsIfFew;
   return *this;
 }
 auto Plot::Pad::Axis::SetHideClippedLabels(bool hide) -> decltype(*this)

@@ -15,8 +15,9 @@ value and coordinates at and below zero (variant crossing), without a range and 
   data or bins without positive values, the whole range applies to the linear axis, as without log: the frame widened to it, a range
   then empty warned about as without log, and only then)
 - a range beyond the bins of an axis with bin labels is ignored at both ends with a warning (the bins cannot be widened);
-- a log x or y axis of a flat frame whose range holds no power of ten, on which ROOT draws no labels, is named in a hint; one that holds a
-  power of ten is not, nor one with the labels between the powers of ten (Axis::SetMoreLogLabels), which reaches the drawn x, y and z axis
+- a log x or y axis of a flat frame with SetMoreLogLabelsIfFew (x of the base plots) whose range holds fewer than three powers of ten is
+  labelled between the powers of ten too, with no hint; a plot without base plot keeps ROOT's labels; Axis::SetMoreLogLabels reaches the drawn x, y and z axis, and with SetMoreLogLabels(false) on an
+  axis holding no power of ten, the hint names it
 Covers: lowest bins of log z not drawn, log y minimum from bins and points outside the frame, graph on log x
 lost its small-x points, widening below the first positive bin edge, log x frame below zero ends at the last bin,
 lower range at or below zero warns, the y range of a graph from the points shown, the z range of a 2d graph read before it is
@@ -75,6 +76,19 @@ for axis in "XYZ":
     plot[1][axis].SetLog().SetMoreLogLabels()
 plot[1]["X"].SetRange(0.2, 0.8)
 plot[1]["Y"].SetRange(0.2, 0.8)
+p.pm.AddPlot(plot)
+# SetMoreLogLabelsIfFew: set on x by the base plots, on y by hand; a plot without base plot keeps ROOT's labels
+plot = S.Plot("plain_short", "log")
+plot[1].AddData("ones", "ones").SetDrawOption("colz")
+plot[1]["X"].SetLog().SetNoExponent().SetRange(0.2, 5)
+p.pm.AddPlot(plot)
+plot = S.Plot("if_few_y", "log", "2d")
+plot[1].AddData("ones", "ones")
+plot[1]["Y"].SetLog().SetMoreLogLabelsIfFew().SetRange(0.2, 5)
+p.pm.AddPlot(plot)
+plot = S.Plot("fewer_labels", "log", "2d")
+plot[1].AddData("ones", "ones")
+plot[1]["X"].SetLog().SetMoreLogLabels(False).SetRange(0.2, 0.8)
 p.pm.AddPlot(plot)
 # negative data with a range whose lower end is at or below zero: the log scale is off, the axis shows the whole range as without log
 # (also a range below the data, an upper end alone below it (empty, warned about with and without log), and bins at or below zero with
@@ -388,15 +402,27 @@ for i, case in enumerate(todo):
         if axis not in case["log"]:
             continue
         lo, hi = frame[axis]
-        decade = math.floor(math.log10(hi) + 1e-9) >= math.ceil(math.log10(lo) - 1e-9)
-        said = [m for m in run.messages(f"c{i}", "log") if f"The log {axis} axis of pad 1 (" in m and "holds no power of ten" in m]
-        check(f"log {axis} axis {'with' if decade else 'without'} a power of ten: {'no hint' if decade else 'a hint'}: {describe(case)}", len(said) == (0 if decade else 1), f"{lo:.6g} to {hi:.6g}; " + " | ".join(said))
+        powers = math.floor(math.log10(hi) + 1e-9) - math.ceil(math.log10(lo) - 1e-9) + 1
+        fh = run.frame_hist(f"c{i}", "log")
+        hbar = "HBAR" in (run.frame_option(f"c{i}", "log") or "")
+        drawn = getattr(fh, f"Get{'XY'[('XY'.index(axis) + hbar) % 2]}axis")() if fh else None
+        between = bool(drawn) and powers < 3 and drawn.GetNoExponent()  # the base plots set SetMoreLogLabelsIfFew on x, with SetNoExponent
+        check(f"log {axis} axis holding {powers} powers of ten: {'labelled between them' if between else 'labelled as ROOT does'}: {describe(case)}", bool(drawn) and drawn.GetMoreLogLabels() == between, f"{lo:.6g} to {hi:.6g}")
+        said = [m for m in run.messages(f"c{i}", "log") if f"The log {axis} axis of pad 1 (" in m and "power of ten" in m]
+        hinted = powers <= 1 and not between  # no label or a single one
+        check(f"log {axis} axis holding {powers} powers of ten: {'a hint' if hinted else 'no hint'}: {describe(case)}", len(said) == hinted, f"{lo:.6g} to {hi:.6g}; " + " | ".join(said))
 
 fh = run.frame_hist("more_labels", "log")
 bits = {axis: bool(fh) and getattr(fh, f"Get{axis}axis")().GetMoreLogLabels() for axis in "XYZ"}
 check("SetMoreLogLabels reaches the drawn x, y and z axis", all(bits.values()), f"{bits}")
 said = [m for m in run.messages("more_labels", "log") if "holds no power of ten" in m]
 check("log axes without a power of ten, labelled between the powers of ten: no hint", not said, " | ".join(said))
+fh = run.frame_hist("plain_short", "log")
+check("SetMoreLogLabelsIfFew: a plot without base plot keeps ROOT's labels", bool(fh) and not fh.GetXaxis().GetMoreLogLabels(), f"{fh and fh.GetXaxis().GetMoreLogLabels()}")
+fh = run.frame_hist("if_few_y", "log")
+check("SetMoreLogLabelsIfFew on y: labelled between the powers of ten", bool(fh) and fh.GetYaxis().GetMoreLogLabels(), f"{fh and fh.GetYaxis().GetMoreLogLabels()}")
+said = [m for m in run.messages("fewer_labels", "log") if "holds no power of ten" in m]
+check("log axis without a power of ten and SetMoreLogLabels(false): a hint", len(said) == 1, " | ".join(said))
 fh = run.frame_hist("ones", "log")
 check("log z colours the ones next to a maximum of 2e4", bool(fh) and 0 < fh.GetMinimum() <= 1.0, f"z from {fh.GetMinimum()}" if fh else "plot not made")
 for k, (name, axis, rangeSet) in enumerate(NEGATIVE_RANGES):

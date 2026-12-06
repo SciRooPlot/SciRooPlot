@@ -1596,6 +1596,7 @@ class Plot::Pad::Axis
   Axis& SetOppositeTicks(bool isOppositeTicks = true);
   Axis& SetNoExponent(bool isNoExponent = true);
   Axis& SetMoreLogLabels(bool isMoreLogLabels = true);  // log axis: also label 2 to 9 times the powers of ten (ROOT leaves out those that would overlap)
+  Axis& SetMoreLogLabelsIfFew(bool isMoreLogLabelsIfFew = true);  // log axis: SetMoreLogLabels where its range holds fewer than three powers of ten (set on x by the base plots); SetMoreLogLabels decides where set
   Axis& SetHideClippedLabels(bool hide = true);         // drop a label whose text would reach beyond the pad (e.g. at the edge shared with a touching pad); on by default in the base plots, false keeps the labels
   Axis& SetColorScaleOffset(float_t offset);            // Z axis (C for a 3d histogram): distance of the colour scale from the frame, fraction of the pad width (ROOT: 0.005)
   Axis& SetColorScaleWidth(float_t width);              // Z axis (C for a 3d histogram): width of the colour scale, fraction of the pad width (ROOT: 0.045)
@@ -1643,6 +1644,7 @@ class Plot::Pad::Axis
   const auto& GetOppositeTicks() const { return mAxisFrame.isOppositeTicks; }
   const auto& GetNoExponent() const { return mAxisFrame.isNoExponent; }
   const auto& GetMoreLogLabels() const { return mAxisFrame.isMoreLogLabels; }
+  const auto& GetMoreLogLabelsIfFew() const { return mAxisFrame.isMoreLogLabelsIfFew; }
   const auto& GetHideClippedLabels() const { return mAxisFrame.hideClippedLabels; }
   const auto& GetColorScaleOffset() const { return mAxisFrame.colorScaleOffset; }
   const auto& GetColorScaleWidth() const { return mAxisFrame.colorScaleWidth; }
@@ -1674,6 +1676,7 @@ class Plot::Pad::Axis
     std::optional<bool> isOppositeTicks;
     std::optional<bool> isNoExponent;
     std::optional<bool> isMoreLogLabels;
+    std::optional<bool> isMoreLogLabelsIfFew;
     std::optional<bool> hideClippedLabels;
     std::optional<float_t> colorScaleOffset;
     std::optional<float_t> colorScaleWidth;

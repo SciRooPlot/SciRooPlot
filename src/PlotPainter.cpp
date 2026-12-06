@@ -1123,6 +1123,23 @@ void PlotPainter::FinishPad(pad_state_t& padState)
     NoteIgnored(fmt::format("The view of pad {}", padID), "it draws nothing in 3d");
   }
 
+  // SetMoreLogLabelsIfFew: the labels between the powers of ten where the range holds fewer than three of them (too few labels to read
+  // values off), unless SetMoreLogLabels decides
+  if (padState.FlatFrame() && axisHist_ptr) {
+    for (const char axisLabel : {'X', 'Y'}) {
+      if (!IsLogAxis(pad_ptr, axisLabel)) continue;
+      optional<bool> more, ifFew;
+      for (const auto* axis : AxisSettings(pad, padDefaults, axisLabel)) {
+        if (axis->GetMoreLogLabels()) more = axis->GetMoreLogLabels();
+        if (axis->GetMoreLogLabelsIfFew()) ifFew = axis->GetMoreLogLabelsIfFew();
+      }
+      const auto [low, high] = FrameRange(pad_ptr, axisLabel);  // the exponents of the ends
+      if (!more && ifFew.value_or(false) && std::floor(high + 1e-9) - std::ceil(low - 1e-9) < 2.) {
+        (((axisLabel == 'X') != hbarFrame) ? axisHist_ptr->GetXaxis() : axisHist_ptr->GetYaxis())->SetMoreLogLabels();
+        logger::debug("Pad {}: the log {} axis holds fewer than three powers of ten, so it is labelled between them too (SetMoreLogLabelsIfFew).", padID, axisLabel);
+      }
+    }
+  }
   for (auto axisLabel : {'X', 'Y'}) {
     bool hide{};
     for (const auto* axis : AxisSettings(pad, padDefaults, axisLabel)) {

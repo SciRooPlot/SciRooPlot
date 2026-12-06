@@ -73,6 +73,7 @@ NO_EFFECT = {
     ("PanelLayout", "SetCommonTitles", None): "the panels have no titles (layouts/shared_axes.py)",
     **{("Axis", "SetNoExponent", host): "the labels of that axis need no exponent" for host in ("x", "pad0_x", "c")},
     ("Axis", "SetMoreLogLabels", "c"): "the colour scale of the 3d histogram is linear (ROOT paints a log one without colours)",
+    ("Axis", "SetMoreLogLabelsIfFew", None): "acts on a log axis holding fewer than three powers of ten only, and these axes are linear (frames/log_axes.py)",
 }
 
 # hosts of their own: the order and spacing of columns need a legend of two columns and three rows

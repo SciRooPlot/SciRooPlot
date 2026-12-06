@@ -3099,6 +3099,7 @@ SETTER_VALUES = {
     "isGrid": FLAG,
     "isLog": FLAG,
     "isMoreLogLabels": FLAG,
+    "isMoreLogLabelsIfFew": FLAG,
     "isNoExponent": FLAG,
     "isOppositeTicks": FLAG,
     "isUserCoord": FLAG,

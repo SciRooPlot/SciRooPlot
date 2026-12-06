@@ -708,7 +708,7 @@ void PanelLayout::ApplyLook(Plot& plot, const grid_t& grid) const
   plot[0].SetDefaultFillStyles({0});
   // a label whose text would reach beyond its pad is dropped: at the edge shared by touching pads it would otherwise be cut in half
   // (a "10" reads as "1"), at the canvas edge cut off (a plot can switch it off per axis with SetHideClippedLabels(false))
-  plot[0]['X'].SetOppositeTicks().SetMaxDigits(3).SetNoExponent().SetHideClippedLabels();
+  plot[0]['X'].SetOppositeTicks().SetMaxDigits(3).SetNoExponent().SetHideClippedLabels().SetMoreLogLabelsIfFew();
   plot[0]['Y'].SetOppositeTicks().SetMaxDigits(3).SetHideClippedLabels();
   plot[0]['Z'].SetMaxDigits(3);
   // the axes are drawn again on top of the data in layouts with colour scales (2d maps would cover the ticks)
