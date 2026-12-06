@@ -1942,14 +1942,14 @@ void Plot::Pad::operator+=(const Pad& pad)
     mAxes[axisLabel] += axis;
   }
   size_t legendOffset = mLegendBoxes.size();
+  const auto dataOffset = static_cast<uint16_t>(mData.size());  // the data of this pad come first: the added pad's rows refer to its own data
   for (const auto& legendBox : pad.mLegendBoxes) {
-    // the data of this pad come first: the rows of the added pad refer to its own data
     mLegendBoxes.push_back(std::make_shared<LegendBox>(*legendBox));
-    mLegendBoxes.back()->ShiftDataIDs(static_cast<uint16_t>(mData.size()));
+    mLegendBoxes.back()->ShiftDataIDs(dataOffset);
   }
   for (const auto& textBox : pad.mTextBoxes) {
     mTextBoxes.push_back(std::make_shared<TextBox>(*textBox));
-    mTextBoxes.back()->ShiftDataIDs(static_cast<uint16_t>(mData.size()));
+    mTextBoxes.back()->ShiftDataIDs(dataOffset);
   }
   for (const auto& shape : pad.mShapes) {
     mShapes.push_back(std::make_shared<Shape>(*shape));
@@ -1957,7 +1957,6 @@ void Plot::Pad::operator+=(const Pad& pad)
   for (const auto& imageBox : pad.mImageBoxes) {
     mImageBoxes.push_back(std::make_shared<ImageBox>(*imageBox));
   }
-  const auto dataOffset = static_cast<uint16_t>(mData.size());  // the data of this pad come first
   for (const auto& data : pad.mData) {
     auto clonedData = data->Clone();
     // the legend of the data refers to the boxes of the added pad, also the implicit legend 1; without boxes there it is the first one of this pad
@@ -3694,7 +3693,7 @@ Plot::Pad::Ratio::Ratio(const Data& numerator, const Data& denominator)
 //**************************************************************************************************
 Plot::Pad::Ratio::Ratio(const string& name, const string& dataSource, const string& denomName,
                         const string& denomDataSource, const optional<string>& label)
-  : Data(name, dataSource, label), mDenomDataSource(denomDataSource.empty() ? dataSource : denomDataSource), mCorrelated(false)
+  : Data(name, dataSource, label), mDenomDataSource(denomDataSource.empty() ? dataSource : denomDataSource)
 {
   mDenomName = DataPath(denomName, mDenomDataSource);
   SetType("ratio");
@@ -4757,7 +4756,7 @@ ptree Plot::Pad::StatsBox::GetPropertyTree() const
  */
 //**************************************************************************************************
 Plot::Pad::LegendBox::LegendBox(double_t xPos, double_t yPos, const std::optional<string>& title)
-  : Box(xPos, yPos), mTitle{title}, mNumColumns{}
+  : Box(xPos, yPos), mTitle{title}
 {
 }
 
@@ -4766,7 +4765,7 @@ Plot::Pad::LegendBox::LegendBox(double_t xPos, double_t yPos, const std::optiona
  * LegendBox constructor with automatic placing.
  */
 //**************************************************************************************************
-Plot::Pad::LegendBox::LegendBox(const std::optional<string>& title) : Box(), mTitle{title}, mNumColumns{}
+Plot::Pad::LegendBox::LegendBox(const std::optional<string>& title) : Box(), mTitle{title}
 {
   SetAutoPlacement();
 }
