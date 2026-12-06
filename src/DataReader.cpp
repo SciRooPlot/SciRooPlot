@@ -693,54 +693,6 @@ vector<string> PlotManager::DataReader::ExpandInputs(const string& dataSource) c
     }
   };
 
-  // remote directories are listed through ROOT's system plugins (XRootD, AliEn): the sorted names in one, nullopt if it is none or cannot be listed
-  auto listRemote = [](const string& dir) -> optional<vector<string>> {
-    if (util::is_grid_path(dir)) return util::list_grid_directory(dir);  // JAliEn lists no directories as a file system
-    FileStat_t info;
-    if (gSystem->GetPathInfo(dir.data(), info) != 0 || !R_ISDIR(info.fMode)) return nullopt;
-    void* handle = gSystem->OpenDirectory(dir.data());
-    if (!handle) return nullopt;
-    vector<string> names;
-    while (const char* name = gSystem->GetDirEntry(handle)) {
-      if (strcmp(name, ".") != 0 && strcmp(name, "..") != 0) names.emplace_back(name);
-    }
-    gSystem->FreeDirectory(handle);
-    std::sort(names.begin(), names.end());
-    return names;
-  };
-  // the remote paths matching a pattern level by level as glob does (* and [...]; ? starts the query of a URL); from: where wildcards may start
-  std::function<void(const string&, size_t, vector<string>&)> matchRemote;
-  matchRemote = [&](const string& pattern, size_t from, vector<string>& matches) {
-    const size_t wildcard = pattern.find_first_of("*[", from);
-    if (wildcard == string::npos) {
-      FileStat_t info;
-      const bool exists = (util::is_grid_path(pattern)) ? util::grid_path_exists(pattern) : gSystem->GetPathInfo(pattern.data(), info) == 0;
-      if (from == pattern.size() || exists) matches.push_back(pattern);
-      return;
-    }
-    const size_t levelStart = pattern.rfind('/', wildcard) + 1;
-    const size_t levelEnd = std::min(pattern.find('/', wildcard), pattern.size());
-    const string level = pattern.substr(levelStart, levelEnd - levelStart);
-    for (const auto& name : listRemote(pattern.substr(0, levelStart)).value_or(vector<string>{})) {
-      if (fnmatch(level.data(), name.data(), FNM_PERIOD) == 0) matchRemote(pattern.substr(0, levelStart) + name + pattern.substr(levelEnd), levelStart + name.size(), matches);
-    }
-  };
-  // the ROOT files below a remote directory (false if it is none)
-  std::function<bool(const string&, vector<string>&)> walkRemote;
-  walkRemote = [&](const string& dir, vector<string>& files) {
-    const auto names = listRemote(dir);
-    if (!names) return false;
-    const string base = str_ends_with(dir, "/") ? dir : dir + "/";
-    for (const auto& name : *names) {
-      if (has_root_ending(name)) {
-        files.push_back(base + name);
-      } else {
-        walkRemote(base + name, files);  // a file is no directory: nothing to list
-      }
-    }
-    return true;
-  };
-
   // literal: a match of a pattern is a path, not a pattern again (a file b?.root would match itself forever, run[1]/ no longer match)
   std::function<void(const string&, bool)> addEntry;
   addEntry = [&](const string& entry, bool literal) {
@@ -773,7 +725,7 @@ vector<string> PlotManager::DataReader::ExpandInputs(const string& dataSource) c
       const string folderSuffix = (fileAndFolder.size() > 1) ? ":" + folderPart : "";
       if (!literal && path.find_first_of("*[") != string::npos) {
         vector<string> matches;
-        matchRemote(path, 0, matches);
+        MatchRemotePaths(path, 0, matches);
         if (matches.empty()) logger::warning("No files match {} (data source {}){}.", filePart, dataSource, (util::connect_grid_for(url)) ? "" : util::grid_failure_reason(url));
         for (const auto& match : matches) {
           addEntry(match + query + folderSuffix, true);
@@ -785,7 +737,7 @@ vector<string> PlotManager::DataReader::ExpandInputs(const string& dataSource) c
         return;
       }
       vector<string> dirFileNames;
-      if (!walkRemote(path, dirFileNames)) {
+      if (!RemoteRootFiles(path, dirFileNames)) {
         logger::warning("Data source entry {} (data source {}) is neither a recognized file type nor a directory that can be listed{}. Skipping.", entry, dataSource, (util::connect_grid_for(url)) ? "" : util::grid_failure_reason(url));
         return;
       }
@@ -822,42 +774,7 @@ vector<string> PlotManager::DataReader::ExpandInputs(const string& dataSource) c
       logger::warning("Data source entry {} (data source {}) is neither a recognized file type nor an existing directory. Skipping.", entry, dataSource);
       return;
     }
-    // directories that cannot be read are skipped with a warning: their files are missing then (and reported as such where they are needed)
-    auto isReadable = [](const std::filesystem::path& dir) { return access(dir.c_str(), R_OK | X_OK) == 0; };
-    if (!isReadable(path)) {
-      logger::warning("Cannot read directory {} (data source {}). Skipping.", entry, dataSource);
-      return;
-    }
-    vector<string> dirFileNames;
-    std::error_code error;
-    std::filesystem::recursive_directory_iterator file(path, std::filesystem::directory_options::skip_permission_denied, error);
-    for (; !error && file != std::filesystem::recursive_directory_iterator(); file.increment(error)) {
-      // hidden files and directories are left out, as a wildcard leaves them out (.ipynb_checkpoints, the ._<name> files of macOS)
-      if (file->path().filename().string().front() == '.') {
-        if (file->is_directory()) file.disable_recursion_pending();
-        continue;
-      }
-      // linked directories are not followed (they could form cycles or contain the same files twice)
-      if (file->is_symlink() && file->is_directory()) {
-        logger::warning("Skipping symlinked directory {} (data source {}). Add it as its own entry to include it.", file->path().string(), dataSource);
-        continue;
-      }
-      if (file->is_directory()) {
-        if (!isReadable(file->path())) {
-          logger::warning("Cannot read directory {} (data source {}). Skipping.", file->path().string(), dataSource);
-          file.disable_recursion_pending();
-        }
-        continue;
-      }
-      if (has_root_ending(file->path().string()) || has_table_ending(file->path().string())) {
-        dirFileNames.push_back(file->path().string());
-      }
-    }
-    // any other error ends the walk (the directory iterator cannot continue after it)
-    if (error) logger::warning("Could not read all of directory {} (data source {}): {}.", entry, dataSource, error.message());
-    if (dirFileNames.empty()) logger::warning("No ROOT or table files found in directory {} (data source {}).", entry, dataSource);
-    std::sort(dirFileNames.begin(), dirFileNames.end());
-    for (const auto& fileName : dirFileNames) {
+    for (const auto& fileName : LocalDirectoryFiles(path, entry, dataSource)) {
       addFile(fileName, (is_root_input(fileName)) ? folderPart : "");
     }
   };
@@ -870,6 +787,115 @@ vector<string> PlotManager::DataReader::ExpandInputs(const string& dataSource) c
     addEntry(entry, false);
   }
   return inputs;
+}
+
+//**************************************************************************************************
+/**
+ * The ROOT files and tables in a local directory (path, the entry as given), in its subdirectories too, sorted: hidden files and
+ * directories and linked directories are left out, directories that cannot be read skipped (each with a warning).
+ */
+//**************************************************************************************************
+vector<string> PlotManager::DataReader::LocalDirectoryFiles(const string& path, const string& entry, const string& dataSource)
+{
+  // directories that cannot be read are skipped with a warning: their files are missing then (and reported as such where they are needed)
+  auto isReadable = [](const std::filesystem::path& dir) { return access(dir.c_str(), R_OK | X_OK) == 0; };
+  if (!isReadable(path)) {
+    logger::warning("Cannot read directory {} (data source {}). Skipping.", entry, dataSource);
+    return {};
+  }
+  vector<string> dirFileNames;
+  std::error_code error;
+  std::filesystem::recursive_directory_iterator file(path, std::filesystem::directory_options::skip_permission_denied, error);
+  for (; !error && file != std::filesystem::recursive_directory_iterator(); file.increment(error)) {
+    // hidden files and directories are left out, as a wildcard leaves them out (.ipynb_checkpoints, the ._<name> files of macOS)
+    if (file->path().filename().string().front() == '.') {
+      if (file->is_directory()) file.disable_recursion_pending();
+      continue;
+    }
+    // linked directories are not followed (they could form cycles or contain the same files twice)
+    if (file->is_symlink() && file->is_directory()) {
+      logger::warning("Skipping symlinked directory {} (data source {}). Add it as its own entry to include it.", file->path().string(), dataSource);
+      continue;
+    }
+    if (file->is_directory()) {
+      if (!isReadable(file->path())) {
+        logger::warning("Cannot read directory {} (data source {}). Skipping.", file->path().string(), dataSource);
+        file.disable_recursion_pending();
+      }
+      continue;
+    }
+    if (has_root_ending(file->path().string()) || has_table_ending(file->path().string())) {
+      dirFileNames.push_back(file->path().string());
+    }
+  }
+  // any other error ends the walk (the directory iterator cannot continue after it)
+  if (error) logger::warning("Could not read all of directory {} (data source {}): {}.", entry, dataSource, error.message());
+  if (dirFileNames.empty()) logger::warning("No ROOT or table files found in directory {} (data source {}).", entry, dataSource);
+  std::sort(dirFileNames.begin(), dirFileNames.end());
+  return dirFileNames;
+}
+
+//**************************************************************************************************
+/**
+ * The sorted names in a remote directory, listed through ROOT's system plugins (XRootD, AliEn); nullopt if it is none or cannot be listed.
+ */
+//**************************************************************************************************
+optional<vector<string>> PlotManager::DataReader::ListRemoteDirectory(const string& dir)
+{
+  if (util::is_grid_path(dir)) return util::list_grid_directory(dir);  // JAliEn lists no directories as a file system
+  FileStat_t info;
+  if (gSystem->GetPathInfo(dir.data(), info) != 0 || !R_ISDIR(info.fMode)) return nullopt;
+  void* handle = gSystem->OpenDirectory(dir.data());
+  if (!handle) return nullopt;
+  vector<string> names;
+  while (const char* name = gSystem->GetDirEntry(handle)) {
+    if (strcmp(name, ".") != 0 && strcmp(name, "..") != 0) names.emplace_back(name);
+  }
+  gSystem->FreeDirectory(handle);
+  std::sort(names.begin(), names.end());
+  return names;
+}
+
+//**************************************************************************************************
+/**
+ * The remote paths matching a pattern level by level as glob does (* and [...]; ? starts the query of a URL); from: where wildcards may start.
+ */
+//**************************************************************************************************
+void PlotManager::DataReader::MatchRemotePaths(const string& pattern, size_t from, vector<string>& matches)
+{
+  const size_t wildcard = pattern.find_first_of("*[", from);
+  if (wildcard == string::npos) {
+    FileStat_t info;
+    const bool exists = (util::is_grid_path(pattern)) ? util::grid_path_exists(pattern) : gSystem->GetPathInfo(pattern.data(), info) == 0;
+    if (from == pattern.size() || exists) matches.push_back(pattern);
+    return;
+  }
+  const size_t levelStart = pattern.rfind('/', wildcard) + 1;
+  const size_t levelEnd = std::min(pattern.find('/', wildcard), pattern.size());
+  const string level = pattern.substr(levelStart, levelEnd - levelStart);
+  for (const auto& name : ListRemoteDirectory(pattern.substr(0, levelStart)).value_or(vector<string>{})) {
+    if (fnmatch(level.data(), name.data(), FNM_PERIOD) == 0) MatchRemotePaths(pattern.substr(0, levelStart) + name + pattern.substr(levelEnd), levelStart + name.size(), matches);
+  }
+}
+
+//**************************************************************************************************
+/**
+ * The ROOT files below a remote directory, added to files; false if it is none.
+ */
+//**************************************************************************************************
+bool PlotManager::DataReader::RemoteRootFiles(const string& dir, vector<string>& files)
+{
+  const auto names = ListRemoteDirectory(dir);
+  if (!names) return false;
+  const string base = str_ends_with(dir, "/") ? dir : dir + "/";
+  for (const auto& name : *names) {
+    if (has_root_ending(name)) {
+      files.push_back(base + name);
+    } else {
+      RemoteRootFiles(base + name, files);  // a file is no directory: nothing to list
+    }
+  }
+  return true;
 }
 
 //**************************************************************************************************

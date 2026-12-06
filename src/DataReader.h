@@ -152,6 +152,10 @@ class PlotManager::DataReader
   static std::vector<std::string> SearchedFolders(TDirectory* file, const std::string& dataSource, const std::vector<std::string>& fileNamePath);
   bool IsDataSourceDefined(const std::string& dataSource) const;
   static std::vector<std::string> MatchFolders(TDirectory* topDir, const std::string& pattern);
+  static std::vector<std::string> LocalDirectoryFiles(const std::string& path, const std::string& entry, const std::string& dataSource);
+  static std::optional<std::vector<std::string>> ListRemoteDirectory(const std::string& dir);
+  static void MatchRemotePaths(const std::string& pattern, size_t from, std::vector<std::string>& matches);
+  static bool RemoteRootFiles(const std::string& dir, std::vector<std::string>& files);
   void ReadData(TObject* folder, std::set<std::string>& dataNames, const std::string& prefix, const std::string& suffix, const std::string& dataSource, read_cache_t& readCache);
   static bool PrepareInput(TObject*& obj, const std::string& location);
   void ReadTableData(const std::string& inputFileName, const std::string& name, const std::string& dataSource);
