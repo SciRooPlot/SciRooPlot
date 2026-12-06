@@ -21,6 +21,7 @@
 
 #include <TError.h>
 #include <TROOT.h>
+#include <TVirtualX.h>
 
 #include <algorithm>
 #include <functional>
@@ -114,6 +115,15 @@ auto filter_root_messages(P drop)
     current.drops.pop_back();
     if (current.drops.empty()) SetErrorHandler(current.outer);
   });
+}
+
+// ROOT paints through its batch graphics until the end of the scope (if on), as batch canvases need: once a window was opened, gVirtualX
+// is the interface to the display, and since ROOT 6.40 painting a batch canvas through it crashes
+inline auto use_batch_graphics(bool on = true)
+{
+  auto guard = make_scope_guard([displayGraphics = gVirtualX]() { gVirtualX = displayGraphics; });
+  if (on) gVirtualX = gGXBatch;
+  return guard;
 }
 
 // ROOT runs single-threaded until the end of the scope (if on)

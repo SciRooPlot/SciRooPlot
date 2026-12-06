@@ -31,7 +31,6 @@
 #include <TROOT.h>
 #include <TRootCanvas.h>
 #include <TSystem.h>
-#include <TVirtualX.h>
 #include <termios.h>
 
 #include <algorithm>
@@ -71,6 +70,7 @@ using util::filter_root_messages;
 using util::make_scope_guard;
 using util::str_ends_with;
 using util::str_starts_with;
+using util::use_batch_graphics;
 
 //**************************************************************************************************
 /**
@@ -744,12 +744,8 @@ void PlotManager::WindowBrowser::SaveShown(TCanvas* canvas)
   }
   // painted as for files (batch graphics, the scale of files); ROOT paints the plots on screen with the sizes of gStyle of now
   auto styleGuard = make_scope_guard(PlotPainter::StyleSetter());
-  TVirtualX* const displayGraphics = gVirtualX;
-  gVirtualX = gGXBatch;
-  auto graphicsGuard = make_scope_guard([displayGraphics, wasBatch = gROOT->IsBatch()]() {
-    gVirtualX = displayGraphics;
-    gROOT->SetBatch(wasBatch);
-  });
+  auto graphicsGuard = use_batch_graphics();
+  auto batchGuard = make_scope_guard([wasBatch = gROOT->IsBatch()]() { gROOT->SetBatch(wasBatch); });
   auto quietGuard = make_scope_guard([this, wasMuted = logger::muted(), wasFurther = mManager.mFurtherMode]() {
     logger::muted() = wasMuted;
     mManager.mFurtherMode = wasFurther;

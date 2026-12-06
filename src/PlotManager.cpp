@@ -43,7 +43,6 @@
 #include <TPaveText.h>
 #include <TPolyLine.h>
 #include <TROOT.h>
-#include <TVirtualX.h>
 
 #include <boost/property_tree/info_parser.hpp>
 
@@ -100,6 +99,7 @@ using util::plural;
 using util::RegexMatcher;
 using util::str_ends_with;
 using util::str_starts_with;
+using util::use_batch_graphics;
 
 //**************************************************************************************************
 /**
@@ -742,11 +742,8 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
     logger::error("Mode '{}' needs a graphical display (is DISPLAY set?).", mode);
     return false;
   }
-  // all other modes draw in batch mode, which needs ROOT's batch graphics: once a window was opened (e.g. by the display check above),
-  // gVirtualX is the interface to the display, and since ROOT 6.40 painting a batch canvas through it crashes
-  TVirtualX* const displayGraphics = gVirtualX;
-  if (!needsDisplay) gVirtualX = gGXBatch;
-  auto graphicsGuard = make_scope_guard([displayGraphics]() { gVirtualX = displayGraphics; });
+  // all other modes draw in batch mode, which needs ROOT's batch graphics (a window may have been opened, e.g. by the display check above)
+  auto graphicsGuard = use_batch_graphics(!needsDisplay);
   // first determine which data needs to be loaded
   vector<Plot*> selectedPlots;
 
