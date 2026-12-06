@@ -56,6 +56,7 @@ using std::vector;
 
 namespace SciRooPlot
 {
+using util::expand_home;
 using util::expand_path;
 
 //**************************************************************************************************
@@ -213,7 +214,7 @@ void Config::LoadConfig()
   // a leading ~ is the home folder, also where the shell did not expand it (SCIROOPLOT_CONFIG_PATH='~/cfg'), as in the paths of projects
   // (variables are not expanded: an unset one would be reported by the logger, which needs this configuration)
   string configPath = (envPath) ? envPath : "~/.SciRooPlot";
-  if (configPath == "~" || util::str_starts_with(configPath, "~/")) configPath = expand_path("~").value_or("~") + configPath.substr(1);
+  configPath = expand_home(configPath);
   if (configPath.empty()) {
     std::cerr << "SCIROOPLOT_CONFIG_PATH must not be empty." << std::endl;
     return;
@@ -329,7 +330,7 @@ optional<bool> Config::ApplySetting(const string& key, const string& value)
       state = value.substr(0, space);
       dir = value.substr(space + 1);
     }
-    if (dir == "~" || util::str_starts_with(dir, "~/")) dir = expand_path("~").value_or("~") + dir.substr(1);
+    dir = expand_home(dir);
     const bool valid = (state == "off" && dir.empty() && value.find(' ') == string::npos) || (state == "on" && (dir.empty() || std::filesystem::path(dir).is_absolute()));
     if (valid) {
       mCacheOn = (state == "on");

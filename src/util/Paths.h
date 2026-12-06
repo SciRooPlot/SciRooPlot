@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -34,6 +35,12 @@
 namespace SciRooPlot::util
 {
 std::optional<std::string> expand_path(const std::string& path, std::string* unsetVariable = nullptr);
+// a leading ~ as the home folder, variables kept as they are (for paths read before the logger can report an unset one)
+inline std::string expand_home(const std::string& path)
+{
+  const char* home = std::getenv("HOME");
+  return (home && (path == "~" || str_starts_with(path, "~/"))) ? home + path.substr(1) : path;
+}
 
 // a URL like root://host//path or https://host/path: read through ROOT's network plugins, not the local file system
 inline bool is_remote(const std::string& path)
