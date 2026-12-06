@@ -1094,11 +1094,8 @@ bool print_table_contents(const string& fileName)
 TObject* find_in_file(TObject* root, const string& path)
 {
   TObject* current = root;
-  size_t pos = 0;
-  while (current && pos < path.size()) {
-    auto next = path.find('/', pos);
-    auto part = path.substr(pos, next == string::npos ? string::npos : next - pos);
-
+  for (const string& part : util::path_levels(path)) {
+    if (!current) return nullptr;
     if (auto* directory = dynamic_cast<TDirectory*>(current)) {
       TKey* key = util::find_container_key(directory, part);
       TClass* keyClass = (key) ? util::readable_class(key) : nullptr;
@@ -1114,7 +1111,6 @@ TObject* find_in_file(TObject* root, const string& path)
     } else {
       return nullptr;
     }
-    pos = next == string::npos ? path.size() : next + 1;
   }
   return current;
 }
