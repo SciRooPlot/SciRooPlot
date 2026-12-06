@@ -632,6 +632,14 @@ struct BoxPlacer::occupancy_marker_t {
       MarkPolygon(polygon);
     }
   }
+  // a shape drawn through points (pad coordinates): its outline, and if it is filled the inside
+  void MarkOutline(const vector<std::pair<double_t, double_t>>& points, double_t lineWidth, bool filled)
+  {
+    for (size_t i = 0; i + 1 < points.size(); ++i) {
+      MarkLine(points[i].first, points[i].second, points[i + 1].first, points[i + 1].second, lineWidth, kShape);
+    }
+    if (filled) MarkPolygon(points, kShape);
+  }
   // everything drawn in the pad
   void MarkPad()
   {
@@ -652,10 +660,7 @@ struct BoxPlacer::occupancy_marker_t {
         for (int32_t i = 0; i < polyline->GetN(); ++i) {
           points.emplace_back(PadX(polyline->GetX()[i]), PadY(polyline->GetY()[i]));
         }
-        for (size_t i = 0; i + 1 < points.size(); ++i) {
-          MarkLine(points[i].first, points[i].second, points[i + 1].first, points[i + 1].second, polyline->GetLineWidth(), kShape);
-        }
-        if (polyline->GetFillStyle() != 0 && TString(polyline->GetOption()).Contains("f")) MarkPolygon(points, kShape);
+        MarkOutline(points, polyline->GetLineWidth(), polyline->GetFillStyle() != 0 && TString(polyline->GetOption()).Contains("f"));
       } else if (auto* ellipse = dynamic_cast<TEllipse*>(obj)) {
         // the outline, and with a fill the inside (as a polygon of the drawn curve)
         vector<std::pair<double_t, double_t>> points;
@@ -665,10 +670,7 @@ struct BoxPlacer::occupancy_marker_t {
           const double_t dx = ellipse->GetR1() * std::cos(phi), dy = ellipse->GetR2() * std::sin(phi);
           points.emplace_back(PadX(ellipse->GetX1()) + dx * std::cos(theta) - dy * std::sin(theta), PadY(ellipse->GetY1()) + dx * std::sin(theta) + dy * std::cos(theta));
         }
-        for (size_t i = 0; i + 1 < points.size(); ++i) {
-          MarkLine(points[i].first, points[i].second, points[i + 1].first, points[i + 1].second, ellipse->GetLineWidth(), kShape);
-        }
-        if (ellipse->GetFillStyle() != 0) MarkPolygon(points, kShape);
+        MarkOutline(points, ellipse->GetLineWidth(), ellipse->GetFillStyle() != 0);
       } else if (auto* subPad = dynamic_cast<TPad*>(obj); subPad && str_starts_with(subPad->GetName(), PlotPainter::kImageBoxPrefix)) {
         // images placed before (position in NDC of this pad)
         SetRect(subPad->GetXlowNDC() * nx, subPad->GetYlowNDC() * ny, (subPad->GetXlowNDC() + subPad->GetWNDC()) * nx, (subPad->GetYlowNDC() + subPad->GetHNDC()) * ny, kBox);
