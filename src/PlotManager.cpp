@@ -187,6 +187,22 @@ bool PlotManager::Impl::canvas_deleter_t::Exists(const shared_ptr<TCanvas>& canv
 
 //**************************************************************************************************
 /**
+ * The errors given (SciRooPlot's and ROOT's) are remembered in memory until the returned guard goes out of scope, so that doing
+ * something again gives only new ones: memory lets pass only what the memory in use before does, ROOT's errors it does not pass are dropped.
+ */
+//**************************************************************************************************
+auto PlotManager::Impl::RememberErrors(logger::error_memory_t& memory)
+{
+  memory.outer = logger::error_memory();
+  logger::error_memory() = &memory;
+  auto repeatedErrorsGuard = filter_root_messages([](Int_t level, Bool_t abort, const char* location, const char* msg) {
+    return level >= kError && !abort && logger::error_memory() && !logger::error_memory()->Pass(fmt::format("{}: {}", location, msg));
+  });
+  return make_scope_guard([outer = memory.outer, repeatedErrorsGuard = std::move(repeatedErrorsGuard)]() { logger::error_memory() = outer; });
+}
+
+//**************************************************************************************************
+/**
  * Add plot to the manager.
  */
 //**************************************************************************************************
@@ -652,14 +668,9 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
     bool allCreated = true;
     // the errors of the first mode (SciRooPlot's and ROOT's: data that cannot be read, plots that cannot be painted) are not repeated
     logger::error_memory_t firstErrors;
-    firstErrors.outer = logger::error_memory();
-    logger::error_memory() = &firstErrors;
-    auto repeatedErrorsGuard = filter_root_messages([](Int_t level, Bool_t abort, const char* location, const char* msg) {
-      return level >= kError && !abort && logger::error_memory() && !logger::error_memory()->Pass(fmt::format("{}: {}", location, msg));
-    });
-    auto restore = make_scope_guard([this, wasMuted = logger::muted(), outer = firstErrors.outer]() {
+    auto forgetErrors = RememberErrors(firstErrors);
+    auto restore = make_scope_guard([this, wasMuted = logger::muted()]() {
       logger::muted() = wasMuted;
-      logger::error_memory() = outer;
       mFurtherMode = false;
     });
     for (const auto& single : modes) {
@@ -1248,12 +1259,7 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
   painter.SetSharedAxes(groups);
   // the errors of the first paint (SciRooPlot's and ROOT's) are not repeated by a second one, new ones are given
   logger::error_memory_t firstErrors;
-  firstErrors.outer = logger::error_memory();  // a further mode of a run in several modes: nor those of the first mode
-  logger::error_memory() = &firstErrors;
-  auto repeatedErrorsGuard = filter_root_messages([](Int_t level, Bool_t abort, const char* location, const char* msg) {
-    return level >= kError && !abort && logger::error_memory() && !logger::error_memory()->Pass(fmt::format("{}: {}", location, msg));
-  });
-  auto forgetErrors = make_scope_guard([outer = firstErrors.outer]() { logger::error_memory() = outer; });
+  auto forgetErrors = RememberErrors(firstErrors);  // a further mode of a run in several modes: nor those of the first mode
   // the automatic ranges: the union of the ranges the pads get on their own (with their room), known after a first paint;
   // the plot is painted again only if a pad got another range than the union
   Plot firstPlot = fullPlot;  // painting changes the plot (e.g. the legend rows of the data)

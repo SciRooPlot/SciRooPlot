@@ -91,6 +91,7 @@ class PlotManager::Impl
   static std::function<bool(const std::string&, const std::string&)> PlotMatcher(const std::string& name, const std::string& group);
   static std::string WildcardHint(const std::string& name, const std::string& group);
   static std::map<const TObject*, uint64_t>& PaintedCanvases();
+  static auto RememberErrors(logger::error_memory_t& memory);
   // deletes a canvas painted unless ROOT deleted it already (see PaintedCanvases)
   struct canvas_deleter_t {
     uint64_t painting;  // the number of the painting of the canvas
