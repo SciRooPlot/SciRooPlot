@@ -13,7 +13,6 @@ fi
 
 sudo apt-get install -y --no-install-recommends "${APT_OPTS[@]}" \
     libboost-dev \
-    libboost-program-options-dev \
     libfmt-dev \
     pybind11-dev \
     xvfb

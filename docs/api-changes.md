@@ -234,7 +234,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 
 | Old | New | Kind | Action |
 |---|---|---|---|
-| Programs linking `SciRooPlot::SciRooPlot` were also linked to `Boost::program_options` | Only to the Boost headers: the compiled library is linked only by `srp` and `plot` | build | A program using `boost::program_options` itself links it: `target_link_libraries(<program> PRIVATE Boost::program_options)`. |
+| SciRooPlot needed the compiled Boost library `program_options`, and programs linking `SciRooPlot::SciRooPlot` were also linked to `Boost::program_options` | Only the Boost headers are needed, and programs are linked only to them | build | A program using `boost::program_options` itself finds and links it: `find_package(Boost COMPONENTS program_options)`, `target_link_libraries(<program> PRIVATE Boost::program_options)`. |
 | `SciRooPlot/Plot.h` included `TF1.h` and `TCandle.h`, `SciRooPlot/PlotManager.h` included `TApplication.h` | Not included: the headers do not use them | build | Include them in a program that uses `TF1`, `TCandle` or `TApplication` (`gApplication`). |
 
 ## 4.0.0 → 4.1.0

@@ -62,7 +62,7 @@ set(REQUIRED_FMT_VERSION 8.0.0)
 set(REQUIRED_PYBIND11_VERSION 2.9)
 
 find_package(ROOT ${REQUIRED_ROOT_VERSION} CONFIG REQUIRED)
-find_package(Boost ${REQUIRED_BOOST_VERSION} REQUIRED COMPONENTS program_options)
+find_package(Boost ${REQUIRED_BOOST_VERSION} REQUIRED)
 set(FETCHED_FMT_VERSION 11.2.0)
 set(FETCHED_PYBIND11_VERSION 3.0.1)
 set(FETCHED_PYBIND11_COMMIT f5fbe867d2d26e4a0a9177a51f6e568868ad3dc8)  # the commit of tag v3.0.1: a moved tag is not followed
@@ -308,9 +308,6 @@ add_plotting_executable(plot
   SOURCES apps/PlotApp.cpp
   INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
-# only the apps read their arguments with it: programs linking SciRooPlot need no compiled Boost library
-target_link_libraries(srp PRIVATE Boost::program_options)
-target_link_libraries(plot PRIVATE Boost::program_options)
 set_target_properties(srp plot PROPERTIES
   INSTALL_RPATH "${SCIROOPLOT_RPATH}"
   BUILD_RPATH "${SCIROOPLOT_RPATH}"
