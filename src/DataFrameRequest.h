@@ -578,24 +578,23 @@ bool DataFrameRequest<DataInfo>::Book()
     dataDim.edges = std::move(edges);
     dataDim.nBins = 0;
   };
-  // a 2d histogram or profile model for fixed or variable bins on either axis
-  auto model2d = [title](auto model, const auto& dim1, const auto& dim2) {
+  auto nEdges = [](const auto& dim) { return static_cast<int32_t>(dim.edges.size()) - 1; };
+  // a 1d histogram or profile model for fixed or variable bins
+  auto model1d = [title, nEdges](auto model, const auto& dim) {
     using Model = decltype(model);
-    auto nEdges = [](const auto& dim) { return static_cast<int32_t>(dim.edges.size()) - 1; };
+    if (dim.nBins) return Model("tmp", title, dim.nBins, dim.edges[0], dim.edges[1]);
+    return Model("tmp", title, nEdges(dim), dim.edges.data());
+  };
+  // a 2d histogram or profile model for fixed or variable bins on either axis
+  auto model2d = [title, nEdges](auto model, const auto& dim1, const auto& dim2) {
+    using Model = decltype(model);
     if (dim1.nBins && dim2.nBins) return Model("tmp", title, dim1.nBins, dim1.edges[0], dim1.edges[1], dim2.nBins, dim2.edges[0], dim2.edges[1]);
     if (dim1.nBins) return Model("tmp", title, dim1.nBins, dim1.edges[0], dim1.edges[1], nEdges(dim2), dim2.edges.data());
     if (dim2.nBins) return Model("tmp", title, nEdges(dim1), dim1.edges.data(), dim2.nBins, dim2.edges[0], dim2.edges[1]);
     return Model("tmp", title, nEdges(dim1), dim1.edges.data(), nEdges(dim2), dim2.edges.data());
   };
   if (dataDims.size() == 1) {
-    auto histModel = ROOT::RDF::TH1DModel();
-    auto& dataDim1 = dataDims.at(0);
-
-    if (!dataDim1.nBins) {
-      histModel = ROOT::RDF::TH1DModel("tmp", title, static_cast<int32_t>(dataDim1.edges.size()) - 1, dataDim1.edges.data());
-    } else {
-      histModel = ROOT::RDF::TH1DModel("tmp", title, dataDim1.nBins, dataDim1.edges[0], dataDim1.edges[1]);
-    }
+    auto histModel = model1d(ROOT::RDF::TH1DModel(), dataDims.at(0));
     if (hasWeights) {
       SetResult((typed) ? node.Histo1D<D, D>(histModel, "SRP_AXIS_1", "SRP_AXIS_W") : node.Histo1D(histModel, "SRP_AXIS_1", "SRP_AXIS_W"));
     } else {
@@ -605,17 +604,11 @@ bool DataFrameRequest<DataInfo>::Book()
     auto& dataDim1 = dataDims.at(0);
     auto& dataDim2 = dataDims.at(1);
     if (mIsEfficiency) {
-      auto histModel = (dataDim1.nBins) ? ROOT::RDF::TH1DModel("tmp", title, dataDim1.nBins, dataDim1.edges[0], dataDim1.edges[1])
-                                        : ROOT::RDF::TH1DModel("tmp", title, static_cast<int32_t>(dataDim1.edges.size()) - 1, dataDim1.edges.data());
+      auto histModel = model1d(ROOT::RDF::TH1DModel(), dataDim1);
       auto book = [&](ROOT::RDF::RNode rows) { return (hasWeights) ? rows.Histo1D<D, D>(histModel, "SRP_AXIS_1", "SRP_AXIS_W") : rows.Histo1D<D>(histModel, "SRP_AXIS_1"); };
       SetEfficiency(book(passedRows("SRP_AXIS_2")), book(node));
     } else if (mIsProfile) {
-      auto profileModel = ROOT::RDF::TProfile1DModel();
-      if (!dataDim1.nBins) {
-        profileModel = ROOT::RDF::TProfile1DModel("tmp", title, static_cast<int32_t>(dataDim1.edges.size()) - 1, dataDim1.edges.data());
-      } else {
-        profileModel = ROOT::RDF::TProfile1DModel("tmp", title, dataDim1.nBins, dataDim1.edges[0], dataDim1.edges[1]);
-      }
+      auto profileModel = model1d(ROOT::RDF::TProfile1DModel(), dataDim1);
       if (hasWeights) {
         SetResult(fillWeighted(*profileModel.GetProfile(), {"SRP_AXIS_1", "SRP_AXIS_2", "SRP_AXIS_W"}));
       } else {
