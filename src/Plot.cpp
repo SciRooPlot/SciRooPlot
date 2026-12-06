@@ -1707,19 +1707,20 @@ Plot::Pad::Pad(const ptree& padTree)
   for (const auto& content : padTree) {
     // add data
     if (str_starts_with(content.first, "DATA_")) {
-      string type = content.second.get<string>("type");
+      const string type = content.second.get<string>("type", "");
       if (type == "data") {
         mData.push_back(std::make_shared<Data>(content.second));
-      }
-      if (type == "ratio") {
+      } else if (type == "ratio") {
         mData.push_back(std::make_shared<Ratio>(content.second));
+      } else {
+        logger::throw_invalid_argument("Bad value '{}' of {}.type: data or ratio", type, content.first);
       }
     }
-    if (content.first == "REF_FUNC") {
-      mRefFunc = std::make_shared<Data>(content.second);
-    }
-    if (content.first == "FRAME") {
-      mFrame = std::make_shared<Data>(content.second);
+    if (content.first == "REF_FUNC" || content.first == "FRAME") {
+      if (const string type = content.second.get<string>("type", ""); type != "data") {
+        logger::throw_invalid_argument("Bad value '{}' of {}.type: data", type, content.first);
+      }
+      (content.first == "FRAME" ? mFrame : mRefFunc) = std::make_shared<Data>(content.second);
     }
 
     // add boxes
