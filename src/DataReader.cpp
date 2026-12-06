@@ -2934,6 +2934,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
   optional<ULong64_t> nUnmatched;  // rows skipped since a joined tree has no matching row
   uint32_t nPasses{};
   uint32_t nRequests{};
+  bool autoRange{};  // a pass of its own found the axis ranges
   vector<std::pair<const data_info_t*, std::pair<optional<ULong64_t>, ULong64_t>>> entryCounts;  // (entries before filter, after filter)
 
   // process a group of requests on a common data frame
@@ -3009,6 +3010,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
       // a pass to determine the axis ranges is only required if some request wants them to be auto-detected
       for (auto& request : requests) {
         if (request.NeedsAutoRange()) {
+          autoRange = true;
           *nEntriesTotal;  // starts the event loop for everything booked so far
           break;
         }
@@ -3080,7 +3082,8 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
     }
   }
   if (nUnmatched && *nUnmatched) joinsDescription += fmt::format(", {} without a match skipped", plural(*nUnmatched, "row"));
-  string message = fmt::format(" - {} {} entries{}{}, {}, {}, {:.1f} s", DataLocation(dataSource, name), nEntries.value_or(0), (inputsDescription.empty()) ? "" : " from " + inputsDescription, joinsDescription, plural(nRequests, "request"), plural(nPasses, "pass", "es"), seconds);
+  const string loops = plural(nPasses, "loop") + " over the rows" + ((autoRange && nPasses > 1) ? " (the first finds the axis ranges)" : "");
+  string message = fmt::format(" - {} {} of data source {}: {}{}{}, {}, {}, {:.1f} s", type, name, dataSource, plural(nEntries.value_or(0), "row"), (inputsDescription.empty()) ? "" : " from " + inputsDescription, joinsDescription, plural(nRequests, "data item"), loops, seconds);
   if (logger::detail::verbosity() >= logger::detail::level::hint) logger::info("{}", message);  // the details of reading, from verbosity hint on
   for (const auto& [info, counts] : entryCounts) {
     if (!counts.second) logger::warning("No entries selected in {} {} ({}).", type, DataLocation(dataSource, name), info->GetDescription());

@@ -155,7 +155,7 @@ notDrawn = "graph_not_finite has 2 points with NaN or infinite values, which are
 check("points that are not finite: not drawn, with a warning", [w for w in run.warnings() if notDrawn in w], " | ".join(run.warnings()))
 check("the tables give no other warnings, no errors", not [w for w in run.warnings() if notDrawn not in w] and not run.errors(), " | ".join(run.warnings() + run.errors()))
 nSources = len(expected) + 1  # and ints
-reading = f"Reading {nSources} data items from {nSources} inputs in {nSources} data sources."  # a table is one data item, whatever is requested from it
+reading = f"Reading {nSources} data items from {nSources} files of {nSources} data sources."  # a table is one data item, whatever is requested from it
 check("the reading summary counts the table files read", reading in run.log, f"{[line for line in run.lines('INFO') if 'Reading' in line]}, expected '{reading}'")
 
 failed = p.plot("failing")

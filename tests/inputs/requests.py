@@ -12,8 +12,8 @@ Aliases stored with a tree (also naming other aliases, in a file and chained) ca
 Weighted profiles read in parallel, where some inputs hold weights of 1 only, have the errors of the profile filled directly. An invalid request (a column that is a string, unknown columns, an expression throwing while
 the rows are read, a scatter in 3d of a collection, a profile with too many axes, a tree without request) loses only its own plot, with
 the reason; the others of the same tree are read as usual. A binning ROOT cannot make (an end or edge that is not finite, edges
-not increasing, an inverted range) is refused where it is defined, with the reason. The reading summary names the entries, the inputs a tree is chained from and
-the passes over the data (at most two per group of requests: the automatic ranges, then the results).
+not increasing, an inverted range) is refused where it is defined, with the reason. The reading summary names the rows, the inputs a tree is chained from and
+the loops over the rows (at most two per group of requests: the automatic ranges, then the results).
 Covers: tree aliases, typed requests: the column types, 'return' in identifiers, function bodies, C-string columns in filters,
 Scatter in 3d, the weighted profiles merged by ROOT (TProfile::Merge, ROOT's merge of profiles) and the axis titles of function bodies
 (semicolons), the automatic ranges of columns with inf and nan, a throwing expression loses only its
@@ -624,13 +624,13 @@ other = [w for w in warned if "not finite (inf or nan)" not in w]
 check("the requests give no other warnings", not other, " | ".join(other[:5]))
 check("the requests give no errors", not chunks.errors(), " | ".join(chunks.errors()[:5]))
 
-# the reading summary: entries, the inputs a tree is chained from, at most two passes per group of requests (parallel and sequential)
+# the reading summary: rows, the inputs a tree is chained from, at most two loops per group of requests (parallel and sequential)
 log = "\n".join(run.log for run in chunks.runs.values())
 for source, inputs in (("tree", ""), ("chain", " from 3 files"), ("folders", " from 3 folders in 1 file"), ("memory", ""), ("table", ""), ("csv", ""), ("rntuple", ""), ("rntuple_chain", " from 2 files")):
     name = FORMATS[source][1]
-    lines = re.findall(rf"^.* - {re.escape(source)}:{re.escape(name)} (\d+) entries(.*?), (\d+) requests?, (\d+) pass(?:es)?, .*$", log, re.M)
+    lines = re.findall(rf"^.* - (?:tree|table) {re.escape(name)} of data source {re.escape(source)}: (\d+) rows?(.*?), (\d+) data items?, (\d+) loops? over the rows.*$", log, re.M)
     ok = lines and all(int(n) == N and rest.startswith(inputs) and (inputs or not rest.startswith(" from")) and int(passes) <= 4 for n, rest, _, passes in lines)
-    check(f"{source}: the reading summary names {N} entries{inputs or ''} and at most two passes per group", ok, str(lines[:3]))
+    check(f"{source}: the reading summary names {N} rows{inputs or ''} and at most two loops per group", ok, str(lines[:3]))
 
 distinctRun = p.plot("distinct")
 for plotName, (what, ref) in distinct.items():

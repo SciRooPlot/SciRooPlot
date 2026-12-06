@@ -798,7 +798,7 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
   auto cacheNoteGuard = filter_root_messages([](Int_t level, Bool_t, const char* location, const char*) { return level < kWarning && location && string(location) == "TFile::OpenFromCache"; });
   const size_t nInputs = mReader.ExpandInputsToRead(sourcesToRead);
   if (nItemsToRead) {
-    logger::info("Reading {} from {}{}.", plural(nItemsToRead, "data item"), (nInputs) ? plural(nInputs, "input") + " in " : "", plural(sourcesToRead.size(), "data source"));
+    logger::info("Reading {} from {}{}.", plural(nItemsToRead, "data item"), (nInputs) ? plural(nInputs, "file") + " of " : "", plural(sourcesToRead.size(), "data source"));
   }
   try {
     if (!mFurtherMode) mReader.FillBuffer();

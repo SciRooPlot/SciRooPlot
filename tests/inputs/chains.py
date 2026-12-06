@@ -151,10 +151,10 @@ for plotName, (what, ids) in expected.items():
     check(f"{what}: the rows of the chain in the documented order", ok, f"ids {got[:12] if got is not None else None}..., expected {list(ids)[:12]}...")
 log = run.log
 for source, (_, name, order, inputs) in sources.items():
-    location = f"{source}/{name}" if ":" in source else f"{source}:{name}"  # a restricted data source as <source>:<folder>/<name>
+    location = f"tree {name} of data source {source}:"  # a restricted data source as <source>:<folder>
     summary = [line for line in log.splitlines() if f" - {location} " in line]
     n = len(rows(order))
-    want = f" - {location} {n} entries" + (f" from {inputs}," if inputs else ",")
+    want = f" - {location} {n} rows" + (f" from {inputs}," if inputs else ",")
     check(f"{source}: the reading summary names the inputs of the chain", summary and all(want in line for line in summary), f"{summary[:2]}, expected '{want}'")
 # a whole file with the tree in several folders: the folders not read are named once per file, with the data source to give instead
 hidden = [w for w in run.warnings() if "only the one in" in w]
