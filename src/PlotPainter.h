@@ -503,7 +503,7 @@ class PlotPainter
   static TObject* Input(const Plot::Pad::Data& data, const data_buffer_t& dataBuffer) { return Input(data.GetDataSource(), data.GetName() + data.GetDataInfo().GetNameSuffix(), dataBuffer); }
   std::optional<data_ptr_t> InputClone(TObject* input, const std::string& messageName, const std::optional<Plot::Pad::Data::proj_info_t>& projInfo, bool keepStoredRanges = false);
   std::optional<data_ptr_t> DenominatorClone(const Plot::Pad::Ratio& ratio, const data_buffer_t& dataBuffer);
-  void AddAxisRoom(const Plot::Pad& pad, const Plot::Pad& padDefaults, uint8_t padID, TPad* pad_ptr, TH1* frame, const Plot::Pad::Data* refFunc, std::string& padSetup, std::optional<double_t> valuesRoom);
+  void AddAxisRoom(pad_state_t& padState);
   static bool SpansFrame(const Plot::Pad::Data& data, char axisLabel);
   std::optional<std::pair<double_t, double_t>> DataExtent(TPad* pad_ptr, TH1* frame, const Plot::Pad::Data* refFunc, char axisLabel, bool isLog,
                                                           const std::array<double_t, 4>& ranges) const;
@@ -568,7 +568,7 @@ class PlotPainter
   static std::string SymbolOption(const std::string& option);
   static std::string DrawOption(TPad* pad, const TObject* obj);  // the option an object is drawn with in a pad
   static bool HasErrors(const TObject* obj, bool countErrors = false, bool xErrors = false);
-  void DrawImage(const Plot::Pad::ImageBox& box, const Plot::Pad& pad, const Plot::Pad& padDefaults, TPad* pad_ptr, const std::string& name);
+  void DrawImage(pad_state_t& padState, const Plot::Pad::ImageBox& box, const std::string& name);
   void DrawBox(std::variant<std::shared_ptr<Plot::Pad::LegendBox>, std::shared_ptr<Plot::Pad::TextBox>> box, const Plot::Pad& pad, const Plot::Pad& padDefaults, uint8_t padID,
                TPad* pad_ptr, uint8_t index);
   // the text attributes of a box: its own, else the defaults of its pad and of pad 0
@@ -584,7 +584,7 @@ class PlotPainter
                      int16_t textFont, float_t textSize, TPad* pad);
   std::pair<TObject*, std::string> FindDrawn(TPad* pad, uint16_t dataID, const std::optional<uint8_t>& padID) const;
   std::pair<int16_t, float_t> EntryText(const Plot::Pad::LegendEntry& entry, int16_t textFont, float_t textSize, const TVirtualPad* pad) const;
-  void DrawShapes(const Plot::Pad& pad, const Plot::Pad& padDefaults, uint8_t padID, TPad* pad_ptr, Plot::Pad::Shape::layer_t layer, TObject* insertAfter);
+  void DrawShapes(pad_state_t& padState, Plot::Pad::Shape::layer_t layer, TObject* insertAfter);
   template <typename BoxType>
   std::pair<double_t, double_t> PlaceBox(const BoxType& box, coordinates_t coordinates, TPad* pad, double_t widthNDC, double_t heightNDC, double_t borderX, double_t borderY, const std::string& boxType) const;
   template <typename BoxType>

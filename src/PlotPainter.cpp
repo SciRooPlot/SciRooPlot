@@ -1023,9 +1023,6 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   auto& pad = padState.pad;
   auto& padID = padState.padID;
   auto& pad_ptr = padState.pad_ptr;
-  auto& drawData = padState.drawData;
-  auto& padSetup = padState.padSetup;
-  auto& hasRefFunc = padState.hasRefFunc;
   auto& axisHist_ptr = padState.axisHist_ptr;
   auto& polarFrame = padState.polarFrame;
   auto& polargram = padState.polargram;
@@ -1033,7 +1030,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   auto& hbarFrame = padState.hbarFrame;
 
   const bool flatFrame = padState.FlatFrame();
-  if (flatFrame) AddAxisRoom(pad, padDefaults, padID, pad_ptr, axisHist_ptr, (hasRefFunc) ? drawData[1].get() : nullptr, padSetup, padState.valuesRoom);
+  if (flatFrame) AddAxisRoom(padState);
   if (axisHist_ptr && !flatFrame) {
     for (char axisLabel : {'X', 'Y', 'Z'}) {
       for (const auto* axis : AxisSettings(pad, padDefaults, axisLabel)) {
@@ -1095,12 +1092,12 @@ void PlotPainter::FinishPad(pad_state_t& padState)
     logger::warning("Plot {}: the shapes of pad {} are not drawn: they need a cartesian axis frame (no 3d view, no polar graphs).", mPaint.plotLabel, padID);
   } else if (!pad.GetShapes().empty()) {
     if (polarFrame) logger::warning("Plot {}: the shapes of pad {} are placed in the square frame around its polar map, whose x and y run over the ranges of angle and radius: not at that angle and radius of the map.", mPaint.plotLabel, padID);
-    DrawShapes(pad, padDefaults, padID, pad_ptr, Plot::Pad::Shape::layer_t::behind_data, axisHist_ptr);
-    DrawShapes(pad, padDefaults, padID, pad_ptr, Plot::Pad::Shape::layer_t::after_data, nullptr);
+    DrawShapes(padState, Plot::Pad::Shape::layer_t::behind_data, axisHist_ptr);
+    DrawShapes(padState, Plot::Pad::Shape::layer_t::after_data, nullptr);
   }
 
   PlaceBoxes(padState);
-  if (canDrawShapes) DrawShapes(pad, padDefaults, padID, pad_ptr, Plot::Pad::Shape::layer_t::on_top, nullptr);
+  if (canDrawShapes) DrawShapes(padState, Plot::Pad::Shape::layer_t::on_top, nullptr);
 
   // viewing angles of 3D drawings: the pad's own, else those of pad 0
   if (auto theta = get_first(pad.GetViewTheta(), padDefaults.GetViewTheta())) {
@@ -1362,7 +1359,7 @@ void PlotPainter::PlaceBoxes(pad_state_t& padState)
     for (const auto& box : pad.GetImageBoxes()) {
       ++imageIndex;
       if (passOf(*box) != pass) continue;
-      DrawImage(*box, pad, padDefaults, pad_ptr, fmt::format("{}{}", kImageBoxPrefix, imageIndex));
+      DrawImage(padState, *box, fmt::format("{}{}", kImageBoxPrefix, imageIndex));
     }
     if (pass == pass_t::fixed) placeStats(pass);
   };
@@ -5649,9 +5646,16 @@ string PlotPainter::SymbolOption(const string& option)
  * range of the y axis leaves less: ROOT's margin above a histogram is smaller than a line of text.
  */
 //**************************************************************************************************
-void PlotPainter::AddAxisRoom(const Plot::Pad& pad, const Plot::Pad& padDefaults, uint8_t padID, TPad* pad_ptr, TH1* frame, const Plot::Pad::Data* refFunc, string& padSetup,
-                              optional<double_t> valuesRoom)
+void PlotPainter::AddAxisRoom(pad_state_t& padState)
 {
+  const auto& padDefaults = padState.padDefaults;
+  const auto& pad = padState.pad;
+  const auto& padID = padState.padID;
+  TPad* pad_ptr = padState.pad_ptr;
+  TH1* frame = padState.axisHist_ptr;
+  const Plot::Pad::Data* refFunc = (padState.hasRefFunc) ? padState.drawData[1].get() : nullptr;
+  auto& padSetup = padState.padSetup;
+  const auto& valuesRoom = padState.valuesRoom;
   const bool is2d = frame->GetDimension() > 1;
   const char valueAxis = (is2d) ? 'Z' : 'Y';
   // a frame drawn with HBAR shows the histogram's x axis vertically: the room set for an axis of the pad (X horizontal, Y vertical)
@@ -6607,8 +6611,12 @@ PlotPainter::legend_symbol_t PlotPainter::GetLegendSymbol(TObject* obj, string o
  * insertAfter: put the shapes behind this primitive (the frame histogram for the layer behind the data) instead of at the end.
  */
 //**************************************************************************************************
-void PlotPainter::DrawShapes(const Plot::Pad& pad, const Plot::Pad& padDefaults, uint8_t padID, TPad* pad_ptr, Plot::Pad::Shape::layer_t layer, TObject* insertAfter)
+void PlotPainter::DrawShapes(pad_state_t& padState, Plot::Pad::Shape::layer_t layer, TObject* insertAfter)
 {
+  const auto& padDefaults = padState.padDefaults;
+  const auto& pad = padState.pad;
+  const auto& padID = padState.padID;
+  TPad* pad_ptr = padState.pad_ptr;
   using Shape = Plot::Pad::Shape;
   using kind_t = Shape::kind_t;
   // TLine, TArrow, TBox and TEllipse take axis values (they convert them to pad coordinates, log10 on a log axis, when painted)
@@ -7402,8 +7410,11 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
  * The image itself is stored with the canvas (the file of mode root+ then opens without the file); a size not given keeps its aspect ratio.
  */
 //**************************************************************************************************
-void PlotPainter::DrawImage(const Plot::Pad::ImageBox& box, const Plot::Pad& pad, const Plot::Pad& padDefaults, TPad* pad_ptr, const string& name)
+void PlotPainter::DrawImage(pad_state_t& padState, const Plot::Pad::ImageBox& box, const string& name)
 {
+  const auto& padDefaults = padState.padDefaults;
+  const auto& pad = padState.pad;
+  TPad* pad_ptr = padState.pad_ptr;
   const coordinates_t coordinates = get_first_or(frame_coordinates, box.GetCoordinateSystem(), pad.GetDefaultBoxCoordinates(), padDefaults.GetDefaultBoxCoordinates());
   const auto path = expand_path(box.GetPath());
   if (!path) return;
