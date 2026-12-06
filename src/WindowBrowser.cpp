@@ -726,8 +726,7 @@ void PlotManager::WindowBrowser::SaveShown(TCanvas* canvas)
   if (plot == mManager.mPlots.end()) return;
   const string label = Plot::Label(*plot);
   if (mManager.mWriter.OutputFolder().empty() && !Config::Get().OutputDirOverride()) {
-    const string how = (mManager.mProjectName.empty()) ? "SetOutputDirectory" : fmt::format("srp set {} outdir <folder> (or SetOutputDirectory in the program)", mManager.mProjectName);
-    logger::error("Plot {} was not saved: no output directory was specified (set one with {}).", label, how);
+    logger::error("Plot {} was not saved: no output directory was specified (set one with {}).", label, mManager.mWriter.HowToSetOutputDirectory());
     return;
   }
   const string& stored = Config::Get().PlotMode();

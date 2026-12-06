@@ -56,6 +56,7 @@ class PlotManager::OutputWriter
   const std::string& OutputDirectory() const { return mOutputDirectory; }  // as set, stored with the project
   const std::string& OutputFolder() const;                                 // where the files go: SCIROOPLOT_OUTDIR of the process, else the one set
   std::string InOutputFolder(const std::string& path) const;
+  std::string HowToSetOutputDirectory() const;
   bool CreateOutputDirectory() const;
   static bool CreateFolder(const std::string& folderName);
   // a GeneratePlots call begins: no file written yet

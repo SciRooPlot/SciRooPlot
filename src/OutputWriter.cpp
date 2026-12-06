@@ -337,7 +337,7 @@ bool PlotManager::OutputWriter::CreateOutputDirectory() const
     return false;
   }
   if (OutputFolder().empty()) {
-    logger::error("No output directory was specified: set one with {}.", (mManager.mProjectName.empty()) ? "SetOutputDirectory" : fmt::format("srp set {} outdir <folder> (or SetOutputDirectory in the program)", mManager.mProjectName));
+    logger::error("No output directory was specified: set one with {}.", HowToSetOutputDirectory());
     return false;
   }
   std::filesystem::path outputDir = std::filesystem::path(OutputFolder()).lexically_normal();
@@ -381,6 +381,17 @@ const string& PlotManager::OutputWriter::OutputFolder() const
 {
   const auto& processFolder = Config::Get().OutputDirOverride();
   return (processFolder) ? *processFolder : mOutputDirectory;
+}
+
+//**************************************************************************************************
+/**
+ * How to set the output directory, for the errors when none is set: in a project (the plot command) with srp, in a program with
+ * SetOutputDirectory.
+ */
+//**************************************************************************************************
+string PlotManager::OutputWriter::HowToSetOutputDirectory() const
+{
+  return (mManager.mProjectName.empty()) ? "SetOutputDirectory" : fmt::format("srp set {} outdir <folder> (or SetOutputDirectory in the program)", mManager.mProjectName);
 }
 
 //**************************************************************************************************

@@ -702,9 +702,7 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
   const bool needsDisplay = plotMode.NeedsDisplay();
   // said once for all plots (a program plotting in memory has no project directory unless it sets one); print writes nothing
   if (!isInteractiveMode && plotMode != plot_mode_t::print && mWriter.OutputFolder().empty() && !Config::Get().OutputDirOverride()) {
-    // in a project (the plot command) the folder is set with srp, in a program with SetOutputDirectory
-    const string how = (mProjectName.empty()) ? "SetOutputDirectory" : fmt::format("srp set {} outdir <folder> (or SetOutputDirectory in the program)", mProjectName);
-    logger::error("No output directory was specified: set one with {} before writing plots in mode '{}'.", how, mode);
+    logger::error("No output directory was specified: set one with {} before writing plots in mode '{}'.", mWriter.HowToSetOutputDirectory(), mode);
     return false;
   }
   // likewise a missing parent of the output directory, before anything is painted
