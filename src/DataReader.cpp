@@ -640,7 +640,7 @@ vector<string> PlotManager::DataReader::ExpandInputs(const string& dataSource) c
 {
   vector<string> inputs;
   const bool isRestricted = (dataSource.find(':') != string::npos);
-  auto inputsIt = mInputs.find(dataSource.substr(0, dataSource.find(':')));
+  auto inputsIt = mInputs.find(BaseSource(dataSource));
   if (inputsIt == mInputs.end()) return inputs;
 
   auto hasWildcard = [](const string& str) { return str.find_first_of("*?[") != string::npos; };
@@ -881,6 +881,16 @@ vector<string> PlotManager::DataReader::ExpandInputs(const string& dataSource) c
 
 //**************************************************************************************************
 /**
+ * The data source a data source restricted to a folder (dataSource:some/folder) is part of; any other data source itself.
+ */
+//**************************************************************************************************
+string PlotManager::DataReader::BaseSource(const string& dataSource)
+{
+  return dataSource.substr(0, dataSource.find(':'));
+}
+
+//**************************************************************************************************
+/**
  * The folder searched in an input of a data source: the folder of the input (inputFolder, empty for a whole file), for a data source
  * restricted to a folder (dataSource:some/folder) that folder within it (either may contain wildcards).
  */
@@ -902,7 +912,7 @@ string PlotManager::DataReader::SearchedFolder(const string& dataSource, const s
 bool PlotManager::DataReader::IsDataSourceDefined(const string& dataSource) const
 {
   if (is_user_defined(dataSource)) return true;
-  return mInputs.find(dataSource.substr(0, dataSource.find(':'))) != mInputs.end();
+  return mInputs.find(BaseSource(dataSource)) != mInputs.end();
 }
 
 //**************************************************************************************************
@@ -969,7 +979,7 @@ void PlotManager::DataReader::RequestData(const string& dataSource, const string
 bool PlotManager::DataReader::ReadsRemoteInputs(const set<string>& sourcesToRead) const
 {
   auto isRemoteSource = [this](const string& dataSource) {
-    auto inputs = mInputs.find(dataSource.substr(0, dataSource.find(':')));
+    auto inputs = mInputs.find(BaseSource(dataSource));
     return inputs != mInputs.end() && std::any_of(inputs->second.begin(), inputs->second.end(), [](const string& input) {
              string unsetVariable;  // reported where the inputs are expanded
              return is_remote(expand_path(input, &unsetVariable).value_or(input));
@@ -1001,7 +1011,7 @@ size_t PlotManager::DataReader::ExpandInputsToRead(const set<string>& sourcesToR
   size_t nInputs{};
   for (const auto& dataSource : sourcesToRead) {
     // data sources restricted to a folder are read together with the data source they are part of
-    const string baseSource = dataSource.substr(0, dataSource.find(':'));
+    const string baseSource = BaseSource(dataSource);
     if (mExpandedInputs.find(baseSource) != mExpandedInputs.end()) continue;
     nInputs += (mExpandedInputs[baseSource] = ExpandInputs(baseSource)).size();
     // UserData.root holds the in-memory inputs of all data sources: AddDataSource already makes their data be read again
@@ -1027,7 +1037,7 @@ string PlotManager::DataReader::MissingReason(const string& dataSource, const st
     vector<string> sources;
     for (const auto& [source, inputs] : mInputs)
       sources.push_back(source);
-    const auto similar = SimilarNames(dataSource.substr(0, dataSource.find(':')), name_candidates_t(std::move(sources)));
+    const auto similar = SimilarNames(BaseSource(dataSource), name_candidates_t(std::move(sources)));
     return (similar.empty()) ? " (data source not defined)" : " (data source not defined; did you mean " + join_strings(similar, ", ") + "?)";
   }
   if (auto it = mNotFoundData.find(dataSource); it != mNotFoundData.end() && it->second.count(name)) {
@@ -1078,7 +1088,7 @@ void PlotManager::DataReader::FillBuffer()
   mHiddenDirectories.clear();
   map<string, vector<string>> sourceGroups;  // data source -> requested data sources that are part of it (itself or restricted to a folder)
   for (const auto& [dataSource, buffer] : mDataBuffer) {
-    sourceGroups[dataSource.substr(0, dataSource.find(':'))].push_back(dataSource);
+    sourceGroups[BaseSource(dataSource)].push_back(dataSource);
   }
   for (const auto& [baseSource, dataSources] : sourceGroups) {
     ReadSourceGroup(baseSource, dataSources);
@@ -1560,7 +1570,7 @@ void PlotManager::DataReader::ChainTrees(required_data_t& requiredData)
             isJoined = false;
           } else {
             // a tree of another data source (also one without rows): its inputs rewritten make this data source be read again too
-            auto& times = mInputTimes[dataSource.substr(0, dataSource.find(':'))];
+            auto& times = mInputTimes[BaseSource(dataSource)];
             for (const auto& fileName : joinedFiles) {
               std::error_code timeError;
               const auto time = std::filesystem::last_write_time(fileName, timeError);

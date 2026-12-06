@@ -146,6 +146,7 @@ class PlotManager::DataReader
   void MakeUserData(const std::string& dataSource, const std::string& dataName, std::unique_ptr<TObject>& dataPtr);
   void ChainTrees(required_data_t& requiredData);
   bool IsBuffered(const std::string& dataSource, const std::string& name) const;
+  static std::string BaseSource(const std::string& dataSource);
   static std::string SearchedFolder(const std::string& dataSource, const std::string& inputFolder);
   bool IsDataSourceDefined(const std::string& dataSource) const;
   static std::vector<std::string> MatchFolders(TDirectory* topDir, const std::string& pattern);
