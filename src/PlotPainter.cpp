@@ -225,6 +225,9 @@ struct PlotPainter::pad_state_t {
   optional<array<double_t, 4>> frameFuncRange;
   used_defaults_t usedDefaults{};  // entries of the pad's default lists taken so far
   optional<double_t> valuesRoom;   // the part of the frame the values written above the bins of a histogram (points_text) need above them
+
+  // the frame is flat: a cartesian frame of axes, no 3d view, no polar drawing or polar graphs
+  bool FlatFrame() const { return axisHist_ptr && !pad_ptr->GetView() && !polarFrame && !polargram; }
 };
 
 //**************************************************************************************************
@@ -1033,7 +1036,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   auto& contentFrame = padState.contentFrame;
   auto& hbarFrame = padState.hbarFrame;
 
-  const bool flatFrame = axisHist_ptr && !pad_ptr->GetView() && !polarFrame && !polargram;
+  const bool flatFrame = padState.FlatFrame();
   if (flatFrame) AddAxisRoom(pad, padDefaults, padID, pad_ptr, axisHist_ptr, (hasRefFunc) ? drawData[1].get() : nullptr, padSetup, padState.valuesRoom);
   if (axisHist_ptr && !flatFrame) {
     for (char axisLabel : {'X', 'Y', 'Z'}) {
@@ -1125,7 +1128,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   }
   HintAxisLabels(padState);
   const PlotHints hints(*this);
-  if (axisHist_ptr && !polarFrame && !polargram && !hbarFrame && !pad_ptr->GetView()) {
+  if (padState.FlatFrame() && !hbarFrame) {
     hints.ReportOutsideFrame(pad_ptr);
     hints.HintSqueezedData(pad_ptr);
   }
@@ -1386,12 +1389,10 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
   auto& padID = padState.padID;
   auto& pad_ptr = padState.pad_ptr;
   auto& axisHist_ptr = padState.axisHist_ptr;
-  auto& polarFrame = padState.polarFrame;
-  auto& polargram = padState.polargram;
   auto& hbarFrame = padState.hbarFrame;
   // the numbers of a linear x axis without exponent (the shipped look: no factor at the axis end, where a touching panel or a colour
   // scale would be) run into each other for wide or offset ranges: said, with the remedy
-  if (axisHist_ptr && !polarFrame && !polargram && !pad_ptr->GetView() && !pad_ptr->GetLogx()) {
+  if (padState.FlatFrame() && !pad_ptr->GetLogx()) {
     TAxis* xAxis = (hbarFrame) ? axisHist_ptr->GetYaxis() : axisHist_ptr->GetXaxis();
     // (a time axis has no power of ten, and its labels are not the numbers measured here)
     if (xAxis->GetNoExponent() && !xAxis->GetLabels() && !xAxis->GetTimeDisplay() && xAxis->GetLabelSize() > 0.f) {
@@ -1425,7 +1426,7 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
     }
   }
   // a log axis without a power of ten in its range: ROOT labels only the powers of ten (unless MoreLogLabels), so it draws no labels on it
-  if (axisHist_ptr && !polarFrame && !polargram && !pad_ptr->GetView()) {
+  if (padState.FlatFrame()) {
     for (const char axisLabel : {'X', 'Y'}) {
       const bool isX = axisLabel == 'X';
       if (!((isX) ? pad_ptr->GetLogx() : pad_ptr->GetLogy())) continue;
@@ -1441,7 +1442,7 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
   }
   // a title longer than the room along its axis is cut off at the edge of the pad: at the end of the axis it runs back from there to the
   // edge of the pad, centred it has the same room on both sides of the middle of the axis
-  if (axisHist_ptr && !polarFrame && !polargram && !pad_ptr->GetView() && !logger::muted() && logger::detail::verbosity() >= logger::detail::level::hint) {
+  if (padState.FlatFrame() && !logger::muted() && logger::detail::verbosity() >= logger::detail::level::hint) {
     const auto [padWidthPixel, padHeightPixel] = PadSizePixel(pad_ptr);
     const auto frame = FrameInPad(pad_ptr);
     for (const char axisLabel : {'X', 'Y'}) {
@@ -8051,7 +8052,7 @@ void PlotPainter::DrawAxisLabels(pad_state_t& padState)
     }
     if (!values || values->empty() || values->size() != texts->size()) continue;
     const string what = fmt::format("SetLabels on the {} axis of pad {}", axisLabel, padID);
-    if (!axisHist_ptr || padState.polarFrame || padState.polargram || padState.hbarFrame || pad_ptr->GetView()) {
+    if (!padState.FlatFrame() || padState.hbarFrame) {
       ReportIgnored(what, "values of choice are labelled on the axes of a flat frame (no 3d view, no polar drawing, no horizontal bars)");
       continue;
     }
