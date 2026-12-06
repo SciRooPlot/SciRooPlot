@@ -31,6 +31,8 @@ Describes SciRooPlot 4.1.0 (ROOT >= 6.36.04). Repository: https://github.com/Sci
 3. `SCIROOPLOT_STRICT=1 SCIROOPLOT_OUTDIR=<scratch> plot <group> <name> png`: each hint names the call that fixes it (`AcceptHint("<id>")` where the flaw is meant); run again until it exits with 0, usually once or twice.
 4. Look at the png once.
 
+Points with error bars: keep the markers at the default size (1.4) or larger, since smaller markers vanish behind the 5 px error bars. Thin the bars instead (`SetLineWidth(3.)`) if smaller markers are needed.
+
 ## Install and project setup
 
 ```bash
