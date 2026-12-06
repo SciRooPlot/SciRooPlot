@@ -57,7 +57,6 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
-#include <glob.h>
 #include <iterator>
 #include <limits>
 #include <map>
@@ -66,8 +65,6 @@
 #include <set>
 #include <string>
 #include <tuple>
-#include <unistd.h>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -91,7 +88,6 @@ using std::set;
 using std::shared_ptr;
 using std::string;
 using std::tuple;
-using std::unordered_map;
 using std::vector;
 
 namespace SciRooPlot

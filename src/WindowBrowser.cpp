@@ -45,9 +45,7 @@
 #include <map>
 #include <memory>
 #include <string>
-#include <tuple>
 #include <unistd.h>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -65,8 +63,6 @@ using std::nullopt;
 using std::optional;
 using std::shared_ptr;
 using std::string;
-using std::tuple;
-using std::unordered_map;
 using std::vector;
 
 namespace SciRooPlot

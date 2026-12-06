@@ -51,8 +51,6 @@
 #include <regex>
 #include <set>
 #include <string>
-#include <tuple>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -63,7 +61,6 @@
 #include "PlotPainter.h"
 #include "Validation.h"
 #include "util/Paths.h"
-#include "util/PropertyTree.h"
 #include "util/ScopeGuard.h"
 #include "util/Strings.h"
 
@@ -72,8 +69,6 @@ using std::optional;
 using std::set;
 using std::shared_ptr;
 using std::string;
-using std::tuple;
-using std::unordered_map;
 using std::vector;
 
 namespace SciRooPlot

@@ -20,7 +20,6 @@
 
 #include "SciRooPlot/Logger.h"
 
-#include <TApplication.h>
 #include <TArrow.h>
 #include <TAttMarker.h>
 #include <TAxisModLab.h>
@@ -33,14 +32,12 @@
 #include <TF2.h>
 #include <TF3.h>
 #include <TFrame.h>
-#include <TGWindow.h>
 #include <TGaxis.h>
 #include <TGraph.h>
 #include <TGraph2D.h>
 #include <TGraph2DAsymmErrors.h>
 #include <TGraph2DErrors.h>
 #include <TGraphAsymmErrors.h>
-#include <TGraphBentErrors.h>
 #include <TGraphErrors.h>
 #include <TGraphMultiErrors.h>
 #include <TGraphPolar.h>
@@ -58,7 +55,6 @@
 #include <THn.h>
 #include <THnSparse.h>
 #include <TImage.h>
-#include <TIterator.h>
 #include <TLatex.h>
 #include <TLegend.h>
 #include <TLegendEntry.h>
@@ -67,7 +63,6 @@
 #include <TMultiGraph.h>
 #include <TObjArray.h>
 #include <TObject.h>
-#include <TObjectTable.h>
 #include <TPad.h>
 #include <TPave.h>
 #include <TPaveStats.h>
@@ -78,11 +73,8 @@
 #include <TProfile3D.h>
 #include <TROOT.h>
 #include <TRootCanvas.h>
-#include <TSpline.h>
 #include <TStyle.h>
-#include <TSystem.h>
 #include <TText.h>
-#include <TTimeStamp.h>
 #include <TView.h>
 #include <TVirtualPad.h>
 
@@ -90,7 +82,6 @@
 #include <array>
 #include <cctype>
 #include <cmath>
-#include <ctime>
 #include <filesystem>
 #include <iterator>
 #include <limits>
@@ -103,7 +94,6 @@
 #include <string>
 #include <string_view>
 #include <tuple>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -125,7 +115,6 @@ using std::shared_ptr;
 using std::string;
 using std::tuple;
 using std::unique_ptr;
-using std::unordered_map;
 using std::variant;
 using std::vector;
 
