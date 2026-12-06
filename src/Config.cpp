@@ -253,26 +253,36 @@ void Config::LoadConfig()
   // read project settings
   if (std::filesystem::exists(mProjectsFile, existsError)) {
     try {
-      ptree projectsTree;
-      read_info(mProjectsFile, projectsTree);
-      for (auto& project : projectsTree) {
-        if (project.first == "@current") {
-          mCurrentProject = project.second.data();
-          continue;
-        }
-        if (project.second.empty()) continue;
-        // the name is a directory in the config path: one written by hand could be '..' or '.',
-        // and remove, clean and reset would then delete the folder above the config path or the config path itself
-        if (project.first.empty() || find_illegal_name_char(project.first)) {
-          std::cerr << "Ignoring project '" << project.first << "' in " << mProjectsFile << ": the name may contain only letters, digits, _ and -." << std::endl;
-          continue;
-        }
-        mProjects.insert_or_assign(project.first, Project(project.second));
-      }
+      ReadProjects(mProjects, mCurrentProject, true);
     } catch (const std::exception& e) {
       std::cerr << "Cannot load projects file " << mProjectsFile << ": " << e.what() << ". No projects loaded." << std::endl;
       mProjectsUnreadable = true;
     }
+  }
+}
+
+//**************************************************************************************************
+/**
+ * Reads projects.info into the given projects and current project.
+ */
+//**************************************************************************************************
+void Config::ReadProjects(std::map<string, Project>& projects, string& current, bool report) const
+{
+  ptree projectsTree;
+  read_info(mProjectsFile, projectsTree);
+  for (const auto& [name, node] : projectsTree) {
+    if (name == "@current") {
+      current = node.data();
+      continue;
+    }
+    if (node.empty()) continue;
+    // the name is a directory in the config path: one written by hand could be '..' or '.',
+    // and remove, clean and reset would then delete the folder above the config path or the config path itself
+    if (name.empty() || find_illegal_name_char(name)) {
+      if (report) std::cerr << "Ignoring project '" << name << "' in " << mProjectsFile << ": the name may contain only letters, digits, _ and -." << std::endl;
+      continue;
+    }
+    projects.insert_or_assign(name, Project(node));
   }
 }
 
@@ -475,15 +485,7 @@ bool Config::SaveProjects()
   std::error_code existsError;
   if (std::filesystem::exists(mProjectsFile, existsError)) {
     try {
-      ptree diskTree;
-      read_info(mProjectsFile, diskTree);
-      for (const auto& [name, node] : diskTree) {
-        if (name == "@current") {
-          current = node.data();
-        } else if (!node.empty() && !name.empty() && !find_illegal_name_char(name)) {
-          projects.insert_or_assign(name, Project(node));
-        }
-      }
+      ReadProjects(projects, current, false);
     } catch (const std::exception& e) {
       logger::error("Cannot save the configuration: {} could not be read ({}). Fix or remove it.", mProjectsFile, e.what());
       mProjectsUnreadable = true;  // reported once: not repeated at exit, later changes fail (ProjectsReadable)
