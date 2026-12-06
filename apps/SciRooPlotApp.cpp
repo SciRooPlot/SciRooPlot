@@ -552,12 +552,12 @@ int command_plot(const vector<string>& words)
     }
     if (object) shown.insert(shown.begin(), {nameOrPattern, is2d(object->IsA(), root, nameOrPattern)});
     if (shown.empty() && nameOrPattern.find_first_of("*+?()[]{}|^$\\") != string::npos) {
-      const string asRegex = util::RegexMatcher::FromWildcards(nameOrPattern);
-      const string hint = asRegex.empty() ? fmt::format("srp print {} lists the objects", source) : fmt::format("patterns are regular expressions: did you mean '{}'?", asRegex);
+      const string wildcardHint = util::RegexMatcher::WildcardHint({{"", nameOrPattern}});
+      const string hint = wildcardHint.empty() ? fmt::format(" (srp print {} lists the objects)", source) : wildcardHint;
       if (pattern.IsValid()) {
-        logger::error("No histogram, graph or function of {} matches '{}' ({}).", source, nameOrPattern, hint);
+        logger::error("No histogram, graph or function of {} matches '{}'{}.", source, nameOrPattern, hint);
       } else {
-        logger::error("'{}' is not a valid pattern ({}).", nameOrPattern, hint);
+        logger::error("'{}' is not a valid pattern{}.", nameOrPattern, hint);
       }
       return 1;
     }
@@ -589,8 +589,7 @@ int command_compare(const vector<string>& words)
 {
   const util::RegexMatcher pattern((words.size() > 2) ? words[2] : ".*", Config::Get().MatchContains(), Config::Get().MatchCaseInsensitive());
   if (!pattern.IsValid()) {
-    const string asRegex = util::RegexMatcher::FromWildcards(words[2]);
-    logger::error("'{}' is not a valid pattern{}.", words[2], asRegex.empty() ? "" : fmt::format(" (patterns are regular expressions: did you mean '{}'?)", asRegex));
+    logger::error("'{}' is not a valid pattern{}.", words[2], util::RegexMatcher::WildcardHint({{"", words[2]}}));
     return 1;
   }
   // the histograms of a file or folder by their paths below it, in the order of the file
@@ -659,8 +658,8 @@ int command_compare(const vector<string>& words)
   }
   const auto labels = distinguishing_labels({words[0], words[1]});
   if (shared.empty()) {
-    const string asRegex = (words.size() > 2) ? util::RegexMatcher::FromWildcards(words[2]) : "";
-    logger::error("{} and {} have no histogram of the same name{}{}.", words[0], words[1], (words.size() > 2) ? fmt::format(" matching '{}'", words[2]) : "", asRegex.empty() ? "" : fmt::format(" (patterns are regular expressions: did you mean '{}'?)", asRegex));
+    const string hint = (words.size() > 2) ? fmt::format(" matching '{}'{}", words[2], util::RegexMatcher::WildcardHint({{"", words[2]}})) : "";
+    logger::error("{} and {} have no histogram of the same name{}.", words[0], words[1], hint);
     return 1;
   }
   logger::print("{} in both {} and {}: {}", util::plural(shared.size(), "histogram"), labels[0], labels[1], (nDiffering == 0) ? "none differs" : ((nDiffering == 1) ? "1 differs" : fmt::format("{} differ", nDiffering)));

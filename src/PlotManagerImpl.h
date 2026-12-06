@@ -89,7 +89,6 @@ class PlotManager::Impl
   std::optional<std::string> PositionReport(TObject* selected, TVirtualPad* pad) const;
   void LogReport(const Plot& plot, TCanvas* canvas, const PlotPainter& painter) const;
   static std::function<bool(const std::string&, const std::string&)> PlotMatcher(const std::string& name, const std::string& group);
-  static std::string WildcardHint(const std::string& name, const std::string& group);
   static std::pair<std::string, std::string> NameAndGroup(const std::string& uniqueName);
   static bool Remove(std::vector<Plot>& plots, const std::string& uniqueName);
   static std::map<const TObject*, uint64_t>& PaintedCanvases();

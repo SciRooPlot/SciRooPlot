@@ -500,25 +500,10 @@ std::function<bool(const string&, const string&)> PlotManager::Impl::PlotMatcher
                               : RegexMatcher::WithSubpaths(groupPattern, contains, ignoreCase);
   RegexMatcher nameRegex(name, contains, ignoreCase);
   if (!groupRegex.IsValid() || !nameRegex.IsValid()) {
-    logger::error("'{}' is not a valid {} pattern{}.", groupRegex.IsValid() ? name : group, groupRegex.IsValid() ? "name" : "group", WildcardHint(name, group));
+    logger::error("'{}' is not a valid {} pattern{}.", groupRegex.IsValid() ? name : group, groupRegex.IsValid() ? "name" : "group", RegexMatcher::WildcardHint({{"group", group}, {"name", name}}));
     return {};
   }
   return [groupRegex, nameRegex](const string& plotName, const string& plotGroup) { return groupRegex.Matches(plotGroup) && nameRegex.Matches(plotName); };
-}
-
-//**************************************************************************************************
-/**
- * Hint for patterns written as shell wildcards (QA* instead of QA.*), empty if there are none.
- */
-//**************************************************************************************************
-string PlotManager::Impl::WildcardHint(const string& name, const string& group)
-{
-  const string groupPattern = RegexMatcher::FromWildcards(group);
-  const string namePattern = RegexMatcher::FromWildcards(name);
-  if (groupPattern.empty() && namePattern.empty()) return "";
-  string suggestion = groupPattern.empty() ? "" : "group '" + groupPattern + "'";
-  if (!namePattern.empty()) suggestion += (suggestion.empty() ? "name '" : " and name '") + namePattern + "'";
-  return " (patterns are regular expressions: did you mean " + suggestion + "?)";
 }
 
 //**************************************************************************************************
@@ -648,7 +633,7 @@ bool PlotManager::Impl::LoadPlots(const string& name, const string& group, const
     return true;
   }
   if (nMatched == 0) {
-    const string hint = WildcardHint(name, group);
+    const string hint = RegexMatcher::WildcardHint({{"group", group}, {"name", name}});
     logger::error("Found no plots matching the request {}{}{} in {}{}{}{}.", logger::begin_color(logger::Color::Green), name, logger::end_color(), logger::begin_color(logger::Color::Yellow), group, logger::end_color(), hint.empty() ? " (plot .+ .+ list shows all plots of the project)" : hint);
   } else if (nLoaded == 0) {
     logger::error("{} matched the request but none could be loaded.", plural(nMatched, "plot"));
@@ -772,7 +757,7 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
   }
 
   if (selectedPlots.empty()) {
-    logger::error("No plots were created: found no plots matching the request {}{}{} in {}{}{}{}.", logger::begin_color(logger::Color::Green), name, logger::end_color(), logger::begin_color(logger::Color::Yellow), group, logger::end_color(), WildcardHint(name, group));
+    logger::error("No plots were created: found no plots matching the request {}{}{} in {}{}{}{}.", logger::begin_color(logger::Color::Green), name, logger::end_color(), logger::begin_color(logger::Color::Yellow), group, logger::end_color(), RegexMatcher::WildcardHint({{"group", group}, {"name", name}}));
     return false;
   }
   if (plotMode == plot_mode_t::print) {

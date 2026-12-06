@@ -23,6 +23,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace SciRooPlot::util
 {
@@ -85,6 +86,19 @@ class RegexMatcher
     }
     if (!changed || !RegexMatcher(result, false, false).IsValid()) return "";
     return result;
+  }
+
+  // the hint for patterns written as shell wildcards (QA* instead of QA.*), " (patterns are regular expressions: did you mean 'QA.*'?)",
+  // with the suggestions after the labels of their patterns if given (group 'QA.*' and name 'x.*'); empty if none has wildcards
+  static std::string WildcardHint(const std::vector<std::pair<std::string, std::string>>& labelledPatterns)
+  {
+    std::string suggestion;
+    for (const auto& [label, pattern] : labelledPatterns) {
+      const std::string asRegex = FromWildcards(pattern);
+      if (asRegex.empty()) continue;
+      suggestion += (suggestion.empty() ? "" : " and ") + (label.empty() ? "" : label + " ") + "'" + asRegex + "'";
+    }
+    return (suggestion.empty()) ? "" : " (patterns are regular expressions: did you mean " + suggestion + "?)";
   }
 
   bool IsValid() const { return mValid; }
