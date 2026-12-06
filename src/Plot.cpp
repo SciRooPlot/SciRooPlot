@@ -1830,11 +1830,15 @@ ptree Plot::Pad::GetPropertyTree() const
   }
   mLayoutValues.Put(padTree);
 
-  int32_t dataID = 1;
-  for (const auto& data : mData) {
-    padTree.put_child("DATA_" + std::to_string(dataID), data->GetPropertyTree());
-    ++dataID;
-  }
+  // the children of a kind under their numbers, from 1
+  auto putNumbered = [&padTree](const string& prefix, const auto& children) {
+    int32_t childID = 1;
+    for (const auto& child : children) {
+      padTree.put_child(prefix + std::to_string(childID), child->GetPropertyTree());
+      ++childID;
+    }
+  };
+  putNumbered("DATA_", mData);
   if (mRefFunc) {
     padTree.put_child("REF_FUNC", mRefFunc->GetPropertyTree());
   }
@@ -1842,26 +1846,10 @@ ptree Plot::Pad::GetPropertyTree() const
     padTree.put_child("FRAME", mFrame->GetPropertyTree());
   }
 
-  int32_t legendBoxID = 1;
-  for (const auto& legendBox : mLegendBoxes) {
-    padTree.put_child("LEGEND_" + std::to_string(legendBoxID), legendBox->GetPropertyTree());
-    ++legendBoxID;
-  }
-  int32_t textBoxID = 1;
-  for (const auto& textBox : mTextBoxes) {
-    padTree.put_child("TEXT_" + std::to_string(textBoxID), textBox->GetPropertyTree());
-    ++textBoxID;
-  }
-  int32_t shapeID = 1;
-  for (const auto& shape : mShapes) {
-    padTree.put_child("SHAPE_" + std::to_string(shapeID), shape->GetPropertyTree());
-    ++shapeID;
-  }
-  int32_t imageBoxID = 1;
-  for (const auto& imageBox : mImageBoxes) {
-    padTree.put_child("IMAGE_" + std::to_string(imageBoxID), imageBox->GetPropertyTree());
-    ++imageBoxID;
-  }
+  putNumbered("LEGEND_", mLegendBoxes);
+  putNumbered("TEXT_", mTextBoxes);
+  putNumbered("SHAPE_", mShapes);
+  putNumbered("IMAGE_", mImageBoxes);
 
   for (const auto& axis : {'X', 'Y', 'Z', 'C'}) {
     if (mAxes.find(axis) != mAxes.end()) {
@@ -2007,11 +1995,15 @@ Plot::Pad::Axis& Plot::Pad::GetAxis(const char axis)
  * Access function for pad data.
  */
 //**************************************************************************************************
+void Plot::Pad::CheckChildID(size_t childID, size_t nChildren, const char* kind, const char* kindPlural)
+{
+  if (childID < 1 || childID > nChildren) {
+    logger::throw_out_of_range("{} with ID {} is not defined: only {} already added to the pad can be accessed.", kind, childID, kindPlural);
+  }
+}
 Plot::Pad::Data& Plot::Pad::GetData(uint16_t dataID)
 {
-  if (dataID < 1 || dataID > mData.size()) {
-    logger::throw_out_of_range("Data with ID {} is not defined: only data already added to the pad can be accessed.", dataID);
-  }
+  CheckChildID(dataID, mData.size(), "Data", "data");
   // modifiers of a ratio reached again act on the ratio itself, as when it was added (C++ reaches it as Data, whose modifiers are not virtual)
   if (auto* ratio = dynamic_cast<Ratio*>(mData[dataID - 1].get())) ratio->mModMode = Ratio::modified_t::result;
   return *mData[dataID - 1];
@@ -2024,9 +2016,7 @@ Plot::Pad::Data& Plot::Pad::GetData(uint16_t dataID)
 //**************************************************************************************************
 Plot::Pad::LegendBox& Plot::Pad::GetLegend(uint8_t legendID)
 {
-  if (legendID < 1 || legendID > mLegendBoxes.size()) {
-    logger::throw_out_of_range("Legend with ID {} is not defined: only legends already added to the pad can be accessed.", legendID);
-  }
+  CheckChildID(legendID, mLegendBoxes.size(), "Legend", "legends");
   return *mLegendBoxes[legendID - 1];
 }
 
@@ -2037,16 +2027,12 @@ Plot::Pad::LegendBox& Plot::Pad::GetLegend(uint8_t legendID)
 //**************************************************************************************************
 Plot::Pad::TextBox& Plot::Pad::GetText(uint8_t textID)
 {
-  if (textID < 1 || textID > mTextBoxes.size()) {
-    logger::throw_out_of_range("Text with ID {} is not defined: only texts already added to the pad can be accessed.", textID);
-  }
+  CheckChildID(textID, mTextBoxes.size(), "Text", "texts");
   return *mTextBoxes[textID - 1];
 }
 Plot::Pad::Shape& Plot::Pad::GetShape(uint8_t shapeID)
 {
-  if (shapeID < 1 || shapeID > mShapes.size()) {
-    logger::throw_out_of_range("Shape with ID {} is not defined: only shapes already added to the pad can be accessed.", shapeID);
-  }
+  CheckChildID(shapeID, mShapes.size(), "Shape", "shapes");
   return *mShapes[shapeID - 1];
 }
 
@@ -2057,9 +2043,7 @@ Plot::Pad::Shape& Plot::Pad::GetShape(uint8_t shapeID)
 //**************************************************************************************************
 Plot::Pad::ImageBox& Plot::Pad::GetImage(uint8_t imageID)
 {
-  if (imageID < 1 || imageID > mImageBoxes.size()) {
-    logger::throw_out_of_range("Image with ID {} is not defined: only images already added to the pad can be accessed.", imageID);
-  }
+  CheckChildID(imageID, mImageBoxes.size(), "Image", "images");
   return *mImageBoxes[imageID - 1];
 }
 
