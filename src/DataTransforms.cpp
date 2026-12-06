@@ -627,13 +627,13 @@ bool Divide(TH1* numerator, TH1* denominator, bool binomialErrors, bool verbose)
   if (numerator->GetDimension() >= 3) sameBinning = sameBinning && sameAxisBinning(numerator->GetZaxis(), denominator->GetZaxis());
   if (sameBinning) {
     // labelled bins are divided by position, as ROOT does: labels in another order are not matched
-    for (int32_t dim = 0; verbose && dim < numerator->GetDimension(); ++dim) {
-      TAxis* a = std::array<TAxis*, 3>{numerator->GetXaxis(), numerator->GetYaxis(), numerator->GetZaxis()}[dim];
-      TAxis* b = std::array<TAxis*, 3>{denominator->GetXaxis(), denominator->GetYaxis(), denominator->GetZaxis()}[dim];
+    for (int16_t dim = 0; verbose && dim < numerator->GetDimension(); ++dim) {
+      TAxis* a = GetAxis(numerator, dim);
+      TAxis* b = GetAxis(denominator, dim);
       for (int32_t i = 1; a->IsAlphanumeric() && b->IsAlphanumeric() && i <= a->GetNbins(); ++i) {
         if (strcmp(a->GetBinLabel(i), b->GetBinLabel(i)) != 0) {
           logger::warning("The bin labels of {} and {} differ (bin {} of the {} axis: {} and {}): the bins are divided by position, not by label.", numerator->GetName(),
-                          denominator->GetName(), i, "xyz"[dim], a->GetBinLabel(i), b->GetBinLabel(i));
+                          denominator->GetName(), i, GetAxisStr(dim), a->GetBinLabel(i), b->GetBinLabel(i));
           break;
         }
       }
