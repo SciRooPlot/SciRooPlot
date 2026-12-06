@@ -1439,7 +1439,7 @@ bool print_root_file_contents(const string& inputPath, const string& shownPath)
         }
       }
       // a profile holds means: their sum is no integral
-      const bool isProfile = TString(hist->ClassName()).BeginsWith("TProfile");
+      const bool isProfile = util::str_starts_with(hist->ClassName(), "TProfile");
       string statistics = fmt::format("  entries {}", number(hist->GetEntries()));
       if (!isProfile) statistics += fmt::format(", integral {}, under- and overflow {}", number(integral), number(flows));
       logger::print("{}", statistics);

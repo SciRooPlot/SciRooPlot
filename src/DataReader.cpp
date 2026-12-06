@@ -341,7 +341,7 @@ void PlotManager::DataReader::AddDataSource(const string& dataSource, const vect
     std::error_code listError;
     for (const auto& entry : std::filesystem::directory_iterator(Config::Get().Path(), listError)) {
       const string fileName = entry.path().filename().string();
-      if (fileName.compare(0, ownHost.size(), ownHost) != 0) continue;
+      if (!str_starts_with(fileName, ownHost)) continue;
       const string rest = fileName.substr(ownHost.size());
       std::smatch match;
       if (std::regex_match(rest, match, processFile) && kill(static_cast<pid_t>(std::stol(match[1])), 0) != 0 && errno == ESRCH) {
@@ -1573,7 +1573,7 @@ void PlotManager::DataReader::ChainTrees(required_data_t& requiredData)
         // an input whose tree has no rows is read as such, as without joins (ROOT warns for it when the chain of a joined tree is split
         // up for the threads of the event loop)
         auto noEmptyTreeWarning = filter_root_messages([](Int_t, Bool_t, const char* location, const char* msg) {
-          return TString(location) == "TChain::AddFile" && TString(msg).BeginsWith("Adding tree with no entries");
+          return TString(location) == "TChain::AddFile" && str_starts_with(msg, "Adding tree with no entries");
         });
         ProcessDataRequests("tree", dataSource, treeName, ":" + dataSource, [chain, joinedChains]() { return std::make_unique<ROOT::RDataFrame>(*chain); /* joinedChains: keeps the joined trees alive */ }, chain.get(), describeInputs(treeInputs), joins, joinMatches);
       }

@@ -258,7 +258,7 @@ void Config::LoadConfig()
       } else if (!*valid) {
         std::cerr << "Ignoring invalid " << key << " '" << node.data() << "' in " << mSettingsFile << " (srp " << key << " sets it)." << std::endl;
       }
-      if (!valid || !*valid) mRewriteSettings = true;  // the file is written again without it (or with the default)
+      if (!valid.value_or(false)) mRewriteSettings = true;  // the file is written again without it (or with the default)
     }
   }
 

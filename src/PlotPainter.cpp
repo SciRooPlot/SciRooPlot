@@ -2156,7 +2156,7 @@ TH1* PlotPainter::StatsHistogram(item_state_t& state, T data_ptr, bool& showStat
     if constexpr (is_hist<data_type>()) {
       if (showStats && str_starts_with(drawOption, "SAME")) drawOption.insert(4, "S");  // ROOT fills a stats box only with SAMES, not with SAME
     }
-    if (!(data->GetShowOverflowBins() && *data->GetShowOverflowBins())) {
+    if (!data->GetShowOverflowBins().value_or(false)) {
       // TH2Poly keeps its bins outside the cell array of TH1, whose loop over the global cells would zero the real bins;
       // its overflow regions are never drawn anyway
       bool isPoly{false};
@@ -4004,7 +4004,7 @@ PlotPainter::merged_axis_t PlotPainter::MergeAxisSettings(pad_state_t& padState,
     if (axisLayout.GetMinRange()) userRangeMin = axisLayout.GetMinRange();
     if (axisLayout.GetMaxRange()) userRangeMax = axisLayout.GetMaxRange();
 
-    if (axisLayout.GetLog() && *axisLayout.GetLog() && padState.polargram && axisLabel != 'Z') {
+    if (axisLayout.GetLog().value_or(false) && padState.polargram && axisLabel != 'Z') {
       ReportIgnored(fmt::format("The log scale of the {} axis of pad {}", axisLabel, padID), "a polar grid has no x and y axes");
     } else if (axisLayout.GetLog()) {
       if (axisLabel == 'X') {
@@ -4666,11 +4666,11 @@ bool PlotPainter::DivideByBinWidth(item_state_t& state, PtrT ptr, const Plot::Pa
   [[maybe_unused]] TH2Poly* poly = (is_hist_2d<ptr_type>()) ? dynamic_cast<TH2Poly*>(ptr) : nullptr;
   constexpr bool isProfileType = is_one_of_v<ptr_type, TProfile*, TProfile2D*>();
   const bool isProfile = isProfileType || dynamic_cast<TProfile3D*>(ptr);
-  bool isDensity = m.scaleBinWidthNorm && *m.scaleBinWidthNorm;
+  bool isDensity = m.scaleBinWidthNorm.value_or(false);
   if (isProfile) {
     // ROOT does not divide the mean values of a profile by the bin widths
-    WarnUnsupported(state, ptr, m.divideBinWidth && *m.divideBinWidth, "DivideBinWidth");
-  } else if (m.divideBinWidth && *m.divideBinWidth) {
+    WarnUnsupported(state, ptr, m.divideBinWidth.value_or(false), "DivideBinWidth");
+  } else if (m.divideBinWidth.value_or(false)) {
     if constexpr (is_hist_2d<ptr_type>()) {
       if (poly) {
         // TH1::Scale(1, "width") leaves a TH2Poly as it is: each polygon is divided by its area
@@ -4930,7 +4930,7 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
   }
   // remaining factors act on the final shape (NormalizeToMaximum after Cumulative -> CDF ending at 1)
   optional<double_t> scaleFactor;
-  if (m.normMaximum && *m.normMaximum) {
+  if (m.normMaximum.value_or(false)) {
     const optional<double_t> maximum = inRangeX(m.normMaximumMin, m.normMaximumMax, "NormalizeToMaximum", [&]() { return ptr->GetMaximum(); });
     if (maximum) {
       if (*maximum == 0.) {
@@ -4965,7 +4965,7 @@ void PlotPainter::ApplyGraphModifiers(item_state_t& state, PtrT ptr, const Plot:
   WarnUnsupported(state, ptr, rebinsX, "RebinX");
   WarnUnsupported(state, ptr, rebinsY, "RebinY");
   WarnUnsupported(state, ptr, rebinsZ, "RebinZ");
-  WarnUnsupported(state, ptr, m.divideBinWidth && *m.divideBinWidth, "DivideBinWidth");
+  WarnUnsupported(state, ptr, m.divideBinWidth.value_or(false), "DivideBinWidth");
   WarnUnsupported(state, ptr, m.showOverflowBins.has_value(), "ShowOverflowBins");
   WarnUnsupported(state, ptr, m.cumulative.has_value(), "Cumulative");
   WarnUnsupported(state, ptr, m.normColumns.has_value(), (m.normColumns.value_or(true)) ? "NormalizeColumns" : "NormalizeRows");
@@ -5011,7 +5011,7 @@ void PlotPainter::ApplyGraphModifiers(item_state_t& state, PtrT ptr, const Plot:
       Warn(state, "Cannot normalize graph {} by width.", ptr->GetName());
     }
   }
-  if (m.normMaximum && *m.normMaximum) {
+  if (m.normMaximum.value_or(false)) {
     const vector<double_t> values = valuesInRangeX(m.normMaximumMin, m.normMaximumMax);
     if (ptr->GetN() == 0) {
       Warn(state, "Cannot normalize graph {} to maximum because it has no points.", ptr->GetName());
@@ -5042,14 +5042,14 @@ void PlotPainter::ApplyGraph2DModifiers(item_state_t& state, PtrT ptr, const Plo
   WarnUnsupported(state, ptr, rebinsX, "RebinX");
   WarnUnsupported(state, ptr, rebinsY, "RebinY");
   WarnUnsupported(state, ptr, rebinsZ, "RebinZ");
-  WarnUnsupported(state, ptr, m.divideBinWidth && *m.divideBinWidth, "DivideBinWidth");
+  WarnUnsupported(state, ptr, m.divideBinWidth.value_or(false), "DivideBinWidth");
   WarnUnsupported(state, ptr, m.nIterSmooth.has_value(), "Smooth");
   WarnUnsupported(state, ptr, m.showOverflowBins.has_value(), "ShowOverflowBins");
   WarnUnsupported(state, ptr, m.cumulative.has_value(), "Cumulative");
   WarnUnsupported(state, ptr, m.normColumns.has_value(), (m.normColumns.value_or(true)) ? "NormalizeColumns" : "NormalizeRows");
   WarnUnsupported(state, ptr, m.scaleBinWidthNorm.has_value(), "Normalize");
   optional<double_t> scaleFactor;
-  if (m.normMaximum && *m.normMaximum) {
+  if (m.normMaximum.value_or(false)) {
     // the largest value of the points within the range in x (all points without a range)
     const auto& min = m.normMaximumMin;
     const auto& max = m.normMaximumMax;
@@ -5088,9 +5088,9 @@ void PlotPainter::ApplyFuncModifiers(item_state_t& state, PtrT& ptr, const Plot:
   WarnUnsupported(state, ptr, rebinsX, "RebinX");
   WarnUnsupported(state, ptr, rebinsY, "RebinY");
   WarnUnsupported(state, ptr, rebinsZ, "RebinZ");
-  WarnUnsupported(state, ptr, m.divideBinWidth && *m.divideBinWidth, "DivideBinWidth");
+  WarnUnsupported(state, ptr, m.divideBinWidth.value_or(false), "DivideBinWidth");
   WarnUnsupported(state, ptr, m.nIterSmooth.has_value(), "Smooth");
-  WarnUnsupported(state, ptr, m.normMaximum && *m.normMaximum, "NormalizeToMaximum");
+  WarnUnsupported(state, ptr, m.normMaximum.value_or(false), "NormalizeToMaximum");
   WarnUnsupported(state, ptr, m.scaleBinWidthNorm.has_value(), "Normalize");
   WarnUnsupported(state, ptr, m.showOverflowBins.has_value(), "ShowOverflowBins");
   WarnUnsupported(state, ptr, m.cumulative.has_value(), "Cumulative");
@@ -5467,7 +5467,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
     if (data->GetCumulative()) {
       Warn(state, "Cumulative of ratio {} sums ratio values; {}.", data_ptr->GetName(), hint);
     }
-    if (data->GetDivideBinWidth() && *data->GetDivideBinWidth()) {
+    if (data->GetDivideBinWidth().value_or(false)) {
       Warn(state, "Dividing ratio {} by bin width is rarely meaningful; {}.", data_ptr->GetName(), hint);
     }
     if (data->GetScaleBinWidthNorm()) {
@@ -7688,7 +7688,7 @@ optional<data_ptr_t> PlotPainter::GetDataClone(TObject* obj)
 //**************************************************************************************************
 optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::proj_info_t projInfo)
 {
-  const bool isProfile = projInfo.isProfile && *projInfo.isProfile;
+  const bool isProfile = projInfo.isProfile.value_or(false);
   // the result keeps one to three axes (a profile one or two: TH2 and TH3 have no profile onto three axes)
   if (projInfo.dims.size() == 0 || projInfo.dims.size() > (isProfile ? 2u : 3u)) {
     logger::error("Cannot {} {} onto {}: {}.", (isProfile) ? "profile" : "project", obj->GetName(), fmt::format("{} {}", projInfo.dims.size(), (projInfo.dims.size() == 1) ? "axis" : "axes"),
@@ -7792,7 +7792,7 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
   // in user coordinates the bins are selected as in TAxis::SetRangeUser: a bin is included if the range overlaps it,
   // so an end on a bin edge does not include the neighbouring bin (FindFixBin, since FindBin would extend an extendable axis);
   // "on a bin edge" with a tolerance, since ROOT computes the edges of fixed bins (e.g. 3 * 0.1 = 0.30000000000000004)
-  const bool isUserCoord = projInfo.isUserCoord && *projInfo.isUserCoord;
+  const bool isUserCoord = projInfo.isUserCoord.value_or(false);
   // bin numbers follow ROOT (e.g. 0, -1 for the whole axis); a range in axis units outside of the axis or reversed would make ROOT
   // reset it to the whole axis: the data is then left out
   auto setRange = [isUserCoord, obj](TAxis* axis, double_t start, double_t end) {

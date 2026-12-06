@@ -3466,7 +3466,7 @@ auto Plot::Pad::Data::Entries(uint32_t entryMin, uint32_t entryMax) -> decltype(
 //**************************************************************************************************
 string Plot::Pad::Data::proj_info_t::GetNameSuffix() const
 {
-  string nameSuffix = (isProfile && *isProfile) ? "_Prof{" : "_Proj{";
+  string nameSuffix = (isProfile.value_or(false)) ? "_Prof{" : "_Proj{";
   for (auto dim : dims) {
     nameSuffix += number_to_string(dim);
   }
@@ -3477,7 +3477,7 @@ string Plot::Pad::Data::proj_info_t::GetNameSuffix() const
     for (const auto& range : ranges) {
       nameSuffix += "{";
       nameSuffix += number_to_string(std::get<0>(range)) + ":";
-      if (isUserCoord && *isUserCoord) {
+      if (isUserCoord.value_or(false)) {
         nameSuffix += number_to_string(std::get<1>(range)) + "," + number_to_string(std::get<2>(range));
       } else {
         nameSuffix += number_to_string(static_cast<int>(std::get<1>(range))) + "," + number_to_string(static_cast<int>(std::get<2>(range)));
@@ -3485,7 +3485,7 @@ string Plot::Pad::Data::proj_info_t::GetNameSuffix() const
       nameSuffix += "}";
     }
   }
-  if (isUserCoord && *isUserCoord) {
+  if (isUserCoord.value_or(false)) {
     nameSuffix += "_User";
   }
   return nameSuffix;

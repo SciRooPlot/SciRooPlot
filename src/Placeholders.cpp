@@ -194,12 +194,12 @@ void Placeholders::Replace(string& str, TNamed* rowData, const std::function<TNa
         };
         if (word == "projection") {
           if (projInfo && !projInfo->dims.empty()) {
-            if (projInfo->isProfile && *projInfo->isProfile) replaceStr = "prof. ";
+            if (projInfo->isProfile.value_or(false)) replaceStr = "prof. ";
             for (auto axis = projInfo->dims.rbegin(); axis != projInfo->dims.rend(); ++axis) {
               replaceStr += ((axis == projInfo->dims.rbegin()) ? "" : ":") + axisName(*axis);
             }
           } else if (!dataInfo.dataDims.empty()) {
-            if (dataInfo.isProfileNoScatter && *dataInfo.isProfileNoScatter) replaceStr = dataInfo.isEfficiency.value_or(false) ? "eff. " : "prof. ";
+            if (dataInfo.isProfileNoScatter.value_or(false)) replaceStr = dataInfo.isEfficiency.value_or(false) ? "eff. " : "prof. ";
             const bool isScatter = dataInfo.isProfileNoScatter && !*dataInfo.isProfileNoScatter;
             const size_t nDims = (isScatter && dataInfo.dataDims.size() != 3) ? 2 : dataInfo.dataDims.size();  // a scatter: x and y (and z), not their errors
             for (size_t dim = nDims; dim-- > 0;) {
@@ -219,7 +219,7 @@ void Placeholders::Replace(string& str, TNamed* rowData, const std::function<TNa
           if (projInfo) {
             for (const auto& [axis, low, high] : projInfo->ranges) {
               if (high < low) continue;  // all bins (ProfileX() and the like)
-              if (projInfo->isUserCoord && *projInfo->isUserCoord) {
+              if (projInfo->isUserCoord.value_or(false)) {
                 parts.push_back(fmt::format("{} < {} < {}", low, axisName(axis), high));
               } else {
                 parts.push_back(fmt::format("bins {}-{} of {}", static_cast<int32_t>(low), static_cast<int32_t>(high), axisName(axis)));
