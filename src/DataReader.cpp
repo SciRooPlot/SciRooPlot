@@ -898,6 +898,19 @@ string PlotManager::DataReader::SearchedFolder(const string& dataSource, const s
 
 //**************************************************************************************************
 /**
+ * The folders searched in an opened input (file and folder, see split_input_path) of a data source: the folder of SearchedFolder, for a
+ * data source restricted to folders matching a wildcard path the folders of the file that match it.
+ */
+//**************************************************************************************************
+vector<string> PlotManager::DataReader::SearchedFolders(TDirectory* file, const string& dataSource, const vector<string>& fileNamePath)
+{
+  const string folderPath = SearchedFolder(dataSource, (fileNamePath.size() > 1) ? fileNamePath[1] : "");
+  const bool isRestricted = (dataSource.find(':') != string::npos);
+  return (isRestricted && folderPath.find_first_of("*?[") != string::npos) ? MatchFolders(file, folderPath) : vector<string>{folderPath};
+}
+
+//**************************************************************************************************
+/**
  * Whether a data source is defined (for one restricted to a folder: dataSource:some/folder, the data source it is part of).
  * The data sources of functions and points defined in the plots (AddFunction, AddPoints) always are.
  */
@@ -1177,9 +1190,7 @@ void PlotManager::DataReader::ReadSourceGroup(const string& baseSource, const ve
     for (auto& [dataSource, required] : requiredData) {
       if (required.empty()) continue;
       const bool isRestricted = (dataSource.find(':') != string::npos);
-      const string folderPath = SearchedFolder(dataSource, (fileNamePath.size() > 1) ? fileNamePath[1] : "");
-      const vector<string> folderPaths = (isRestricted && folderPath.find_first_of("*?[") != string::npos) ? MatchFolders(&inputFile, folderPath) : vector<string>{folderPath};
-      for (const auto& folderPath : folderPaths) {
+      for (const auto& folderPath : SearchedFolders(&inputFile, dataSource, fileNamePath)) {
         mIsFolderInput = !folderPath.empty();
         mInputFile = fileName;
         TObject* folder = &inputFile;
@@ -1321,10 +1332,8 @@ void PlotManager::DataReader::FindSimilarNames(const string& baseSource, const v
       if (!is_root_input(fileNamePath[0]) || is_missing_local_file(fileNamePath[0], existsError)) continue;
       auto file = OpenInput(fileNamePath[0]);
       if (!file || file->IsZombie()) continue;
-      const string folderPath = SearchedFolder(dataSource, (fileNamePath.size() > 1) ? fileNamePath[1] : "");
-      const bool isRestricted = (dataSource.find(':') != string::npos);
       read_cache_t readCache;  // lists and folders on the way to the folder searched
-      for (const auto& folder : (isRestricted && folderPath.find_first_of("*?[") != string::npos) ? MatchFolders(file.get(), folderPath) : vector<string>{folderPath}) {
+      for (const auto& folder : SearchedFolders(file.get(), dataSource, fileNamePath)) {
         TObject* searched = (folder.empty()) ? file.get() : FindSubDirectory(file.get(), path_levels(folder), readCache);
         if (searched) collect(searched, "", 0);
       }

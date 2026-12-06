@@ -149,6 +149,7 @@ class PlotManager::DataReader
   bool IsBuffered(const std::string& dataSource, const std::string& name) const;
   static std::string BaseSource(const std::string& dataSource);
   static std::string SearchedFolder(const std::string& dataSource, const std::string& inputFolder);
+  static std::vector<std::string> SearchedFolders(TDirectory* file, const std::string& dataSource, const std::vector<std::string>& fileNamePath);
   bool IsDataSourceDefined(const std::string& dataSource) const;
   static std::vector<std::string> MatchFolders(TDirectory* topDir, const std::string& pattern);
   void ReadData(TObject* folder, std::set<std::string>& dataNames, const std::string& prefix, const std::string& suffix, const std::string& dataSource, read_cache_t& readCache);
