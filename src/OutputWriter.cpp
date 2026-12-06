@@ -535,6 +535,62 @@ bool PlotManager::OutputWriter::SaveOutputFile(const plot_mode_t& mode, const ve
 
 //**************************************************************************************************
 /**
+ * Adds the plot as a frame to the gif of mode gif+.
+ */
+//**************************************************************************************************
+bool PlotManager::OutputWriter::AddGifFrame(Plot& fullPlot, const shared_ptr<TCanvas>& canvas)
+{
+  // ROOT appends every frame at its own size, but the gif has the size of the first: viewers cut larger frames
+  const std::pair<uint32_t, uint32_t> size{canvas->GetWw(), canvas->GetWh()};
+  if (!mGifSize) {
+    const string folderName = std::filesystem::path(mGifName).parent_path().string();
+    if (!CreateFolder(folderName)) return false;
+    // the frames are appended to the file: a gif of an earlier run goes now that there is a first frame (it stays if no plot can be made)
+    gSystem->Unlink(mGifName.data());
+    mGifSize = size;
+  } else if (size != *mGifSize && !mGifSizeReported) {
+    logger::warning("The frames of {} differ in size: plot {} is {}x{}, the first frame {}x{}. Viewers show every frame in the size of the first.", InOutputFolder(mGifName), Plot::Label(fullPlot), size.first, size.second, mGifSize->first, mGifSize->second);
+    mGifSizeReported = true;
+  }
+  // the frame before is written now that this one is painted; this one waits for the next (or closes the gif at the end)
+  if (mGifPendingFrame) mGifPendingFrame->SaveAs((mGifName + mGifFrameSuffix).data());
+  mGifPendingFrame = canvas;
+  ++mGifFrames;
+  mManager.LogCreated(fullPlot);
+  return true;
+}
+
+//**************************************************************************************************
+/**
+ * Adds the plot as a page to the pdf of mode pdf+.
+ */
+//**************************************************************************************************
+bool PlotManager::OutputWriter::AddPdfPage(Plot& fullPlot, const shared_ptr<TCanvas>& canvas)
+{
+  if (mPdfName.empty()) return false;
+  // the first page opens the file ('[' writes no page); every plot is a page with a bookmark: its name, with the groups below the one all share
+  if (!mPdfPages) {
+    const string folderName = std::filesystem::path(mPdfName).parent_path().string();
+    if (!CreateFolder(folderName)) return false;
+    std::error_code writtenError;
+    if (std::filesystem::is_regular_file(mPdfName, writtenError) && gSystem->AccessPathName(mPdfName.data(), kWritePermission)) {
+      logger::error("Could not write {}.", mPdfName);
+      mPdfName.clear();  // said once
+      return false;
+    }
+    canvas->Print((mPdfName + "[").data());
+  }
+  const string& group = fullPlot.GetGroup();
+  const string below = (group.size() > mPdfGroup.size()) ? group.substr(mPdfGroup.empty() ? 0 : mPdfGroup.size() + 1) + "/" : "";
+  canvas->Print(mPdfName.data(), ("Title:" + below + fullPlot.GetName()).data());
+  mPdfLastPage = canvas;
+  ++mPdfPages;
+  mManager.LogCreated(fullPlot);
+  return true;
+}
+
+//**************************************************************************************************
+/**
  * Writes the plot to its file in the output directory, or a frame of the gif or a page of the pdf being made (mode root+ keeps the canvas for the ROOT file
  * written at the end of the run, mode data writes no file per plot). mapPalettes: the pads drawing a map with the commands setting their palettes.
  */
@@ -599,26 +655,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     mManager.LogCreated(fullPlot);
     return true;
   }
-  if (isGifMode && !mGifName.empty()) {
-    // ROOT appends every frame at its own size, but the gif has the size of the first: viewers cut larger frames
-    const std::pair<uint32_t, uint32_t> size{canvas->GetWw(), canvas->GetWh()};
-    if (!mGifSize) {
-      const string folderName = std::filesystem::path(mGifName).parent_path().string();
-      if (!CreateFolder(folderName)) return false;
-      // the frames are appended to the file: a gif of an earlier run goes now that there is a first frame (it stays if no plot can be made)
-      gSystem->Unlink(mGifName.data());
-      mGifSize = size;
-    } else if (size != *mGifSize && !mGifSizeReported) {
-      logger::warning("The frames of {} differ in size: plot {} is {}x{}, the first frame {}x{}. Viewers show every frame in the size of the first.", InOutputFolder(mGifName), Plot::Label(fullPlot), size.first, size.second, mGifSize->first, mGifSize->second);
-      mGifSizeReported = true;
-    }
-    // the frame before is written now that this one is painted; this one waits for the next (or closes the gif at the end)
-    if (mGifPendingFrame) mGifPendingFrame->SaveAs((mGifName + mGifFrameSuffix).data());
-    mGifPendingFrame = canvas;
-    ++mGifFrames;
-    mManager.LogCreated(fullPlot);
-    return true;
-  }
+  if (isGifMode && !mGifName.empty()) return AddGifFrame(fullPlot, canvas);
 
   float_t previousLineScalePS = gStyle->GetLineScalePS();
   auto lineScaleGuard = make_scope_guard([previousLineScalePS]() { gStyle->SetLineScalePS(previousLineScalePS); });
@@ -651,28 +688,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
   auto noPdfImagesGuard = filter_root_messages([silenceNoPdfImages](Int_t, Bool_t, const char* location, const char* msg) {
     return silenceNoPdfImages && TString(location) == "TASImage::Paint" && TString(msg).Contains("PDF");
   });
-  if (mode == plot_mode_t::pdf_joined) {
-    if (mPdfName.empty()) return false;
-    // the first page opens the file ('[' writes no page); every plot is a page with a bookmark: its name, with the groups below the one all share
-    if (!mPdfPages) {
-      const string folderName = std::filesystem::path(mPdfName).parent_path().string();
-      if (!CreateFolder(folderName)) return false;
-      std::error_code writtenError;
-      if (std::filesystem::is_regular_file(mPdfName, writtenError) && gSystem->AccessPathName(mPdfName.data(), kWritePermission)) {
-        logger::error("Could not write {}.", mPdfName);
-        mPdfName.clear();  // said once
-        return false;
-      }
-      canvas->Print((mPdfName + "[").data());
-    }
-    const string& group = fullPlot.GetGroup();
-    const string below = (group.size() > mPdfGroup.size()) ? group.substr(mPdfGroup.empty() ? 0 : mPdfGroup.size() + 1) + "/" : "";
-    canvas->Print(mPdfName.data(), ("Title:" + below + fullPlot.GetName()).data());
-    mPdfLastPage = canvas;
-    ++mPdfPages;
-    mManager.LogCreated(fullPlot);
-    return true;
-  }
+  if (mode == plot_mode_t::pdf_joined) return AddPdfPage(fullPlot, canvas);
 
   // names that become C++ identifiers in macros must not contain special characters and must not be keywords (a plot named "auto")
   auto sanitize = [](string s) {

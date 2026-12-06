@@ -78,6 +78,8 @@ class PlotManager::OutputWriter
   std::string JoinedFile(const std::vector<std::string>& groups, const std::string& ending, std::string* commonGroup = nullptr) const;
   bool SaveDataToRootFile(const std::set<std::pair<std::string, std::string>>& keys) const;
   static bool ReplaceOutputFile(const std::string& tmpPath, const std::string& filePath, bool writeError);
+  bool AddGifFrame(Plot& fullPlot, const std::shared_ptr<TCanvas>& canvas);
+  bool AddPdfPage(Plot& fullPlot, const std::shared_ptr<TCanvas>& canvas);
   std::string mDataRootFile{"Data.root"};
   std::map<std::string, std::shared_ptr<TCanvas>> mCanvasRegistry;
   std::set<std::string> mNonAsciiTexts;  // reported once each (bitmap modes)
