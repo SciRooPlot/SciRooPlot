@@ -123,7 +123,12 @@ void PlotManager::AddColorOverview(const string& name, const string& group, cons
 void PlotManager::AddColorOverview(const string& name, const string& group, const string& basePlot, uint8_t padID) { mImpl->AddColorOverview(name, group, basePlot, padID); }
 bool PlotManager::SavePlots(const string& name, const string& group, const optional<string>& file) const { return mImpl->SavePlots(name, group, file); }
 bool PlotManager::LoadPlots(const string& name, const string& group, const optional<string>& file) { return mImpl->LoadPlots(name, group, file); }
-bool PlotManager::GeneratePlots(const string& mode, const string& name, const string& group) { return mImpl->GeneratePlots(mode, name, group); }
+bool PlotManager::GeneratePlots(const string& mode, const string& name, const string& group)
+{
+  logger::detail::hint_count() = {};
+  const bool created = mImpl->GeneratePlots(mode, name, group);
+  return mImpl->ReportHints(created) && created;
+}
 void PlotManager::ListPlots() const { mImpl->ListPlots(); }
 void PlotManager::ClearDataBuffer() { mImpl->mReader.ClearDataBuffer(); }
 void PlotManager::ClearCanvasRegistry() { mImpl->ClearCanvasRegistry(); }
@@ -1154,6 +1159,24 @@ void PlotManager::Impl::LogCreated(const Plot& plot) const
   if (mFurtherMode || logger::detail::verbosity() < logger::detail::level::hint) return;
   logger::plot_scope namesPlot("");  // the line names its plot itself
   logger::log("Created plot {}.", Plot::Label(plot));
+}
+
+//**************************************************************************************************
+/**
+ * Counts the hints of a run (from verbosity hint on; none only for plots made); with SCIROOPLOT_STRICT a hint fails the run.
+ */
+//**************************************************************************************************
+bool PlotManager::Impl::ReportHints(bool created) const
+{
+  const auto& [hints, plots] = logger::detail::hint_count();
+  if (hints && logger::detail::verbosity() >= logger::detail::level::hint) {
+    logger::log("{} in {}.", plural(hints, "hint"), plural(plots.size() - plots.count(""), "plot"));
+  } else if (created && logger::detail::verbosity() >= logger::detail::level::hint) {
+    logger::log("No hints.");
+  }
+  if (!Config::Get().Strict() || !hints) return true;
+  logger::error("SCIROOPLOT_STRICT is set and the run gave {}: fix what they point at, or accept a hint whose flaw is meant with Pad::AcceptHint(<id>).", plural(hints, "hint"));
+  return false;
 }
 
 //**************************************************************************************************

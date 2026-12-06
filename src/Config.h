@@ -23,6 +23,7 @@
 
 #include <boost/property_tree/info_parser.hpp>
 
+#include <algorithm>
 #include <array>
 #include <filesystem>
 #include <map>
@@ -49,7 +50,8 @@ class Config
   static std::string ColorModeName(int mode);
   static std::string ColorModeNames();  // bright | dark | off
 
-  int Verbosity() const { return mLogLevelOverride.value_or(mLogLevel); }
+  int Verbosity() const { return (mStrict) ? std::max<int>(mLogLevelOverride.value_or(mLogLevel), LogLevel::hint) : mLogLevelOverride.value_or(mLogLevel); }
+  bool Strict() const { return mStrict; }             // SCIROOPLOT_STRICT: a hint fails the run (and the hints are shown)
   int VerbositySetting() const { return mLogLevel; }  // srp verbosity, without SCIROOPLOT_VERBOSITY
   int Color() const { return mColorMode; }
   const std::string& PlotMode() const { return mPlotMode; }
@@ -154,6 +156,7 @@ class Config
   bool mProjectsUnreadable{false};  // projects.info exists but could not be read
   int mLogLevel{LogLevel::log};
   std::optional<int> mLogLevelOverride;  // SCIROOPLOT_VERBOSITY: for this process only, never saved
+  bool mStrict{false};                   // SCIROOPLOT_STRICT: for this process only
   int mColorMode{ColorMode::bright};
   std::string mPlotMode{"show"};
   bool mMatchCaseInsensitive{false};

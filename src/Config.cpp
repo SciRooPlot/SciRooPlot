@@ -37,6 +37,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <sys/file.h>
 #include <unistd.h>
 #include <utility>
@@ -151,6 +152,9 @@ Config::Config()
     mLogLevelOverride = ParseLogLevel(verbosity);
     if (!mLogLevelOverride) std::cerr << "Ignoring invalid SCIROOPLOT_VERBOSITY '" << verbosity << "' (debug | hint | log | info | warning | error | silent)." << std::endl;
   }
+  // a run that fails on any hint (e.g. for a program fixing its plots until none is left); 0 or nothing leaves it off
+  const char* strict = gSystem->Getenv("SCIROOPLOT_STRICT");
+  mStrict = strict && *strict && std::string_view(strict) != "0";
   // the current project of this process alone (e.g. for a program working beside the user's shells), the selection untouched; an
   // unknown name selects none rather than falling back to the selected project
   if (const char* project = gSystem->Getenv("SCIROOPLOT_PROJECT"); project && *project) {

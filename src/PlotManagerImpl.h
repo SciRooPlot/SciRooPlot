@@ -86,6 +86,7 @@ class PlotManager::Impl
   std::unique_ptr<TCanvas> ApplySharedAxes(PlotPainter& painter, Plot& fullPlot, const std::map<char, std::vector<Plot::shared_group_t>>& sharedAxes);
   Plot* FindBasePlot(const std::string& name);
   void LogCreated(const Plot& plot) const;
+  bool ReportHints(bool created) const;
   std::optional<std::string> PositionReport(TObject* selected, TVirtualPad* pad) const;
   static std::optional<std::pair<double_t, double_t>> EllipseRadii(const std::vector<std::pair<double_t, double_t>>& points, double_t cx, double_t cy);
   void LogReport(const Plot& plot, TCanvas* canvas, const PlotPainter& painter) const;

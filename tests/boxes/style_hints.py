@@ -7,7 +7,8 @@ values far out setting the range beside a reference line; marker styles ROOT dra
 one-pixel dot marker, a colour that hardly stands out from the frame, colours close to each other; an input drawn with another look in
 the ratio pad, and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour);
 data in several colours without a legend, axes without title, data in a narrow part of the x axis, a map in colours without colour scale.
-Each hint ends with its id; a hint accepted for its pad or for all pads (AcceptHint) is not given.
+Each hint ends with its id; a hint accepted for its pad or for all pads (AcceptHint) is not given. The run ends with the number of hints;
+with SCIROOPLOT_STRICT a hint fails it (exit status 1, the hints shown at any verbosity), a run without hints passes.
 Cases: one pair of plots per hint, differing in the one setting the hint is about; as files of the plot and as pictures at bitmapscale 2.
 Reference: the pair itself (the hint for the first plot, none of that kind for the second).
 """
@@ -176,6 +177,15 @@ for scale in (1, 2):
         check(f"scale {scale}: the hint '{text}' is not given for the plot without the flaw: {name}", not got["clean"], f"{got['clean']}")
     without_id = [line for line in run.hints("") if not re.search(r" \[[a-z0-9-]+\]$", line)]
     check(f"scale {scale}: every hint ends with its id", not without_id, " | ".join(without_id[:3]))
+
+# the count at the end of the run, and the strict mode
+check("the run ends with the number of hints and of the plots they are in", re.search(r"\[ LOG  \]\S* \d+ hints in \d+ plots\.", run.log) is not None, run.log[-300:])
+strict = {"SCIROOPLOT_STRICT": "1", "SCIROOPLOT_VERBOSITY": "warning"}
+flawed = p.plot("^hints$", "^no_legend_flawed$", env=strict)
+check("strict: a hint fails the run", flawed.rc == 1 and flawed.errors("SCIROOPLOT_STRICT"), f"exit status {flawed.rc}: {flawed.log[-300:]}")
+check("strict: the hints are shown at verbosity warning", flawed.hints("[no-legend]") and "2 hints in 1 plot." in flawed.log, flawed.log[-300:])
+clean = p.plot("^hints$", "^untitled_clean$", env=strict)
+check("strict: a run without hints passes", clean.rc == 0 and "No hints." in clean.log, f"exit status {clean.rc}: {clean.log[-300:]}")
 
 # the ids AcceptHint takes are those the hints give
 used = set()
