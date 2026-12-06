@@ -582,18 +582,14 @@ void PlotPainter::DrawLegendsAndTexts(TCanvas* canvas, Plot& plot)
         ++row;
       }
       pad_ptr->cd();
-      if (!DrawBox(box, pad, padDefaults, pad_ptr, fmt::format("{}{}", kLegendBoxPrefix, legendIndex))) {
-        logger::hint("Plot {}: legend {} of pad {} is empty: it is not drawn.", mPaint.plotLabel, legendIndex, padID);
-      }
+      DrawBox(box, pad, padDefaults, padID, pad_ptr, legendIndex);
     }
     uint8_t textIndex{};
     for (const auto& box : pad.GetTextBoxes()) {
       ++textIndex;
       if (!box->RefersToOtherPads() || !pad_ptr) continue;
       pad_ptr->cd();
-      if (!DrawBox(box, pad, padDefaults, pad_ptr, fmt::format("{}{}", kTextBoxPrefix, textIndex))) {
-        logger::hint("Plot {}: text {} of pad {} is empty: it is not drawn.", mPaint.plotLabel, textIndex, padID);
-      }
+      DrawBox(box, pad, padDefaults, padID, pad_ptr, textIndex);
     }
   }
 }
@@ -1354,17 +1350,13 @@ void PlotPainter::PlaceBoxes(pad_state_t& padState)
       ++legendIndex;
       if (passOf(*box) != pass || box->HasForeignRows()) continue;           // a legend with rows of other pads comes once all are drawn
       box->MergeLegendEntries(static_cast<uint16_t>(pad.GetData().size()));  // put the rows added by the user between those of the data
-      if (!DrawBox(box, pad, padDefaults, pad_ptr, fmt::format("{}{}", kLegendBoxPrefix, legendIndex))) {
-        logger::hint("Plot {}: legend {} of pad {} is empty: it is not drawn.", mPaint.plotLabel, legendIndex, padID);
-      }
+      DrawBox(box, pad, padDefaults, padID, pad_ptr, legendIndex);
     }
     uint8_t textIndex{};
     for (const auto& box : pad.GetTextBoxes()) {
       ++textIndex;
       if (passOf(*box) != pass || box->RefersToOtherPads()) continue;  // a text naming data of other pads comes once all are drawn
-      if (!DrawBox(box, pad, padDefaults, pad_ptr, fmt::format("{}{}", kTextBoxPrefix, textIndex))) {
-        logger::hint("Plot {}: text {} of pad {} is empty: it is not drawn.", mPaint.plotLabel, textIndex, padID);
-      }
+      DrawBox(box, pad, padDefaults, padID, pad_ptr, textIndex);
     }
     uint8_t imageIndex{};
     for (const auto& box : pad.GetImageBoxes()) {
@@ -6879,12 +6871,15 @@ void PlotPainter::DrawShapes(const Plot::Pad& pad, const Plot::Pad& padDefaults,
 
 //**************************************************************************************************
 /**
- * Draws a legend or text box into the pad, with the text defaults of the pad where the box sets none; returns false for an empty box.
+ * Draws legend or text box number index of the pad into it, with the text defaults of the pad where the box sets none; an empty box is
+ * not drawn (said in a hint).
  */
 //**************************************************************************************************
-bool PlotPainter::DrawBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared_ptr<Plot::Pad::TextBox>> boxVariant, const Plot::Pad& pad,
-                          const Plot::Pad& padDefaults, TPad* pad_ptr, const string& name)
+void PlotPainter::DrawBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared_ptr<Plot::Pad::TextBox>> boxVariant, const Plot::Pad& pad,
+                          const Plot::Pad& padDefaults, uint8_t padID, TPad* pad_ptr, uint8_t index)
 {
+  const bool isLegend = std::holds_alternative<shared_ptr<Plot::Pad::LegendBox>>(boxVariant);
+  const string name = fmt::format("{}{}", (isLegend) ? kLegendBoxPrefix : kTextBoxPrefix, index);
   auto generate = [&](auto& box) -> TPave* {
     const box_text_t text{get_first(box->GetTextFont(), pad.GetDefaultTextFont(), padDefaults.GetDefaultTextFont()),
                           get_first(box->GetTextSize(), pad.GetDefaultTextSize(), padDefaults.GetDefaultTextSize()),
@@ -6896,12 +6891,14 @@ bool PlotPainter::DrawBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared_ptr<P
     return generated;
   };
   TPave* pave = std::visit(generate, boxVariant);
-  if (!pave) return false;
+  if (!pave) {
+    logger::hint("Plot {}: {} {} of pad {} is empty: it is not drawn.", mPaint.plotLabel, (isLegend) ? "legend" : "text", index, padID);
+    return;
+  }
   pave->SetName(name.data());
   pave->SetBit(kCanDelete);  // owned by the pad
   pave->Draw("SAME");
   pave->ConvertNDCtoPad();  // ROOT sets the NDC coordinates of a box only when it is painted: the placement of the next boxes needs them
-  return true;
 }
 
 //**************************************************************************************************

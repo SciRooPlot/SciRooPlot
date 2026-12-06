@@ -569,8 +569,8 @@ class PlotPainter
   static std::string DrawOption(TPad* pad, const TObject* obj);  // the option an object is drawn with in a pad
   static bool HasErrors(const TObject* obj, bool countErrors = false, bool xErrors = false);
   void DrawImage(const Plot::Pad::ImageBox& box, const Plot::Pad& pad, const Plot::Pad& padDefaults, TPad* pad_ptr, const std::string& name);
-  bool DrawBox(std::variant<std::shared_ptr<Plot::Pad::LegendBox>, std::shared_ptr<Plot::Pad::TextBox>> box, const Plot::Pad& pad, const Plot::Pad& padDefaults, TPad* pad_ptr,
-               const std::string& name);
+  void DrawBox(std::variant<std::shared_ptr<Plot::Pad::LegendBox>, std::shared_ptr<Plot::Pad::TextBox>> box, const Plot::Pad& pad, const Plot::Pad& padDefaults, uint8_t padID,
+               TPad* pad_ptr, uint8_t index);
   // the text attributes of a box: its own, else the defaults of its pad and of pad 0
   struct box_text_t {
     std::optional<int16_t> font;
