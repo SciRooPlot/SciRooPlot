@@ -66,6 +66,11 @@ inline bool is_blank(std::string_view str)
 {
   return str.find_first_not_of(" \t\n\r") == std::string_view::npos;
 }
+// a name usable in expressions: letters, digits and _, not starting with a digit
+inline bool is_identifier(std::string_view str)
+{
+  return !str.empty() && !std::isdigit(static_cast<unsigned char>(str[0])) && std::all_of(str.begin(), str.end(), [](unsigned char c) { return std::isalnum(c) || c == '_'; });
+}
 inline bool str_contains(std::string_view str, std::string_view substr)
 {
   return str.find(substr) != std::string_view::npos;

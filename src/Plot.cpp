@@ -66,6 +66,7 @@ namespace SciRooPlot
 using util::expand_path;
 using util::get_from_tree;
 using util::is_blank;
+using util::is_identifier;
 using util::join_strings;
 using util::number_to_string;
 using util::put_in_tree;
@@ -3251,8 +3252,7 @@ auto Plot::Pad::Data::Define(const string& key, const string& value) -> decltype
 {
   if (is_blank(key) || is_blank(value)) logger::throw_invalid_argument("Define needs a column name and an expression.");
   // the name is used in expressions, as those of joined columns
-  const bool isIdentifier = !std::isdigit(static_cast<unsigned char>(key[0])) && std::all_of(key.begin(), key.end(), [](unsigned char c) { return std::isalnum(c) || c == '_'; });
-  if (!isIdentifier) {
+  if (!is_identifier(key)) {
     logger::throw_invalid_argument("Define cannot add the column '{}': a column name has letters, digits and _ and does not start with a digit.", key);
   }
   if (mDataInfo.definitions.keys && mDataInfo.definitions.values) {
@@ -3314,9 +3314,6 @@ void Plot::Pad::Data::AddJoin(data_info_t& dataInfo, const string& name, const j
                               const string& indexColumn, bool keepUnmatched)
 {
   // names of columns and aliases are used in expressions
-  auto isIdentifier = [](const string& str) {
-    return !str.empty() && !std::isdigit(static_cast<unsigned char>(str[0])) && std::all_of(str.begin(), str.end(), [](unsigned char c) { return std::isalnum(c) || c == '_'; });
-  };
   if (tree.name.empty() || tree.name.front() == '/' || tree.name.back() == '/' || str_contains(tree.name, "//")) {
     logger::throw_invalid_argument("Cannot join tree '{}' to {}: invalid tree name.", tree.name, name);
   }
@@ -3333,7 +3330,7 @@ void Plot::Pad::Data::AddJoin(data_info_t& dataInfo, const string& name, const j
     logger::throw_invalid_argument("Cannot join tree {} to {}: at most two key columns are possible.", tree.name, name);
   }
   for (const auto& key : keys) {
-    if (!isIdentifier(key)) logger::throw_invalid_argument("Cannot join tree {} to {}: '{}' is not a column name.", tree.name, name, key);
+    if (!is_identifier(key)) logger::throw_invalid_argument("Cannot join tree {} to {}: '{}' is not a column name.", tree.name, name, key);
   }
   if (!indexColumn.empty() && !tree.dataSource.empty()) {
     logger::throw_invalid_argument("Cannot join tree {} from {} to {}: by an index column only a tree of the same data source can be joined.", tree.name, tree.dataSource, name);
@@ -3341,13 +3338,13 @@ void Plot::Pad::Data::AddJoin(data_info_t& dataInfo, const string& name, const j
   // the index column may belong to a tree joined before: column (searched in the tree, then in the joined trees) or alias.column
   if (!indexColumn.empty()) {
     const auto dot = indexColumn.find('.');
-    const bool isColumn = (dot == string::npos) ? isIdentifier(indexColumn) : isIdentifier(indexColumn.substr(0, dot)) && isIdentifier(indexColumn.substr(dot + 1));
+    const bool isColumn = (dot == string::npos) ? is_identifier(indexColumn) : is_identifier(indexColumn.substr(0, dot)) && is_identifier(indexColumn.substr(dot + 1));
     if (!isColumn) logger::throw_invalid_argument("Cannot join tree {} to {}: '{}' is neither a column name nor alias.column.", tree.name, name, indexColumn);
   }
   if (keys.size() == 2 && keys[0] == keys[1]) {
     logger::throw_invalid_argument("Cannot join tree {} to {}: key column {} is given twice.", tree.name, name, keys[0]);
   }
-  if (!alias.empty() && !isIdentifier(alias)) {
+  if (!alias.empty() && !is_identifier(alias)) {
     logger::throw_invalid_argument("Cannot join tree {} to {}: alias '{}' must consist of letters, digits and underscores only and must not start with a digit.", tree.name, name, alias);
   }
   // joined row by row, every row has its match
@@ -3355,7 +3352,7 @@ void Plot::Pad::Data::AddJoin(data_info_t& dataInfo, const string& name, const j
     logger::throw_invalid_argument("Cannot join tree {} to {} row by row with keepUnmatched: every row has its match (rows without one exist only for keys or an index column).", tree.name, name);
   }
   data_info_t::join_t join{tree.name, tree.dataSource, keys, alias, indexColumn, keepUnmatched};
-  if (!isIdentifier(join.GetAlias())) {
+  if (!is_identifier(join.GetAlias())) {
     logger::throw_invalid_argument("Cannot join tree {} to {}: its columns cannot be named {}.column, please specify an alias.", tree.name, name, join.GetAlias());
   }
   // the columns of each tree must be distinguishable by their prefix (for the tree itself this is checked when joining, since its name can still change)
