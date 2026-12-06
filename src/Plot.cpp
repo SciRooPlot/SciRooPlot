@@ -2135,40 +2135,38 @@ Plot::Pad::Data& Plot::Pad::AddPoints(const vector<pair<double_t, double_t>>& po
  * Add shapes (not data) to this pad.
  */
 //**************************************************************************************************
+Plot::Pad::Shape& Plot::Pad::AddShape(const Shape& shape)
+{
+  mShapes.push_back(std::make_shared<Shape>(shape));
+  return *mShapes.back();
+}
 Plot::Pad::Shape& Plot::Pad::AddLine(pair<double_t, double_t> pos1, pair<double_t, double_t> pos2)
 {
-  mShapes.push_back(std::shared_ptr<Shape>(new Shape(Shape::kind_t::line, {pos1.first, pos1.second, pos2.first, pos2.second})));
-  return *mShapes.back();
+  return AddShape(Shape(Shape::kind_t::line, {pos1.first, pos1.second, pos2.first, pos2.second}));
 }
 Plot::Pad::Shape& Plot::Pad::AddArrow(pair<double_t, double_t> pos1, pair<double_t, double_t> pos2)
 {
-  mShapes.push_back(std::shared_ptr<Shape>(new Shape(Shape::kind_t::arrow, {pos1.first, pos1.second, pos2.first, pos2.second})));
-  return *mShapes.back();
+  return AddShape(Shape(Shape::kind_t::arrow, {pos1.first, pos1.second, pos2.first, pos2.second}));
 }
 Plot::Pad::Shape& Plot::Pad::AddVerticalLine(double_t x)
 {
-  mShapes.push_back(std::shared_ptr<Shape>(new Shape(Shape::kind_t::vertical_line, {x})));
-  return *mShapes.back();
+  return AddShape(Shape(Shape::kind_t::vertical_line, {x}));
 }
 Plot::Pad::Shape& Plot::Pad::AddHorizontalLine(double_t y)
 {
-  mShapes.push_back(std::shared_ptr<Shape>(new Shape(Shape::kind_t::horizontal_line, {y})));
-  return *mShapes.back();
+  return AddShape(Shape(Shape::kind_t::horizontal_line, {y}));
 }
 Plot::Pad::Shape& Plot::Pad::AddRegion(pair<double_t, double_t> pos1, pair<double_t, double_t> pos2)
 {
-  mShapes.push_back(std::shared_ptr<Shape>(new Shape(Shape::kind_t::region, {pos1.first, pos1.second, pos2.first, pos2.second})));
-  return *mShapes.back();
+  return AddShape(Shape(Shape::kind_t::region, {pos1.first, pos1.second, pos2.first, pos2.second}));
 }
 Plot::Pad::Shape& Plot::Pad::AddRegionX(double_t x1, double_t x2)
 {
-  mShapes.push_back(std::shared_ptr<Shape>(new Shape(Shape::kind_t::region_x, {x1, x2})));
-  return *mShapes.back();
+  return AddShape(Shape(Shape::kind_t::region_x, {x1, x2}));
 }
 Plot::Pad::Shape& Plot::Pad::AddRegionY(double_t y1, double_t y2)
 {
-  mShapes.push_back(std::shared_ptr<Shape>(new Shape(Shape::kind_t::region_y, {y1, y2})));
-  return *mShapes.back();
+  return AddShape(Shape(Shape::kind_t::region_y, {y1, y2}));
 }
 Plot::Pad::Shape& Plot::Pad::AddPolygon(const vector<pair<double_t, double_t>>& points)
 {
@@ -2178,14 +2176,12 @@ Plot::Pad::Shape& Plot::Pad::AddPolygon(const vector<pair<double_t, double_t>>& 
     coordinates.push_back(x);
     coordinates.push_back(y);
   }
-  mShapes.push_back(std::shared_ptr<Shape>(new Shape(Shape::kind_t::polygon, coordinates)));
-  return *mShapes.back();
+  return AddShape(Shape(Shape::kind_t::polygon, coordinates));
 }
 Plot::Pad::Shape& Plot::Pad::AddEllipse(pair<double_t, double_t> center, double_t radiusX, double_t radiusY)
 {
   if (radiusX <= 0. || radiusY <= 0.) logger::warning("Ellipse with radii {} and {}: radii must be positive, it will not be drawn.", radiusX, radiusY);
-  mShapes.push_back(std::shared_ptr<Shape>(new Shape(Shape::kind_t::ellipse, {center.first, center.second, radiusX, radiusY})));
-  return *mShapes.back();
+  return AddShape(Shape(Shape::kind_t::ellipse, {center.first, center.second, radiusX, radiusY}));
 }
 
 //**************************************************************************************************

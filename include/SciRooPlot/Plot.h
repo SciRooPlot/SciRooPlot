@@ -922,6 +922,7 @@ class Plot::Pad : public FillSetters<Pad>
   std::vector<clone_ptr<Shape>> mShapes;
   std::vector<clone_ptr<ImageBox>> mImageBoxes;
 
+  Shape& AddShape(const Shape& shape);
   // the alpha or gradient of the given defaults (what, setter: named in the warnings)
   Pad& SetDefaultAlphaOf(std::initializer_list<view_defaults_t*> defaults, float_t alpha, const char* what);
   Pad& SetDefaultGradientOf(std::initializer_list<view_defaults_t*> defaults, const gradient_color_t& gradient, const std::string& setter);
