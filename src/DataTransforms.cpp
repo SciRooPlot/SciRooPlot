@@ -338,6 +338,16 @@ bool Divide(TGraph* numerator, TGraph* denominator, bool binomialErrors, bool ve
   double_t* denomEy = denominator->GetEY();
   double_t* denomEyLow = denominator->GetEYlow();
   double_t* denomEyHigh = denominator->GetEYhigh();
+  // another graph in place of the denominator (its filled bins, its points sorted): its arrays from then on
+  auto replaceDenominator = [&](TGraph* graph) {
+    denominator = graph;
+    denomN = graph->GetN();
+    denomX = graph->GetX();
+    denomY = graph->GetY();
+    denomEy = graph->GetEY();
+    denomEyLow = graph->GetEYlow();
+    denomEyHigh = graph->GetEYhigh();
+  };
   auto multiErrors = MultiErrorSums(numerator);
   auto* bent = dynamic_cast<TGraphBentErrors*>(numerator);
 
@@ -381,13 +391,7 @@ bool Divide(TGraph* numerator, TGraph* denominator, bool binomialErrors, bool ve
         RemoveGraphPoints(numerator, [](int32_t) { return true; });
         return true;
       }
-      denominator = filled;
-      denomN = filled->GetN();
-      denomX = filled->GetX();
-      denomY = filled->GetY();
-      denomEy = filled->GetEY();
-      denomEyLow = filled->GetEYlow();
-      denomEyHigh = filled->GetEYhigh();
+      replaceDenominator(filled);
     }
     if (denomN < 2) {
       logger::error("Cannot interpolate {} for the division: it has {}, at least 2 are needed.", denominator->GetName(), plural(denomN, (denominatorBins) ? "filled bin" : "point"));
@@ -396,13 +400,8 @@ bool Divide(TGraph* numerator, TGraph* denominator, bool binomialErrors, bool ve
     // spline interpolation requires sorted values
     if (!denominator->TestBit(TGraph::kIsSortedX)) {
       sortedDenom.reset(static_cast<TGraph*>(denominator->Clone(denominator->GetName())));  // keeps the name for messages
-      denominator = sortedDenom.get();
-      SortGraph(denominator);
-      denomX = denominator->GetX();
-      denomY = denominator->GetY();
-      denomEy = denominator->GetEY();
-      denomEyLow = denominator->GetEYlow();
-      denomEyHigh = denominator->GetEYhigh();
+      SortGraph(sortedDenom.get());
+      replaceDenominator(sortedDenom.get());
     }
     // a spline needs strictly increasing x: with a repeated x (steps, bands) every interpolated value is NaN and the ratio empty
     for (int32_t i = 1; i < denomN; ++i) {
