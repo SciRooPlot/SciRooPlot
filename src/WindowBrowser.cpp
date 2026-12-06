@@ -255,10 +255,6 @@ bool PlotManager::WindowBrowser::BrowseInteractively(const Plot& fullPlot, const
       } else if (key == 'p') {
         SaveShown(canvas.get());
       } else if (auto repainted = SwitchLog(canvas.get())) {
-        // the plot painted again takes the place of the one shown
-        KeepOnClose(repainted.get());
-        ShowAt(repainted.get(), canvas->GetWindowTopX(), canvas->GetWindowTopY());
-        Hide(canvas.get());
         mBrowseCanvases[current] = repainted;
         canvas = repainted;
       }
@@ -562,10 +558,6 @@ bool PlotManager::WindowBrowser::HandleOpenWindows(bool& closeAll)
         if (key == 'c') CopyToClipboard(canvas);
         if (key == 'p') SaveShown(canvas);
         if (auto repainted = (key == 'l') ? SwitchLog(canvas) : nullptr) {
-          // the plot painted again takes the place of the one shown
-          KeepOnClose(repainted.get());
-          ShowAt(repainted.get(), canvas->GetWindowTopX(), canvas->GetWindowTopY());
-          Hide(canvas);
           window.canvas = repainted;
           window.handledEvent = CanvasEvent(repainted.get());
         }
@@ -593,8 +585,8 @@ void PlotManager::WindowBrowser::LogWindowKeys()
 //**************************************************************************************************
 /**
  * Key l in a window: switches the log scale of the axis under the pointer (an x, y or z axis, or a colour scale) and gives the plot
- * painted with it, as GeneratePlot paints it with that setting (ranges, boxes and shapes follow); null if the pointer is on no axis or
- * the plot could not be painted. Prints the line that sets the scale shown, to be copied into the code (as a double-click does for a
+ * painted with it, as GeneratePlot paints it with that setting (ranges, boxes and shapes follow), shown in the place of the canvas; null
+ * if the pointer is on no axis or the plot could not be painted. Prints the line that sets the scale shown, to be copied into the code (as a double-click does for a
  * position). Pads sharing the axis switch together, and the line names the pad of them whose setting the code has to change.
  */
 //**************************************************************************************************
@@ -677,6 +669,10 @@ shared_ptr<TCanvas> PlotManager::WindowBrowser::SwitchLog(TCanvas* canvas)
       repainted->SetSelectedPad(pad);
     }
   }
+  // the plot painted again takes the place of the one shown
+  KeepOnClose(repainted.get());
+  ShowAt(repainted.get(), canvas->GetWindowTopX(), canvas->GetWindowTopY());
+  Hide(canvas);
   return repainted;
 }
 
