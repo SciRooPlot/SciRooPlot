@@ -1017,13 +1017,22 @@ size_t PlotManager::DataReader::ExpandInputsToRead(const set<string>& sourcesToR
     // UserData.root holds the in-memory inputs of all data sources: AddDataSource already makes their data be read again
     auto& times = mInputTimes[baseSource];
     for (const auto& input : mExpandedInputs[baseSource]) {
-      const string fileName = split_input_path(expand_path(input).value_or(""))[0];
-      std::error_code timeError;
-      const auto time = std::filesystem::last_write_time(fileName, timeError);
-      if (!timeError && !is_remote(fileName) && fileName != mUserDataFile && fileName != UserDataProcessFile()) times[fileName] = time;
+      NoteInputTime(times, split_input_path(expand_path(input).value_or(""))[0]);
     }
   }
   return nInputs;
+}
+
+//**************************************************************************************************
+/**
+ * Notes the time an input file of a data source was written, to notice it rewritten: only for a local file other than the user data.
+ */
+//**************************************************************************************************
+void PlotManager::DataReader::NoteInputTime(map<string, std::filesystem::file_time_type>& times, const string& fileName) const
+{
+  std::error_code timeError;
+  const auto time = std::filesystem::last_write_time(fileName, timeError);
+  if (!timeError && !is_remote(fileName) && fileName != mUserDataFile && fileName != UserDataProcessFile()) times[fileName] = time;
 }
 
 //**************************************************************************************************
@@ -1572,9 +1581,7 @@ void PlotManager::DataReader::ChainTrees(required_data_t& requiredData)
             // a tree of another data source (also one without rows): its inputs rewritten make this data source be read again too
             auto& times = mInputTimes[BaseSource(dataSource)];
             for (const auto& fileName : joinedFiles) {
-              std::error_code timeError;
-              const auto time = std::filesystem::last_write_time(fileName, timeError);
-              if (!timeError && !is_remote(fileName) && fileName != mUserDataFile && fileName != UserDataProcessFile()) times[fileName] = time;
+              NoteInputTime(times, fileName);
             }
           }
           if (!isJoined) break;

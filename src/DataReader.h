@@ -116,6 +116,7 @@ class PlotManager::DataReader
   std::set<std::string> mWarnedHiddenTrees;                         // data source, file and tree of a tree also in folders not read: warned once per GeneratePlots call
   // data source -> its local input files with their modification times when it was last read: data of a rewritten file is read again
   std::map<std::string, std::map<std::string, std::filesystem::file_time_type>> mInputTimes;
+  void NoteInputTime(std::map<std::string, std::filesystem::file_time_type>& times, const std::string& fileName) const;
   struct tree_input_t {
     std::string file;      // file containing this part of the tree
     std::string treePath;  // path of the tree within the file
