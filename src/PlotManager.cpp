@@ -203,6 +203,19 @@ auto PlotManager::Impl::RememberErrors(logger::error_memory_t& memory)
 
 //**************************************************************************************************
 /**
+ * Removes the plot of the unique name from plots; true if there was one.
+ */
+//**************************************************************************************************
+bool PlotManager::Impl::Remove(vector<Plot>& plots, const string& uniqueName)
+{
+  const auto removed = std::remove_if(plots.begin(), plots.end(), [&uniqueName](const Plot& plot) { return plot.GetUniqueName() == uniqueName; });
+  const bool found = removed != plots.end();
+  plots.erase(removed, plots.end());
+  return found;
+}
+
+//**************************************************************************************************
+/**
  * Add plot to the manager.
  */
 //**************************************************************************************************
@@ -233,13 +246,7 @@ void PlotManager::Impl::AddPlot(Plot plot)
       if (auto ratio = std::dynamic_pointer_cast<Plot::Pad::Ratio>(data)) warnUnusedRequest(ratio->GetDenomDataInfo(), ratio->GetDenomName());
     }
   }
-  mPlots.erase(std::remove_if(mPlots.begin(), mPlots.end(),
-                              [&plot](const Plot& curPlot) {
-                                bool removePlot = curPlot.GetUniqueName() == plot.GetUniqueName();
-                                if (removePlot) logger::warning("Plot {} already exists and will be replaced.", Plot::Label(curPlot));
-                                return removePlot;
-                              }),
-               mPlots.end());
+  if (Remove(mPlots, plot.GetUniqueName())) logger::warning("Plot {} already exists and will be replaced.", Plot::Label(plot));
   mPlots.push_back(std::move(plot));
 }
 
@@ -368,13 +375,7 @@ void PlotManager::Impl::AddBasePlot(Plot basePlot)
     pad.GetData().clear();
     pad.mFrame.reset();
   }
-  mBasePlots.erase(std::remove_if(mBasePlots.begin(), mBasePlots.end(),
-                                  [&basePlot](const Plot& curBasePlot) {
-                                    bool removePlot = curBasePlot.GetUniqueName() == basePlot.GetUniqueName();
-                                    if (removePlot) logger::warning("Base plot {} already exists and will be replaced.", curBasePlot.GetName());
-                                    return removePlot;
-                                  }),
-                   mBasePlots.end());
+  if (Remove(mBasePlots, basePlot.GetUniqueName())) logger::warning("Base plot {} already exists and will be replaced.", basePlot.GetName());
   mBasePlots.push_back(std::move(basePlot));
 }
 
@@ -620,8 +621,7 @@ bool PlotManager::Impl::LoadPlots(const string& name, const string& group, const
         Plot basePlot(plotTree.second);
         reportUnknownKeys(basePlot, plotTree.second);
         // loaded again by every call (e.g. group by group): replaced without the warning of AddBasePlot
-        mBasePlots.erase(std::remove_if(mBasePlots.begin(), mBasePlots.end(), [&basePlot](const Plot& curBasePlot) { return curBasePlot.GetUniqueName() == basePlot.GetUniqueName(); }),
-                         mBasePlots.end());
+        Remove(mBasePlots, basePlot.GetUniqueName());
         AddBasePlot(std::move(basePlot));
         ++nBasePlotsLoaded;
       } catch (const std::exception& e) {
