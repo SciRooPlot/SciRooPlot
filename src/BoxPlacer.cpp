@@ -132,7 +132,7 @@ std::array<double_t, 4> BoxPlacer::FreeAreaInFrame(TPad* pad, double_t distanceT
     if (auto chosen = mPainter.mPaint.labelTickLengths.find({pad, axisLabel}); chosen != mPainter.mPaint.labelTickLengths.end()) {
       return chosen->second;
     }
-    return (axis) ? axis->GetTickLength() : gStyle->GetTickLength(std::string(1, axisLabel).data());
+    return (axis) ? axis->GetTickLength() : gStyle->GetTickLength(string(1, axisLabel).data());
   };
   // the axes as the pad shows them: a frame of horizontal bars has the x axis of its histogram at the left
   const bool hbar = axisHist && PlotPainter::IsHBarFrame(pad, axisHist);

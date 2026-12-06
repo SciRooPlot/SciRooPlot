@@ -214,7 +214,7 @@ struct PlotPainter::pad_state_t {
   string padProjection;  // the map projection the frame is drawn with (AITOFF, MERCATOR, SINUSOIDAL, PARABOLIC, MOLLWEIDE), empty if none
   bool contentFrame{};   // the frame is a 3d histogram: its colour scale shows the contents (the C axis), not the binned z axis
   // filled by ROOT while drawing the data, placed after all data are drawn
-  vector<std::pair<unique_ptr<TPaveStats>, std::shared_ptr<const Plot::Pad::StatsBox>>> statsBoxes;
+  vector<std::pair<unique_ptr<TPaveStats>, shared_ptr<const Plot::Pad::StatsBox>>> statsBoxes;
   vector<std::pair<TGraph*, bool>> clippedSteps;  // drawn hist_clipped (false) or hist_open_clipped (true): ROOT's steps cut at the frame once it is final
   string drawOption;
   uint16_t dataIndex{};
@@ -3241,7 +3241,7 @@ void PlotPainter::RangeOfShownPoints(item_state_t& state, T data_ptr)
     if (isShown(data_ptr, i)) ++nShown;
   }
   if (nShown > 0 && nShown < data_ptr->GetN()) {
-    std::unique_ptr<TGraph> shown;
+    unique_ptr<TGraph> shown;
     if (auto* multi = dynamic_cast<TGraphMultiErrors*>(data_ptr)) {
       // a TGraphMultiErrors cannot be cut that way (ROOT's Sort leaves its y errors in place, Set crashes on a clone): made anew
       auto* subset = new TGraphMultiErrors(nShown, multi->GetNYErrors());
@@ -3437,13 +3437,13 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
     TAxis* widenedAxis = (axisLabel == 'X') ? axisHist_ptr->GetXaxis() : axisHist_ptr->GetYaxis();
     const bool hadRange = widenedAxis->TestBit(TAxis::kAxisRange);
     const int32_t firstBin = widenedAxis->GetFirst(), lastBin = widenedAxis->GetLast();
-    const auto [firstShown, lastShown] = BinRange(widenedAxis, (userMin) ? std::nullopt : rangeMin, (userMax) ? std::nullopt : rangeMax);
+    const auto [firstShown, lastShown] = BinRange(widenedAxis, (userMin) ? nullopt : rangeMin, (userMax) ? nullopt : rangeMax);
     const bool hidesBins = (automaticMin || automaticMax) && firstShown <= lastShown && (firstShown > firstBin || lastShown < lastBin);
     if (hidesBins) widenedAxis->SetRange(firstShown, lastShown);
     // an end of the contents axis set by the user takes part in ROOT's margin of the other end, as for a frame that is not widened
     // (one extra paint of a 1d frame, only where it hides bins or such an end is set)
-    const optional<double_t> valueMin = (frameDim == 1 && automaticMin) ? MinRange(pad, padDefaults, valueLabel) : std::nullopt;
-    const optional<double_t> valueMax = (frameDim == 1 && automaticMax) ? MaxRange(pad, padDefaults, valueLabel) : std::nullopt;
+    const optional<double_t> valueMin = (frameDim == 1 && automaticMin) ? MinRange(pad, padDefaults, valueLabel) : nullopt;
+    const optional<double_t> valueMax = (frameDim == 1 && automaticMax) ? MaxRange(pad, padDefaults, valueLabel) : nullopt;
     if (frameDim == 1 && (hidesBins || valueMin || valueMax)) {
       if (valueMin) axisHist_ptr->SetMinimum(*valueMin);
       if (valueMax) axisHist_ptr->SetMaximum(*valueMax);
@@ -4093,7 +4093,7 @@ void PlotPainter::ApplyLabelAngle(TAxis* axis_ptr, char axisLabel, bool hbarFram
     // TGaxis::PaintAxis knows four orientations of the bin labels (the bits LabelsOption sets), each with the alignment that fits
     // it; another angle is given to every label (ChangeLabel numbers them by bin, takes only angles >= 0) with the alignment
     // ROOT uses for its tilted ones: a label rising to the right ends at its tick, a falling one starts there
-    const std::array<std::pair<float_t, TAxis::EStatusBits>, 4> orientations{
+    const array<std::pair<float_t, TAxis::EStatusBits>, 4> orientations{
       {{0.f, TAxis::kLabelsHori}, {90.f, TAxis::kLabelsVert}, {20.f, TAxis::kLabelsUp}, {-20.f, TAxis::kLabelsDown}}};
     bool fixed{};
     for (const auto& [fixedAngle, bit] : orientations) {
@@ -4592,7 +4592,7 @@ void PlotPainter::RebinToEdges(item_state_t& state, PtrT ptr, const Plot::Pad::D
     if constexpr (is_hist_1d<ptr_type>()) {
       if (auto edges = edgesFit(ptr->GetXaxis(), m.rebinEdgesX, "RebinX")) {
         // ROOT rebins to new edges into a new histogram only: copied back into the data drawn
-        std::unique_ptr<TH1> rebinned(ptr->Rebin(static_cast<int32_t>(edges->size()) - 1, ptr->GetName(), edges->data()));
+        unique_ptr<TH1> rebinned(ptr->Rebin(static_cast<int32_t>(edges->size()) - 1, ptr->GetName(), edges->data()));
         rebinned->SetDirectory(nullptr);
         const bool canDelete = ptr->TestBit(kCanDelete);  // TObject::Copy resets it on the target
         rebinned->Copy(*ptr);
@@ -4605,12 +4605,12 @@ void PlotPainter::RebinToEdges(item_state_t& state, PtrT ptr, const Plot::Pad::D
       WarnUnsupported(state, ptr, m.rebinEdgesY.has_value(), "RebinY");
     } else if (!poly && !dynamic_cast<TProfile3D*>(ptr)) {  // both said in RebinHist
       constexpr int32_t nDims = (is_hist_3d<ptr_type>()) ? 3 : 2;
-      std::array<optional<vector<double_t>>, 3> edges{edgesFit(ptr->GetXaxis(), m.rebinEdgesX, "RebinX"),
-                                                      edgesFit(ptr->GetYaxis(), m.rebinEdgesY, "RebinY"),
-                                                      (nDims == 3) ? edgesFit(ptr->GetZaxis(), m.rebinEdgesZ, "RebinZ") : std::nullopt};
+      array<optional<vector<double_t>>, 3> edges{edgesFit(ptr->GetXaxis(), m.rebinEdgesX, "RebinX"),
+                                                 edgesFit(ptr->GetYaxis(), m.rebinEdgesY, "RebinY"),
+                                                 (nDims == 3) ? edgesFit(ptr->GetZaxis(), m.rebinEdgesZ, "RebinZ") : nullopt};
       if (edges[0] || edges[1] || edges[2]) {
         // ROOT rebins only 1d histograms to new edges: every cell (flows too) is added to the new cell holding it
-        std::unique_ptr<TH1> old(static_cast<TH1*>(ptr->Clone()));
+        unique_ptr<TH1> old(static_cast<TH1*>(ptr->Clone()));
         old->SetDirectory(nullptr);
         TAxis* axes[3] = {ptr->GetXaxis(), ptr->GetYaxis(), ptr->GetZaxis()};
         const TAxis* oldAxes[3] = {old->GetXaxis(), old->GetYaxis(), old->GetZaxis()};
@@ -4790,7 +4790,7 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
       int32_t first;
       int32_t last;
     };
-    std::vector<stored_range_t> storedRanges;
+    vector<stored_range_t> storedRanges;
     for (TAxis* axis : {ptr->GetXaxis(), ptr->GetYaxis(), ptr->GetZaxis()}) {
       if ((axis == ptr->GetXaxis() && inRangeOfX) || !axis->TestBit(TAxis::kAxisRange)) continue;
       storedRanges.push_back({axis, axis->GetFirst(), axis->GetLast()});
@@ -5170,7 +5170,7 @@ void PlotPainter::RemoveInvalid(item_state_t& state, ObjT* ptr, const string& na
     }
     if (nInvalid) {
       // the statistics summed up while filling (a profile: x of every fill) still hold the cleared bins: ROOT takes them from the bins when the sum is 0
-      std::array<double_t, TH1::kNstat> noStats{};
+      array<double_t, TH1::kNstat> noStats{};
       ptr->PutStats(noStats.data());
       warnOnce(fmt::format("{} has {} with NaN or infinite values, which are drawn as zero.", name, plural(nInvalid, "bin")));
     }
@@ -5515,7 +5515,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
     } else if constexpr (is_hist_2d<object_type>() || is_hist_3d<object_type>() || is_graph_2d<object_type>() || is_func_2d<object_type>()) {
       return colz;
     }
-    return std::nullopt;
+    return nullopt;
   };
   if constexpr (is_hist_1d<data_type>() || is_graph_1d<data_type>()) {
     // an alias of neither 1d type (one only the other type has is drawn by converting the data, below)
@@ -6661,7 +6661,7 @@ void PlotPainter::DrawShapes(const Plot::Pad& pad, const Plot::Pad& padDefaults,
     const bool isUser = (coordinates == user_coordinates);
     const bool cutAtFrame = (coordinates != pad_coordinates);  // in fractions of the pad a shape may lie outside of the frame on purpose
     // fractions of the frame or the pad: the part of the pad they span
-    const std::array<double_t, 4> span = (coordinates == frame_coordinates) ? FrameInPad(pad_ptr) : std::array<double_t, 4>{0., 0., 1., 1.};  // x1, y1, x2, y2
+    const array<double_t, 4> span = (coordinates == frame_coordinates) ? FrameInPad(pad_ptr) : array<double_t, 4>{0., 0., 1., 1.};  // x1, y1, x2, y2
     const size_t nExpected = (kind == kind_t::vertical_line || kind == kind_t::horizontal_line) ? 1u : ((kind == kind_t::region_x || kind == kind_t::region_y) ? 2u : 4u);
     // a polygon with too few points and positions that are not finite numbers were reported when the shape was added
     if ((kind == kind_t::polygon) ? (c.size() < 6 || c.size() % 2) : (c.size() != nExpected)) continue;
@@ -6800,7 +6800,7 @@ void PlotPainter::DrawShapes(const Plot::Pad& pad, const Plot::Pad& padDefaults,
         }
         if (cutAtFrame) {
           // inside: of the four frame edges (axis, limit, sign: lower or upper limit)
-          for (auto [axis, limit, sign] : {std::tuple{0, pad_ptr->GetUxmin(), 1.}, std::tuple{0, pad_ptr->GetUxmax(), -1.}, std::tuple{1, pad_ptr->GetUymin(), 1.}, std::tuple{1, pad_ptr->GetUymax(), -1.}}) {
+          for (auto [axis, limit, sign] : {tuple{0, pad_ptr->GetUxmin(), 1.}, tuple{0, pad_ptr->GetUxmax(), -1.}, tuple{1, pad_ptr->GetUymin(), 1.}, tuple{1, pad_ptr->GetUymax(), -1.}}) {
             auto coord = [axis = axis](const std::pair<double_t, double_t>& p) { return (axis == 0) ? p.first : p.second; };
             auto inside = [&, limit = limit, sign = sign](const std::pair<double_t, double_t>& p) { return sign * (coord(p) - limit) >= 0.; };
             vector<std::pair<double_t, double_t>> cut;
@@ -7446,7 +7446,7 @@ void PlotPainter::DrawImage(const Plot::Pad::ImageBox& box, const Plot::Pad& pad
   if (!image || !image->IsValid()) {
     delete image;
     // without asimage ROOT has no image class at all
-    std::unique_ptr<TImage> any(TImage::Create());
+    unique_ptr<TImage> any(TImage::Create());
     if (any) {
       logger::warning("Plot {}: image {} could not be read: it is not an image ROOT can read (png, jpg, gif, bmp, xpm, tiff, …).", mPaint.plotLabel, *path);
     } else {
@@ -7498,7 +7498,7 @@ void PlotPainter::DrawImage(const Plot::Pad::ImageBox& box, const Plot::Pad& pad
  * empty layout cell) keeps ROOT's range 0 to 1 for the pad and the frame: the whole pad.
  */
 //**************************************************************************************************
-std::array<double_t, 4> PlotPainter::FrameInPad(const TVirtualPad* pad)
+array<double_t, 4> PlotPainter::FrameInPad(const TVirtualPad* pad)
 {
   if (pad->GetView()) return {pad->GetLeftMargin(), pad->GetBottomMargin(), 1. - pad->GetRightMargin(), 1. - pad->GetTopMargin()};
   const double_t width = pad->GetX2() - pad->GetX1();
@@ -7728,7 +7728,7 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
     }
   }
   // the axis a profile averages: the named one, or else the only axis besides the kept ones (TH2 and TH3 profile it themselves below)
-  std::optional<uint8_t> averagedAxis = projInfo.averagedAxis;
+  optional<uint8_t> averagedAxis = projInfo.averagedAxis;
   const bool isInputProfile = obj->InheritsFrom(TProfile2D::Class()) || obj->InheritsFrom(TProfile3D::Class());
   if (isProfile && averagedAxis && isInputProfile) {
     logger::error("Cannot average axis {} of {}: it is a profile already, Profile(dims) gives the mean of its values.", *averagedAxis, obj->GetName());
@@ -7823,7 +7823,7 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
   // a profile ROOT cannot make directly (none of a THn, none of a TH3 onto one axis): the projection onto the kept axes and the averaged one
   // (last, without its range), profiled as a TH2 or TH3 with the range of the averaged axis, so flows and ranges are those of TH2 and TH3
   if (isProfile && averagedAxis && (isTHn || (obj->InheritsFrom(TH3::Class()) && projInfo.dims.size() == 1))) {
-    vector<std::tuple<uint8_t, double_t, double_t>> averagedRanges;
+    vector<tuple<uint8_t, double_t, double_t>> averagedRanges;
     for (const auto& rangeTuple : projInfo.ranges) {
       const uint8_t rangeDim = std::get<0>(rangeTuple);
       if (rangeDim == *averagedAxis) {
@@ -7832,7 +7832,7 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
         return nullopt;
       }
     }
-    std::unique_ptr<TH1> projected;
+    unique_ptr<TH1> projected;
     if (isTHn) {
       auto* histPtr = static_cast<THnBase*>(obj);
       if (projInfo.dims.size() == 1) {
@@ -7874,7 +7874,7 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
       const string target = GetAxisStr(projInfo.dims[0]);
       if (projInfo.dims.size() == 2) return withTitles(profile->Project3DProfile((GetAxisStr(projInfo.dims[1]) + target).data()));
       const string other = (projInfo.dims[0] == 0) ? "y" : "x";
-      std::unique_ptr<TProfile2D> merged(profile->Project3DProfile((other + target).data()));  // target horizontal
+      unique_ptr<TProfile2D> merged(profile->Project3DProfile((other + target).data()));  // target horizontal
       merged->SetDirectory(nullptr);
       return withTitles(merged->ProfileX(("_p" + target).data()));
     }
@@ -8370,7 +8370,7 @@ vector<string> PlotPainter::LabelTexts(const TAxis* axis, const vector<double_t>
 //**************************************************************************************************
 optional<float_t> PlotPainter::LayoutValue(const Plot::Pad& pad, const Plot::Pad& padDefaults, Plot::Pad::layout_values_t::value_t value)
 {
-  if (!value) return std::nullopt;
+  if (!value) return nullopt;
   return (pad.mLayoutValues.*value) ? pad.mLayoutValues.*value : padDefaults.mLayoutValues.*value;
 }
 
@@ -8612,7 +8612,7 @@ PlotPainter::palette_t PlotPainter::PaletteOf(const Plot::Pad& pad, const Plot::
     return {gradient.rgbEndpoints, get_first_or(255, gradient.nColors), 0, get_first_or(1.f, gradient.alpha)};
   }
   const auto& alpha = (pad.GetPalette()) ? pad.GetPaletteGradient().alpha : padDefaults.GetPaletteGradient().alpha;
-  return {std::nullopt, 0, get_first_or(static_cast<int32_t>(kBird), pad.GetPalette(), padDefaults.GetPalette()), get_first_or(1.f, alpha)};
+  return {nullopt, 0, get_first_or(static_cast<int32_t>(kBird), pad.GetPalette(), padDefaults.GetPalette()), get_first_or(1.f, alpha)};
 }
 
 //**************************************************************************************************
@@ -8976,7 +8976,7 @@ void PlotPainter::ReportIgnored(const item_state_t& state, const string& setting
  * The frame of a pad the values are counted against, a billionth of its span wider (see the declaration).
  */
 //**************************************************************************************************
-std::array<double_t, 4> PlotPainter::CountedFrame(const TVirtualPad* pad)
+array<double_t, 4> PlotPainter::CountedFrame(const TVirtualPad* pad)
 {
   const double_t spanX = 1e-9 * (pad->GetUxmax() - pad->GetUxmin()), spanY = 1e-9 * (pad->GetUymax() - pad->GetUymin());
   return {FromPad(pad->GetUxmin() - spanX, pad->GetLogx()), FromPad(pad->GetUymin() - spanY, pad->GetLogy()), FromPad(pad->GetUxmax() + spanX, pad->GetLogx()), FromPad(pad->GetUymax() + spanY, pad->GetLogy())};

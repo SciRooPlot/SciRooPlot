@@ -47,7 +47,7 @@ const vector<string> kTableFileEndings = [] {
     ending.insert(0, ".");
   return endings;
 }();
-bool has_table_ending(const std::string& name)
+bool has_table_ending(const string& name)
 {
   return str_ends_with(str_lower(name), kTableFileEndings);
 }

@@ -328,7 +328,7 @@ void PlotManager::DataReader::AddDataSource(const string& dataSource, const vect
   }
   const string userDataFile = UserDataProcessFile();
   // started fresh once per process: a second PlotManager of the same project keeps the data the first one stored
-  static std::set<string> startedFiles;
+  static set<string> startedFiles;
   const string mode = (startedFiles.count(userDataFile)) ? "UPDATE" : "RECREATE";
   // the folder of the file: the config path, which does not exist before srp first ran
   std::error_code dirError;
@@ -352,7 +352,7 @@ void PlotManager::DataReader::AddDataSource(const string& dataSource, const vect
   // the file of this process is removed when the process ends (SaveDataSources copied that of a project to its UserData.root; that of
   // a manager without project goes with the manager, which Python does not always destroy at exit)
   static struct remove_at_exit_t {
-    std::set<string> files;
+    set<string> files;
     ~remove_at_exit_t()
     {
       std::error_code ec;
@@ -665,15 +665,15 @@ vector<string> PlotManager::DataReader::ExpandInputs(const string& dataSource) c
 
   // folders matching the (wildcard) path within a root file, e.g. DF_* or run*/sub
   // (nullopt for a file that cannot be opened, reported here, ROOT's own messages left out)
-  auto expandFolders = [&](const string& fileName, const string& folderPattern) -> std::optional<vector<string>> {
-    std::shared_ptr<TFile> file;
+  auto expandFolders = [&](const string& fileName, const string& folderPattern) -> optional<vector<string>> {
+    shared_ptr<TFile> file;
     {
       auto quiet = ignore_root_messages_below(kFatal);
       file = OpenInput(fileName);
     }
     if (!file || file->IsZombie()) {
       logger::warning("Cannot open input file {} (data source {}){}.", fileName, dataSource, util::open_failure_reason(fileName));
-      return std::nullopt;
+      return nullopt;
     }
     return MatchFolders(file.get(), folderPattern);
   };
@@ -701,12 +701,12 @@ vector<string> PlotManager::DataReader::ExpandInputs(const string& dataSource) c
   };
 
   // remote directories are listed through ROOT's system plugins (XRootD, AliEn): the sorted names in one, nullopt if it is none or cannot be listed
-  auto listRemote = [](const string& dir) -> std::optional<vector<string>> {
+  auto listRemote = [](const string& dir) -> optional<vector<string>> {
     if (util::is_grid_path(dir)) return util::list_grid_directory(dir);  // JAliEn lists no directories as a file system
     FileStat_t info;
-    if (gSystem->GetPathInfo(dir.data(), info) != 0 || !R_ISDIR(info.fMode)) return std::nullopt;
+    if (gSystem->GetPathInfo(dir.data(), info) != 0 || !R_ISDIR(info.fMode)) return nullopt;
     void* handle = gSystem->OpenDirectory(dir.data());
-    if (!handle) return std::nullopt;
+    if (!handle) return nullopt;
     vector<string> names;
     while (const char* name = gSystem->GetDirEntry(handle)) {
       if (strcmp(name, ".") != 0 && strcmp(name, "..") != 0) names.emplace_back(name);
@@ -1348,7 +1348,7 @@ vector<string> PlotManager::DataReader::SimilarNames(const string& wanted, const
   const size_t allowed = (wantedLeaf.size() <= 4) ? 1 : ((wantedLeaf.size() <= 10) ? 2 : 3);
   // at least as many typos as the lengths differ: most names are left out without comparing them
   auto apart = [allowed](const string& a, const string& b) { return std::max(a.size(), b.size()) - std::min(a.size(), b.size()) > allowed; };
-  vector<std::tuple<size_t, size_t, string>> ranked;  // how alike, distance of the whole paths, the name
+  vector<tuple<size_t, size_t, string>> ranked;  // how alike, distance of the whole paths, the name
   for (size_t i = 0; i < candidates.names.size(); ++i) {
     const string& candidate = candidates.names[i];
     const string& upper = candidates.upper[i];
@@ -2017,7 +2017,7 @@ struct PlotManager::DataReader::join_match_t {
   // a copy of an integer column as Long64_t (compiled, without the interpreter)
   static ROOT::RDF::RNode DefineAsLong64(ROOT::RDF::RNode node, const string& name, const string& column)
   {
-    std::optional<ROOT::RDF::RNode> result;
+    optional<ROOT::RDF::RNode> result;
     WithDefaultOf(node.GetColumnType(column), [&](auto value) {
       using T = decltype(value);
       if constexpr (std::is_integral_v<T>) {
@@ -2070,7 +2070,7 @@ struct PlotManager::DataReader::join_attach_t {
   class RowIndex : public TVirtualIndex
   {
    public:
-    RowIndex(TTree* joinedChain, vector<string> columns, map<string, string> joinedTreeOf, std::shared_ptr<const rows_by_key_t> rowsByKey, bool keepUnmatched)
+    RowIndex(TTree* joinedChain, vector<string> columns, map<string, string> joinedTreeOf, shared_ptr<const rows_by_key_t> rowsByKey, bool keepUnmatched)
       : mColumns(std::move(columns)), mJoinedTreeOf(std::move(joinedTreeOf)), mRowsByKey(std::move(rowsByKey)), mKeepUnmatched(keepUnmatched)
     {
       fTree = joinedChain;
@@ -2164,9 +2164,9 @@ struct PlotManager::DataReader::join_attach_t {
     Long64_t GetN() const override { return 0; }
 
    private:
-    vector<string> mColumns;                          // the index column, or the key columns
-    map<string, string> mJoinedTreeOf;                // tree -> its joined tree, each as file|path
-    std::shared_ptr<const rows_by_key_t> mRowsByKey;  // null: joined by an index column
+    vector<string> mColumns;                     // the index column, or the key columns
+    map<string, string> mJoinedTreeOf;           // tree -> its joined tree, each as file|path
+    shared_ptr<const rows_by_key_t> mRowsByKey;  // null: joined by an index column
     bool mKeepUnmatched{};
     vector<TTreeFormula*> mFormulas;
     Int_t mTreeNumber{-1};
@@ -2428,7 +2428,7 @@ struct PlotManager::DataReader::join_attach_t {
     if (!join.keepUnmatched && holderKeeps) joinMatches.push_back(std::make_shared<join_match_t>(join_match_t{"", nullptr, holderMatched}));
     if (join.keepUnmatched) {
       // a row has its match if its index is a row of the joined tree beside it (and the tree holding the index has its match)
-      auto nRowsOf = std::make_shared<std::unordered_map<string, Long64_t>>();
+      auto nRowsOf = std::make_shared<unordered_map<string, Long64_t>>();
       for (const auto& [part, joined] : joinedTreeOf) {
         for (const auto& sample : SamplesOf(part)) {
           (*nRowsOf)[sample] = rowsOfJoined[joined];
@@ -2493,7 +2493,7 @@ struct PlotManager::DataReader::join_attach_t {
       }
       if (join.keepUnmatched) {
         // a row has its match if its keys are in the joined tree beside it
-        auto rowsOfSample = std::make_shared<std::unordered_map<string, const map<key_t, Long64_t>*>>();
+        auto rowsOfSample = std::make_shared<unordered_map<string, const map<key_t, Long64_t>*>>();
         for (const auto& [part, joined] : joinedTreeOf) {
           for (const auto& sample : SamplesOf(part)) {
             (*rowsOfSample)[sample] = &rowsByKey->at(joined);
@@ -2501,7 +2501,7 @@ struct PlotManager::DataReader::join_attach_t {
         }
         const vector<string> keys = join.keys;
         const string alias = join.GetAlias();
-        std::shared_ptr<const rows_by_key_t> rows = rowsByKey;  // kept alive with the lookup
+        shared_ptr<const rows_by_key_t> rows = rowsByKey;  // kept alive with the lookup
         auto defineMatched = [=](ROOT::RDF::RNode node) {
           auto has = [rowsOfSample, rows](const string& sample, Long64_t major, Long64_t minor) {
             auto rowsOf = rowsOfSample->find(sample);

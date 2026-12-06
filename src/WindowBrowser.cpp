@@ -631,7 +631,7 @@ shared_ptr<TCanvas> PlotManager::WindowBrowser::SwitchLog(TCanvas* canvas)
   uint8_t setterPad = padID;
   for (auto member = group.rbegin(); member != group.rend(); ++member) {
     auto pad = pads.find(*member);
-    auto axis = (pad != pads.end()) ? pad->second.GetAxes().find(axisLabel) : std::map<char, Plot::Pad::Axis>::const_iterator{};
+    auto axis = (pad != pads.end()) ? pad->second.GetAxes().find(axisLabel) : map<char, Plot::Pad::Axis>::const_iterator{};
     if (pad != pads.end() && axis != pad->second.GetAxes().end() && axis->second.GetLog() && !switched.count({*member, axisLabel})) setterPad = *member;
   }
   for (uint8_t member : group) {

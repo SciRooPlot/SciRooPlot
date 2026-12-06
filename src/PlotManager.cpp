@@ -559,7 +559,7 @@ bool PlotManager::Impl::LoadPlots(const string& name, const string& group, const
   auto reportUnknownKeys = [&](const Plot& plot, const ptree& read) {
     vector<string> unknown;
     std::function<void(const ptree&, const ptree&, const string&)> compare = [&](const ptree& readNode, const ptree& writtenNode, const string& path) {
-      std::map<string, size_t> occurrence;  // repeated keys (the rows of a legend) are compared in their order
+      map<string, size_t> occurrence;  // repeated keys (the rows of a legend) are compared in their order
       for (const auto& [key, child] : readNode) {
         auto [written, end] = writtenNode.equal_range(key);
         for (size_t i = occurrence[key]++; i > 0 && written != end; --i)
@@ -1214,7 +1214,7 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
           if (contentPads.count(padID)) return false;
           for (uint8_t from : {padID, uint8_t{0}}) {
             auto pad = pads.find(from);
-            auto axis = (pad != pads.end()) ? pad->second.GetAxes().find('Z') : std::map<char, Plot::Pad::Axis>::const_iterator{};
+            auto axis = (pad != pads.end()) ? pad->second.GetAxes().find('Z') : map<char, Plot::Pad::Axis>::const_iterator{};
             if (pad != pads.end() && axis != pad->second.GetAxes().end() && axis->second.GetLog()) return *axis->second.GetLog();
           }
           return false;

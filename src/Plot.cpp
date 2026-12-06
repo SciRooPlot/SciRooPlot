@@ -838,7 +838,7 @@ auto Plot::ShareAxis(char axis, const vector<uint8_t>& pads) -> decltype(*this)
 //**************************************************************************************************
 std::map<char, vector<Plot::shared_group_t>> Plot::GetSharedAxes() const
 {
-  std::map<char, vector<std::pair<vector<uint8_t>, bool>>> declared;  // per axis: the groups, whether the layout declared them
+  std::map<char, vector<pair<vector<uint8_t>, bool>>> declared;  // per axis: the groups, whether the layout declared them
   for (const auto& [axis, pads, fromLayout] : mSharedAxes) {
     auto& groups = declared[axis];
     if (pads.empty()) {
@@ -1754,14 +1754,14 @@ Plot::Pad::Pad(const ptree& padTree)
  * The values a PanelLayout sets for a pad, with their keys in plot files (another key under layout_values is not read: the loading names it).
  */
 //**************************************************************************************************
-const std::array<std::pair<const char*, Plot::Pad::layout_values_t::value_t>, 6>& Plot::Pad::layout_values_t::Keys()
+const std::array<pair<const char*, Plot::Pad::layout_values_t::value_t>, 6>& Plot::Pad::layout_values_t::Keys()
 {
-  static const std::array<std::pair<const char*, value_t>, 6> keys{{{"title_size", &layout_values_t::titleSize},
-                                                                    {"title_offset_x", &layout_values_t::titleOffsetX},
-                                                                    {"title_offset_y", &layout_values_t::titleOffsetY},
-                                                                    {"title_offset_z", &layout_values_t::titleOffsetZ},
-                                                                    {"color_scale_offset", &layout_values_t::colorScaleOffset},
-                                                                    {"color_scale_width", &layout_values_t::colorScaleWidth}}};
+  static const std::array<pair<const char*, value_t>, 6> keys{{{"title_size", &layout_values_t::titleSize},
+                                                               {"title_offset_x", &layout_values_t::titleOffsetX},
+                                                               {"title_offset_y", &layout_values_t::titleOffsetY},
+                                                               {"title_offset_z", &layout_values_t::titleOffsetZ},
+                                                               {"color_scale_offset", &layout_values_t::colorScaleOffset},
+                                                               {"color_scale_width", &layout_values_t::colorScaleWidth}}};
   return keys;
 }
 Plot::Pad::layout_values_t::value_t Plot::Pad::layout_values_t::TitleOffset(char axis)
@@ -2342,7 +2342,7 @@ Plot::Pad::ImageBox& Plot::Pad::AddImage(box_placement_t placement, const string
  * Add legend box to this pad.
  */
 //**************************************************************************************************
-Plot::Pad::LegendBox& Plot::Pad::AddLegend(double_t xPos, double_t yPos, const std::optional<string>& title)
+Plot::Pad::LegendBox& Plot::Pad::AddLegend(double_t xPos, double_t yPos, const optional<string>& title)
 {
   mLegendBoxes.push_back(std::make_shared<LegendBox>(xPos, yPos, title));
   return *mLegendBoxes.back();
@@ -2353,7 +2353,7 @@ Plot::Pad::LegendBox& Plot::Pad::AddLegend(double_t xPos, double_t yPos, const s
  * Add legend box to this pad and automatically find a position for it.
  */
 //**************************************************************************************************
-Plot::Pad::LegendBox& Plot::Pad::AddLegend(const std::optional<string>& title)
+Plot::Pad::LegendBox& Plot::Pad::AddLegend(const optional<string>& title)
 {
   mLegendBoxes.push_back(std::make_shared<LegendBox>(title));
   return *mLegendBoxes.back();
@@ -2364,7 +2364,7 @@ Plot::Pad::LegendBox& Plot::Pad::AddLegend(const std::optional<string>& title)
  * Add legend box to this pad and automatically find a position for it (close to the given corner of the frame or the one where it fits best).
  */
 //**************************************************************************************************
-Plot::Pad::LegendBox& Plot::Pad::AddLegend(box_placement_t placement, const std::optional<string>& title)
+Plot::Pad::LegendBox& Plot::Pad::AddLegend(box_placement_t placement, const optional<string>& title)
 {
   return AddLegend(title).SetAutoPlacement(placement);
 }
@@ -3658,7 +3658,7 @@ string Plot::Pad::Data::data_info_t::GetDescription() const
 Plot::Pad::Ratio::Ratio(const Data& numerator, const Data& denominator)
   : Ratio(numerator.mName, numerator.mDataSource, denominator.mName, denominator.mDataSource, {})
 {
-  for (const auto& [part, data] : {std::pair{"numerator", &numerator}, std::pair{"denominator", &denominator}}) {
+  for (const auto& [part, data] : {pair{"numerator", &numerator}, pair{"denominator", &denominator}}) {
     if (data->IsRatio()) {
       logger::throw_invalid_argument("The {} of a ratio cannot be a ratio ({}).", part, data->mName);
     }
@@ -4747,7 +4747,7 @@ ptree Plot::Pad::StatsBox::GetPropertyTree() const
  * LegendBox constructor.
  */
 //**************************************************************************************************
-Plot::Pad::LegendBox::LegendBox(double_t xPos, double_t yPos, const std::optional<string>& title)
+Plot::Pad::LegendBox::LegendBox(double_t xPos, double_t yPos, const optional<string>& title)
   : Box(xPos, yPos), mTitle{title}
 {
 }
@@ -4757,7 +4757,7 @@ Plot::Pad::LegendBox::LegendBox(double_t xPos, double_t yPos, const std::optiona
  * LegendBox constructor with automatic placing.
  */
 //**************************************************************************************************
-Plot::Pad::LegendBox::LegendBox(const std::optional<string>& title) : Box(), mTitle{title}
+Plot::Pad::LegendBox::LegendBox(const optional<string>& title) : Box(), mTitle{title}
 {
   SetAutoPlacement();
 }
@@ -5013,8 +5013,8 @@ void Plot::Pad::LegendBox::ShiftDataIDsOfPads(const std::map<uint8_t, uint16_t>&
 void Plot::Pad::LegendBox::MergeLegendEntries(uint16_t nData)
 {
   constexpr int32_t atEnd = std::numeric_limits<int32_t>::max();
-  vector<std::pair<std::pair<int32_t, int32_t>, LegendEntry>> rows;  // (data the row is at, before/at/after it), row
-  auto placeOf = [nData](const LegendEntry& entry, std::pair<int32_t, int32_t> unplaced) -> std::pair<int32_t, int32_t> {
+  vector<pair<pair<int32_t, int32_t>, LegendEntry>> rows;  // (data the row is at, before/at/after it), row
+  auto placeOf = [nData](const LegendEntry& entry, pair<int32_t, int32_t> unplaced) -> pair<int32_t, int32_t> {
     if (!entry.mPosition) return unplaced;
     if (entry.mPosition == LegendEntry::position_t::top) return {0, 0};
     if (entry.mPositionDataID < 1 || entry.mPositionDataID > nData) {

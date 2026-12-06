@@ -90,7 +90,7 @@ string Config::LogLevelName(int level)
  * The verbosity level of a name (nullopt for an unknown one).
  */
 //**************************************************************************************************
-std::optional<int> Config::ParseLogLevel(const string& name)
+optional<int> Config::ParseLogLevel(const string& name)
 {
   if (name == "silent") return LogLevel::silent;
   if (name == "error") return LogLevel::error;
@@ -126,7 +126,7 @@ string Config::ColorModeName(int mode)
  * The colour mode of a name (nullopt for an unknown one).
  */
 //**************************************************************************************************
-std::optional<int> Config::ParseColorMode(const string& name)
+optional<int> Config::ParseColorMode(const string& name)
 {
   if (name == "bright") return ColorMode::bright;
   if (name == "dark") return ColorMode::dark;
@@ -139,7 +139,7 @@ std::optional<int> Config::ParseColorMode(const string& name)
  * A screen or bitmap scale: a finite positive number (nullopt otherwise).
  */
 //**************************************************************************************************
-std::optional<double> Config::ParseScale(const string& value)
+optional<double> Config::ParseScale(const string& value)
 {
   try {  // independent of the locale (std::stod follows LC_NUMERIC, which a Python program may set)
     const double scale = util::string_to_type<double>(value);
@@ -293,7 +293,7 @@ void Config::LoadConfig()
  * Sets a setting from its value in settings.info (those of the srp commands); nullopt for an unknown key, false for a bad value.
  */
 //**************************************************************************************************
-std::optional<bool> Config::ApplySetting(const string& key, const string& value)
+optional<bool> Config::ApplySetting(const string& key, const string& value)
 {
   if (key == "verbosity") {
     if (auto level = ParseLogLevel(value)) mLogLevel = *level;
@@ -982,7 +982,7 @@ string Config::SettingsFile(const string& projectName) const
  * The settings the program of a project declares: empty if there are none, nullopt for an unreadable file (reported).
  */
 //**************************************************************************************************
-std::optional<ptree> Config::DeclaredSettings(const string& projectName) const
+optional<ptree> Config::DeclaredSettings(const string& projectName) const
 {
   ptree settings;
   const string file = SettingsFile(projectName);
@@ -1003,7 +1003,7 @@ std::optional<ptree> Config::DeclaredSettings(const string& projectName) const
  * The declaration of one setting of a project (nullopt if there is none, reported on request).
  */
 //**************************************************************************************************
-std::optional<ptree> Config::DeclaredSetting(const string& projectName, const string& name, bool report) const
+optional<ptree> Config::DeclaredSetting(const string& projectName, const string& name, bool report) const
 {
   const auto declared = DeclaredSettings(projectName);
   if (!declared) return std::nullopt;  // reported
@@ -1046,7 +1046,7 @@ string Config::AllowedSettingValues(const ptree& declaration, const string& valu
  * An integer (nullopt otherwise).
  */
 //**************************************************************************************************
-std::optional<int> Config::ParseInteger(const string& value)
+optional<int> Config::ParseInteger(const string& value)
 {
   try {
     return util::string_to_type<int>(value);
@@ -1060,7 +1060,7 @@ std::optional<int> Config::ParseInteger(const string& value)
  * A finite number, independent of the locale (nullopt otherwise).
  */
 //**************************************************************************************************
-std::optional<double> Config::ParseNumber(const string& value)
+optional<double> Config::ParseNumber(const string& value)
 {
   try {  // independent of the locale, as the scales
     const double number = util::string_to_type<double>(value);
