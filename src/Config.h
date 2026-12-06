@@ -174,6 +174,6 @@ class Config
   std::string mOutputDirUnsetVariable;            // a variable SCIROOPLOT_OUTDIR names that is not set (then it is empty)
 };
 
-}  // namespace SciRooPlot
+}  // end namespace SciRooPlot
 
 #endif  // SRC_CONFIG_H_

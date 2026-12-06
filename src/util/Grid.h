@@ -35,6 +35,6 @@ std::string grid_failure_reason(const std::string& path);
 std::optional<std::vector<std::string>> list_grid_directory(const std::string& url);
 // whether a file or directory exists on the grid
 bool grid_path_exists(const std::string& url);
-}  // namespace SciRooPlot::util
+}  // end namespace SciRooPlot::util
 
 #endif  // SRC_UTIL_GRID_H_

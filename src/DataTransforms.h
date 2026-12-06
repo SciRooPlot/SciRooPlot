@@ -47,7 +47,7 @@ namespace SciRooPlot
 inline constexpr double_t kUnsetRange{-1111.};
 // the fill style that fills an area with its colour
 inline constexpr Style_t kSolidFill{1001};
-}  // namespace SciRooPlot
+}  // end namespace SciRooPlot
 
 //**************************************************************************************************
 /**
@@ -156,5 +156,5 @@ TAxis* GetAxis(T* histPtr, int16_t i)
   }
 }
 
-}  // namespace SciRooPlot::transforms
+}  // end namespace SciRooPlot::transforms
 #endif  // SRC_DATATRANSFORMS_H_

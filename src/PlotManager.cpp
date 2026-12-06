@@ -527,7 +527,7 @@ bool PlotManager::Impl::SavePlots(const string& name, const string& group, const
 
 //**************************************************************************************************
 /**
- * Function to load plots matching name and group regex from file.
+ * Load plots matching name and group regex from file.
  */
 //**************************************************************************************************
 bool PlotManager::Impl::LoadPlots(const string& name, const string& group, const optional<string>& file)

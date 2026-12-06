@@ -147,7 +147,7 @@ constexpr std::size_t HeaderLayout()
   return layout;
 }
 std::size_t LibraryLayout();
-}  // namespace detail
+}  // end namespace detail
 
 }  // end namespace SciRooPlot
 #endif  // INCLUDE_SCIROOPLOT_PLOTMANAGER_H_

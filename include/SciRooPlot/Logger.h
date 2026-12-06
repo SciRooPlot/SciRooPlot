@@ -58,7 +58,7 @@ enum color_mode : int {
 };
 int verbosity();
 int color();
-}  // namespace detail
+}  // end namespace detail
 
 enum class Color {
   Black,
@@ -260,7 +260,7 @@ inline void here(const char* file, const char* function, int line)
   fmt::print("Line {} in function {} ({})", line, function, file);
   fmt::print("\n");
 }
-}  // namespace logger
+}  // end namespace logger
 
 // debug helpers for development, uncomment to use (macros, since they need the location of the call or the name of the variable)
 // #define HERE() SciRooPlot::logger::here(__FILE__, __FUNCTION__, __LINE__);

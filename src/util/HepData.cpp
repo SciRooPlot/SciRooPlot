@@ -527,7 +527,7 @@ bool make_hepdata_copy(const string& source, const string& file, const string& l
   }
   return true;
 }
-}  // namespace
+}  // end namespace
 
 bool is_hepdata_input(const string& input)
 {
@@ -817,4 +817,4 @@ bool print_hepdata(const string& input, const std::filesystem::path& folder)
   }
   return true;
 }
-}  // namespace SciRooPlot::util
+}  // end namespace SciRooPlot::util

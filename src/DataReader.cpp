@@ -2793,7 +2793,7 @@ vector<std::pair<string, string>> joined_values(ROOT::RDF::RNode& base, ROOT::RD
   }
   return renames;
 }
-}  // namespace
+}  // end namespace
 
 //**************************************************************************************************
 /**

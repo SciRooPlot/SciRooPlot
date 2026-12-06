@@ -227,7 +227,7 @@ struct type_caster<color_t> {
     return py::str(src.ToString()).release();
   }
 };
-}  // namespace pybind11::detail
+}  // end namespace pybind11::detail
 
 //**************************************************************************************************
 /**
@@ -1560,7 +1560,7 @@ auto table(const string& name, py::object data, py::object columnNames)
   tree->ResetBranchAddresses();  // the buffers end here
   return bind_owned(reinterpret_cast<std::uintptr_t>(tree.release()), "TTree");
 }
-}  // namespace python_data
+}  // end namespace python_data
 
 void export_python_data_interfaces(py::module_& m)
 {

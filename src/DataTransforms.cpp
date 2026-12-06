@@ -1144,4 +1144,4 @@ TF3* ScaleFunc(TF3* func, double_t domainFactorX, double_t domainFactorY, double
   return newFunc;
 }
 
-}  // namespace SciRooPlot::transforms
+}  // end namespace SciRooPlot::transforms

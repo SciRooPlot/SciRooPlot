@@ -47,6 +47,6 @@ std::optional<std::string> hepdata_copy(const std::string& recordOrFile, const s
 // srp print hepdata:<record or file>[:<table>]: the data names of the copy per table, with what the record's ROOT file does not hold
 // (false with an error)
 bool print_hepdata(const std::string& input, const std::filesystem::path& folder);
-}  // namespace SciRooPlot::util
+}  // end namespace SciRooPlot::util
 
 #endif  // SRC_UTIL_HEPDATA_H_

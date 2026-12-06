@@ -805,4 +805,4 @@ void PanelLayout::ApplySharing(Plot& plot, const grid_t& grid) const
   }
 }
 
-}  // namespace SciRooPlot
+}  // end namespace SciRooPlot

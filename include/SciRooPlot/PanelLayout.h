@@ -169,5 +169,5 @@ class PanelLayout
   bool mCommonTitles{true};
 };
 
-}  // namespace SciRooPlot
+}  // end namespace SciRooPlot
 #endif  // INCLUDE_SCIROOPLOT_PANELLAYOUT_H_

@@ -35,6 +35,6 @@ bool has_table_ending(const std::string& name);
 // fields; lines starting with '#' are comments if the first lines contain any; columns of numbers ROOT would truncate or read as text are
 // floating point. Files with a varying number of fields are refused, since ROOT's csv reader cannot handle them (nullopt with an error).
 std::optional<ROOT::RDF::RCsvDS::ROptions> table_options(const std::string& inputFileName);
-}  // namespace SciRooPlot::util
+}  // end namespace SciRooPlot::util
 
 #endif  // SRC_UTIL_TABLES_H_

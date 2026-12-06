@@ -79,7 +79,7 @@ const grid_connection_t& grid_connection()
 {
   return url.substr(std::string(kGridScheme).size());
 }
-}  // namespace
+}  // end namespace
 
 bool is_grid_path(const std::string& path)
 {
@@ -133,4 +133,4 @@ bool grid_path_exists([[maybe_unused]] const std::string& url)
   return false;
 #endif
 }
-}  // namespace SciRooPlot::util
+}  // end namespace SciRooPlot::util

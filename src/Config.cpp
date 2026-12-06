@@ -1378,4 +1378,4 @@ int logger::detail::color()
   return Config::Get().Color();
 }
 
-}  // namespace SciRooPlot
+}  // end namespace SciRooPlot

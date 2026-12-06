@@ -312,4 +312,4 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
   options.fLinesChunkSize = 50000;
   return options;
 }
-}  // namespace SciRooPlot::util
+}  // end namespace SciRooPlot::util

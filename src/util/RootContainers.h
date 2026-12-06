@@ -108,6 +108,6 @@ inline TDirectory* open_directory(TDirectory* directory, TKey* key)
   const bool isLatest = (directory->FindKey(key->GetName()) == key);
   return directory->GetDirectory(isLatest ? key->GetName() : (std::string(key->GetName()) + ";" + std::to_string(key->GetCycle())).data());
 }
-}  // namespace SciRooPlot::util
+}  // end namespace SciRooPlot::util
 
 #endif  // SRC_UTIL_ROOTCONTAINERS_H_
