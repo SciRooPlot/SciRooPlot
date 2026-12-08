@@ -2934,7 +2934,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
   optional<ULong64_t> nUnmatched;  // rows skipped since a joined tree has no matching row
   uint32_t nPasses{};
   uint32_t nRequests{};
-  bool autoRange{};  // a pass of its own found the axis ranges
+  bool autoRange{};                                                                              // a pass of its own found the axis ranges
   vector<std::pair<const data_info_t*, std::pair<optional<ULong64_t>, ULong64_t>>> entryCounts;  // (entries before filter, after filter)
 
   // process a group of requests on a common data frame
