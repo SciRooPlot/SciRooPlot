@@ -263,6 +263,8 @@ def zsh_tab(*lines, cfg=config):
     the completion is done, however long that takes on a slow machine"""
     home = os.path.join(WORK, "home_zsh_tab")
     os.makedirs(home, exist_ok=True)
+    with open(os.path.join(home, ".zshenv"), "w") as f:
+        f.write("skip_global_compinit=1\n")  # Ubuntu's /etc/zsh/zshrc runs a compinit of its own, which asks about insecure directories
     with open(os.path.join(home, ".zshrc"), "w") as f:
         f.write(f'autoload -Uz compinit\ncompinit -u -d {home}/.zcompdump\nsource "{ENV_SCRIPT}"\nPS1="> "\n')
     pid, fd = pty.fork()
