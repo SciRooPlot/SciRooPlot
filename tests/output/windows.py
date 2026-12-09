@@ -6,7 +6,7 @@ compared with the pictures mode png writes of the plot with and without the log 
 modes of srp plotmode (with the log scale switched; the window keeps the dashes of its lines), a double-click on an axis or a colour
 scale printing the range shown (also after l and after zooming by hand), both naming the axes of horizontal bars as the code sets them. Prints PASS/FAIL per step; screenshots of the screen after some steps are in the work folder (ImageMagick's import).
 Timing-dependent: the pause after each action is SRP_WINDOWS_WAIT seconds (default 1; the weekly run takes 2) or --wait.
-Needs: Xvfb, openbox, xdotool, wmctrl, xwininfo, xclip (apt-get install xvfb openbox xdotool wmctrl imagemagick x11-utils xclip); skipped without them.
+Needs: Xvfb, openbox, xdotool, wmctrl, xwininfo, xprop, xclip (apt-get install xvfb openbox xdotool wmctrl imagemagick x11-utils xclip); skipped without them.
 Also: show after a plot that could not be made opens one window, for the plot made after it.
 
 usage: SRP_PREFIX=<build or install> SRP_TESTS_WORK=<folder> PYTHONPATH=tests python3 tests/output/windows.py [--wait 1]
@@ -27,7 +27,7 @@ import numpy as np  # noqa: E402
 import srptest as S  # noqa: E402
 from srptest import check, finish  # noqa: E402
 
-missingTools = [tool for tool in ("Xvfb", "openbox", "xdotool", "wmctrl", "xwininfo", "xclip") if not shutil.which(tool)]
+missingTools = [tool for tool in ("Xvfb", "openbox", "xdotool", "wmctrl", "xwininfo", "xprop", "xclip") if not shutil.which(tool)]
 if missingTools:
     S.skip(f"needs {', '.join(missingTools)}")
 if not S.display(own=True, screen="1920x1080"):  # a display of its own, ended with the test
@@ -105,14 +105,25 @@ def sh(command):
     return subprocess.run(["bash", "-c", command], capture_output=True, text=True, check=False).stdout
 
 
+def clients():
+    """the ids and titles of the windows the window manager manages (not by wmctrl -l: the one of Ubuntu 26.04 crashes on a window
+    without WM_CLIENT_MACHINE, which ROOT's windows lack)"""
+    lines = sh("for w in $(xprop -root _NET_CLIENT_LIST | grep -o '0x[0-9a-f]*'); do echo \"$w $(xdotool getwindowname $w)\"; done")
+    return {int(line.split(None, 1)[0], 16): line.split(None, 1)[1] for line in lines.splitlines() if len(line.split(None, 1)) == 2}
+
+
 def windows():
-    """the titles of the windows on screen (without the window manager's)"""
-    return {line.split(None, 3)[3] for line in sh("wmctrl -l").splitlines() if len(line.split(None, 3)) == 4 and "Openbox" not in line}
+    """the titles of the windows on screen"""
+    return set(clients().values())
 
 
 def active():
     wid = sh("xdotool getactivewindow 2>/dev/null").strip()
-    return next((line.split(None, 3)[3] for line in sh("wmctrl -l").splitlines() if wid and int(line.split()[0], 16) == int(wid)), None)
+    return clients().get(int(wid)) if wid else None
+
+
+def window_id(title):
+    return next((wid for wid, name in clients().items() if name == title), None)
 
 
 Y_AXIS = (118, 500)  # on the labels of the y axis of a 1d plot, in thousandths of the window
@@ -122,7 +133,7 @@ X_AXIS = (500, 858)  # on the labels of its x axis
 def pointer(title, at):
     """activates a window and puts the pointer at a place in it (at: in thousandths of the window; moved there in two steps, ROOT finds
     what it is on when it moves inside the window); False if there is no such window"""
-    wid = next((line.split()[0] for line in sh("wmctrl -l").splitlines() if line.split(None, 3)[3:] == [title]), None)
+    wid = window_id(title)
     if wid is None:
         return False
     position = f"$((X + WIDTH * {at[0]} / 1000)) $((Y + HEIGHT * {at[1]} / 1000 - 2))"
@@ -206,7 +217,7 @@ if not windows():  # what the screen and the X server hold then, kept with the w
         f.write(sh("wmctrl -m; xwininfo -root -tree 2>&1") + f"plot still running: {proc.poll() is None}\n")
     log.flush()
     print(f"no window after show started (DISPLAY {os.environ.get('DISPLAY')}, plot running: {proc.poll() is None}):")
-    print(sh("wmctrl -l 2>&1; echo \"wmctrl -l: $?\"; xprop -root _NET_CLIENT_LIST _NET_ACTIVE_WINDOW 2>&1; locale 2>&1 | head -3; for w in $(xdotool search --name 'p[0-9]:g' 2>/dev/null); do xprop -id $w WM_NAME _NET_WM_NAME WM_CLIENT_MACHINE WM_STATE _NET_WM_STATE 2>&1; done"), flush=True)
+    print(sh("xprop -root _NET_CLIENT_LIST _NET_ACTIVE_WINDOW 2>&1; locale 2>&1 | head -3; for w in $(xdotool search --name 'p[0-9]:g' 2>/dev/null); do xprop -id $w WM_NAME _NET_WM_NAME WM_CLIENT_MACHINE WM_STATE _NET_WM_STATE 2>&1; done"), flush=True)
     print(sh("wmctrl -m 2>&1; xwininfo -root -tree 2>&1 | grep -v 'has no name' | head -40; tail -20 " + p.path("show.log")), flush=True)
 key("p1:g", "d")
 step("d: the plot in a window of its own, the browsing window on the next", titles("p1", "p2"), front="p1:g")
@@ -411,8 +422,8 @@ check("horizontal bars, l with the pointer on the horizontal axis: the log scale
 proc, log = start("spread")
 step("spread opens a window per plot", titles(*PLOTS))
 screenshot("spread")
-sh("xdotool windowminimize $(wmctrl -l | awk '$NF == \"p5:g\" {print $1}')")
-sh("wmctrl -c p1:g")
+sh(f"xdotool windowminimize {window_id('p5:g')}")
+sh(f"wmctrl -i -c {window_id('p1:g')}")
 time.sleep(wait)
 key("p2:g", "q")
 step("closed by the window manager and by q (one minimized)", titles("p3", "p4", "p5"))
