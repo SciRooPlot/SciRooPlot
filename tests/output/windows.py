@@ -200,6 +200,10 @@ def step(what, expected, front=None):
 # show: browsing, detaching, closing one by one
 proc, log = start("show")
 step("show starts with the first plot", titles("p1"))
+if not windows():  # what the screen and the X server hold then, kept with the work folder of a failed run
+    screenshot("show_start")
+    with open(p.path("show_start.txt"), "w") as f:
+        f.write(sh("wmctrl -m; xwininfo -root -tree 2>&1") + f"plot still running: {proc.poll() is None}\n")
 key("p1:g", "d")
 step("d: the plot in a window of its own, the browsing window on the next", titles("p1", "p2"), front="p1:g")
 key("p1:g", "s")
