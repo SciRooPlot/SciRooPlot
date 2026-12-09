@@ -121,9 +121,12 @@ grep note "$SCIROOPLOT_CONFIG_PATH/projects.info" """,
     check(f"{sh}: srp update with an unknown argument is refused (exit status 2), nothing run", out.stdout.splitlines()[:1] == ["status 2"] and "takes no arguments" in out.stderr and "install.sh" not in out.stderr, out.tail())
     check(f"{sh}: srp cd without a selected project: one message saying so", out.stdout.splitlines()[1:2] == ["status 1"] and len(said) == 2 and "No project selected" in said[1], out.tail())
     # the messages of the shell functions take the colours of srp color, also from a config folder given with a ~ the shell did not expand
-    # (the output of the tests is read without colour codes: cat -v shows them as ^[)
-    out = shell("srp color off; srp update junk 2>&1 | cat -v", sh, env={"SCIROOPLOT_CONFIG_PATH": f"~/tilde_{sh}"}, cwd=folder)
-    check(f"{sh}: a message of the shell functions without colours after srp color off (config folder ~/...)", "[ ERR  ] The command srp update takes no arguments." in out.stdout and "^[" not in out.stdout, out.tail())
+    # (the output of the tests is read without colour codes: the message is read from a file)
+    said = os.path.join(config_folder(f"colours_{sh}"), "said.txt")
+    out = shell(f'srp color off; srp update junk > "{said}" 2>&1', sh, env={"SCIROOPLOT_CONFIG_PATH": f"~/tilde_{sh}"}, cwd=folder)
+    with open(said) as f:
+        written = f.read()
+    check(f"{sh}: a message of the shell functions without colours after srp color off (config folder ~/...)", "[ ERR  ] The command srp update takes no arguments." in written and "\x1b" not in written, repr(written) + out.tail())
     # srp update of a source installation whose build directory is configured for another prefix: the installer's advice works from srp
     fake = config_folder(f"fake_source_{sh}")
     os.makedirs(os.path.join(fake, "scripts"))
