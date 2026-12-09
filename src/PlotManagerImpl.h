@@ -88,11 +88,22 @@ class PlotManager::Impl
   Plot* FindBasePlot(const std::string& name);
   void LogCreated(const Plot& plot) const;
   bool ReportHints(bool created) const;
+  // the run report (SCIROOPLOT_REPORT): the messages of the run, and a plot made in it with the pads it shows and the file written
+  std::vector<logger::detail::reported_message_t> mReportedMessages;
+  struct reported_plot_t {
+    std::string label;
+    std::string name;
+    std::string group;
+    std::string file;
+    std::string pads;
+  };
+  std::vector<reported_plot_t> mReportedPlots;
+  void WriteReport(bool ok) const;                                           // ok: the run made its plots (and passed SCIROOPLOT_STRICT)
   void HintLooksAcrossPlots() const;                                         // an input with other looks or x titles in the plots of the run
   std::vector<std::pair<std::string, PlotPainter::input_look_t>> mRunLooks;  // the looks of the data of the plots of a run, by plot
   std::optional<std::string> PositionReport(TObject* selected, TVirtualPad* pad) const;
   static std::optional<std::pair<double_t, double_t>> EllipseRadii(const std::vector<std::pair<double_t, double_t>>& points, double_t cx, double_t cy);
-  void LogReport(const Plot& plot, TCanvas* canvas, const PlotPainter& painter) const;
+  void LogReport(const Plot& plot, TCanvas* canvas, const PlotPainter& painter, std::string* json = nullptr) const;
   static std::function<bool(const std::string&, const std::string&)> PlotMatcher(const std::string& name, const std::string& group);
   static std::pair<std::string, std::string> NameAndGroup(const std::string& uniqueName);
   static bool Remove(std::vector<Plot>& plots, const std::string& uniqueName);

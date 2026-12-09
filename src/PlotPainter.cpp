@@ -480,7 +480,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   hints.HintLooksAcrossPads(canvas_ptr.get());
   hints.HintUnreadable(canvas_ptr.get());
   hints.HintTextSyntax(canvas_ptr.get());
-  if (!logger::muted() && logger::detail::verbosity() >= logger::detail::level::hint) mResult.inputLooks = hints.InputLooks(canvas_ptr.get());
+  if (!logger::muted() && logger::detail::hints_wanted()) mResult.inputLooks = hints.InputLooks(canvas_ptr.get());
 
   CheckFontSizes(canvas_ptr->GetListOfPrimitives());
   if (mScale != 1. || mOnScreen) {
@@ -1457,7 +1457,7 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
   }
   // a title longer than the room along its axis is cut off at the edge of the pad: at the end of the axis it runs back from there to the
   // edge of the pad, centred it has the same room on both sides of the middle of the axis
-  if (padState.FlatFrame() && !logger::muted() && logger::detail::verbosity() >= logger::detail::level::hint) {
+  if (padState.FlatFrame() && !logger::muted() && logger::detail::hints_wanted()) {
     const auto [padWidthPixel, padHeightPixel] = PadSizePixel(pad_ptr);
     const auto frame = FrameInPad(pad_ptr);
     for (const char axisLabel : {'X', 'Y'}) {

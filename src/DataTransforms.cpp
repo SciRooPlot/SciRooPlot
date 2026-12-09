@@ -652,7 +652,7 @@ bool Divide(TH1* numerator, TH1* denominator, bool binomialErrors, bool verbose)
   }
   if (numerator->GetDimension() == 1 && denominator->GetDimension() == 1) {
     // counts in bins of another width give a ratio off by the ratio of the widths: hinted at where the widths of matched bins differ
-    if (verbose && logger::detail::verbosity() >= logger::detail::level::hint) {
+    if (verbose && logger::detail::hints_wanted()) {
       for (int32_t bin = 1; bin <= numerator->GetNbinsX(); ++bin) {
         const int32_t matched = denominator->GetXaxis()->FindFixBin(numerator->GetXaxis()->GetBinCenter(bin));
         if (matched < 1 || matched > denominator->GetNbinsX()) continue;

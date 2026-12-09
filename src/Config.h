@@ -51,8 +51,9 @@ class Config
   static std::string ColorModeNames();  // bright | dark | off
 
   int Verbosity() const { return (mStrict) ? std::max<int>(mLogLevelOverride.value_or(mLogLevel), LogLevel::hint) : mLogLevelOverride.value_or(mLogLevel); }
-  bool Strict() const { return mStrict; }             // SCIROOPLOT_STRICT: a hint fails the run (and the hints are shown)
-  int VerbositySetting() const { return mLogLevel; }  // srp verbosity, without SCIROOPLOT_VERBOSITY
+  bool Strict() const { return mStrict; }                        // SCIROOPLOT_STRICT: a hint fails the run (and the hints are shown)
+  const std::string& ReportFile() const { return mReportFile; }  // SCIROOPLOT_REPORT: the json file a run reports its plots to (empty: none)
+  int VerbositySetting() const { return mLogLevel; }             // srp verbosity, without SCIROOPLOT_VERBOSITY
   int Color() const { return mColorMode; }
   const std::string& PlotMode() const { return mPlotMode; }
   bool MatchCaseInsensitive() const { return mMatchCaseInsensitive; }
@@ -157,6 +158,7 @@ class Config
   int mLogLevel{LogLevel::log};
   std::optional<int> mLogLevelOverride;  // SCIROOPLOT_VERBOSITY: for this process only, never saved
   bool mStrict{false};                   // SCIROOPLOT_STRICT: for this process only
+  std::string mReportFile;               // SCIROOPLOT_REPORT: for this process only
   int mColorMode{ColorMode::bright};
   std::string mPlotMode{"show"};
   bool mMatchCaseInsensitive{false};

@@ -155,6 +155,10 @@ Config::Config()
   // a run that fails on any hint (e.g. for a program fixing its plots until none is left); 0 or nothing leaves it off
   const char* strict = gSystem->Getenv("SCIROOPLOT_STRICT");
   mStrict = strict && *strict && std::string_view(strict) != "0";
+  // a run that writes what its plots show and the messages about them to a json file, for a program that cannot look at the plots
+  if (const char* report = gSystem->Getenv("SCIROOPLOT_REPORT"); report && *report) {
+    mReportFile = std::filesystem::absolute(report).lexically_normal().string();
+  }
   // the current project of this process alone (e.g. for a program working beside the user's shells), the selection untouched; an
   // unknown name selects none rather than falling back to the selected project
   if (const char* project = gSystem->Getenv("SCIROOPLOT_PROJECT"); project && *project) {

@@ -54,6 +54,29 @@ inline std::string plural(size_t n, const std::string& word, const std::string& 
   return fmt::format("{} {}{}", n, word, (n == 1) ? "" : suffix);
 }
 
+// the text as a json string, in quotes; the colour codes of terminal output are left out
+inline std::string json_string(std::string_view text)
+{
+  std::string quoted = "\"";
+  for (size_t i = 0; i < text.size(); ++i) {
+    const char c = text[i];
+    if (c == '\033') {
+      while (i < text.size() && text[i] != 'm')
+        ++i;
+    } else if (c == '"' || c == '\\') {
+      quoted += '\\';
+      quoted += c;
+    } else if (c == '\n') {
+      quoted += "\\n";
+    } else if (static_cast<unsigned char>(c) < 0x20) {
+      quoted += fmt::format("\\u{:04x}", static_cast<int>(c));
+    } else {
+      quoted += c;
+    }
+  }
+  return quoted + '"';
+}
+
 // the text in lower case (ASCII letters only)
 inline std::string str_lower(std::string text)
 {

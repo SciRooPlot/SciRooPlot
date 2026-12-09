@@ -95,6 +95,8 @@ namespace SciRooPlot
 using util::expand_path;
 using util::filter_root_messages;
 using util::ignore_root_messages_below;
+using util::join_strings;
+using util::json_string;
 using util::make_scope_guard;
 using util::plural;
 using util::RegexMatcher;
@@ -128,9 +130,17 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
 {
   logger::detail::hint_count() = {};
   mImpl->mRunLooks.clear();
+  // the run report collects the messages of the run and the plots made
+  const bool reports = !Config::Get().ReportFile().empty();
+  mImpl->mReportedMessages.clear();
+  mImpl->mReportedPlots.clear();
+  auto outerReport = std::exchange(logger::detail::reported_messages(), (reports) ? &mImpl->mReportedMessages : nullptr);
+  auto reportGuard = make_scope_guard([&outerReport]() { logger::detail::reported_messages() = outerReport; });
   const bool created = mImpl->GeneratePlots(mode, name, group);
   mImpl->HintLooksAcrossPlots();
-  return mImpl->ReportHints(created) && created;
+  const bool passed = mImpl->ReportHints(created);
+  if (reports) mImpl->WriteReport(created && passed);
+  return passed && created;
 }
 void PlotManager::ListPlots() const { mImpl->ListPlots(); }
 void PlotManager::ClearDataBuffer() { mImpl->mReader.ClearDataBuffer(); }
@@ -1132,13 +1142,15 @@ bool PlotManager::Impl::GeneratePlot(Plot& plot, const plot_mode_t& mode, shared
   PaintedCanvases()[canvas.get()] = nPainted;
   if (isBitmapMode) mWriter.WarnNonAsciiTexts(canvas.get());
   // the looks of its data, compared with those of the other plots of the run at its end
-  if (!logger::muted() && !mFurtherMode && logger::detail::verbosity() >= logger::detail::level::hint) {
+  if (!logger::muted() && !mFurtherMode && logger::detail::hints_wanted()) {
     for (const auto& look : painter.GetInputLooks()) {
       mRunLooks.emplace_back(Plot::Label(fullPlot), look);
     }
   }
-  // at verbosity debug: what the plot shows, pad by pad (for scripts and agents)
-  if (!logger::muted() && logger::detail::verbosity() >= logger::detail::level::debug) LogReport(fullPlot, canvas.get(), painter);
+  // at verbosity debug and in the run report: what the plot shows, pad by pad (for scripts and agents)
+  string reportedPads;
+  const bool reports = !logger::muted() && logger::detail::reported_messages();
+  if (!logger::muted() && (reports || logger::detail::verbosity() >= logger::detail::level::debug)) LogReport(fullPlot, canvas.get(), painter, (reports) ? &reportedPads : nullptr);
 
   if (TColor::GetFreeColorIndex() > std::numeric_limits<int16_t>::max()) {
     // ROOT colour indices are of type short, which limits the number of custom colours
@@ -1150,11 +1162,15 @@ bool PlotManager::Impl::GeneratePlot(Plot& plot, const plot_mode_t& mode, shared
     return true;
   }
   if (isInteractiveMode) {
+    if (reports) mReportedPlots.push_back({Plot::Label(fullPlot), fullPlot.GetName(), fullPlot.GetGroup(), "", std::move(reportedPads)});
     aboutPlot.reset();
     return mBrowser.BrowseInteractively(fullPlot, mode, canvas);
   }
 
-  return mWriter.WriteOutput(fullPlot, mode, canvas, painter.GetMapPalettes());
+  mWriter.ForgetLastWrittenFile();  // a file of its own is reported (a plot added to a gif or pdf of several plots has none)
+  const bool written = mWriter.WriteOutput(fullPlot, mode, canvas, painter.GetMapPalettes());
+  if (reports) mReportedPlots.push_back({Plot::Label(fullPlot), fullPlot.GetName(), fullPlot.GetGroup(), (written) ? mWriter.LastWrittenFile() : "", std::move(reportedPads)});
+  return written;
 }
 
 //**************************************************************************************************
@@ -1224,6 +1240,48 @@ bool PlotManager::Impl::ReportHints(bool created) const
   if (!Config::Get().Strict() || !hints) return true;
   logger::error("SCIROOPLOT_STRICT is set and the run gave {}: fix what they point at, or accept a hint whose flaw is meant with Pad::AcceptHint(<id>).", plural(hints, "hint"));
   return false;
+}
+
+//**************************************************************************************************
+/**
+ * Writes the run report (SCIROOPLOT_REPORT) as json: each plot made with the pads it shows (as at verbosity debug), the file written and
+ * the messages about it, then the messages about none of them and the number of hints, warnings and errors of the run.
+ */
+//**************************************************************************************************
+void PlotManager::Impl::WriteReport(bool ok) const
+{
+  auto jsonMessage = [](const logger::detail::reported_message_t& message) {
+    const string about = (message.level == "hint") ? fmt::format(R"(, "id": {}, "pad": {})", json_string(message.id), message.pad) : "";
+    return fmt::format(R"({{"level": "{}"{}, "text": {}}})", message.level, about, json_string(message.text));
+  };
+  std::map<string, size_t> counts;
+  vector<bool> placed(mReportedMessages.size());
+  vector<string> plots;
+  for (const auto& plot : mReportedPlots) {
+    vector<string> messages;
+    for (size_t i = 0; i < mReportedMessages.size(); ++i) {
+      if (placed[i] || mReportedMessages[i].plot != plot.label) continue;
+      placed[i] = true;
+      messages.push_back(jsonMessage(mReportedMessages[i]));
+    }
+    plots.push_back(fmt::format(R"({{"plot": {}, "name": {}, "group": {}, "file": {}, "pads": {}, "messages": [{}]}})", json_string(plot.label), json_string(plot.name), json_string(plot.group),
+                                (plot.file.empty()) ? "null" : json_string(plot.file), (plot.pads.empty()) ? "[]" : plot.pads, join_strings(messages, ", ")));
+  }
+  vector<string> others;  // about no plot made (a plot that failed, or the run as a whole)
+  for (size_t i = 0; i < mReportedMessages.size(); ++i) {
+    ++counts[mReportedMessages[i].level];
+    if (placed[i]) continue;
+    // a message about a plot that was not made names it
+    string message = jsonMessage(mReportedMessages[i]);
+    if (!mReportedMessages[i].plot.empty()) message.insert(message.size() - 1, R"(, "plot": )" + json_string(mReportedMessages[i].plot));
+    others.push_back(std::move(message));
+  }
+  const string& file = Config::Get().ReportFile();
+  std::ofstream out(file);
+  out << fmt::format(R"({{"ok": {}, "hints": {}, "warnings": {}, "errors": {}, "plots": [{}], "messages": [{}]}})", ok, counts["hint"], counts["warning"], counts["error"], join_strings(plots, ",\n "),
+                     join_strings(others, ",\n "))
+      << "\n";
+  if (!out) logger::error("Could not write the run report {} (SCIROOPLOT_REPORT).", file);
 }
 
 //**************************************************************************************************
@@ -1450,15 +1508,16 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
 
 //**************************************************************************************************
 /**
- * Logs (verbosity debug) what the painted plot shows, pad by pad, for scripts and agents that cannot look at it: the frame (axis ranges,
- * log), each data item as drawn (class, drawing option, marker, line and fill, and for 1d data in a flat pad how many values within the
- * x range of the frame lie above or below it), the line a double-click in show mode prints for each legend, text, statistics box, image
- * and shape, and the rows of each legend (labels with their placeholders filled in).
+ * Reports what the painted plot shows, pad by pad, for scripts and agents that cannot look at it: the frame (axis ranges, log), each
+ * data item as drawn (class, drawing option, marker, line and fill, and for 1d data in a flat pad how many values within the x range of
+ * the frame lie above or below it), the line a double-click in show mode prints for each legend, text, statistics box, image and shape,
+ * and the rows of each legend (labels with their placeholders filled in). Logged at verbosity debug; with json, also written there as
+ * the pads of the plot in the run report.
  */
 //**************************************************************************************************
-void PlotManager::Impl::LogReport(const Plot& plot, TCanvas* canvas, const PlotPainter& painter) const
+void PlotManager::Impl::LogReport(const Plot& plot, TCanvas* canvas, const PlotPainter& painter, string* json) const
 {
-  const string plotLabel = Plot::Label(plot);
+  const bool logs = logger::detail::verbosity() >= logger::detail::level::debug;
   auto colorText = [](Color_t index) {
     const TColor* color = gROOT->GetColor(index);
     if (!color) return fmt::format("colour {}", index);
@@ -1466,6 +1525,16 @@ void PlotManager::Impl::LogReport(const Plot& plot, TCanvas* canvas, const PlotP
     const string rgb = fmt::format("#{:02x}{:02x}{:02x}", component(color->GetRed()), component(color->GetGreen()), component(color->GetBlue()));
     return (color->GetAlpha() < 1.f) ? fmt::format("{} alpha {:.2g}", rgb, color->GetAlpha()) : rgb;
   };
+  auto number = [](double_t value) { return (std::isfinite(value)) ? fmt::format("{:.6g}", value) : string("null"); };
+  // in the report a colour as "colour": "#rrggbb", with "alpha" where it is transparent
+  auto jsonColor = [](Color_t index) {
+    const TColor* color = gROOT->GetColor(index);
+    if (!color) return fmt::format(R"("colour": {})", index);
+    auto component = [](float_t value) { return static_cast<int32_t>(value * 255.f + 0.5f); };
+    const string rgb = fmt::format(R"("colour": "#{:02x}{:02x}{:02x}")", component(color->GetRed()), component(color->GetGreen()), component(color->GetBlue()));
+    return (color->GetAlpha() < 1.f) ? fmt::format(R"({}, "alpha": {:.2g})", rgb, color->GetAlpha()) : rgb;
+  };
+  vector<string> jsonPads;
   for (auto* padObj : *canvas->GetListOfPrimitives()) {
     auto* pad = dynamic_cast<TPad*>(padObj);
     if (!pad || !str_starts_with(pad->GetName(), "Pad_")) continue;
@@ -1473,6 +1542,9 @@ void PlotManager::Impl::LogReport(const Plot& plot, TCanvas* canvas, const PlotP
     auto add = [&](const string& what, const string& text) {
       lines.push_back(fmt::format("{}Pad {}, {}{}: {}", logger::begin_color(logger::Color::Yellow), pad->GetNumber(), what, logger::end_color(), text));
     };
+    // the pad in the run report: its frame, data, boxes and shapes, and legend rows
+    string jsonFrame = "null";
+    vector<string> jsonData, jsonBoxes, jsonLegends;
     bool polar{};
     for (auto* obj : *pad->GetListOfPrimitives())
       polar = polar || obj->InheritsFrom("TGraphPolargram");
@@ -1485,15 +1557,20 @@ void PlotManager::Impl::LogReport(const Plot& plot, TCanvas* canvas, const PlotP
     const TH1* cellScale = dynamic_cast<TH1*>(pad->GetListOfPrimitives()->FindObject(fmt::format("{}{}", PlotPainter::kColorScalePrefix, pad->GetNumber()).data()));
     if (scaleOf > 0 && cellScale) {
       add("colour scale", fmt::format("of pad {}, z {:.4g} to {:.4g}{}", scaleOf, cellScale->GetMinimum(), cellScale->GetMaximum(), (pad->GetLogz()) ? " (log)" : ""));
+      jsonFrame = fmt::format(R"({{"kind": "colour scale", "of": {}, "z": {{"min": {}, "max": {}, "log": {}}}}})", scaleOf, number(cellScale->GetMinimum()), number(cellScale->GetMaximum()), pad->GetLogz() != 0);
     } else if (pad->GetView()) {
       add("frame", "a 3d view");
+      jsonFrame = R"({"kind": "3d"})";
     } else if (polar) {
       add("frame", "polar");
+      jsonFrame = R"({"kind": "polar"})";
     } else if (!frameHist) {
       add("frame", "none");
     } else {
       auto range = [](char axis, double_t low, double_t high, bool log) { return fmt::format("{} {:.4g} to {:.4g}{}", axis, (log) ? std::pow(10., low) : low, (log) ? std::pow(10., high) : high, (log) ? " (log)" : ""); };
       add("frame", range('x', pad->GetUxmin(), pad->GetUxmax(), pad->GetLogx()) + ", " + range('y', pad->GetUymin(), pad->GetUymax(), pad->GetLogy()));
+      auto jsonRange = [&](double_t low, double_t high, bool log) { return fmt::format(R"({{"min": {}, "max": {}, "log": {}}})", number((log) ? std::pow(10., low) : low), number((log) ? std::pow(10., high) : high), log); };
+      jsonFrame = fmt::format(R"({{"kind": "flat", "x": {}, "y": {}}})", jsonRange(pad->GetUxmin(), pad->GetUxmax(), pad->GetLogx()), jsonRange(pad->GetUymin(), pad->GetUymax(), pad->GetLogy()));
     }
     // the data, named <number>:<name> (0: the reference function); the frame drawn by a copy of the first data (AXIS) is not data
     vector<TLegend*> legends;
@@ -1502,20 +1579,33 @@ void PlotManager::Impl::LogReport(const Plot& plot, TCanvas* canvas, const PlotP
       if (auto* legend = dynamic_cast<TLegend*>(obj); legend && str_starts_with(legend->GetName(), PlotPainter::kLegendBoxPrefix)) {
         legends.push_back(legend);
       }
-      const auto number = PlotPainter::DataNumber(obj);
+      const auto dataNumber = PlotPainter::DataNumber(obj);
       TString option = link->GetOption();
       option.ToUpper();
       option.ReplaceAll("SAME", "");
       option = option.Strip(TString::kBoth);
-      if (!number || option.Contains("AXIS")) continue;
+      if (!dataNumber || option.Contains("AXIS")) continue;
       string look = fmt::format("{} drawn \"{}\"", obj->ClassName(), option.Data());
+      const string dataLabel = painter.DataLabel(obj);
+      vector<string> jsonLook{fmt::format(R"("number": {})", *dataNumber), fmt::format(R"("name": {})", json_string((dataLabel.empty()) ? PlotPainter::DrawnName(obj) : dataLabel)),
+                              fmt::format(R"("class": {})", json_string(obj->ClassName())), fmt::format(R"("option": {})", json_string(option.Data()))};
       const auto* hist = dynamic_cast<TH1*>(obj);
-      if (const auto* marker = dynamic_cast<TAttMarker*>(obj)) look += fmt::format(", marker {} {} size {:.3g}", marker->GetMarkerStyle(), colorText(marker->GetMarkerColor()), marker->GetMarkerSize());
-      if (const auto* line = dynamic_cast<TAttLine*>(obj)) look += fmt::format(", line {} {} width {}", line->GetLineStyle(), colorText(line->GetLineColor()), line->GetLineWidth());
-      if (const auto* fill = dynamic_cast<TAttFill*>(obj)) look += (fill->GetFillStyle() == 0) ? ", no fill" : fmt::format(", fill {} {}", fill->GetFillStyle(), colorText(fill->GetFillColor()));
+      if (const auto* marker = dynamic_cast<TAttMarker*>(obj)) {
+        look += fmt::format(", marker {} {} size {:.3g}", marker->GetMarkerStyle(), colorText(marker->GetMarkerColor()), marker->GetMarkerSize());
+        jsonLook.push_back(fmt::format(R"("marker": {{"style": {}, {}, "size": {}}})", marker->GetMarkerStyle(), jsonColor(marker->GetMarkerColor()), number(marker->GetMarkerSize())));
+      }
+      if (const auto* line = dynamic_cast<TAttLine*>(obj)) {
+        look += fmt::format(", line {} {} width {}", line->GetLineStyle(), colorText(line->GetLineColor()), line->GetLineWidth());
+        jsonLook.push_back(fmt::format(R"("line": {{"style": {}, {}, "width": {}}})", line->GetLineStyle(), jsonColor(line->GetLineColor()), line->GetLineWidth()));
+      }
+      if (const auto* fill = dynamic_cast<TAttFill*>(obj)) {
+        look += (fill->GetFillStyle() == 0) ? ", no fill" : fmt::format(", fill {} {}", fill->GetFillStyle(), colorText(fill->GetFillColor()));
+        jsonLook.push_back((fill->GetFillStyle() == 0) ? R"("fill": null)" : fmt::format(R"("fill": {{"style": {}, {}}})", fill->GetFillStyle(), jsonColor(fill->GetFillColor())));
+      }
       if (hist && hist->GetDimension() == 2 && !pad->GetView()) {
         const TH1* zHist = (frameHist && frameHist->GetDimension() == 2) ? frameHist : hist;
         look += fmt::format(", z {:.4g} to {:.4g}{}", zHist->GetMinimum(), zHist->GetMaximum(), (pad->GetLogz()) ? " (log)" : "");
+        jsonLook.push_back(fmt::format(R"("z": {{"min": {}, "max": {}, "log": {}}})", number(zHist->GetMinimum()), number(zHist->GetMaximum()), pad->GetLogz() != 0));
       }
       // a histogram drawn with HBAR has its bins along y and its values along x
       const bool hbar = hist && option.Contains("HBAR");
@@ -1523,33 +1613,48 @@ void PlotManager::Impl::LogReport(const Plot& plot, TCanvas* canvas, const PlotP
         look += fmt::format("; {} {} within the {} range of the frame", counted->values, (hist) ? "bins" : "points", (hbar) ? 'y' : 'x');
         if (counted->above) look += fmt::format(", {} {} it", counted->above, (hbar) ? "right of" : "above");
         if (counted->below) look += fmt::format(", {} {} it", counted->below, (hbar) ? "left of" : "below");
+        // in the report always above and below the value range of the frame, also for HBAR (where they lie right and left of it)
+        jsonLook.push_back(fmt::format(R"("in_frame": {{"values": {}, "above": {}, "below": {}}})", counted->values, counted->above, counted->below));
       }
-      const string dataLabel = painter.DataLabel(obj);
-      add((number == 0u) ? "reference function" : fmt::format("data {} ({})", *number, (dataLabel.empty()) ? PlotPainter::DrawnName(obj) : dataLabel), look);
+      add((dataNumber == 0u) ? "reference function" : fmt::format("data {} ({})", *dataNumber, (dataLabel.empty()) ? PlotPainter::DrawnName(obj) : dataLabel), look);
+      jsonData.push_back("{" + join_strings(jsonLook, ", ") + "}");
     }
     for (auto* obj : *pad->GetListOfPrimitives()) {
       auto* imagePad = dynamic_cast<TPad*>(obj);  // an image is drawn in a sub-pad of its pad
       const auto report = (imagePad && str_starts_with(imagePad->GetName(), PlotPainter::kImageBoxPrefix)) ? PositionReport(imagePad, imagePad) : PositionReport(obj, pad);
-      if (report && std::find(lines.begin(), lines.end(), *report) == lines.end()) lines.push_back(*report);
+      if (report && std::find(lines.begin(), lines.end(), *report) == lines.end()) {
+        lines.push_back(*report);
+        jsonBoxes.push_back(json_string(*report));
+      }
     }
     // the rows of each legend: label (placeholders filled in) and symbol
     for (auto* legend : legends) {
       size_t row = 0;
+      string jsonTitle = "null";
+      vector<string> jsonRows;
       for (auto* entryObj : *legend->GetListOfPrimitives()) {
         const auto* entry = static_cast<TLegendEntry*>(entryObj);
         // the title (TLegend::SetHeader) is an entry of its own, not a row the user added
         if (TString(entry->GetOption()).EqualTo("h", TString::kIgnoreCase)) {
           add(fmt::format("legend {}, title", PlotPainter::BoxLabel(legend->GetName())), fmt::format("\"{}\"", entry->GetLabel()));
+          jsonTitle = json_string(entry->GetLabel());
           continue;
         }
         const string symbol = (std::strlen(entry->GetOption())) ? fmt::format("symbol \"{}\"", entry->GetOption()) : "no symbol";
         add(fmt::format("legend {}, row {}", PlotPainter::BoxLabel(legend->GetName()), ++row), fmt::format("\"{}\" ({})", entry->GetLabel(), symbol));
+        jsonRows.push_back(fmt::format(R"({{"label": {}, "symbol": {}}})", json_string(entry->GetLabel()), json_string(entry->GetOption())));
+      }
+      jsonLegends.push_back(fmt::format(R"({{"legend": {}, "title": {}, "rows": [{}]}})", json_string(PlotPainter::BoxLabel(legend->GetName())), jsonTitle, join_strings(jsonRows, ", ")));
+    }
+    if (logs) {
+      for (const auto& line : lines) {
+        logger::debug("{}", line);
       }
     }
-    for (const auto& line : lines) {
-      logger::debug("{}", line);
-    }
+    jsonPads.push_back(fmt::format(R"({{"pad": {}, "frame": {}, "data": [{}], "boxes": [{}], "legends": [{}]}})", pad->GetNumber(), jsonFrame, join_strings(jsonData, ", "), join_strings(jsonBoxes, ", "),
+                                   join_strings(jsonLegends, ", ")));
   }
+  if (json) *json = "[" + join_strings(jsonPads, ", ") + "]";
 }
 
 //**************************************************************************************************

@@ -32,6 +32,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #if defined(__clang__) || defined(__GNUC__)
 #include <cxxabi.h>
@@ -246,6 +247,26 @@ inline bool is_accepted(const hint_id_t& about)
   }
   return false;
 }
+// a message kept for the run report (SCIROOPLOT_REPORT): its level, its hint id and pad (hints), its text and the plot it belongs to
+struct reported_message_t {
+  std::string level;
+  std::string id;
+  int pad{};
+  std::string text;
+  std::string plot;
+};
+// where the messages of a run go while a run report is written (none otherwise)
+inline std::vector<reported_message_t>*& reported_messages()
+{
+  static std::vector<reported_message_t>* messages{};
+  return messages;
+}
+// whether hints are worked out: printed from verbosity hint on, or kept for the run report whatever the verbosity
+inline bool hints_wanted() { return verbosity() >= level::hint || reported_messages(); }
+inline void report(std::string_view level, const hint_id_t& about, std::string text)
+{
+  if (reported_messages()) reported_messages()->push_back({std::string(level), std::string(about.id), about.pad, std::move(text), plot_context()});
+}
 // the hints given since the last reset, and the plots they belong to
 struct hint_count_t {
   size_t hints{};
@@ -261,38 +282,48 @@ inline hint_count_t& hint_count()
 template <typename... Args>
 inline void hint(hint_id_t about, std::string_view fmt_str, Args&&... args)
 {
-  if (!muted() && detail::verbosity() >= detail::level::hint && !detail::is_accepted(about)) {
+  if (muted() || detail::is_accepted(about)) return;
+  const bool printed = detail::verbosity() >= detail::level::hint;
+  if (!printed && !detail::reported_messages()) return;
+  std::string text = fmt::format(fmt::runtime(fmt_str), std::forward<Args>(args)...);
+  if (printed) {
     detail::announce_plot(stderr, fmt::format("{}[ HINT ]{} ", begin_color(Color::Blue), end_color()));
-    fmt::print(stderr, "{}[ HINT ]{} ", begin_color(Color::Blue), end_color());
-    fmt::print(stderr, fmt::runtime(fmt_str), std::forward<Args>(args)...);
+    fmt::print(stderr, "{}[ HINT ]{} {}", begin_color(Color::Blue), end_color(), text);
     if (!about.id.empty()) fmt::print(stderr, " [{}]", about.id);
     fmt::print(stderr, "\n");
     ++detail::hint_count().hints;
     detail::hint_count().plots.insert(detail::plot_context());
   }
+  detail::report("hint", about, std::move(text));
 }
 
 template <typename... Args>
 inline void warning(std::string_view fmt_str, Args&&... args)
 {
-  if (!muted() && detail::verbosity() >= detail::level::warning) {
+  if (muted()) return;
+  const bool printed = detail::verbosity() >= detail::level::warning;
+  if (!printed && !detail::reported_messages()) return;
+  std::string text = fmt::format(fmt::runtime(fmt_str), std::forward<Args>(args)...);
+  if (printed) {
     detail::announce_plot(stderr, fmt::format("{}[ WARN ]{} ", begin_color(Color::Yellow), end_color()));
-    fmt::print(stderr, "{}[ WARN ]{} ", begin_color(Color::Yellow), end_color());
-    fmt::print(stderr, fmt::runtime(fmt_str), std::forward<Args>(args)...);
-    fmt::print(stderr, "\n");
+    fmt::print(stderr, "{}[ WARN ]{} {}\n", begin_color(Color::Yellow), end_color(), text);
   }
+  detail::report("warning", {}, std::move(text));
 }
 
 template <typename... Args>
 inline void error(std::string_view fmt_str, Args&&... args)
 {
-  if (detail::verbosity() >= detail::level::error) {
-    const std::string text = fmt::format(fmt::runtime(fmt_str), std::forward<Args>(args)...);
-    if (error_memory() && !error_memory()->Pass(text)) return;
+  const bool printed = detail::verbosity() >= detail::level::error;
+  if (!printed && !detail::reported_messages()) return;
+  std::string text = fmt::format(fmt::runtime(fmt_str), std::forward<Args>(args)...);
+  if (error_memory() && !error_memory()->Pass(text)) return;
+  if (printed) {
     const std::string tag = fmt::format("{}[ ERR  ]{} ", begin_color(Color::Red), end_color());
     detail::announce_plot(stderr, tag);
     fmt::print(stderr, "{}{}\n", tag, text);
   }
+  detail::report("error", {}, std::move(text));
 }
 
 template <typename... Args>

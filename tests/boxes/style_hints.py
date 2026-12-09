@@ -16,6 +16,7 @@ Reference: the pair itself (the hint for the first plot, none of that kind for t
 """
 
 import glob
+import json
 import os
 import re
 
@@ -199,6 +200,19 @@ check("strict: a hint fails the run", flawed.rc == 1 and flawed.errors("SCIROOPL
 check("strict: the hints are shown at verbosity warning", flawed.hints("[no-legend]") and "2 hints in 1 plot." in flawed.log, flawed.log[-300:])
 clean = p.plot("^hints$", "^untitled_clean$", env=strict)
 check("strict: a run without hints passes", clean.rc == 0 and "No hints." in clean.log, f"exit status {clean.rc}: {clean.log[-300:]}")
+
+# the run report: what the plots show and the hints about them, also where the verbosity shows no hints
+report = p.path("report.json")
+reported = p.plot("^hints$", "^no_legend_(flawed|clean)$", mode="png", env={"SCIROOPLOT_REPORT": report, "SCIROOPLOT_VERBOSITY": "warning"})
+summary = json.load(open(report)) if os.path.isfile(report) else {}
+byName = {plot["name"]: plot for plot in summary.get("plots", [])}
+check("report: the run and both plots, with their files", reported.rc == 0 and summary.get("ok") and set(byName) == {"no_legend_flawed", "no_legend_clean"} and all(plot["file"] and os.path.isfile(plot["file"]) for plot in byName.values()), str(summary)[:300])
+flawedIds = [m.get("id") for m in byName.get("no_legend_flawed", {}).get("messages", [])]
+cleanIds = [m.get("id") for m in byName.get("no_legend_clean", {}).get("messages", [])]
+check("report: the hints of a plot, at verbosity warning", "no-legend" in flawedIds and "no-legend" not in cleanIds and summary.get("hints") == len(flawedIds) + len(cleanIds) and not reported.hints(), f"{flawedIds} / {cleanIds}")
+pads = byName.get("no_legend_flawed", {}).get("pads", [])
+data = pads[0]["data"] if pads else []
+check("report: the frame and the data as drawn", pads and pads[0]["frame"]["kind"] == "flat" and len(data) == 2 and all(d["marker"]["colour"].startswith("#") for d in data), str(pads)[:300])
 
 # the ids AcceptHint takes are those the hints give
 used = set()
