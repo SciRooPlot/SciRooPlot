@@ -23,8 +23,9 @@ Each `.py` file in them is a test and gets its folder as CTest label. Each file 
 area: every data kind, axis kind, option … against an independent reference (plain ROOT, an invariant, the requested values).
 A bug found later adds a case to the list of the file that should have caught it, with a short text saying what it checks.
 
-`srptest.py` holds what the tests share: an isolated project per test file, the inputs of every data kind, case lists, reading the
-drawn objects back, and the PASS/FAIL bookkeeping. A test exits 0 if all checks pass, 1 if one fails and 77 if it cannot run (skipped).
+The package `srptest/` holds what the tests share: the PASS/FAIL bookkeeping and case lists (`framework.py`), the inputs of every data
+kind (`data.py`), an isolated project per test file with its runs and the drawn objects read back (`project.py`), the references of plain
+ROOT (`references.py`) and the plot definition with its setter values (`definitions.py`); a test imports everything from `srptest`. A test exits 0 if all checks pass, 1 if one fails and 77 if it cannot run (skipped).
 
 `extended/` holds tests too long for every change: random plot definitions over the whole interface in C++ and Python and every output
 mode (`random_projects.py`), random nests of containers with colliding names against the search rule (`random_containers.py`), plots

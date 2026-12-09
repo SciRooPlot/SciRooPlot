@@ -30,11 +30,11 @@ jobs:
             echo "run=false" >> "${GITHUB_OUTPUT}"
           fi
 
-      # the folders of tests/ that hold tests (tools/ never runs), each tested in a job of its own
+      # the folders of tests/ that hold tests (tools/ never runs, srptest/ is shared), each tested in a job of its own
       - name: List test folders
         id: folders
         run: |
-          echo "folders=$(find tests -mindepth 1 -maxdepth 1 -type d ! -name tools ! -name __pycache__ -printf '%f\n' | sort | jq -R . | jq -sc .)" >> "${GITHUB_OUTPUT}"
+          echo "folders=$(find tests -mindepth 1 -maxdepth 1 -type d ! -name tools ! -name srptest ! -name __pycache__ -printf '%f\n' | sort | jq -R . | jq -sc .)" >> "${GITHUB_OUTPUT}"
 
   sanitizers:
     needs: changes
