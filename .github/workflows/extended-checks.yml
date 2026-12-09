@@ -52,12 +52,17 @@ jobs:
       - name: Install dependencies
         run: ./.github/scripts/install-linux.sh
 
-      - name: Install ROOT
+      - name: Install the tools of the tests
+        run: ./.github/scripts/install-test-tools.sh
+
+      # pandas for the DataFrame part of the test of the Python helpers (left out without it)
+      - name: Install ROOT and pandas
         uses: mamba-org/setup-micromamba@v3
         with:
           environment-name: build
           create-args: >-
             root_base
+            pandas
             -c conda-forge
           cache-environment: true
 
@@ -99,15 +104,18 @@ jobs:
           export LD_PRELOAD
           ./.github/scripts/test-example-project.sh
 
-      # random plot definitions, random nests of containers and repeated runs (tests/extended) with the sanitizer build; the runtimes
-      # preloaded as above, but not into the virtual display
-      - name: Extended tests
+      # every test in tests/ (the fast case lists) with the sanitizer build: the runtimes preloaded as above, but not into the virtual
+      # display; the C++ programs the tests build are instrumented too (they link the instrumented library); not the window test, whose
+      # synthetic clicks are timed for a build at full speed (the tests job runs it)
+      - name: Tests
         shell: bash -el {0}
         env:
           ASAN_OPTIONS: detect_leaks=0
           UBSAN_OPTIONS: print_stacktrace=1
+          CXXFLAGS: -fsanitize=address,undefined
+          LDFLAGS: -fsanitize=address,undefined
         run: |
-          xvfb-run -a env LD_PRELOAD="$(gcc -print-file-name=libasan.so) $(gcc -print-file-name=libubsan.so)" ctest --test-dir build -L extended --output-on-failure
+          xvfb-run -a env LD_PRELOAD="$(gcc -print-file-name=libasan.so) $(gcc -print-file-name=libubsan.so)" ctest --test-dir build --output-on-failure -j3 -E "^output\.windows$"
 
       # only the C++ programs, which are all instrumented here (the user program via CXXFLAGS and LDFLAGS), so nothing is
       # preloaded: python and the build tools do not free all their memory at exit; ROOT's known leaks are suppressed
@@ -151,13 +159,8 @@ jobs:
       - name: Install dependencies
         run: ./.github/scripts/install-linux.sh
 
-      # the tests of the shell functions run in bash and in zsh; the output tests take screenshots with ImageMagick and drive the windows
-      # of modes show and spread with a window manager (openbox, xdotool, wmctrl, xwininfo, xclip for the clipboard); the tests of remote inputs serve their files
-      # with an XRootD server; programs with a decimal-comma locale need one (de_DE)
-      - name: Install zsh, ImageMagick, window tools, XRootD and a German locale
-        run: |
-          sudo apt-get install -y --no-install-recommends zsh imagemagick openbox xdotool wmctrl x11-utils xclip xrootd-server locales
-          sudo locale-gen de_DE.UTF-8
+      - name: Install the tools of the tests
+        run: ./.github/scripts/install-test-tools.sh
 
       # pandas for the DataFrame part of the test of the Python helpers (left out without it)
       - name: Install ROOT and pandas
