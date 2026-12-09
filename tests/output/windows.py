@@ -127,7 +127,7 @@ def pointer(title, at):
         return False
     position = f"$((X + WIDTH * {at[0]} / 1000)) $((Y + HEIGHT * {at[1]} / 1000 - 2))"
     sh(f"xdotool windowactivate --sync {wid}; eval $(xdotool getwindowgeometry --shell {wid}); xdotool mousemove {position}; xdotool mousemove_relative 0 2")
-    time.sleep(0.3)
+    time.sleep(0.3 * wait)  # ROOT has to see the pointer move before a key or click (a slow build needs longer)
     return True
 
 
