@@ -296,3 +296,32 @@ jobs:
           SRP_TEST_INSTALL: ${{ github.workspace }}/install
         run: |
           ./.github/scripts/test-example-project.sh
+
+  # a failed weekly run opens an issue, or adds a comment to the one still open, so that it is noticed
+  report:
+    needs: [sanitizers, tests, floor]
+    if: failure() && github.event_name == 'schedule'
+
+    name: report a failed run
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      issues: write
+
+    steps:
+
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="The weekly extended tests fail"
+          body="The extended tests of ${GITHUB_SHA::8} failed: ${RUN}"
+          number=$(gh issue list --state open --search "in:title \"${title}\"" --json number,title --jq "map(select(.title == \"${title}\"))[0].number // empty")
+          if [ -n "${number}" ]; then
+            gh issue comment "${number}" --body "${body}"
+          else
+            gh issue create --title "${title}" --body "${body}"
+          fi
