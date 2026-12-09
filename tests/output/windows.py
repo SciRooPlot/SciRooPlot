@@ -459,7 +459,8 @@ os.write(fd, b"x")
 pump(4 * wait)
 step("x in the terminal closes every window", set())
 text = output.decode(errors="replace")
-check("plot ends normally, the terminal set back (canonical mode, echo)", "EXIT 0" in text and " icanon" in text and " echo " in text, text[-600:])
+settings = set(text.replace(";", " ").split())  # stty -a: the settings apart by blanks or lines (one per line in uutils)
+check("plot ends normally, the terminal set back (canonical mode, echo)", "EXIT 0" in text and {"icanon", "echo"} <= settings, text[-600:])
 os.close(fd)
 
 # show after a plot that could not be made, in the foreground of a terminal: one viewable window, the plot made after it
