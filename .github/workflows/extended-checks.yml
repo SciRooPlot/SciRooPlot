@@ -6,6 +6,11 @@ on:
   schedule:
     - cron: '17 3 * * 1'
   workflow_dispatch:
+    inputs:
+      tests:
+        description: 'Only these tests, e.g. "output.windows cli.completion" (empty: all jobs and tests)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -16,6 +21,7 @@ jobs:
     outputs:
       run: ${{ steps.check.outputs.run }}
       folders: ${{ steps.folders.outputs.folders }}
+      tests: ${{ steps.folders.outputs.tests }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -33,12 +39,19 @@ jobs:
       # the folders of tests/ that hold tests (tools/ never runs, srptest/ is shared), each tested in a job of its own
       - name: List test folders
         id: folders
+        env:
+          TESTS: ${{ inputs.tests }}
         run: |
-          echo "folders=$(find tests -mindepth 1 -maxdepth 1 -type d ! -name tools ! -name srptest ! -name __pycache__ -printf '%f\n' | sort | jq -R . | jq -sc .)" >> "${GITHUB_OUTPUT}"
+          if [ -n "${TESTS}" ]; then
+            echo "folders=$(printf '%s\n' ${TESTS} | cut -d. -f1 | sort -u | jq -R . | jq -sc .)" >> "${GITHUB_OUTPUT}"
+            echo "tests=^($(printf '%s\n' ${TESTS} | sed 's/\./\\./g' | paste -sd'|'))$" >> "${GITHUB_OUTPUT}"
+          else
+            echo "folders=$(find tests -mindepth 1 -maxdepth 1 -type d ! -name tools ! -name srptest ! -name __pycache__ -printf '%f\n' | sort | jq -R . | jq -sc .)" >> "${GITHUB_OUTPUT}"
+          fi
 
   sanitizers:
     needs: changes
-    if: needs.changes.outputs.run == 'true'
+    if: needs.changes.outputs.run == 'true' && needs.changes.outputs.tests == ''
 
     name: tests with sanitizers
 
@@ -209,7 +222,8 @@ jobs:
         env:
           SRP_TESTS_FULL: 1
           SRP_WINDOWS_WAIT: 2
-        run: xvfb-run -a ctest --test-dir build --output-on-failure -L "^${{ matrix.folder }}$"
+          TESTS: ${{ needs.changes.outputs.tests }}
+        run: xvfb-run -a ctest --test-dir build --output-on-failure -L "^${{ matrix.folder }}$" ${TESTS:+-R "${TESTS}"}
 
       - name: Collect the work folders of the failed tests
         if: failure()
@@ -227,7 +241,7 @@ jobs:
   # all dependencies at the minimum versions required in CMakeLists.txt
   floor:
     needs: changes
-    if: needs.changes.outputs.run == 'true'
+    if: needs.changes.outputs.run == 'true' && needs.changes.outputs.tests == ''
 
     name: build at the dependency floor
 
