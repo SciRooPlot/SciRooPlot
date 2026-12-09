@@ -142,6 +142,14 @@ def pointer(title, at):
     return True
 
 
+def appeared(title, seconds=30):
+    """waits until a window is listed, and a pause more until it is drawn (a window opening later could cover the pointer)"""
+    end = time.time() + seconds
+    while time.time() < end and title not in windows():
+        time.sleep(0.2)
+    time.sleep(wait)
+
+
 def key(title, keys, at=(500, 500)):
     """a key typed into a window: ROOT takes keys only with its window active and the pointer inside it"""
     if not pointer(title, at):
@@ -304,6 +312,7 @@ key("p1:g", "l")
 key("p1:g", "c")
 copied("l with the pointer on no axis: nothing changes", "p1")
 key("p1:g", "d")
+appeared("p2:g")
 key("p1:g", "l", at=Y_AXIS)
 step("l in a window of its own: the plot stays in its window", titles("p1", "p2"))
 key("p1:g", "c")
