@@ -454,14 +454,19 @@ def reference_hist(base, mods, exp):
     elif groups and not poly:
         level = ROOT.gErrorIgnoreLevel
         ROOT.gErrorIgnoreLevel = ROOT.kError
-        for axis in [a for a in "XYZ"[:dim] if a in groups]:
+        axes = [a for a in "XYZ"[:dim] if a in groups]
+        for axis in axes:
             a = getattr(h, f"Get{axis}axis")()
             if a.GetLabels():
                 exp.warn(f"Rebin{axis} on the labelled axis of {exp.name} mixes up the labels")
                 exp.mixed = True
             if a.GetNbins() % GROUP:
                 exp.warn(f"Rebin{axis}({GROUP}): the {a.GetNbins()} bins of {exp.name} are no multiple of it")
-            getattr(h, f"Rebin{axis}" if dim > 1 else "Rebin")(GROUP)
+        if dim == 2 and axes == ["X", "Y"]:
+            h.Rebin2D(GROUP, GROUP)  # both axes of a 2d histogram in one go, as RebinXY asks (sums beyond an integer storage depend on the order)
+        else:
+            for axis in axes:
+                getattr(h, f"Rebin{axis}" if dim > 1 else "Rebin")(GROUP)
         ROOT.gErrorIgnoreLevel = level
     density = "normalize_density" in mods
     if "divide_width" in mods or "density" in mods:
