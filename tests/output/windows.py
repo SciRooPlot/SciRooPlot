@@ -204,6 +204,10 @@ if not windows():  # what the screen and the X server hold then, kept with the w
     screenshot("show_start")
     with open(p.path("show_start.txt"), "w") as f:
         f.write(sh("wmctrl -m; xwininfo -root -tree 2>&1") + f"plot still running: {proc.poll() is None}\n")
+    log.flush()
+    print(f"no window after show started (DISPLAY {os.environ.get('DISPLAY')}, plot running: {proc.poll() is None}):")
+    print(sh("wmctrl -l 2>&1; echo \"wmctrl -l: $?\"; xprop -root _NET_CLIENT_LIST _NET_ACTIVE_WINDOW 2>&1; locale 2>&1 | head -3; for w in $(xdotool search --name 'p[0-9]:g' 2>/dev/null); do xprop -id $w WM_NAME _NET_WM_NAME WM_CLIENT_MACHINE WM_STATE _NET_WM_STATE 2>&1; done"), flush=True)
+    print(sh("wmctrl -m 2>&1; xwininfo -root -tree 2>&1 | grep -v 'has no name' | head -40; tail -20 " + p.path("show.log")), flush=True)
 key("p1:g", "d")
 step("d: the plot in a window of its own, the browsing window on the next", titles("p1", "p2"), front="p1:g")
 key("p1:g", "s")
