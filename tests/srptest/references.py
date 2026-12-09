@@ -479,8 +479,10 @@ def reference_hist(base, mods, exp):
     if profile and smooth and dim < 3:
         h = profile_means(h)  # the means are smoothed
     if smooth:
+        level = ROOT.gErrorIgnoreLevel
         if dim == 2 and not poly and smooth > 1:
             exp.warn(f"Smooth({smooth}) smooths 2d histogram {exp.name} once")  # ROOT smooths 2d histograms only once
+            ROOT.gErrorIgnoreLevel = ROOT.kError  # and says so
         if dim == 3 or poly:
             exp.unsupported("Smooth", cls)
         elif profile:
@@ -507,6 +509,7 @@ def reference_hist(base, mods, exp):
             exp.warn(f"Smooth of {exp.name} is ignored: it needs at least 3 bins")
         else:
             h.Smooth(smooth)
+        ROOT.gErrorIgnoreLevel = level
     if any(m.startswith("normalize") for m in mods) or "density" in mods:
         cells = bins_in_range_x(h) if in_normalize_range(mods) else inner_cells(h)
         integral = sum_in_order(h.GetBinContent(c) * (cell_width(h, c) if density else 1.0) for c in cells)
@@ -1153,7 +1156,9 @@ def input_range(obj):
     """the x range an input covers as denominator: a histogram its axis, a graph its finite points with their x errors (as read, before
     drawing removes x errors)"""
     if obj.InheritsFrom("TEfficiency"):
+        level, ROOT.gErrorIgnoreLevel = ROOT.gErrorIgnoreLevel, ROOT.kError  # ROOT's note that weighted events take the normal approximation
         obj = obj.CreateGraph() if obj.GetDimension() == 1 else obj.GetTotalHistogram()
+        ROOT.gErrorIgnoreLevel = level
     if not obj:
         return None
     if obj.InheritsFrom("THnBase"):

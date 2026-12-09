@@ -34,7 +34,7 @@ os.environ["SCIROOPLOT_VERBOSITY"] = "hint"  # every message of the programs the
 for path in [os.path.join(PREFIX, "lib"), *glob.glob(os.path.join(PREFIX, "lib", "python*", "site-packages"))]:
     if glob.glob(os.path.join(path, "SciRooPlot*.so")):
         sys.path.insert(0, path)
-warnings.filterwarnings("ignore")
+warnings.filterwarnings("ignore", message=r"\s*This distribution of ROOT is in alpha stage", category=UserWarning)  # the notice of ROOT's PyPI wheel
 import ROOT  # noqa: E402
 
 ROOT.gROOT.SetBatch(True)
