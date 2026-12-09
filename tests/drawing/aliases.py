@@ -133,7 +133,8 @@ for i, case in enumerate(todo):
         for alias in ("area", "line"):
             plot = S.Plot(f"c{i}_{alias}", "aliases", base_of(case["kind"]))
             add_data(plot[1], case["kind"]).SetDrawOption(getattr(S, alias))
-            plot[1]["X"].SetRange(0.0, 11.0)
+            if "labels" not in DATA_KINDS[case["kind"]][2]:  # an axis with bin labels cannot be widened (warned)
+                plot[1]["X"].SetRange(0.0, 11.0)
             plot[1]["Y"].SetRange(-1.0, 10.0)
             p.pm.AddPlot(plot)
 for kind in {c["kind"] for c in todo if expected(c["kind"], c["alias"])[0] == "default"}:  # the data drawn without a drawing option
