@@ -94,8 +94,8 @@ p.plot("ref", ".+", "png")
 
 
 def picture(file):
-    """the pixels of a png file (None if it is no picture, as an empty file)"""
-    return S.bitmap(file) if os.path.getsize(file) else None
+    """the pixels of a png file (None if it is no picture, as an empty or missing file)"""
+    return S.bitmap(file) if os.path.isfile(file) and os.path.getsize(file) else None
 
 
 REFERENCE = {name: picture(p.path("out", "ref", f"{name}.png")) for name in ("p1", "p1_log")}
