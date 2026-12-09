@@ -117,6 +117,19 @@ jobs:
         run: |
           xvfb-run -a env LD_PRELOAD="$(gcc -print-file-name=libasan.so) $(gcc -print-file-name=libubsan.so)" ctest --test-dir build --output-on-failure -j3 -E "^output\.windows$"
 
+      - name: Collect the work folders of the failed tests
+        if: failure()
+        run: ./.github/scripts/collect-failed-tests.sh build failed
+
+      - name: Upload the work folders of the failed tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failed-tests-sanitizers
+          path: failed
+          if-no-files-found: ignore
+          retention-days: 7
+
       # only the C++ programs, which are all instrumented here (the user program via CXXFLAGS and LDFLAGS), so nothing is
       # preloaded: python and the build tools do not free all their memory at exit; ROOT's known leaks are suppressed
       - name: Leak check
@@ -197,6 +210,19 @@ jobs:
           SRP_TESTS_FULL: 1
           SRP_WINDOWS_WAIT: 2
         run: xvfb-run -a ctest --test-dir build --output-on-failure -L "^${{ matrix.folder }}$"
+
+      - name: Collect the work folders of the failed tests
+        if: failure()
+        run: ./.github/scripts/collect-failed-tests.sh build failed
+
+      - name: Upload the work folders of the failed tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failed-tests-${{ matrix.folder }}
+          path: failed
+          if-no-files-found: ignore
+          retention-days: 7
 
   # all dependencies at the minimum versions required in CMakeLists.txt
   floor:
