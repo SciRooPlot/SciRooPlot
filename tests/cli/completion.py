@@ -259,7 +259,8 @@ for sh in SHELLS[1:]:  # the lists zsh offers come from the same helper
 
 def zsh_tab(*lines, cfg=config):
     """what zsh in a terminal shows after each typed line when Tab is pressed twice at its end (what it inserts and the matches it lists),
-    all in one session (each line is cleared before the next)"""
+    all in one session (each line is cleared before the next); a mark typed after the Tabs ends what is read, since zsh shows it only once
+    the completion is done, however long that takes on a slow machine"""
     home = os.path.join(WORK, "home_zsh_tab")
     os.makedirs(home, exist_ok=True)
     with open(os.path.join(home, ".zshrc"), "w") as f:
@@ -268,9 +269,10 @@ def zsh_tab(*lines, cfg=config):
     if pid == 0:
         os.execvpe("zsh", ["zsh", "-i"], dict(os.environ, ZDOTDIR=home, HOME=home, SCIROOPLOT_CONFIG_PATH=cfg, TERM="dumb"))
 
-    def read(seconds):
+    def read(until, seconds=120):
+        """what the terminal shows until the text until appears (at most for seconds)"""
         out, end = b"", time.time() + seconds
-        while time.time() < end:
+        while time.time() < end and until.encode() not in out:
             if select.select([fd], [], [], 0.1)[0]:
                 try:
                     out += os.read(fd, 4096)
@@ -278,17 +280,15 @@ def zsh_tab(*lines, cfg=config):
                     break
         return out.decode(errors="replace")
 
-    read(3)
+    read("> ")  # the prompt
     shown = []
-    for line in lines:
+    for i, line in enumerate(lines):
         os.write(fd, line.encode())
-        read(1)
-        os.write(fd, b"\t")
-        text = read(2)
-        os.write(fd, b"\t")
-        shown.append((text + read(2)).replace("\x07", ""))
+        read(line)
+        mark = f"#shown{i}"
+        os.write(fd, f"\t\t\x05\x15{mark}".encode())  # the mark after the line is cleared: a line or list never holds it
+        shown.append(read(mark).replace("\x07", ""))
         os.write(fd, b"\x05\x15")
-        read(0.5)
     os.kill(pid, signal.SIGKILL)
     os.waitpid(pid, 0)
     os.close(fd)
@@ -303,8 +303,8 @@ for name in ("a.root", "t.csv", "u.txt", "v.png"):
 if "zsh" in SHELLS:
     several, single, source, files, rootFiles = zsh_tab("srp plotmode pdf,p", "srp plotmode pdf,pn", "srp print inp", f"srp print {filesFolder}/", f"srp open {filesFolder}/")
     check("zsh lists the modes that can follow pdf, and start with p", "pdf,png" in several and "pdf,ps" in several, repr(several))
-    check("zsh inserts the single mode that completes pdf,pn", single.startswith("g "), repr(single))
-    check("zsh completes a data source of the current project for srp print", source.startswith("uts "), repr(source))
+    check("zsh inserts the single mode that completes pdf,pn", single.startswith("g ") or "> srp plotmode pdf,png " in single, repr(single))
+    check("zsh completes a data source of the current project for srp print", source.startswith("uts ") or "> srp print inputs " in source, repr(source))
     check("zsh offers ROOT files, table files and folders for srp print", all(n in files for n in ("a.root", "t.csv", "u.txt", "sub/")) and "v.png" not in files, repr(files))
     check("zsh offers ROOT files and folders for srp open", "a.root" in rootFiles and "sub/" in rootFiles and "t.csv" not in rootFiles, repr(rootFiles))
 got, out = bash_complete("srp", "print", "")
