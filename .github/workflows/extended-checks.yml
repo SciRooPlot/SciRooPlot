@@ -180,7 +180,8 @@ jobs:
             -DCMAKE_PREFIX_PATH="${CONDA_PREFIX}" \
             -DCMAKE_BUILD_TYPE=Release \
             -DBUILD_TESTING=ON \
-            -DSCIROOPLOT_EXTENDED_TESTS=ON
+            -DSCIROOPLOT_EXTENDED_TESTS=ON \
+            -DSCIROOPLOT_TEST_TIMEOUT=10800
 
       - name: Build
         shell: bash -el {0}
