@@ -38,6 +38,7 @@
 #include <algorithm>
 #include <any>
 #include <array>
+#include <cstring>
 #include <deque>
 #include <functional>
 #include <limits>
@@ -1510,7 +1511,8 @@ auto table(const string& name, py::object data, py::object columnNames)
       auto typed = py::array_t<T, py::array::forcecast>::ensure(array);
       auto& buffer = std::any_cast<T&>(buffers.emplace_back(zero));
       tree->Branch(column.data(), &buffer, (column + "/" + leafType).data());
-      setters.emplace_back([view = typed.template unchecked<1>(), typed, &buffer](py::ssize_t i) { buffer = view(i); });
+      // copied byte by byte: a column of a structured array, or of a buffer at an odd offset, is not aligned for T
+      setters.emplace_back([typed, &buffer](py::ssize_t i) { std::memcpy(&buffer, reinterpret_cast<const char*>(typed.data()) + i * typed.strides(0), sizeof(T)); });
     };
     // kind and size read from Python: older pybind11 reads them from the descriptor struct, whose layout changed with numpy 2
     const char kind = array.dtype().attr("kind").cast<string>()[0];
