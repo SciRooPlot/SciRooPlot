@@ -40,5 +40,6 @@ BOOST_DIR="boost_${BOOST_VERSION//./_}"
 curl -fsSL -o boost.tar.bz2 "https://archives.boost.io/release/${BOOST_VERSION}/source/${BOOST_DIR}.tar.bz2"
 tar xjf boost.tar.bz2
 cd "${BOOST_DIR}"
-./bootstrap.sh --with-libraries=program_options --prefix="${PREFIX}"
-./b2 install -d0 -j"$(nproc)" link=shared variant=release cxxflags=-std=c++17
+# SciRooPlot uses only the headers of Boost: no library is built, b2 installs the headers and the CMake files of Boost
+./bootstrap.sh --with-libraries=headers --prefix="${PREFIX}"
+./b2 install -d0 -j"$(nproc)"
