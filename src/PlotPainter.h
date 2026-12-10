@@ -571,7 +571,7 @@ class PlotPainter
   // a setting that has no meaning where it is set: said once per plot (settings of pad 0 reach every pad)
   void ReportIgnored(const std::string& setting, const std::string& reason, bool plural = false);
   void ReportIgnored(const item_state_t& state, const std::string& setting, const std::string& reason);
-  void NoteIgnored(const std::string& setting, const std::string& reason, bool plural = false);
+  void NoteIgnored(int32_t padID, const std::string& setting, const std::string& reason, bool plural = false);
   // the outline of a fill symbol: the line of the data (as TLegend draws it), none, or thin and solid in the line colour (boxes)
   enum class outline_t { line,
                          none,

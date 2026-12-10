@@ -450,7 +450,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
     }
     padSetups.emplace_back(pad_ptr, std::move(padSetup));
   }
-  if (!anyView && (padDefaults.GetViewTheta() || padDefaults.GetViewPhi())) NoteIgnored("The view of pad 0", "no pad of the plot draws in 3d");
+  if (!anyView && (padDefaults.GetViewTheta() || padDefaults.GetViewPhi())) NoteIgnored(0, "The view of pad 0", "no pad of the plot draws in 3d");
 
   // the setup has to be the first primitive of each pad, so that it runs before anything of the pad is painted: added once all pads are
   // painted, since each run of a setup goes through the interpreter, which keeps about 30 kB of memory per run (ROOT bug 15); the pads
@@ -1047,7 +1047,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
     for (char axisLabel : {'X', 'Y', 'Z'}) {
       for (const auto* axis : AxisSettings(pad, padDefaults, axisLabel)) {
         if (!axis->GetRoomBelowMin() && !axis->GetRoomAboveMax()) continue;
-        NoteIgnored(fmt::format("The room on the {} axis of pad {}", axisLabel, padID), "a 3d view or polar frame keeps the range of its data");
+        NoteIgnored(padID, fmt::format("The room on the {} axis of pad {}", axisLabel, padID), "a 3d view or polar frame keeps the range of its data");
         break;
       }
     }
@@ -1121,7 +1121,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   if (pad_ptr->GetView()) {
     padState.view = true;
   } else if (pad.GetViewTheta() || pad.GetViewPhi()) {
-    NoteIgnored(fmt::format("The view of pad {}", padID), "it draws nothing in 3d");
+    NoteIgnored(padID, fmt::format("The view of pad {}", padID), "it draws nothing in 3d");
   }
 
   // SetMoreLogLabelsIfFew: the labels between the powers of ten where the range holds fewer than three of them (too few labels to read
@@ -3981,7 +3981,7 @@ PlotPainter::merged_axis_t PlotPainter::MergeAxisSettings(pad_state_t& padState,
       ReportIgnored(fmt::format("The colour scale offset or width of the {} axis", axisLabel), "only the Z axis (C of a 3d histogram) has a colour scale");
     }
     if (axisLabel == 'Z' && (axisLayout.GetGrid() || axisLayout.GetOppositeTicks())) {
-      NoteIgnored("A grid or opposite ticks of the Z axis", "ROOT draws them on X and Y only", true);
+      NoteIgnored(padID, "A grid or opposite ticks of the Z axis", "ROOT draws them on X and Y only", true);
     }
     if (axisLayout.GetGrid()) {
       if (axisLabel == 'X') {
@@ -5365,7 +5365,7 @@ void PlotPainter::DivideRatio(item_state_t& state, T& data_ptr)
     };
     if constexpr (is_hist<data_type>()) {
       if constexpr (is_func<denom_data_type>() || is_hist<denom_data_type>() || (is_hist_1d<data_type>() && is_graph_1d<denom_data_type>())) {
-        if (!Divide(data_ptr, denom_data_ptr, binomialErrors, dataIndex != 0)) fail = true;
+        if (!Divide(data_ptr, denom_data_ptr, binomialErrors, dataIndex != 0, padState.padID)) fail = true;
         if constexpr (is_hist_2d<data_type>()) {
           data_ptr->GetZaxis()->SetTitle("ratio");
         } else if constexpr (is_hist_1d<data_type>()) {
@@ -5396,7 +5396,7 @@ void PlotPainter::DivideRatio(item_state_t& state, T& data_ptr)
             data_ptr = withErrors;
           }
         }
-        if (!Divide(data_ptr, denom_data_ptr, binomialErrors, dataIndex != 0)) fail = true;
+        if (!Divide(data_ptr, denom_data_ptr, binomialErrors, dataIndex != 0, padState.padID)) fail = true;
         data_ptr->GetHistogram()->GetYaxis()->SetTitle("ratio");
       } else {
         unsupported();
@@ -5555,7 +5555,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
       if (*optionAlias != curve_clipped) {
         // steps show no errors: no warning about asymmetric ones
         const draw_option_t fallback = *defaultAlias(data_ptr);
-        if (TH1* histogram = ToHist(data_ptr, *optionAlias, fallback, dataIndex != 0)) {
+        if (TH1* histogram = ToHist(data_ptr, *optionAlias, fallback, dataIndex != 0, padState.padID)) {
           DropRecords(data_ptr);  // deleted by ToHist
           drawClipped(histogram, *optionAlias);
           return;
@@ -5577,7 +5577,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
     if (optionAlias && !defaultDrawOptions_Graph.count(*optionAlias) && defaultDrawOptions_Hist.count(*optionAlias)) {
       // the warning about asymmetric errors (drawn with their mean) only where the option shows errors
       const draw_option_t fallback = *defaultAlias(data_ptr);
-      if (TH1* hist = ToHist(data_ptr, *optionAlias, fallback, dataIndex != 0)) {
+      if (TH1* hist = ToHist(data_ptr, *optionAlias, fallback, dataIndex != 0, padState.padID)) {
         DropRecords(data_ptr);  // deleted by ToHist
         DrawItem(state, hist, optionAlias);
         return;
@@ -5710,15 +5710,15 @@ void PlotPainter::AddAxisRoom(pad_state_t& padState)
     }
     if (!room.below && !room.above) continue;
     if (axisLabel == 'Z' && !is2d) {
-      NoteIgnored(fmt::format("The room on the Z axis of pad {}", padID), "the pad has no z axis");
+      NoteIgnored(padID, fmt::format("The room on the Z axis of pad {}", padID), "the pad has no z axis");
       continue;
     }
     if (room.below && userMin) {
-      NoteIgnored(fmt::format("The room below the minimum ({:g}) of the {} axis of pad {}", *room.below, axisLabel, padID), "its minimum is set explicitly");
+      NoteIgnored(padID, fmt::format("The room below the minimum ({:g}) of the {} axis of pad {}", *room.below, axisLabel, padID), "its minimum is set explicitly");
       room.below.reset();
     }
     if (room.above && userMax) {
-      NoteIgnored(fmt::format("The room above the maximum ({:g}) of the {} axis of pad {}", *room.above, axisLabel, padID), "its maximum is set explicitly");
+      NoteIgnored(padID, fmt::format("The room above the maximum ({:g}) of the {} axis of pad {}", *room.above, axisLabel, padID), "its maximum is set explicitly");
       room.above.reset();
     }
     if (!room.below && !room.above) continue;
@@ -5727,7 +5727,7 @@ void PlotPainter::AddAxisRoom(pad_state_t& padState)
       continue;
     }
     if (histLabel(axisLabel) != valueAxis && ((histLabel(axisLabel) == 'X') ? frame->GetXaxis() : frame->GetYaxis())->GetLabels()) {
-      NoteIgnored(fmt::format("The room on the {} axis of pad {}", axisLabel, padID), "an axis with bin labels cannot be widened");
+      NoteIgnored(padID, fmt::format("The room on the {} axis of pad {}", axisLabel, padID), "an axis with bin labels cannot be widened");
       continue;
     }
     room.axisLabel = histLabel(axisLabel);
@@ -9003,10 +9003,11 @@ void PlotPainter::ReportIgnored(const string& setting, const string& reason, boo
 {
   if (mReportedIgnored.insert(setting).second) logger::warning("{} {} ignored: {}.", setting, (plural) ? "are" : "is", reason);
 }
-// as ReportIgnored, for a setting whose lack of effect the plot shows and that is often meant for other pads (set on pad 0): a hint
-void PlotPainter::NoteIgnored(const string& setting, const string& reason, bool plural)
+// as ReportIgnored, for a setting whose lack of effect the plot shows and that is often meant for other pads (set on pad 0): a hint about
+// pad padID
+void PlotPainter::NoteIgnored(int32_t padID, const string& setting, const string& reason, bool plural)
 {
-  if (mReportedIgnored.insert(setting).second) logger::hint({"ignored-setting", 0}, "{} {} ignored: {}.", setting, (plural) ? "are" : "is", reason);
+  if (mReportedIgnored.insert(setting).second) logger::hint({"ignored-setting", padID}, "{} {} ignored: {}.", setting, (plural) ? "are" : "is", reason);
 }
 // of the data drawn: not for its copy that draws the frame, nor for an input prepared again (see Warn)
 void PlotPainter::ReportIgnored(const item_state_t& state, const string& setting, const string& reason)

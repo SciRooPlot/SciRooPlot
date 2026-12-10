@@ -76,18 +76,19 @@ TF1* ScaleFunc(TF1* func, double_t domainFactorX, double_t contentFactor);
 TF2* ScaleFunc(TF2* func, double_t domainFactorX, double_t domainFactorY, double_t contentFactor);
 TF3* ScaleFunc(TF3* func, double_t domainFactorX, double_t domainFactorY, double_t domainFactorZ, double_t contentFactor);
 
-// warnings about the division are given only with verbose (the frame of a ratio pad is a second copy of the same division)
+// warnings about the division are given only with verbose (the frame of a ratio pad is a second copy of the same division), hints for
+// pad hintPad (for Pad::AcceptHint)
 // a histogram denominator (denominatorBins: its graph is the denominator) is interpolated through its filled bins only, and the ratio is
 // undefined in its empty bins
-bool Divide(TGraph* numerator, TGraph* denominator, bool binomialErrors = false, bool verbose = true, const TH1* denominatorBins = nullptr);
-bool Divide(TH1* numerator, TH1* denominator, bool binomialErrors = false, bool verbose = true);
-bool Divide(TH1* numerator, TGraph* denominator, bool binomialErrors = false, bool verbose = true, const TH1* denominatorBins = nullptr);
-bool Divide(TGraph* numerator, TH1* denominator, bool binomialErrors = false, bool verbose = true);
-bool Divide(TH1* numerator, TF1* denominator, bool binomialErrors = false, bool verbose = true);
-bool Divide(TGraph* numerator, TF1* denominator, bool binomialErrors = false, bool verbose = true);
+bool Divide(TGraph* numerator, TGraph* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0, const TH1* denominatorBins = nullptr);
+bool Divide(TH1* numerator, TH1* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0);
+bool Divide(TH1* numerator, TGraph* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0, const TH1* denominatorBins = nullptr);
+bool Divide(TGraph* numerator, TH1* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0);
+bool Divide(TH1* numerator, TF1* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0);
+bool Divide(TGraph* numerator, TF1* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0);
 
 TGraph* ToGraph(const TH1* hist);
-TH1* ToHist(TGraph* graph, draw_option_t option, draw_option_t fallback, bool warn);  // fallback: drawn with it without bins
+TH1* ToHist(TGraph* graph, draw_option_t option, draw_option_t fallback, bool warn, int32_t hintPad = 0);  // fallback: drawn with it without bins; hints for pad hintPad
 TGraph* ToClippedGraph(const TH1* hist, draw_option_t alias, bool logY);
 double_t ClippedBase(const TGraph* graph, bool logY);
 bool SetBinRange(TAxis* axis, const std::optional<double_t>& min, const std::optional<double_t>& max);
