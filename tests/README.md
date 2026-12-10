@@ -26,7 +26,7 @@ A bug found later adds a case to the list of the file that should have caught it
 
 The package `srptest/` holds what the tests share: the PASS/FAIL bookkeeping and case lists (`framework.py`), the inputs of every data
 kind (`data.py`), an isolated project per test file with its runs and the drawn objects read back (`project.py`), the references of plain
-ROOT (`references.py`) and the plot definition with its setter values (`definitions.py`); a test imports everything from `srptest`. A test exits 0 if all checks pass, 1 if one fails and 77 if it cannot run (skipped).
+ROOT (`references.py`) and the plot definition with its setter values (`definitions.py`); a test imports from `srptest` what it uses. A test exits 0 if all checks pass, 1 if one fails and 77 if it cannot run (skipped).
 
 `extended/` holds tests too long for every change: random plot definitions over the whole interface in C++ and Python and every output
 mode (`random_projects.py`), random nests of containers with colliding names against the search rule (`random_containers.py`), plots
@@ -36,7 +36,7 @@ made again and again in one process without leaving ROOT objects behind (`repeat
 (`compare/speed.py`), the memory of one process plotting again and again (`compare/memory.py`), how often a plot run calls a function
 (`compare/calls.py`, with gdb), and raw ROOT options as SciRooPlot draws them next to plain ROOT (`raw_options.py`). Each says in its
 docstring how to run it. The windows of modes show and spread are driven on a virtual display with a window manager by `output/windows.py`
-(skipped without Xvfb, openbox, xdotool, wmctrl, xwininfo and xclip; the weekly run installs them).
+(skipped without Xvfb, openbox, xdotool, wmctrl, xwininfo, xprop and xclip; the weekly run installs them).
 
 ## Writing a test
 
