@@ -1169,8 +1169,8 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
 
 //**************************************************************************************************
 /**
- * Hints at what a reader needs to read a plot and that a picture shows only to whoever knows what is missing: data in different colours
- * without a legend anywhere in the plot, axes of a flat frame with labels but without title, and maps drawn in colours without a colour
+ * Hints at what a reader needs to read a plot and that a picture shows only to whoever knows what is missing: data of several inputs in
+ * different colours without a legend anywhere in the plot, axes of a flat frame with labels but without title, and maps drawn in colours without a colour
  * scale anywhere in the plot. Only at verbosity hint.
  */
 //**************************************************************************************************
@@ -1180,6 +1180,7 @@ void PlotHints::HintUnreadable(TCanvas* canvas) const
   bool hasLegend{}, hasScale{};
   std::set<int32_t> padsWithLegend;                                            // a legend can name the colours of a map (categories, regions)
   std::map<int32_t, std::set<std::tuple<Color_t, Color_t, Color_t>>> colours;  // by pad: line, marker and fill colour of each 1d data item
+  std::map<int32_t, std::set<string>> inputs;                                  // by pad: the inputs of those (one shown twice is one)
   vector<std::pair<int32_t, uint32_t>> colouredMaps;                           // pad and number of maps drawn in colours
   for (TObject* padObj : *canvas->GetListOfPrimitives()) {
     auto* pad = dynamic_cast<TPad*>(padObj);
@@ -1198,6 +1199,7 @@ void PlotHints::HintUnreadable(TCanvas* canvas) const
       if (!number || number == 0u) continue;  // not data, or the reference function
       if (const auto attributes = Attributes1d(obj)) {
         colours[pad->GetNumber()].emplace(attributes->line->GetLineColor(), attributes->marker->GetMarkerColor(), attributes->fill->GetFillColor());
+        inputs[pad->GetNumber()].insert(PlotPainter::DrawnName(obj));
         continue;
       }
       // a map in colours: COL, or contours filled with colours (CONT, CONT0, CONT4; CONT1 to CONT3 draw lines)
@@ -1213,7 +1215,8 @@ void PlotHints::HintUnreadable(TCanvas* canvas) const
   }
   if (!hasLegend) {
     for (const auto& [padID, looks] : colours) {
-      if (looks.size() > 1) logger::hint({"no-legend", padID}, "Pad {} draws data in {} different colours, and the plot has no legend: nothing tells the reader what they are. plot[{}].AddLegend() lists them by their labels.", padID, looks.size(), padID);
+      // (one input in two looks, as points with error boxes, needs no legend)
+      if (looks.size() > 1 && inputs[padID].size() > 1) logger::hint({"no-legend", padID}, "Pad {} draws data in {} different colours, and the plot has no legend: nothing tells the reader what they are. plot[{}].AddLegend() lists them by their labels.", padID, looks.size(), padID);
     }
   }
   if (!hasScale) {
