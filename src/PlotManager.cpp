@@ -1243,7 +1243,7 @@ bool PlotManager::Impl::ReportHints(bool painted) const
     logger::log("No hints.");
   }
   if (!Config::Get().Strict() || !hints) return true;
-  logger::error("SCIROOPLOT_STRICT is set and the run gave {}: fix what they point at, or accept a hint whose flaw is meant with Pad::AcceptHint(<id>).", plural(hints, "hint"));
+  logger::error("SCIROOPLOT_STRICT is set and the run gave {}: fix what {} at, or accept a hint whose flaw is meant with Pad::AcceptHint(<id>).", plural(hints, "hint"), (hints == 1) ? "it points" : "they point");
   return false;
 }
 
