@@ -296,6 +296,12 @@ inline void hint(hint_id_t about, std::string_view fmt_str, Args&&... args)
   }
   detail::report("hint", about, std::move(text));
 }
+// a hint of a plotting program, without an id (a text, not a string_view: braces like {"id", 1} must not make one)
+template <typename... Args>
+inline void hint(const char* fmt_str, Args&&... args)
+{
+  hint(hint_id_t{}, fmt_str, std::forward<Args>(args)...);
+}
 
 template <typename... Args>
 inline void warning(std::string_view fmt_str, Args&&... args)
