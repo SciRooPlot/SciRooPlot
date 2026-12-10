@@ -139,8 +139,8 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
   const bool created = mImpl->GeneratePlots(mode, name, group);
   mImpl->HintLooksAcrossPlots();
   const bool passed = mImpl->ReportHints(created);
-  if (reports) mImpl->WriteReport(created && passed);
-  return passed && created;
+  const bool reported = !reports || mImpl->WriteReport(created && passed);
+  return passed && created && reported;
 }
 void PlotManager::ListPlots() const { mImpl->ListPlots(); }
 void PlotManager::ClearDataBuffer() { mImpl->mReader.ClearDataBuffer(); }
@@ -1245,10 +1245,10 @@ bool PlotManager::Impl::ReportHints(bool created) const
 //**************************************************************************************************
 /**
  * Writes the run report (SCIROOPLOT_REPORT) as json: each plot made with the pads it shows (as at verbosity debug), the file written and
- * the messages about it, then the messages about none of them and the number of hints, warnings and errors of the run.
+ * the messages about it, then the messages about none of them and the number of hints, warnings and errors of the run; false if it cannot be written.
  */
 //**************************************************************************************************
-void PlotManager::Impl::WriteReport(bool ok) const
+bool PlotManager::Impl::WriteReport(bool ok) const
 {
   auto jsonMessage = [](const logger::detail::reported_message_t& message) {
     const string about = (message.level == "hint") ? fmt::format(R"(, "id": {}, "pad": {})", json_string(message.id), message.pad) : "";
@@ -1276,12 +1276,22 @@ void PlotManager::Impl::WriteReport(bool ok) const
     if (!mReportedMessages[i].plot.empty()) message.insert(message.size() - 1, R"(, "plot": )" + json_string(mReportedMessages[i].plot));
     others.push_back(std::move(message));
   }
+  // written as the other output files: through a temporary file, into a folder made for it
   const string& file = Config::Get().ReportFile();
-  std::ofstream out(file);
+  std::error_code ec;
+  std::filesystem::create_directories(std::filesystem::path(file).parent_path(), ec);
+  const string tmpPath = util::temporary_file(file);
+  std::ofstream out(tmpPath);
   out << fmt::format(R"({{"ok": {}, "hints": {}, "warnings": {}, "errors": {}, "plots": [{}], "messages": [{}]}})", ok, counts["hint"], counts["warning"], counts["error"], join_strings(plots, ",\n "),
                      join_strings(others, ",\n "))
       << "\n";
-  if (!out) logger::error("Could not write the run report {} (SCIROOPLOT_REPORT).", file);
+  out.close();
+  if (!out || !util::replace_file(tmpPath, file, ec)) {
+    std::filesystem::remove(tmpPath, ec);
+    logger::error("Could not write the run report {} (SCIROOPLOT_REPORT).", file);
+    return false;
+  }
+  return true;
 }
 
 //**************************************************************************************************

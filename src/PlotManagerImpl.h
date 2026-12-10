@@ -98,7 +98,7 @@ class PlotManager::Impl
     std::string pads;
   };
   std::vector<reported_plot_t> mReportedPlots;
-  void WriteReport(bool ok) const;                                           // ok: the run made its plots (and passed SCIROOPLOT_STRICT)
+  bool WriteReport(bool ok) const;                                           // ok: the run made its plots (and passed SCIROOPLOT_STRICT)
   void HintLooksAcrossPlots() const;                                         // an input with other looks or x titles in the plots of the run
   std::vector<std::pair<std::string, PlotPainter::input_look_t>> mRunLooks;  // the looks of the data of the plots of a run, by plot
   std::optional<std::string> PositionReport(TObject* selected, TVirtualPad* pad) const;
