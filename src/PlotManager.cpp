@@ -130,6 +130,7 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
 {
   logger::detail::hint_count() = {};
   mImpl->mRunLooks.clear();
+  mImpl->mPaintedAny = false;
   // the run report collects the messages of the run and the plots made
   const bool reports = !Config::Get().ReportFile().empty();
   mImpl->mReportedMessages.clear();
@@ -138,7 +139,7 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
   auto reportGuard = make_scope_guard([&outerReport]() { logger::detail::reported_messages() = outerReport; });
   const bool created = mImpl->GeneratePlots(mode, name, group);
   mImpl->HintLooksAcrossPlots();
-  const bool passed = mImpl->ReportHints(created);
+  const bool passed = mImpl->ReportHints(created && mImpl->mPaintedAny);  // (modes print and data paint nothing to give hints about)
   const bool reported = !reports || mImpl->WriteReport(created && passed);
   return passed && created && reported;
 }
@@ -1143,6 +1144,7 @@ bool PlotManager::Impl::GeneratePlot(Plot& plot, const plot_mode_t& mode, shared
   shared_ptr<TCanvas> canvas((sharedAxes.empty() && !hidesLabels) ? Paint(painter, fullPlot).release() : ApplySharedAxes(painter, fullPlot, sharedAxes).release(), canvas_deleter_t{++nPainted});
   if (!canvas) return false;
   PaintedCanvases()[canvas.get()] = nPainted;
+  mPaintedAny = true;
   if (isBitmapMode) mWriter.WarnNonAsciiTexts(canvas.get());
   // the looks of its data, compared with those of the other plots of the run at its end
   if (!logger::muted() && !mFurtherMode && logger::detail::hints_wanted()) {
@@ -1228,16 +1230,16 @@ void PlotManager::Impl::HintLooksAcrossPlots() const
 
 //**************************************************************************************************
 /**
- * Counts the hints of a run (from verbosity hint on; none only for plots made); with SCIROOPLOT_STRICT a hint fails the run.
+ * Counts the hints of a run (from verbosity hint on; none only for plots painted); with SCIROOPLOT_STRICT a hint fails the run.
  */
 //**************************************************************************************************
-bool PlotManager::Impl::ReportHints(bool created) const
+bool PlotManager::Impl::ReportHints(bool painted) const
 {
   const auto& [hints, plots] = logger::detail::hint_count();
   if (hints && logger::detail::verbosity() >= logger::detail::level::hint) {
     const size_t hintedPlots = plots.size() - plots.count("");  // (hints comparing plots belong to none)
     logger::log("{}{}.", plural(hints, "hint"), (hintedPlots) ? " in " + plural(hintedPlots, "plot") : "");
-  } else if (created && logger::detail::verbosity() >= logger::detail::level::hint) {
+  } else if (painted && logger::detail::verbosity() >= logger::detail::level::hint) {
     logger::log("No hints.");
   }
   if (!Config::Get().Strict() || !hints) return true;

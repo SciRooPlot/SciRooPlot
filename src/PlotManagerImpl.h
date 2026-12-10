@@ -87,7 +87,8 @@ class PlotManager::Impl
   std::unique_ptr<TCanvas> ApplySharedAxes(PlotPainter& painter, Plot& fullPlot, const std::map<char, std::vector<Plot::shared_group_t>>& sharedAxes);
   Plot* FindBasePlot(const std::string& name);
   void LogCreated(const Plot& plot) const;
-  bool ReportHints(bool created) const;
+  bool ReportHints(bool painted) const;
+  bool mPaintedAny{};  // a plot of the run was painted (hints were worked out)
   // the run report (SCIROOPLOT_REPORT): the messages of the run, and a plot made in it with the pads it shows and the file written
   std::vector<logger::detail::reported_message_t> mReportedMessages;
   struct reported_plot_t {
