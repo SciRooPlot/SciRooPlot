@@ -124,9 +124,11 @@ inline std::string& printed_context()
   static std::string label;
   return label;
 }
-// before a line: a header naming its plot when the line before belonged to another plot or to none
+// before a line: a header naming its plot when the line before belonged to another plot or to none; the lines of the other stream
+// printed so far go out first, so that a log of both (2>&1) keeps their order
 inline void announce_plot(std::FILE* stream, std::string_view tag)
 {
+  std::fflush((stream == stdout) ? stderr : stdout);
   if (plot_context() != printed_context() && !plot_context().empty()) fmt::print(stream, "{}{}:\n", tag, plot_context());
   printed_context() = plot_context();
 }
