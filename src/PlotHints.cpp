@@ -640,7 +640,7 @@ vector<std::pair<double_t, double_t>> PlotHints::PointsInFrame(TPad* pad, const 
     if (fx >= 0. && fx <= 1. && fy >= 0. && fy <= 1.) points.emplace_back(fx, fy);
   };
   if (const auto* hist = dynamic_cast<const TH1*>(obj); hist && hist->GetDimension() == 1) {
-    for (int32_t bin = 1; bin <= hist->GetNbinsX(); ++bin) {
+    for (int32_t bin = hist->GetXaxis()->GetFirst(); bin <= hist->GetXaxis()->GetLast(); ++bin) {  // the bins drawn
       if (hist->GetBinContent(bin) != 0.) add(hist->GetXaxis()->GetBinCenter(bin), hist->GetBinContent(bin));
     }
   } else if (const auto* graph = dynamic_cast<const TGraph*>(obj)) {
@@ -742,18 +742,56 @@ void PlotHints::HintMarkers(TPad* pad) const
     if (hasMarker && marker->GetMarkerStyle() == 1) {
       logger::hint({"dot-marker", pad->GetNumber()}, "Data {} of pad {} is drawn with the dot marker of one pixel: SetMarkerStyle(kFullCircle) draws a marker that can be seen.", *number, pad->GetNumber());
     }
+    // where the points lie, and how far apart they are (the median distance of neighbours, in pixels at scale 1)
+    const auto points = PointsInFrame(pad, obj);
+    const double_t apart = [&, frameWidth = frameWidth, frameHeight = frameHeight]() {
+      vector<double_t> distances;
+      for (size_t i = 1; i < points.size(); ++i) {
+        distances.push_back(std::hypot((points[i].first - points[i - 1].first) * frameWidth, (points[i].second - points[i - 1].second) * frameHeight));
+      }
+      if (distances.empty()) return std::numeric_limits<double_t>::max();
+      std::nth_element(distances.begin(), distances.begin() + distances.size() / 2, distances.end());
+      return distances[distances.size() / 2];
+    }();
+    // error bars as wide as the markers: the markers vanish in them (bars of the colour of the markers, ROOT draws them from the edge of the
+    // marker); not for points so close that their markers form a curve anyway
+    if (hasMarker && symbol.find('E') != string::npos && marker->GetMarkerStyle() != 1 && PlotPainter::HasErrors(obj, true)) {
+      const auto markerColor = Rgba(marker->GetMarkerColor()), lineColor = Rgba(line->GetLineColor());
+      const double_t markerWidth = 8. * marker->GetMarkerSize(), lineWidth = line->GetLineWidth();  // as set: both scaled after the hints
+      if (markerColor && lineColor && Alike(*markerColor, *lineColor) && lineWidth >= markerWidth && apart >= 2. * markerWidth) {
+        logger::hint({"markers-in-error-bars", pad->GetNumber()}, "The error bars of data {} of pad {} are {:.0f} pixels wide and its markers {:.0f}: the markers vanish in the bars. Larger markers (SetMarkerSize({:.2g})) or thinner lines (SetLineWidth({:.0f})) show them.", *number, pad->GetNumber(),
+                     lineWidth, markerWidth, std::ceil(10. * 1.5 * lineWidth / 8.) / 10., std::max(1., std::floor(0.5 * markerWidth)));
+      }
+    }
+    // markers on the upper or lower line of the frame: values at a range end (an efficiency of 1 with the range ending at 1) cannot be
+    // told from values beyond it; not at a linear axis starting or ending at zero, the natural end of values that cannot cross it
+    // (counts, probabilities), and not along x, where a scan often starts and ends at the frame
+    if (hasMarker && marker->GetMarkerStyle() != 1) {
+      constexpr double_t kOnFrame{1.};                               // pixels at scale 1: the line of the frame runs through the middle of the marker
+      const double_t low = pad->GetUymin(), high = pad->GetUymax();  // log axes: in decades
+      const bool lowAtZero = !pad->GetLogy() && low == 0., highAtZero = !pad->GetLogy() && high == 0.;
+      const auto onLow = (lowAtZero) ? 0 : std::count_if(points.begin(), points.end(), [&](const auto& point) { return point.second * frameHeight < kOnFrame; });
+      const auto onHigh = (highAtZero) ? 0 : std::count_if(points.begin(), points.end(), [&](const auto& point) { return (1. - point.second) * frameHeight < kOnFrame; });
+      if (onLow + onHigh > 0) {
+        // a range with room for the markers: a twentieth of the frame more at the edges they sit on
+        const double_t room = 0.05 * (high - low);
+        double_t newLow = (onLow) ? low - room : low, newHigh = (onHigh) ? high + room : high;
+        if (pad->GetLogy()) {
+          newLow = std::pow(10., newLow);
+          newHigh = std::pow(10., newHigh);
+        }
+        const char* edges = (onLow && onHigh) ? "lower and upper edges" : (onLow) ? "lower edge"
+                                                                                  : "upper edge";
+        logger::hint({"points-on-frame", pad->GetNumber()}, "{} of the {} points of data {} of pad {} {} on the {} of the frame, its line runs through their markers: plot[{}]['Y'].SetRange({:.3g}, {:.3g}) leaves room for them.", onLow + onHigh, points.size(), *number,
+                     pad->GetNumber(), (onLow + onHigh == 1) ? "sits" : "sit", edges, pad->GetNumber(), newLow, newHigh);
+      }
+    }
     drawn.push_back({*number, hasMarker, (hasMarker) ? marker->GetMarkerStyle() : line->GetLineStyle(), (hasMarker) ? inkOfStyle(marker->GetMarkerStyle()) * marker->GetMarkerSize() * marker->GetMarkerSize() : 0., marker->GetMarkerSize(), *color});
     // markers wider than the distance of the points (ROOT draws a marker of size 1 eight pixels wide)
     constexpr size_t kManyPoints{30};
     constexpr double_t kMerging{0.33};  // each marker covered by two thirds: half covered markers are common in spectra with many bins
-    const auto points = PointsInFrame(pad, obj);
     if (!hasMarker || points.size() < kManyPoints) continue;
-    vector<double_t> distances;
-    for (size_t i = 1; i < points.size(); ++i) {
-      distances.push_back(std::hypot((points[i].first - points[i - 1].first) * frameWidth, (points[i].second - points[i - 1].second) * frameHeight));
-    }
-    std::nth_element(distances.begin(), distances.begin() + distances.size() / 2, distances.end());
-    const double_t apart = distances[distances.size() / 2], width = 8. * marker->GetMarkerSize();  // the size as set: scaled after the hints
+    const double_t width = 8. * marker->GetMarkerSize();  // the size as set: scaled after the hints
     if (apart < kMerging * width) {
       logger::hint({"merging-markers", pad->GetNumber()}, "The {} points of data {} of pad {} lie {:.1f} pixels apart and their markers are {:.0f} pixels wide: they merge into a band. Smaller markers (SetMarkerSize({:.2g})), drawing option line or band (SetDrawOption), or wider bins (RebinX(2)) show the shape.", points.size(),
                    *number, pad->GetNumber(), apart, width, std::max(0.2, marker->GetMarkerSize() * apart / (kMerging * width)));
@@ -776,6 +814,167 @@ void PlotHints::HintMarkers(TPad* pad) const
       logger::hint({"close-colours", pad->GetNumber()}, "Data {} and data {} of pad {} have the same {} style and colours hard to tell apart: {} or a colour further away (SetColor) on data {} separates them.", drawn[i].number, drawn[j].number, pad->GetNumber(), (drawn[i].hasMarker) ? "marker" : "line",
                    (drawn[i].hasMarker) ? "another marker (SetMarkerStyle)" : "another line style (SetLineStyle)", drawn[j].number);
     }
+  }
+}
+
+//**************************************************************************************************
+/**
+ * Hints at 1d data of a pad that cannot be seen since data drawn after it covers all of it: its markers, error bars, lines and fill lie
+ * within the opaque fill of later data (a filled histogram, the area below a graph, error boxes and bands) or under the filled markers
+ * of later data (circles and squares, at least as large). Data beyond the frame has its own warning. Only at verbosity hint.
+ */
+//**************************************************************************************************
+void PlotHints::HintCoveredData(TPad* pad) const
+{
+  if (logger::muted() || !logger::detail::hints_wanted()) return;
+  const double_t xLow = pad->GetUxmin(), xHigh = pad->GetUxmax(), yLow = pad->GetUymin(), yHigh = pad->GetUymax();
+  if (xHigh <= xLow || yHigh <= yLow || pad->GetView()) return;  // no frame of x and y
+  const auto [padWidthPixel, padHeightPixel] = PlotPainter::PadSizePixel(pad);
+  const auto frame = PlotPainter::FrameInPad(pad);
+  const double_t frameWidth = (frame[2] - frame[0]) * padWidthPixel / mPainter.mScale, frameHeight = (frame[3] - frame[1]) * padHeightPixel / mPainter.mScale;  // pixels at scale 1
+  // user coordinates in pixels of the frame from its lower left corner (values not on a log axis far outside)
+  auto pixelX = [&, frameWidth = frameWidth](double_t x) { return (pad->GetLogx() && x <= 0.) ? -1e9 : (pad->XtoPad(x) - xLow) / (xHigh - xLow) * frameWidth; };
+  auto pixelY = [&, frameHeight = frameHeight](double_t y) { return (pad->GetLogy() && y <= 0.) ? -1e9 : (pad->YtoPad(y) - yLow) / (yHigh - yLow) * frameHeight; };
+  // what one bin or point draws, in pixels: the centre of its marker, its radius (0 without markers) and the rectangle its error bars,
+  // lines and fill span
+  struct drawn_point_t {
+    double_t x, y, radius;
+    std::array<double_t, 4> extent;  // left, lower, right, upper
+  };
+  // what covers what is drawn before: rectangles of fill, bands of fill between points (lower and upper edge interpolated between
+  // them, sorted by x), and filled markers (centre and radius)
+  struct cover_t {
+    vector<std::array<double_t, 4>> rectangles;
+    vector<std::array<double_t, 3>> band;  // x, lower, upper
+    vector<std::array<double_t, 3>> markers;
+  };
+  struct item_t {
+    uint32_t number;
+    vector<drawn_point_t> points;
+    cover_t cover;
+  };
+  constexpr double_t kTolerance{1.};  // pixels: rounding of the painted positions
+  // marker styles that cover a marker of another style at least as small: the full circle (and the scalable dot) and the full square
+  auto covering = [](Style_t style) { return style == 20 || style == 8 || style == 21; };
+  vector<item_t> items;
+  for (TObjLink* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
+    TObject* obj = link->GetObject();
+    const auto number = PlotPainter::DataNumber(obj);
+    if (!number || number == 0u) continue;  // not data, or the reference function
+    const auto attributes = Attributes1d(obj);
+    auto* hist = dynamic_cast<TH1*>(obj);
+    auto* graph = dynamic_cast<TGraph*>(obj);
+    if (!attributes || (!hist && !graph) || obj->InheritsFrom(TGraphPolar::Class())) continue;
+    const TAttMarker* marker = attributes->marker;
+    const TAttFill* fill = attributes->fill;
+    const string option = PlotPainter::SymbolOption(link->GetOption());
+    const string elements = PlotPainter::GetLegendSymbol(obj, link->GetOption()).elements;
+    auto has = [&elements](char c) { return elements.find(c) != string::npos; };
+    const bool markers = has('P'), errors = has('E'), lines = has('L'), filled = has('F');
+    const Style_t style = marker->GetMarkerStyle();
+    const double_t radius = (!markers) ? 0. : (style == 1 || style == 6 || style == 7) ? 1.
+                                                                                       : 4. * marker->GetMarkerSize();  // 8 pixels wide at size 1
+    // the fill hides what lies below it when it is solid and opaque
+    const auto fillColor = Rgba(fill->GetFillColor());
+    const bool opaque = filled && fill->GetFillStyle() == 1001 && fillColor && (*fillColor)[3] == 1.f;
+    // error boxes and bands span the errors, other fills reach to their base
+    const bool boxes = (hist) ? str_contains(option, "E2") : str_contains(option, "2") || str_contains(option, "5");
+    const bool band = (hist) ? str_contains(option, "E3") || str_contains(option, "E4") || str_contains(option, "E5") || str_contains(option, "E6") : str_contains(option, "3") || str_contains(option, "4");
+    const optional<double_t> base = (boxes || band) ? nullopt : FillBase(pad, obj, link->GetOption());
+    item_t item{*number, {}, {}};
+    auto add = [&](double_t x, double_t y, double_t xLeft, double_t xRight, double_t yLow, double_t yHigh, double_t lineLeft, double_t lineRight) {
+      if (!std::isfinite(x) || !std::isfinite(y)) return;
+      const double_t px = pixelX(x), py = pixelY(y);
+      std::array<double_t, 4> extent{px, py, px, py};
+      auto widen = [&extent](double_t left, double_t lower, double_t right, double_t upper) {
+        extent = {std::min(extent[0], left), std::min(extent[1], lower), std::max(extent[2], right), std::max(extent[3], upper)};
+      };
+      if (errors || boxes || band) widen(pixelX(xLeft), pixelY(yLow), pixelX(xRight), pixelY(yHigh));
+      if (lines) widen(pixelX(lineLeft), py, pixelX(lineRight), py);
+      if (filled && base) widen(px, pixelY(*base), px, pixelY(*base));
+      // only what lies in the frame is seen
+      if (extent[2] < 0. || extent[0] > frameWidth || extent[3] < 0. || extent[1] > frameHeight) return;
+      item.points.push_back({px, py, radius, extent});
+      if (opaque && boxes) item.cover.rectangles.push_back({pixelX(xLeft), pixelY(yLow), pixelX(xRight), pixelY(yHigh)});
+      if (opaque && band) item.cover.band.push_back({px, pixelY(yLow), pixelY(yHigh)});
+      if (opaque && base && hist) item.cover.rectangles.push_back({pixelX(lineLeft), std::min(py, pixelY(*base)), pixelX(lineRight), std::max(py, pixelY(*base))});
+      if (opaque && base && graph) item.cover.band.push_back({px, std::min(py, pixelY(*base)), std::max(py, pixelY(*base))});
+      if (markers && covering(style)) {
+        const auto markerColor = Rgba(marker->GetMarkerColor());
+        if (markerColor && (*markerColor)[3] == 1.f) item.cover.markers.push_back({px, py, radius});
+      }
+    };
+    if (hist) {
+      if (hist->GetDimension() != 1) continue;
+      for (int32_t bin = hist->GetXaxis()->GetFirst(); bin <= hist->GetXaxis()->GetLast(); ++bin) {
+        const double_t content = hist->GetBinContent(bin);
+        if (content == 0. && !base) continue;
+        const double_t left = hist->GetXaxis()->GetBinLowEdge(bin), right = hist->GetXaxis()->GetBinUpEdge(bin);
+        add(hist->GetXaxis()->GetBinCenter(bin), content, left, right, content - hist->GetBinErrorLow(bin), content + hist->GetBinErrorUp(bin), left, right);
+      }
+    } else {
+      for (int32_t i = 0; i < graph->GetN(); ++i) {
+        const double_t x = graph->GetPointX(i), y = graph->GetPointY(i);
+        // lines run to the neighbouring points
+        const double_t before = (i > 0) ? graph->GetPointX(i - 1) : x, after = (i + 1 < graph->GetN()) ? graph->GetPointX(i + 1) : x;
+        add(x, y, x - std::max(graph->GetErrorXlow(i), 0.), x + std::max(graph->GetErrorXhigh(i), 0.), y - std::max(graph->GetErrorYlow(i), 0.), y + std::max(graph->GetErrorYhigh(i), 0.), std::min({before, x, after}), std::max({before, x, after}));
+      }
+    }
+    std::sort(item.cover.band.begin(), item.cover.band.end());
+    items.push_back(std::move(item));
+  }
+  // whether what a point draws lies under what an item covers
+  auto covers = [&](const cover_t& cover, const drawn_point_t& point) {
+    // the rectangle of the point with its marker
+    const std::array<double_t, 4> spans{std::min(point.extent[0], point.x - point.radius), std::min(point.extent[1], point.y - point.radius), std::max(point.extent[2], point.x + point.radius), std::max(point.extent[3], point.y + point.radius)};
+    for (const auto& r : cover.rectangles) {
+      if (spans[0] >= r[0] - kTolerance && spans[2] <= r[2] + kTolerance && spans[1] >= r[1] - kTolerance && spans[3] <= r[3] + kTolerance) return true;
+    }
+    if (cover.band.size() >= 2 && spans[0] >= cover.band.front()[0] - kTolerance && spans[2] <= cover.band.back()[0] + kTolerance) {
+      // the band at the left end, the centre and the right end of the point (its edges run straight between the points)
+      bool inside = true;
+      for (const double_t x : {std::max(spans[0], cover.band.front()[0]), std::clamp(point.x, cover.band.front()[0], cover.band.back()[0]), std::min(spans[2], cover.band.back()[0])}) {
+        auto next = std::lower_bound(cover.band.begin(), cover.band.end(), x, [](const auto& p, double_t value) { return p[0] < value; });
+        if (next == cover.band.begin()) ++next;
+        if (next == cover.band.end()) --next;
+        const auto& a = *(next - 1);
+        const auto& b = *next;
+        const double_t t = (b[0] > a[0]) ? (x - a[0]) / (b[0] - a[0]) : 0.;
+        const double_t lower = a[1] + t * (b[1] - a[1]), upper = a[2] + t * (b[2] - a[2]);
+        if (spans[1] < lower - kTolerance || spans[3] > upper + kTolerance) inside = false;
+      }
+      if (inside) return true;
+    }
+    for (const auto& m : cover.markers) {
+      // the marker within the covering one, and the ends of the error bars and lines too
+      const double_t within = m[2] + kTolerance;
+      if (std::hypot(point.x - m[0], point.y - m[1]) + point.radius > within) continue;
+      bool inside = true;
+      for (const auto& [x, y] : std::array<std::pair<double_t, double_t>, 4>{{{point.extent[0], point.y}, {point.extent[2], point.y}, {point.x, point.extent[1]}, {point.x, point.extent[3]}}}) {
+        if (std::hypot(x - m[0], y - m[1]) > within) inside = false;
+      }
+      if (inside) return true;
+    }
+    return false;
+  };
+  for (size_t i = 0; i < items.size(); ++i) {
+    if (items[i].points.empty()) continue;
+    std::set<uint32_t> coveredBy;
+    const bool hidden = std::all_of(items[i].points.begin(), items[i].points.end(), [&](const drawn_point_t& point) {
+      for (size_t j = i + 1; j < items.size(); ++j) {
+        if (covers(items[j].cover, point)) {
+          coveredBy.insert(items[j].number);
+          return true;
+        }
+      }
+      return false;
+    });
+    if (!hidden) continue;
+    vector<string> names;
+    for (const uint32_t number : coveredBy)
+      names.push_back(fmt::format("{}", number));
+    logger::hint({"covered-data", pad->GetNumber()}, "Data {} of pad {} cannot be seen: data {} drawn after it {} it. Adding data {} after {}, a fill alpha below 1 (SetFillAlpha(0.5)) or smaller markers (SetMarkerSize) on data {} shows it.", items[i].number, pad->GetNumber(),
+                 join_strings(names, " and "), (coveredBy.size() > 1) ? "cover" : "covers", items[i].number, (coveredBy.size() > 1) ? "them" : "it", join_strings(names, " and "));
   }
 }
 

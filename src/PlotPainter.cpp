@@ -476,6 +476,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
     hints.HintBoxAlignment(padSetup.first);
     hints.HintBoxTexts(padSetup.first);
     hints.HintMarkers(padSetup.first);
+    hints.HintCoveredData(padSetup.first);
   }
   hints.HintLooksAcrossPads(canvas_ptr.get());
   hints.HintUnreadable(canvas_ptr.get());

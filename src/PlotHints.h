@@ -50,6 +50,7 @@ class PlotHints
   void HintBoxAlignment(TPad* pad) const;
   void HintBoxTexts(TPad* pad) const;
   void HintMarkers(TPad* pad) const;
+  void HintCoveredData(TPad* pad) const;
   void HintLooksAcrossPads(TCanvas* canvas) const;
   void HintUnreadable(TCanvas* canvas) const;
   void HintTextSyntax(TCanvas* canvas) const;

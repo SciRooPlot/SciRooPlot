@@ -3,8 +3,9 @@ positions on or close to the ticks of the frame, on or touching data (with the f
 or with overlapping contents; a legend without free room (with the room that holds it); text much smaller than the axis labels; legend
 rows with the same label, showing an object name, all repeating the same words or in the reverse order of the curves; an axis title
 longer than its room, a log axis with one label, values cut off (with how far they reach), points over decades on a linear axis, a few
-values far out setting the range beside a reference line (values below a log axis are a tail cut on purpose); marker styles ROOT draws at unequal sizes, markers merging into a band, the
-one-pixel dot marker, a colour that hardly stands out from the frame, colours close to each other; an input drawn with another look in
+values far out setting the range beside a reference line (values below a log axis are a tail cut on purpose); marker styles ROOT draws at unequal sizes, markers merging into a band, data
+covered by data drawn after it (an opaque band, larger markers), markers in error bars as wide as them, markers on the upper line of the
+frame, the one-pixel dot marker, a colour that hardly stands out from the frame, colours close to each other; an input drawn with another look in
 the ratio pad, and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour);
 data in several colours without a legend, axes without title, data in a narrow part of the x axis, a map in colours without colour scale;
 LaTeX of other programs ($, a backslash) in a title or text, an axis title or a line of text that reads as a name in code.
@@ -71,8 +72,18 @@ def graph(points):
     return g
 
 
+def errors(points, ex, ey):
+    """a graph with errors of these points"""
+    g = ROOT.TGraphErrors(len(points))
+    for i, (x, y) in enumerate(points):
+        g.SetPoint(i, x, y)
+        g.SetPointError(i, ex, ey)
+    return g
+
+
 # inputs whose place in a frame from 0 to 10 is known: a column of points at x = 3, three flat rows of points, a line rising from 1 to 10,
-# points all over the frame, 300 and 20 points in a row; points over four decades of x or of y; values close to 1, and with one far out
+# points all over the frame, 300 and 20 points in a row; points over four decades of x or of y; a row of points with errors, a band
+# around it reaching beyond its ends, 20 points with errors; values rising to 1 and staying there; values close to 1, and with one far out
 OWN = {
     "column": graph([(3.0, 1.0 + i) for i in range(9)]),
     "low": graph([(1.0 + i, 2.0) for i in range(9)]),
@@ -85,6 +96,10 @@ OWN = {
     "decades_x": graph([(10.0 ** (0.2 * i), 1.0 + i) for i in range(20)]),
     "decades_y": graph([(1.0 + i, 10.0 ** (0.2 * i)) for i in range(30)]),
     "near_one": graph([(0.5 + 0.45 * i, 1.0 + 0.01 * ((i * 7) % 5 - 2)) for i in range(20)]),
+    "mid_errors": errors([(1.0 + i, 5.0) for i in range(9)], 0.3, 0.3),
+    "mid_band": errors([(0.5 + 0.5 * i, 5.0) for i in range(19)], 0.0, 1.5),
+    "sparse_errors": errors([(0.5 + 0.45 * i, 5.0) for i in range(20)], 0.0, 1.0),
+    "to_one": graph([(0.5 + 0.45 * i, min(1.0, 0.1 * i)) for i in range(20)]),
     "far_out": graph([(0.5 + 0.45 * i, 3.0 if i == 7 else 1.0 + 0.01 * ((i * 7) % 5 - 2)) for i in range(20)]),
 }
 
@@ -104,6 +119,25 @@ def labelled(plot, names, colors=(S.kBlue + 1, S.kRed + 1, S.kGreen + 2)):
     for name, color in zip(names, colors):
         pad.AddData(name, "own").SetColor(color).SetMarkerStyle(S.kFullCircle).SetLegendLabel(name)
     pad.AddLegend()
+
+
+def covered(plot, order):
+    """two own inputs in this order: points with errors and an opaque band around them, or small markers and large ones on the same points"""
+    pad = framed(plot)
+    looks = {
+        "mid_errors": lambda d: d.SetMarkerStyle(S.kFullCircle).SetColor(S.kBlue + 1),
+        "mid_band": lambda d: d.SetDrawOption(S.band).SetFill(1001, S.kOrange, 1.0),
+        "small": lambda d: d.SetMarker(S.kFullCircle, 1.0, S.kBlue + 1),
+        "large": lambda d: d.SetMarker(S.kFullCircle, 2.0, S.kRed + 1),
+    }
+    for name in order:
+        looks[name](pad.AddData("mid" if name in ("small", "large") else name, "own"))
+
+
+def on_frame(plot, top):
+    """values rising to 1 as points, in a y range from 0 to top"""
+    plot[1].AddData("to_one", "own").SetDrawOption(S.points)
+    plot[1]["Y"].SetRange(0, top)
 
 
 def two_colours(plot):
@@ -144,6 +178,10 @@ PAIRS = {
     "far_out": ("a few values far out set the range", "1d", lambda p: unframed(p, "far_out").SetRefFunc("1"), lambda p: unframed(p, "near_one").SetRefFunc("1")),
     "marker_size": ("of the area of those of data", "1d", lambda p: markers(p[1], S.kFullDiamond), lambda p: markers(p[1], S.kFullSquare)),
     "merging": ("merge into a band", "1d", lambda p: framed(p).AddData("dense", "own").SetMarkerStyle(S.kFullCircle), lambda p: framed(p).AddData("sparse", "own").SetMarkerStyle(S.kFullCircle)),
+    "covered_band": ("cannot be seen: data 2 drawn after it covers it", "1d", lambda p: covered(p, ("mid_errors", "mid_band")), lambda p: covered(p, ("mid_band", "mid_errors"))),
+    "covered_markers": ("cannot be seen: data 2 drawn after it covers it", "1d", lambda p: covered(p, ("small", "large")), lambda p: covered(p, ("large", "small"))),
+    "bars": ("the markers vanish in the bars", "1d", lambda p: framed(p).AddData("sparse_errors", "own").SetMarkerSize(0.5).SetLineWidth(6.0), lambda p: framed(p).AddData("sparse_errors", "own").SetMarkerSize(1.0).SetLineWidth(6.0)),
+    "on_frame": ("10 of the 20 points of data 1 of pad 1 sit on the upper edge of the frame, its line runs through their markers: plot[1]['Y'].SetRange(0, 1.05)", "1d", lambda p: on_frame(p, 1.0), lambda p: on_frame(p, 1.1)),
     "dot_marker": ("the dot marker of one pixel: SetMarkerStyle(kFullCircle)", "1d", lambda p: markers(p[1], S.kDot), lambda p: markers(p[1], S.kFullSquare)),
     "faint": ("hardly stands out from the background", "1d", lambda p: markers(p[1], S.kFullSquare, S.kYellow), lambda p: markers(p[1], S.kFullSquare, S.kOrange + 7)),
     "close_colours": ("colours hard to tell apart", "1d", lambda p: labelled(p, ["low", "high"], (S.kRed + 1, S.kRed + 2)), lambda p: labelled(p, ["low", "high"], (S.kRed + 1, S.kBlue + 1))),
