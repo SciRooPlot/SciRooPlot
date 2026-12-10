@@ -54,13 +54,35 @@ inline std::string plural(size_t n, const std::string& word, const std::string& 
   return fmt::format("{} {}{}", n, word, (n == 1) ? "" : suffix);
 }
 
-// the text as a json string, in quotes; the colour codes of terminal output are left out
+// the text as a json string, in quotes; the colour codes of terminal output are left out, a byte that is not part of UTF-8 (a title in
+// Latin-1) is taken as the Latin-1 character it is
 inline std::string json_string(std::string_view text)
 {
   std::string quoted = "\"";
+  // the length of the UTF-8 sequence starting at i, 0 if there is none
+  auto sequence = [&text](size_t i) -> size_t {
+    const auto lead = static_cast<unsigned char>(text[i]);
+    size_t length = 0;
+    if (lead >= 0xc2 && lead <= 0xdf) length = 2;
+    if (lead >= 0xe0 && lead <= 0xef) length = 3;
+    if (lead >= 0xf0 && lead <= 0xf4) length = 4;
+    if (length == 0 || i + length > text.size()) return 0;
+    for (size_t k = 1; k < length; ++k) {
+      if ((static_cast<unsigned char>(text[i + k]) & 0xc0) != 0x80) return 0;
+    }
+    return length;
+  };
   for (size_t i = 0; i < text.size(); ++i) {
     const char c = text[i];
-    if (c == '\033') {
+    if (static_cast<unsigned char>(c) >= 0x80) {
+      const size_t length = sequence(i);
+      if (length) {
+        quoted += text.substr(i, length);
+        i += length - 1;
+      } else {
+        quoted += fmt::format("\\u{:04x}", static_cast<unsigned char>(c));
+      }
+    } else if (c == '\033') {
       while (i < text.size() && text[i] != 'm')
         ++i;
     } else if (c == '"' || c == '\\') {
