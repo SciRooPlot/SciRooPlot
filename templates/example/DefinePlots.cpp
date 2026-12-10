@@ -1618,6 +1618,8 @@ void DefineAcceleratorPlots(PlotManager& pm)
     plot[2].AddText(0.05, 0.8, {"screen 3", "#sigma_{#it{x}} = <stddev[.1f]:1@1> mm", "#sigma_{#it{y}} = <stddev[.1f]:1@4> mm"});
     plot[1]['Y'].SetRange(0.0, 1.1).SetTitle("");
     plot[4]['Y'].SetTitle("");
+    plot[1].AcceptHint("untitled-axis");  // the projections show shapes: their value axes need no title
+    plot[4].AcceptHint("untitled-axis");
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // the particles of a bunch in horizontal phase space, with the rms ellipse (the emittance in its title)
@@ -2053,12 +2055,14 @@ void DefineTheoryPlots(PlotManager& pm)
     plot[1].AddLegend(0.43, 0.37);
     plot[1]['X'].SetRange(130.0, 410.0).SetTitle("#it{T} (MeV)");
     plot[1]['Y'].SetRange(0.0, 17.0);
+    plot[1].AcceptHint("untitled-axis");  // the legend names the quantities on the y axis
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // the logistic map: period doubling into chaos, with windows of order
     Plot plot("bifurcation", "theory", "2d_logz");
     plot[1].AddData("bifurcation", "theory").SetDrawOption(col);
     plot[1].SetPalette(kInvertedDarkBodyRadiator);  // light where rarely visited, dark on the stable orbits
+    plot[1].AcceptHint("no-colour-scale");          // the shades show where the orbits go, not values to read off
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // its Lyapunov exponent: positive where nearby orbits separate
