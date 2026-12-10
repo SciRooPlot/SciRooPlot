@@ -781,7 +781,8 @@ void PlotHints::HintMarkers(TPad* pad) const
   constexpr double_t kMuchSmaller{0.45};  // stars and diamonds beside circles, squares, triangles or crosses of the same marker size
   const auto largest = std::max_element(drawn.begin(), drawn.end(), [](const drawn_t& a, const drawn_t& b) { return a.ink < b.ink; });
   for (const drawn_t& data : drawn) {
-    if (!data.hasMarker || data.ink <= 0. || data.ink >= kMuchSmaller * largest->ink) continue;
+    // (markers of the same style in another size are set so)
+    if (!data.hasMarker || data.ink <= 0. || data.ink >= kMuchSmaller * largest->ink || data.style == largest->style) continue;
     logger::hint({"small-markers", pad->GetNumber()}, "The markers of data {} of pad {} cover {:.0f}% of the area of those of data {} (ROOT draws this marker style smaller): SetMarkerSize({:.2g}) evens them.", data.number, pad->GetNumber(), 100. * data.ink / largest->ink, largest->number,
                  data.size * std::sqrt(largest->ink / data.ink));
   }
