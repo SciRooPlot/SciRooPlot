@@ -63,26 +63,6 @@ using util::str_contains;
 using util::str_starts_with;
 using util::str_upper;
 
-namespace
-{
-// the call that sets the range of an axis to hold low to high, with a little room at both ends (none below zero for values from zero
-// on); a linear range rounded to about a hundredth of its width, a log range to three digits
-string RangeCall(int32_t padID, char axisLabel, double_t low, double_t high, bool log)
-{
-  if (log && low > 0.) {
-    low /= 1.2;
-    high *= 1.2;
-    return fmt::format("plot[{}]['{}'].SetRange({:.3g}, {:.3g})", padID, axisLabel, low, high);
-  }
-  const double_t room = 0.05 * (high - low);
-  low = (low > -1e-6 * (high - low) && low < room) ? 0. : low - room;  // (a frame from zero ends a rounding error below it)
-  high += room;
-  const double_t step = std::pow(10., std::floor(std::log10(high - low)) - 1.);
-  auto rounded = [step](double_t value) { return (std::abs(value) < 0.5 * step) ? 0. : std::round(value / step) * step; };
-  return fmt::format("plot[{}]['{}'].SetRange({:.6g}, {:.6g})", padID, axisLabel, rounded(low), rounded(high));
-}
-}  // namespace
-
 //**************************************************************************************************
 /**
  * Warns about a box at a position set for it that lies wholly outside of its pad; hints at one that reaches beyond its pad (it is drawn: the part
@@ -782,8 +762,8 @@ void PlotHints::HintMarkers(TPad* pad) const
         }
         const char* edges = (onLow && onHigh) ? "lower and upper edges" : (onLow) ? "lower edge"
                                                                                   : "upper edge";
-        logger::hint({"points-on-frame", pad->GetNumber()}, "{} of the {} points of data {} of pad {} {} on the {} of the frame, its line runs through their markers: plot[{}]['Y'].SetRange({:.3g}, {:.3g}) leaves room for them.", onLow + onHigh, points.size(), *number,
-                     pad->GetNumber(), (onLow + onHigh == 1) ? "sits" : "sit", edges, pad->GetNumber(), newLow, newHigh);
+        logger::hint({"points-on-frame", pad->GetNumber()}, "{} of the {} points of data {} of pad {} {} on the {} of the frame, its line runs through their markers: {} leaves room for them.", onLow + onHigh, points.size(), *number, pad->GetNumber(),
+                     (onLow + onHigh == 1) ? "sits" : "sit", edges, RangeCall(pad->GetNumber(), 'Y', newLow, newHigh, pad->GetLogy(), false));
       }
     }
     drawn.push_back({*number, hasMarker, (hasMarker) ? marker->GetMarkerStyle() : line->GetLineStyle(), (hasMarker) ? inkOfStyle(marker->GetMarkerStyle()) * marker->GetMarkerSize() * marker->GetMarkerSize() : 0., marker->GetMarkerSize(), *color});
@@ -1325,6 +1305,44 @@ void PlotHints::HintTextSyntax(TCanvas* canvas) const
       }
     }
   }
+}
+
+//**************************************************************************************************
+/**
+ * The call that sets the range of an axis to hold low to high (values of the axis), the remedy named in hints: with a little room at both
+ * ends unless they have it already (room false), none below zero for values from zero on. Rounded outwards, so that it still holds them:
+ * a linear range to the digit after the first one of its width (two digits after it with room false), a log range to three digits,
+ * printed with all the digits the rounding keeps.
+ */
+//**************************************************************************************************
+string PlotHints::RangeCall(int32_t padID, char axisLabel, double_t low, double_t high, bool log, bool room)
+{
+  // value rounded down or up to a multiple of 10^exponent (a rounding error past a multiple is none), and the digits it needs then (all
+  // digits before the point)
+  auto rounded = [](double_t value, int32_t exponent, bool up) {
+    const double_t step = std::pow(10., exponent), steps = value / step;
+    return ((up) ? std::ceil(steps - 1e-9) : std::floor(steps + 1e-9)) * step;
+  };
+  auto digits = [](double_t value, int32_t exponent) { return (value == 0.) ? 1 : std::max(1, static_cast<int32_t>(std::floor(std::log10(std::abs(value)))) + 1 - std::min(exponent, 0)); };
+  auto call = [&](double_t lower, int32_t lowerExponent, double_t upper, int32_t upperExponent) {
+    return fmt::format("plot[{}]['{}'].SetRange({:.{}g}, {:.{}g})", padID, axisLabel, lower, digits(lower, lowerExponent), upper, digits(upper, upperExponent));
+  };
+  if (!(high > low)) return call(low, -6, high, -6);
+  if (log && low > 0.) {
+    if (room) {
+      low /= 1.2;
+      high *= 1.2;
+    }
+    const int32_t lowExponent = static_cast<int32_t>(std::floor(std::log10(low))) - 2, highExponent = static_cast<int32_t>(std::floor(std::log10(high))) - 2;
+    return call(rounded(low, lowExponent, false), lowExponent, rounded(high, highExponent, true), highExponent);
+  }
+  if (room) {
+    const double_t extra = 0.05 * (high - low);
+    low = (low > -1e-6 * (high - low) && low < extra) ? 0. : low - extra;  // (a frame from zero ends a rounding error below it)
+    high += extra;
+  }
+  const int32_t exponent = static_cast<int32_t>(std::floor(std::log10(high - low))) - ((room) ? 1 : 2);  // (ends with room kept closer)
+  return call(rounded(low, exponent, false), exponent, rounded(high, exponent, true), exponent);
 }
 
 //**************************************************************************************************

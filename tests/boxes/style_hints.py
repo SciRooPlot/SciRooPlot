@@ -192,7 +192,7 @@ PAIRS = {
     "accepted_all": ("and the plot has no legend", "1d", two_colours, lambda p: (two_colours(p), p[0].AcceptHint("no-legend"))),
     "accepted_untitled": ("labels but no title", "1d", lambda p: unframed(p, "rising"), lambda p: (unframed(p, "rising"), p[1].AcceptHint("untitled-axis"))),
     "untitled": ("labels but no title", "1d", lambda p: unframed(p, "rising"), lambda p: (unframed(p, "rising")["X"].SetTitle("x"), p[1]["Y"].SetTitle("y"))),
-    "narrow_x": ("of the width of its x axis, from 1 to 9.1, the rest of the frame is empty: plot[1]['X'].SetRange(0.6, 9.5)", "1d", lambda p: unframed(p, "rising")["X"].SetRange(0, 100), lambda p: unframed(p, "rising")["X"].SetRange(0, 12)),
+    "narrow_x": ("of the width of its x axis, from 1 to 9.1, the rest of the frame is empty: plot[1]['X'].SetRange(0.5, 9.6)", "1d", lambda p: unframed(p, "rising")["X"].SetRange(0, 100), lambda p: unframed(p, "rising")["X"].SetRange(0, 12)),
     "map_scale": ("and the plot has no colour scale", "2d", lambda p: add_data(p[1], "hist2d").SetDrawOption("col"), lambda p: add_data(p[1], "hist2d").SetDrawOption("colz")),
     "dollar": ("contains $: ROOT draws it as it is", "1d", lambda p: unframed(p, "rising")["X"].SetTitle("$p_T$ (GeV)"), lambda p: unframed(p, "rising")["X"].SetTitle("p_{T} (GeV)")),
     "backslash": ("contains \\alpha: with a backslash ROOT draws it as TMathText", "1d", lambda p: unframed(p, "rising").AddText("\\alpha = 0.5"), lambda p: unframed(p, "rising").AddText("#alpha = 0.5")),
