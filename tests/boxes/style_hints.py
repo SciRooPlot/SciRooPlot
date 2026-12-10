@@ -3,15 +3,17 @@ positions on or close to the ticks of the frame, on or touching data (with the f
 or with overlapping contents; a legend without free room (with the room that holds it); text much smaller than the axis labels; legend
 rows with the same label, showing an object name, all repeating the same words or in the reverse order of the curves; an axis title
 longer than its room, a log axis with one label, values cut off (with how far they reach), points over decades on a linear axis, a few
-values far out setting the range beside a reference line (values below a log axis are a tail cut on purpose); marker styles ROOT draws at unequal sizes, markers merging into a band, data
+values far out setting the range beside a reference line (values below a log axis are a tail cut on purpose); marker styles ROOT draws at unequal sizes (not one style in two sizes), markers merging into a band, data
 covered by data drawn after it (an opaque band, larger markers), markers in error bars as wide as them, markers on the upper line of the
 frame, the one-pixel dot marker, a colour that hardly stands out from the frame, colours close to each other; an input drawn with another look in
 the ratio pad, and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour);
-data in several colours without a legend, axes without title, data in a narrow part of the x axis, a map in colours without colour scale;
+data of several inputs in several colours without a legend (not one input drawn twice), axes without title, data in a narrow part of the x axis, a map in colours without colour scale;
 LaTeX of other programs ($, a backslash) in a title or text, an axis title or a line of text that reads as a name in code.
 Across the plots of a run: an input beside the same inputs with other colours or markers set, and an input giving the frame with other
-x titles. Each hint ends with its id; a hint accepted for its pad or for all pads (AcceptHint) is not given. The run ends with the number of hints;
-with SCIROOPLOT_STRICT a hint fails it (exit status 1, the hints shown at any verbosity), a run without hints passes.
+x titles. Each hint ends with its id; a hint accepted for its pad or for all pads (AcceptHint) is not given, also
+one about a setting without effect in that pad. The run ends with the number of hints;
+with SCIROOPLOT_STRICT a hint fails it (exit status 1, the hints shown at any verbosity), a run without hints passes. The run report
+holds the plots and their hints; a run that fails before its end leaves none, also not one of an earlier run; its folder is made.
 Cases: one pair of plots per hint, differing in the one setting the hint is about; as files of the plot and as pictures at bitmapscale 2.
 Reference: the pair itself (the hint for the first plot, none of that kind for the second); some hints with the call they name.
 """
@@ -146,6 +148,19 @@ def two_colours(plot):
         framed(plot).AddData(name, "own").SetColor(color)
 
 
+def one_input_twice(plot):
+    """one own input drawn twice in different colours without a legend, as error boxes and as points"""
+    pad = framed(plot)
+    pad.AddData("low", "own").SetDrawOption(S.boxes_nomarkers).SetFill(1001, S.kBlue - 9)
+    pad.AddData("low", "own").SetColor(S.kBlue + 1)
+
+
+def two_sizes(pad):
+    """two graphs with markers of the same style in different sizes"""
+    add_data(pad, "graph_errors").SetMarkerStyle(S.kFullCircle).SetMarkerSize(1.0).SetColor(S.kBlue + 1)
+    add_data(pad, "graph_asymm").SetMarkerStyle(S.kFullCircle).SetMarkerSize(2.2).SetColor(S.kRed + 1)
+
+
 def unframed(plot, name, log=""):
     """an own input in the frame it sets, with these axes logarithmic; returns the pad"""
     plot[1].AddData(name, "own")
@@ -177,6 +192,7 @@ PAIRS = {
     "log_y": ("a log Y axis", "1d", lambda p: unframed(p, "decades_y"), lambda p: unframed(p, "decades_y", "Y")),
     "far_out": ("a few values far out set the range", "1d", lambda p: unframed(p, "far_out").SetRefFunc("1"), lambda p: unframed(p, "near_one").SetRefFunc("1")),
     "marker_size": ("of the area of those of data", "1d", lambda p: markers(p[1], S.kFullDiamond), lambda p: markers(p[1], S.kFullSquare)),
+    "marker_same_style": ("of the area of those of data", "1d", lambda p: markers(p[1], S.kFullDiamond), lambda p: two_sizes(p[1])),
     "merging": ("merge into a band", "1d", lambda p: framed(p).AddData("dense", "own").SetMarkerStyle(S.kFullCircle), lambda p: framed(p).AddData("sparse", "own").SetMarkerStyle(S.kFullCircle)),
     "covered_band": ("cannot be seen: data 2 drawn after it covers it", "1d", lambda p: covered(p, ("mid_errors", "mid_band")), lambda p: covered(p, ("mid_band", "mid_errors"))),
     "covered_markers": ("cannot be seen: data 2 drawn after it covers it", "1d", lambda p: covered(p, ("small", "large")), lambda p: covered(p, ("large", "small"))),
@@ -188,9 +204,11 @@ PAIRS = {
     "ratio_look": ("show the same input", "1d_ratio", lambda p: ratio(p, False, S.kGreen + 2), lambda p: ratio(p, True, S.kGreen + 2)),
     "reference_line": ("The reference line of pad 2 is not in the colour", "1d_ratio", lambda p: ratio(p, True, S.kGray + 2), lambda p: ratio(p, True, S.kGreen + 2)),
     "no_legend": ("and the plot has no legend", "1d", two_colours, lambda p: labelled(p, ["low", "high"])),
+    "one_input": ("and the plot has no legend", "1d", two_colours, one_input_twice),
     "accepted": ("and the plot has no legend", "1d", two_colours, lambda p: (two_colours(p), p[1].AcceptHint("no-legend"))),
     "accepted_all": ("and the plot has no legend", "1d", two_colours, lambda p: (two_colours(p), p[0].AcceptHint("no-legend"))),
     "accepted_untitled": ("labels but no title", "1d", lambda p: unframed(p, "rising"), lambda p: (unframed(p, "rising"), p[1].AcceptHint("untitled-axis"))),
+    "accepted_ignored": ("is ignored: the pad has no z axis", "1d", lambda p: unframed(p, "rising")["Z"].SetRoomAboveMax(0.2), lambda p: (unframed(p, "rising")["Z"].SetRoomAboveMax(0.2), p[1].AcceptHint("ignored-setting"))),
     "untitled": ("labels but no title", "1d", lambda p: unframed(p, "rising"), lambda p: (unframed(p, "rising")["X"].SetTitle("x"), p[1]["Y"].SetTitle("y"))),
     "narrow_x": ("of the width of its x axis, from 1 to 9.1, the rest of the frame is empty: plot[1]['X'].SetRange(0.5, 9.6)", "1d", lambda p: unframed(p, "rising")["X"].SetRange(0, 100), lambda p: unframed(p, "rising")["X"].SetRange(0, 12)),
     "map_scale": ("and the plot has no colour scale", "2d", lambda p: add_data(p[1], "hist2d").SetDrawOption("col"), lambda p: add_data(p[1], "hist2d").SetDrawOption("colz")),
@@ -251,6 +269,13 @@ check("report: the hints of a plot, at verbosity warning", "no-legend" in flawed
 pads = byName.get("no_legend_flawed", {}).get("pads", [])
 data = pads[0]["data"] if pads else []
 check("report: the frame and the data as drawn", pads and pads[0]["frame"]["kind"] == "flat" and len(data) == 2 and all(d["marker"]["colour"].startswith("#") for d in data), str(pads)[:300])
+
+# a run that ends before its report (no plot matches) leaves no report of an earlier run; a report into a folder not there yet
+missing = p.plot("^hints$", "^no_such_plot$", mode="png", env={"SCIROOPLOT_REPORT": report, "SCIROOPLOT_VERBOSITY": "warning"})
+check("report: a run that fails before its end leaves no report of an earlier run", missing.rc != 0 and not os.path.exists(report), f"exit status {missing.rc}")
+nested = p.path("reports/run/report.json")
+made = p.plot("^hints$", "^no_legend_clean$", mode="png", env={"SCIROOPLOT_REPORT": nested, "SCIROOPLOT_VERBOSITY": "warning"})
+check("report: written into a folder made for it", made.rc == 0 and os.path.isfile(nested), f"exit status {made.rc}: {made.log[-300:]}")
 
 # the ids AcceptHint takes are those the hints give
 used = set()
