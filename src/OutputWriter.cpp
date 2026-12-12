@@ -97,6 +97,7 @@ bool PlotManager::OutputWriter::CloseJoinedFile()
     std::error_code gifError;
     closed = std::filesystem::is_regular_file(mGifName, gifError);
     if (closed) {
+      NoteWritten(mGifName);
       logger::log("Saved {} to {}.", plural(mGifFrames, "plot"), InOutputFolder(mGifName));
     } else {
       logger::error("Could not write {}.", mGifName);
@@ -107,12 +108,23 @@ bool PlotManager::OutputWriter::CloseJoinedFile()
     std::error_code pdfError;
     closed = std::filesystem::is_regular_file(mPdfName, pdfError);
     if (closed) {
+      NoteWritten(mPdfName);
       logger::log("Saved {} to {}.", plural(mPdfPages, "plot"), InOutputFolder(mPdfName));
     } else {
       logger::error("Could not write {}.", mPdfName);
     }
   }
   return closed;
+}
+
+//**************************************************************************************************
+/**
+ * A file written in this run, for the run report (once, also when a later mode writes it again).
+ */
+//**************************************************************************************************
+void PlotManager::OutputWriter::NoteWritten(const string& path)
+{
+  if (std::find(mFilesOfRun.begin(), mFilesOfRun.end(), path) == mFilesOfRun.end()) mFilesOfRun.push_back(path);
 }
 
 //**************************************************************************************************
@@ -188,6 +200,7 @@ bool PlotManager::OutputWriter::SavePlotsToRootFile()
     }
     outputFile.Close();
     if (!ReplaceOutputFile(tmpPath, filePath, outputFile.TestBit(TFile::kWriteError))) return false;
+    NoteWritten(filePath);
     logger::log("Saved {} to {}.", plural(nPlots, "plot"), InOutputFolder(filePath));
   }
   return true;
@@ -224,7 +237,7 @@ void PlotManager::OutputWriter::ReserveColorIndices(TCanvas* canvas)
  * Save the buffered data of the selected plots (keys: data source and name with the suffix of its request) to the data .root file.
  */
 //**************************************************************************************************
-bool PlotManager::OutputWriter::SaveDataToRootFile(const set<std::pair<string, string>>& keys) const
+bool PlotManager::OutputWriter::SaveDataToRootFile(const set<std::pair<string, string>>& keys)
 {
   // none of the data was read (every plot lacks its data): nothing is written, an earlier file of the name stays (as for the file of mode root+)
   const bool anyData = std::any_of(keys.begin(), keys.end(), [&](const auto& key) { return mManager.mReader.Has(key.first, key.second); });
@@ -288,6 +301,7 @@ bool PlotManager::OutputWriter::SaveDataToRootFile(const set<std::pair<string, s
   }
   outputFile.Close();
   if (!ReplaceOutputFile(tmpPath, filePath, outputFile.TestBit(TFile::kWriteError))) return false;
+  NoteWritten(filePath);
   logger::info("Saved data to {}.", InOutputFolder(filePath));
   return true;
 }
@@ -769,6 +783,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     return false;
   }
   mLastWrittenFile = fullName;
+  NoteWritten(fullName);
   if (isMacroMode) RepairMacro(fullName);
   mManager.LogCreated(fullPlot);
   return true;

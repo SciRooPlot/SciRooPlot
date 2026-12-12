@@ -135,6 +135,7 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
   const bool reports = !Config::Get().ReportFile().empty();
   mImpl->mReportedMessages.clear();
   mImpl->mReportedPlots.clear();
+  mImpl->mWriter.ForgetFilesOfRun();
   auto outerReport = std::exchange(logger::detail::reported_messages(), (reports) ? &mImpl->mReportedMessages : nullptr);
   auto reportGuard = make_scope_guard([&outerReport]() { logger::detail::reported_messages() = outerReport; });
   const bool created = mImpl->GeneratePlots(mode, name, group);
@@ -1287,8 +1288,11 @@ bool PlotManager::Impl::WriteReport(bool ok) const
   std::filesystem::create_directories(std::filesystem::path(file).parent_path(), ec);
   const string tmpPath = util::temporary_file(file);
   std::ofstream out(tmpPath);
-  out << fmt::format(R"({{"ok": {}, "hints": {}, "warnings": {}, "errors": {}, "plots": [{}], "messages": [{}]}})", ok, counts["hint"], counts["warning"], counts["error"], join_strings(plots, ",\n "),
-                     join_strings(others, ",\n "))
+  vector<string> files;  // every file the run wrote: also those of later modes (pdf,png), of several plots (pdf+, root+) and of mode data
+  for (const auto& written : mWriter.FilesOfRun())
+    files.push_back(json_string(written));
+  out << fmt::format(R"({{"ok": {}, "hints": {}, "warnings": {}, "errors": {}, "files": [{}], "plots": [{}], "messages": [{}]}})", ok, counts["hint"], counts["warning"], counts["error"], join_strings(files, ", "),
+                     join_strings(plots, ",\n "), join_strings(others, ",\n "))
       << "\n";
   out.close();
   if (!out || !util::replace_file(tmpPath, file, ec)) {

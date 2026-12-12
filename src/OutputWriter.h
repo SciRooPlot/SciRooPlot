@@ -71,12 +71,15 @@ class PlotManager::OutputWriter
   // the file of the plot written last (key p reports it)
   const std::string& LastWrittenFile() const { return mLastWrittenFile; }
   void ForgetLastWrittenFile() { mLastWrittenFile.clear(); }
+  // every file written since ForgetFilesOfRun, in the order written (the run report: also the files of later modes and joined files)
+  const std::vector<std::string>& FilesOfRun() const { return mFilesOfRun; }
+  void ForgetFilesOfRun() { mFilesOfRun.clear(); }
 
  private:
   Impl& mManager;
   bool SavePlotsToRootFile();
   std::string JoinedFile(const std::vector<std::string>& groups, const std::string& ending, std::string* commonGroup = nullptr) const;
-  bool SaveDataToRootFile(const std::set<std::pair<std::string, std::string>>& keys) const;
+  bool SaveDataToRootFile(const std::set<std::pair<std::string, std::string>>& keys);
   static bool ReplaceOutputFile(const std::string& tmpPath, const std::string& filePath, bool writeError);
   bool AddGifFrame(Plot& fullPlot, const std::shared_ptr<TCanvas>& canvas);
   bool AddPdfPage(Plot& fullPlot, const std::shared_ptr<TCanvas>& canvas);
@@ -101,6 +104,8 @@ class PlotManager::OutputWriter
   std::shared_ptr<TCanvas> mPdfLastPage;
   std::map<std::string, std::string> mWrittenFiles;  // output file (lower case) -> group:name of the plot written to it, in the current GeneratePlots call
   std::string mLastWrittenFile;
+  std::vector<std::string> mFilesOfRun;
+  void NoteWritten(const std::string& path);
   static void ReserveColorIndices(TCanvas* canvas);
   static void RepairMacro(const std::string& path);
   std::string mOutputDirectory;

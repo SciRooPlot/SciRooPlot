@@ -13,7 +13,7 @@ Across the plots of a run: an input beside the same inputs with other colours or
 x titles. Each hint ends with its id; a hint accepted for its pad or for all pads (AcceptHint) is not given, also
 one about a setting without effect in that pad. The run ends with the number of hints;
 with SCIROOPLOT_STRICT a hint fails it (exit status 1, the hints shown at any verbosity), a run without hints passes. The run report
-holds the plots and their hints; a run that fails before its end leaves none, also not one of an earlier run; its folder is made.
+holds the plots and their hints and every file written (of each mode, a file of several plots); a run that fails before its end leaves none, also not one of an earlier run; its folder is made.
 Cases: one pair of plots per hint, differing in the one setting the hint is about; as files of the plot and as pictures at bitmapscale 2.
 Reference: the pair itself (the hint for the first plot, none of that kind for the second); some hints with the call they name.
 """
@@ -286,6 +286,13 @@ check("report: a run that fails before its end leaves no report of an earlier ru
 nested = p.path("reports/run/report.json")
 made = p.plot("^hints$", "^no_legend_clean$", mode="png", env={"SCIROOPLOT_REPORT": nested, "SCIROOPLOT_VERBOSITY": "warning"})
 check("report: written into a folder made for it", made.rc == 0 and os.path.isfile(nested), f"exit status {made.rc}: {made.log[-300:]}")
+
+# the files of the run: those of every mode (pdf,png: the plots of the second mode are made muted), the one file of several plots (pdf+)
+for mode, endings in (("pdf,png", {".pdf": 2, ".png": 2}), ("pdf+", {".pdf": 1})):
+    made = p.plot("^hints$", "^no_legend_(flawed|clean)$", mode=mode, env={"SCIROOPLOT_REPORT": report, "SCIROOPLOT_VERBOSITY": "warning"})
+    files = json.load(open(report)).get("files", []) if os.path.isfile(report) else []
+    counted = {ending: sum(1 for file in files if file.endswith(ending)) for ending in endings}
+    check(f"report: every file of mode {mode} listed", made.rc == 0 and counted == endings and all(os.path.isfile(file) for file in files), f"exit status {made.rc}: {files}")
 
 # the ids AcceptHint takes are those the hints give
 used = set()
