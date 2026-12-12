@@ -148,7 +148,7 @@ Config::Config()
 {
   LoadConfig();
   // the verbosity of this process alone (e.g. hints for a program reading the output), stored settings untouched
-  if (const char* verbosity = gSystem->Getenv("SCIROOPLOT_VERBOSITY")) {
+  if (const char* verbosity = gSystem->Getenv("SCIROOPLOT_VERBOSITY"); verbosity && *verbosity) {
     mLogLevelOverride = ParseLogLevel(verbosity);
     if (!mLogLevelOverride) std::cerr << "Ignoring invalid SCIROOPLOT_VERBOSITY '" << verbosity << "' (debug | hint | log | info | warning | error | silent)." << std::endl;
   }
