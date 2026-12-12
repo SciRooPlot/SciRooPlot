@@ -486,4 +486,34 @@ pm.GeneratePlots("png")
 )
 hinted = out.lines("its data are squeezed")
 check("a panel squeezed by the y axis it shares is hinted at once, panels with alike ranges are not", len(hinted) == 1 and "squeezed" in hinted[0].split(":")[0] and "Pad 2" in hinted[0], " | ".join(hinted) or out.tail())
+# a plot painted again with the common range of its panels gets the hints of the picture it ends with: data cut off by the frame of
+# its own pad alone is not cut off in the common range (no hint); its looks are compared with those of the other plots of the run
+out = python(
+    f"""
+import ROOT
+import SciRooPlot as S
+flat, reaching, far = ROOT.TH1D("flat", "", 10, 0, 10), ROOT.TH1D("reaching", "", 10, 0, 10), ROOT.TH1D("far", "", 10, 0, 10)
+for i in range(1, 11):
+    flat.SetBinContent(i, 5 + 0.5 * i)
+    reaching.SetBinContent(i, 6 + 1.5 * i)
+    far.SetBinContent(i, 20 + 2 * i)
+pm = S.PlotManager()
+pm.SetOutputDirectory({p.path("repainted")!r})
+pm.AddBasePlot(S.PlotManager.MakeBasePlot("1d_2x1"))
+pm.AddDataSource("src", [flat, reaching, far])
+for name, color in (("first", S.kRed + 1), ("second", S.kBlue + 1)):
+    plot = S.Plot(name, "g", "1d_2x1")
+    plot[0]["X"].SetTitle("x")
+    plot[0]["Y"].SetTitle("y")
+    plot[1].AddData("flat", "src").SetColor(color)
+    plot[1].AddData("reaching", "src").SetColor(S.kGreen + 2)
+    plot[2].AddData("far", "src").SetColor(S.kBlack)
+    plot[1].AddLegend()
+    pm.AddPlot(plot)
+pm.GeneratePlots("png")
+""",
+    env={"SCIROOPLOT_VERBOSITY": "hint"},
+)
+check("a plot painted again with a common range: no hint at data cut off by the range of the first paint", not out.lines("cut off"), " | ".join(out.lines("cut off")) or out.tail())
+check("a plot painted again with a common range: its looks are compared across the plots of the run", len(out.lines("Input flat:src is drawn with another colour")) == 1, out.tail())
 finish()

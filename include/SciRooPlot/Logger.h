@@ -294,24 +294,52 @@ inline hint_count_t& hint_count()
   static hint_count_t count;
   return count;
 }
+// prints, counts and reports a hint
+inline void give_hint(const hint_id_t& about, std::string text)
+{
+  const bool printed = verbosity() >= level::hint;
+  if (printed) {
+    announce_plot(stderr, fmt::format("{}[ HINT ]{} ", begin_color(Color::Blue), end_color()));
+    fmt::print(stderr, "{}[ HINT ]{} {}{}", begin_color(Color::Blue), end_color(), under_plot(), text);
+    if (!about.id.empty()) fmt::print(stderr, " [{}]", about.id);
+    fmt::print(stderr, "\n");
+    ++hint_count().hints;
+    hint_count().plots.insert(plot_context());
+  }
+  report("hint", about, std::move(text));
+}
+// while set, hints are given though the other messages are muted (a plot painted a second time: its hints are those of the picture
+// it ends with, the hints of the first paint are held back and dropped)
+inline bool& hints_unmuted()
+{
+  static bool unmuted{};
+  return unmuted;
+}
+inline bool hints_muted() { return muted() && !hints_unmuted(); }
+// where hints go while they are held back (none otherwise): given later with give_hint, or dropped
+struct held_hint_t {
+  hint_id_t about;
+  std::string text;
+};
+inline std::vector<held_hint_t>*& held_hints()
+{
+  static std::vector<held_hint_t>* held{};
+  return held;
+}
 }  // end namespace detail
 
 template <typename... Args>
 inline void hint(hint_id_t about, std::string_view fmt_str, Args&&... args)
 {
-  if (muted() || detail::is_accepted(about)) return;
+  if (detail::hints_muted() || detail::is_accepted(about)) return;
   const bool printed = detail::verbosity() >= detail::level::hint;
   if (!printed && !detail::reported_messages()) return;
   std::string text = fmt::format(fmt::runtime(fmt_str), std::forward<Args>(args)...);
-  if (printed) {
-    detail::announce_plot(stderr, fmt::format("{}[ HINT ]{} ", begin_color(Color::Blue), end_color()));
-    fmt::print(stderr, "{}[ HINT ]{} {}{}", begin_color(Color::Blue), end_color(), detail::under_plot(), text);
-    if (!about.id.empty()) fmt::print(stderr, " [{}]", about.id);
-    fmt::print(stderr, "\n");
-    ++detail::hint_count().hints;
-    detail::hint_count().plots.insert(detail::plot_context());
+  if (detail::held_hints()) {
+    detail::held_hints()->push_back({about, std::move(text)});
+    return;
   }
-  detail::report("hint", about, std::move(text));
+  detail::give_hint(about, std::move(text));
 }
 // a hint of a plotting program, without an id (a text, not a string_view: braces like {"id", 1} must not make one)
 template <typename... Args>

@@ -1413,9 +1413,21 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
   auto forgetErrors = RememberErrors(firstErrors);  // a further mode of a run in several modes: nor those of the first mode
   // the automatic ranges: the union of the ranges the pads get on their own (with their room), known after a first paint;
   // the plot is painted again only if a pad got another range than the union
+  // the hints are held back until the picture is final: those of a first paint that is painted again are dropped
+  vector<logger::detail::held_hint_t> heldHints;
+  const bool holdsHints = !logger::muted() && !logger::detail::held_hints();
+  if (holdsHints) logger::detail::held_hints() = &heldHints;
+  auto giveHints = make_scope_guard([&]() {
+    if (!holdsHints) return;
+    logger::detail::held_hints() = nullptr;
+    for (auto& hint : heldHints) {
+      logger::detail::give_hint(hint.about, std::move(hint.text));
+    }
+  });
   Plot firstPlot = fullPlot;  // painting changes the plot (e.g. the legend rows of the data)
   std::unique_ptr<TCanvas> firstCanvas = Paint(painter, firstPlot);
   if (!firstCanvas) return nullptr;
+  const size_t nFirstHints = heldHints.size();
   const auto ranges = painter.GetFrameRanges();
   set<std::pair<uint8_t, char>> commonRanges;
   set<std::pair<uint8_t, char>> unsharedAxes;  // axes with bin labels left out of their groups
@@ -1514,8 +1526,11 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
     }
   }
   if (!paintAgain) return firstCanvas;
-  // the messages of the first paint are not repeated
+  // the messages of the first paint are not repeated; its hints are about a picture that is not kept: the second paint gives its own
   firstCanvas.reset();
+  heldHints.erase(heldHints.begin(), heldHints.begin() + nFirstHints);
+  auto muteHints = make_scope_guard([wasUnmuted = logger::detail::hints_unmuted()]() { logger::detail::hints_unmuted() = wasUnmuted; });
+  logger::detail::hints_unmuted() = holdsHints;
   painter.SetFlatPads(flatPads, unsharedAxes);
   painter.SetSharedAxes(groups, commonRanges);
   auto quiet = ignore_root_messages_below(kError);

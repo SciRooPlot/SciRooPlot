@@ -77,7 +77,7 @@ void PlotHints::HintAtPlacedBox(TPad* pad, const string& boxType, coordinates_t 
                     (coordinates == user_coordinates) ? "Its position in user coordinates is beyond the ranges of the axes." : "Positions in pad or frame coordinates are fractions from 0 to 1.");
     return;
   }
-  if (logger::muted() || !logger::detail::hints_wanted()) return;
+  if (logger::detail::hints_muted() || !logger::detail::hints_wanted()) return;
   // where the automatic placement would put it, when there is room beside the data and the other boxes (the remedy named in the hints)
   auto remedy = [&]() -> string {
     const auto freeArea = BoxPlacer(mPainter).FreeAreaInFrame(pad);
@@ -183,7 +183,7 @@ void PlotHints::HintAtPlacedBox(TPad* pad, const string& boxType, coordinates_t 
 //**************************************************************************************************
 void PlotHints::ReportOutsideFrame(TPad* pad) const
 {
-  const bool countCut = !logger::muted() && logger::detail::hints_wanted();
+  const bool countCut = !logger::detail::hints_muted() && logger::detail::hints_wanted();
   // values at a range end are on the frame, also when they come back from a log axis a rounding error beyond it
   const auto countFrame = PlotPainter::CountedFrame(pad);
   const double_t xMin = countFrame[0], yMin = countFrame[1], xMax = countFrame[2], yMax = countFrame[3];
@@ -366,7 +366,7 @@ optional<PlotHints::attributes_t> PlotHints::Attributes1d(const TObject* obj)
 //**************************************************************************************************
 void PlotHints::HintAlikeData(TPad* pad) const
 {
-  if (logger::muted() || !logger::detail::hints_wanted()) return;
+  if (logger::detail::hints_muted() || !logger::detail::hints_wanted()) return;
   // the look of each data item: its first primitive, named <number>:<name>
   using look_t = std::tuple<string, Color_t, Style_t, Width_t, Color_t, Style_t, Size_t, Color_t, Style_t>;
   std::map<uint32_t, look_t> looks;
@@ -403,7 +403,7 @@ void PlotHints::HintAlikeData(TPad* pad) const
 //**************************************************************************************************
 void PlotHints::HintSqueezedData(TPad* pad) const
 {
-  if (logger::muted() || !logger::detail::hints_wanted()) return;
+  if (logger::detail::hints_muted() || !logger::detail::hints_wanted()) return;
   const auto frame = PlotPainter::CountedFrame(pad);
   const double_t frameHeight = frame[3] - frame[1];
   if (!(frameHeight > 0.)) return;
@@ -469,7 +469,7 @@ void PlotHints::HintSqueezedData(TPad* pad) const
 //**************************************************************************************************
 void PlotHints::HintHBars(TPad* pad) const
 {
-  if (logger::muted() || !logger::detail::hints_wanted()) return;
+  if (logger::detail::hints_muted() || !logger::detail::hints_wanted()) return;
   const auto frame = PlotPainter::CountedFrame(pad);  // pad coordinates: x the values, y the bins
   const double_t valueMin = frame[0], binMin = frame[1], valueMax = frame[2], binMax = frame[3];
   optional<std::pair<double_t, double_t>> extent;  // along the bins, of those with contents
@@ -546,7 +546,7 @@ Color_t PlotHints::BackgroundColor(TPad* pad)
 //**************************************************************************************************
 void PlotHints::HintInvisibleData(TPad* pad) const
 {
-  if (logger::muted() || !logger::detail::hints_wanted()) return;
+  if (logger::detail::hints_muted() || !logger::detail::hints_wanted()) return;
   auto rgba = [](Color_t index) { return Rgba(index).value_or(std::array<float_t, 4>{0.f, 0.f, 0.f, 1.f}); };  // an undefined colour as black
   const auto background = rgba(BackgroundColor(pad));
   // data drawn on a map lies on its colours, not on the background
@@ -613,7 +613,7 @@ void PlotHints::HintInvisibleData(TPad* pad) const
 //**************************************************************************************************
 void PlotHints::HintBoxAlignment(TPad* pad) const
 {
-  if (logger::muted() || !logger::detail::hints_wanted()) return;
+  if (logger::detail::hints_muted() || !logger::detail::hints_wanted()) return;
   struct placed_box_t {
     string name;
     std::array<double_t, 2> edges;  // left and upper (in units of the pad): where the content starts; right and lower ends are ragged
@@ -688,7 +688,7 @@ vector<std::pair<double_t, double_t>> PlotHints::PointsInFrame(TPad* pad, const 
 //**************************************************************************************************
 void PlotHints::HintMarkers(TPad* pad) const
 {
-  if (logger::muted() || !logger::detail::hints_wanted()) return;
+  if (logger::detail::hints_muted() || !logger::detail::hints_wanted()) return;
   // the area ROOT's marker styles cover at one marker size, in units of the full circle (measured from markers painted at size 4)
   auto inkOfStyle = [](Style_t style) {
     switch (style) {
@@ -863,7 +863,7 @@ void PlotHints::HintMarkers(TPad* pad) const
 //**************************************************************************************************
 void PlotHints::HintCoveredData(TPad* pad) const
 {
-  if (logger::muted() || !logger::detail::hints_wanted()) return;
+  if (logger::detail::hints_muted() || !logger::detail::hints_wanted()) return;
   const double_t xLow = pad->GetUxmin(), xHigh = pad->GetUxmax(), yLow = pad->GetUymin(), yHigh = pad->GetUymax();
   if (xHigh <= xLow || yHigh <= yLow || pad->GetView()) return;  // no frame of x and y
   const auto [padWidthPixel, padHeightPixel] = PlotPainter::PadSizePixel(pad);
@@ -1024,7 +1024,7 @@ void PlotHints::HintCoveredData(TPad* pad) const
 //**************************************************************************************************
 void PlotHints::HintBoxTexts(TPad* pad) const
 {
-  if (logger::muted() || !logger::detail::hints_wanted()) return;
+  if (logger::detail::hints_muted() || !logger::detail::hints_wanted()) return;
   const auto [padWidthPixel, padHeightPixel] = PlotPainter::PadSizePixel(pad);
   // text sizes in pixels of the plot at scale 1 (a relative size is a fraction of the smaller side of the pad; sizes in pixels are
   // scaled after the hints)
@@ -1140,7 +1140,7 @@ void PlotHints::HintBoxTexts(TPad* pad) const
 //**************************************************************************************************
 void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
 {
-  if (logger::muted() || !logger::detail::hints_wanted()) return;
+  if (logger::detail::hints_muted() || !logger::detail::hints_wanted()) return;
   struct look_t {
     int32_t pad;
     uint32_t number;
@@ -1238,7 +1238,7 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
 //**************************************************************************************************
 void PlotHints::HintUnreadable(TCanvas* canvas) const
 {
-  if (logger::muted() || !logger::detail::hints_wanted()) return;
+  if (logger::detail::hints_muted() || !logger::detail::hints_wanted()) return;
   bool hasLegend{}, hasScale{};
   std::set<int32_t> padsWithLegend;                                            // a legend can name the colours of a map (categories, regions)
   std::map<int32_t, std::set<std::tuple<Color_t, Color_t, Color_t>>> colours;  // by pad: line, marker and fill colour of each 1d data item
@@ -1328,7 +1328,7 @@ void PlotHints::HintUnreadable(TCanvas* canvas) const
 //**************************************************************************************************
 void PlotHints::HintTextSyntax(TCanvas* canvas) const
 {
-  if (logger::muted() || !logger::detail::hints_wanted()) return;
+  if (logger::detail::hints_muted() || !logger::detail::hints_wanted()) return;
   // a name as programmers write them: words joined by underscores (one of at least two characters after one, p_T is TLatex), or camel case
   // over at least six characters (not PbPb, MeV)
   static const std::regex snakeCase("^[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*_[A-Za-z0-9]{2,}(_[A-Za-z0-9]+)*$");
