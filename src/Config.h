@@ -155,7 +155,7 @@ class Config
   std::map<std::string, std::set<std::string>> mTouchedProperties;  // set by SetProperty: only these properties are written
   bool mCurrentTouched{false};
   bool mProjectsUnreadable{false};  // projects.info exists but could not be read
-  int mLogLevel{LogLevel::log};
+  int mLogLevel{LogLevel::info};
   std::optional<int> mLogLevelOverride;  // SCIROOPLOT_VERBOSITY: for this process only, never saved
   bool mStrict{false};                   // SCIROOPLOT_STRICT: for this process only
   std::string mReportFile;               // SCIROOPLOT_REPORT: for this process only

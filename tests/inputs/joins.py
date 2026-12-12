@@ -459,7 +459,7 @@ for name, setup in (("tracks", lambda pad: pad.AddData("tracks", "trk").Join(["e
     setup(plot[1])
     p.pm.AddPlot(plot)
 
-run = p.plot("joins", env={"SCIROOPLOT_VERBOSITY": "debug"})  # (the reading summary is logged at debug)
+run = p.plot("joins")
 for plotName, (what, ref, contents) in expected.items():
     obs = run.objects(plotName, "joins")
     if contents:
@@ -468,7 +468,7 @@ for plotName, (what, ref, contents) in expected.items():
         diff = drawn_diff([ref], obs)
     check(f"{what}: computed from the raw arrays", not diff, diff)
 nUnmatched = int((~matched).sum())
-check("rows without a match are counted in the reading summary", f"{nUnmatched} rows without a match skipped" in run.log, " | ".join(line for line in run.log.splitlines() if " - trk:" in line))
+check("rows without a match are counted in the reading summary", f"{nUnmatched} rows without a match skipped" in run.log, " | ".join(line for line in run.log.splitlines() if "of data source trk" in line))
 others = [w for w in run.warnings() if "Column et.vv of type" not in w and TWICE not in w]  # said on purpose, checked below
 twiceSaid = run.warnings(TWICE)
 check("a joined tree in two folders: the folder beside the one read named in one warning", len(twiceSaid) == 1 and "f1" in twiceSaid[0] and "f2" in twiceSaid[0], " | ".join(twiceSaid))

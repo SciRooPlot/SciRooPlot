@@ -90,7 +90,7 @@ def keys(path):
     return found
 
 
-run = p.plot("data", ".+", "data", env={"SCIROOPLOT_VERBOSITY": "debug"})  # (where "Created plot" would be said)
+run = p.plot("data", ".+", "data")
 check("mode data: no errors", not run.errors(), " | ".join(run.errors()[:3]))
 check("mode data names its file within the output directory", "Saved data to Data.root." in run.log, " | ".join(line for line in run.log.splitlines() if "Saved" in line)[:300])
 check("mode data paints nothing: no plot reported as created", "Created plot" not in run.log, " | ".join(line for line in run.log.splitlines() if "Created plot" in line)[:300])
@@ -216,9 +216,8 @@ print("LOCKED", file=sys.stderr, flush=True)  # in both streams: what follows in
 pm.GeneratePlots("png")
 if locked:
     subprocess.run(["chattr", "-i", png])
-""",
-    env={"SCIROOPLOT_VERBOSITY": "debug"},
-)  # "Created plot" for each plot made
+"""
+)
 refused = [line for line in out.text.splitlines() if "is ignored: it must be a name within the output directory" in line]
 check("a name of Data.root outside of the output directory or empty: refused where set", len(refused) == 2, out.text[-600:])
 renamed = [line for line in out.text.splitlines() if "Data_plots.root: Data.root is the file of mode data" in line]

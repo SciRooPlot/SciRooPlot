@@ -107,7 +107,7 @@ for case in cases:
 loaded = S.S.PlotManager("roundtrip_loaded")
 result, printed = S.captured(lambda: loaded.LoadPlots(file=first))
 misplaced = {case["name"] for case in cases if not case["meant"]}
-messages = [line for line in printed.splitlines() if line.strip() and "[ INFO ]" not in line and not any(re.search(rf"\b(Base plot|Plot) {name}\b", line) for name in misplaced)]
+messages = [line for line in printed.splitlines() if line.strip() and "[ INFO ]" not in line and "[ LOG  ]" not in line and not any(re.search(rf"\b(Base plot|Plot) {name}\b", line) for name in misplaced)]
 S.check("the saved file loads without a message (except for the misplaced calls)", result is True and not messages, f"{result!r} {' | '.join(messages)[:400]}")
 loaded.SavePlots(file=second)
 again = {key.split(":")[0]: values for key, values in S.info_plots(second).items()}

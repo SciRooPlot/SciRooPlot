@@ -649,7 +649,7 @@ bool PlotManager::Impl::LoadPlots(const string& name, const string& group, const
   }
   if (nPlotsInFile == 0 && nBasePlotsLoaded > 0) {
     // file containing only base plots
-    logger::info("Loaded {}.", plural(nBasePlotsLoaded, "base plot"));
+    logger::log("Loaded {}.", plural(nBasePlotsLoaded, "base plot"));
     return true;
   }
   if (nMatched == 0) {
@@ -658,7 +658,7 @@ bool PlotManager::Impl::LoadPlots(const string& name, const string& group, const
   } else if (nLoaded == 0) {
     logger::error("{} matched the request but none could be loaded.", plural(nMatched, "plot"));
   } else if (nLoaded > 1) {
-    logger::info("Found {} matching the request.", plural(nLoaded, "plot"));
+    logger::log("Found {} matching the request.", plural(nLoaded, "plot"));
   }
   return nLoaded != 0;
 }
@@ -810,7 +810,7 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
   auto cacheNoteGuard = filter_root_messages([](Int_t level, Bool_t, const char* location, const char*) { return level < kWarning && location && string(location) == "TFile::OpenFromCache"; });
   const size_t nInputs = mReader.ExpandInputsToRead(sourcesToRead);
   if (nItemsToRead) {
-    logger::info("Reading {} from {}{}.", plural(nItemsToRead, "data item"), (nInputs) ? plural(nInputs, "file") + " of " : "", plural(sourcesToRead.size(), "data source"));
+    logger::log("Reading {} from {}{}.", plural(nItemsToRead, "data item"), (nInputs) ? plural(nInputs, "file") + " of " : "", plural(sourcesToRead.size(), "data source"));
   }
   try {
     if (!mFurtherMode) mReader.FillBuffer();
@@ -1190,7 +1190,7 @@ void PlotManager::Impl::LogCreated(const Plot& plot) const
 {
   if (mFurtherMode) return;
   logger::plot_scope namesPlot("");  // the line names its plot itself
-  logger::debug("Created plot {}.", Plot::Label(plot));
+  logger::log("Created plot {}.", Plot::Label(plot));
 }
 
 //**************************************************************************************************
@@ -2055,7 +2055,7 @@ bool PlotManager::Impl::SaveProject() const
     const bool processProject = std::getenv("SCIROOPLOT_PROJECT") && *std::getenv("SCIROOPLOT_PROJECT");
     const string select = (Config::Get().CurrentProject() == mProjectName) ? "" : (processProject) ? fmt::format("SCIROOPLOT_PROJECT={} ", mProjectName)
                                                                                                    : fmt::format("srp select {}, then ", mProjectName);
-    logger::log("Saved {} in {} of project {}: {}plot <group> <name> [<mode>] makes them.", plural(mPlots.size(), "plot"), plural(groups.size(), "group"), mProjectName, select);
+    logger::info("Saved {} in {} of project {}: {}plot <group> <name> [<mode>] makes them.", plural(mPlots.size(), "plot"), plural(groups.size(), "group"), mProjectName, select);
   }
   return saved;
 }

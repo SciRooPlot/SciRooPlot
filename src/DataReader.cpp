@@ -974,7 +974,7 @@ void PlotManager::DataReader::ForgetChangedInputs()
     if (changed) rewritten.push_back(dataSource);
   }
   for (const auto& dataSource : rewritten) {
-    logger::info("Inputs of data source {} changed since they were read: they are read again where a plot needs them.", dataSource);
+    logger::log("Inputs of data source {} changed since they were read: they are read again where a plot needs them.", dataSource);
     ForgetBufferedData(dataSource);
   }
   for (auto& [dataSource, buffer] : mDataBuffer) {
@@ -3088,8 +3088,8 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
   if (nUnmatched && *nUnmatched) joinsDescription += fmt::format(", {} without a match skipped", plural(*nUnmatched, "row"));
   const string frames = (nFrames > 1) ? fmt::format(" in {} data frames", nFrames) : "";
   const string loops = plural(nPasses, "loop") + " over the rows" + frames + ((autoRange && nPasses > nFrames) ? " (a first one finds the axis ranges)" : "");
-  string message = fmt::format(" - {} {} of data source {}: {}{}{}, {}, {}, {:.1f} s", type, name, dataSource, plural(nEntries.value_or(0), "row"), (inputsDescription.empty()) ? "" : " from " + inputsDescription, joinsDescription, plural(nRequests, "data item"), loops, seconds);
-  logger::debug("{}", message);  // the details of reading
+  string message = fmt::format("{} {} of data source {}: {}{}{}, {}, {}, {:.1f} s", type, name, dataSource, plural(nEntries.value_or(0), "row"), (inputsDescription.empty()) ? "" : " from " + inputsDescription, joinsDescription, plural(nRequests, "data item"), loops, seconds);
+  logger::log("{}", message);  // the details of reading
   for (const auto& [info, counts] : entryCounts) {
     if (!counts.second) logger::warning("No entries selected in {} {} ({}).", type, DataLocation(dataSource, name), info->GetDescription());
   }

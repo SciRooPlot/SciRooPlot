@@ -596,7 +596,7 @@ for what, dim, text in (
         check(f"a binning ROOT cannot make is refused where it is defined: {what}", text in str(e), str(e))
 
 # ---------------------------------------------------------------------------------------------
-chunks.plot(p, env={"SCIROOPLOT_VERBOSITY": "debug"})  # (the reading summary is logged at debug)
+chunks.plot(p)
 check("every plot run wrote its file", not chunks.unwritten(), " | ".join(chunks.unwritten()))
 for plotName, (case, ref) in expected.items():
     obs = chunks.objects(plotName)
@@ -628,7 +628,7 @@ check("the requests give no errors", not chunks.errors(), " | ".join(chunks.erro
 log = "\n".join(run.log for run in chunks.runs.values())
 for source, inputs in (("tree", ""), ("chain", " from 3 files"), ("folders", " from 3 folders in 1 file"), ("memory", ""), ("table", ""), ("csv", ""), ("rntuple", ""), ("rntuple_chain", " from 2 files")):
     name = FORMATS[source][1]
-    lines = re.findall(rf"^.* - (?:tree|table) {re.escape(name)} of data source {re.escape(source)}: (\d+) rows?(.*?), (\d+) data items?, (\d+) loops? over the rows.*$", log, re.M)
+    lines = re.findall(rf"^.*\] (?:tree|table) {re.escape(name)} of data source {re.escape(source)}: (\d+) rows?(.*?), (\d+) data items?, (\d+) loops? over the rows.*$", log, re.M)
     ok = lines and all(int(n) == N and rest.startswith(inputs) and (inputs or not rest.startswith(" from")) and int(passes) <= 4 for n, rest, _, passes in lines)
     check(f"{source}: the reading summary names {N} rows{inputs or ''} and at most two loops per group", ok, str(lines[:3]))
 

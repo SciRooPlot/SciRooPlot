@@ -178,7 +178,7 @@ class Run:
 
     def messages(self, name, group):
         """the messages logged while a plot was made: those naming it (see attributed), with the lines about no plot before them (reading
-        its data, ROOT's messages); "Created plot ..." (from verbosity debug on) ends them"""
+        its data, ROOT's messages); "Created plot ..." (from verbosity log on) ends them"""
         if not hasattr(self, "_messages"):
             self._messages, pending, named = {}, [], None
 

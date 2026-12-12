@@ -98,7 +98,7 @@ bool PlotManager::OutputWriter::CloseJoinedFile()
     closed = std::filesystem::is_regular_file(mGifName, gifError);
     if (closed) {
       NoteWritten(mGifName);
-      logger::log("Saved {} to {}.", plural(mGifFrames, "plot"), InOutputFolder(mGifName));
+      logger::info("Saved {} to {}.", plural(mGifFrames, "plot"), InOutputFolder(mGifName));
     } else {
       logger::error("Could not write {}.", mGifName);
     }
@@ -109,7 +109,7 @@ bool PlotManager::OutputWriter::CloseJoinedFile()
     closed = std::filesystem::is_regular_file(mPdfName, pdfError);
     if (closed) {
       NoteWritten(mPdfName);
-      logger::log("Saved {} to {}.", plural(mPdfPages, "plot"), InOutputFolder(mPdfName));
+      logger::info("Saved {} to {}.", plural(mPdfPages, "plot"), InOutputFolder(mPdfName));
     } else {
       logger::error("Could not write {}.", mPdfName);
     }
@@ -201,7 +201,7 @@ bool PlotManager::OutputWriter::SavePlotsToRootFile()
     outputFile.Close();
     if (!ReplaceOutputFile(tmpPath, filePath, outputFile.TestBit(TFile::kWriteError))) return false;
     NoteWritten(filePath);
-    logger::log("Saved {} to {}.", plural(nPlots, "plot"), InOutputFolder(filePath));
+    logger::info("Saved {} to {}.", plural(nPlots, "plot"), InOutputFolder(filePath));
   }
   return true;
 }

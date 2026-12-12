@@ -54,7 +54,7 @@ for seed in seeds:
     S.run(S.SRP, "add", project, program, os.path.join(work, "out"))
     S.run(S.SRP, "select", project)
     for mode in modes:
-        ran = S.run(S.PLOT, ".+", ".+", mode, timeout=3600, env={"SCIROOPLOT_VERBOSITY": "debug"})  # "Created plot" for each plot made
+        ran = S.run(S.PLOT, ".+", ".+", mode, timeout=3600)
         if mode == "data":  # paints nothing: the input data of every plot is written to one file
             check(f"seed {seed}, mode data: the data file is written", os.path.exists(os.path.join(work, "out", "Data.root")), " | ".join(ran.errors()[:3]))
         else:

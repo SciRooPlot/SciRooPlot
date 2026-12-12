@@ -143,7 +143,7 @@ for source, (_, name, _) in failing.items():
     plot[1].AddData(name, source).Project1D(("v", 10, [0.0, 100.0]))
     p.pm.AddPlot(plot)
 
-run = p.plot("chains", env={"SCIROOPLOT_VERBOSITY": "debug"})  # (the reading summary is logged at debug)
+run = p.plot("chains")
 for plotName, (what, ids) in expected.items():
     obs = run.objects(plotName, "chains")
     got = [int(obs[0].GetPointX(i)) for i in range(obs[0].GetN())] if obs else None
@@ -152,9 +152,9 @@ for plotName, (what, ids) in expected.items():
 log = run.log
 for source, (_, name, order, inputs) in sources.items():
     location = f"tree {name} of data source {source}:"  # a restricted data source as <source>:<folder>
-    summary = [line for line in log.splitlines() if f" - {location} " in line]
+    summary = [line for line in log.splitlines() if f"] {location} " in line]
     n = len(rows(order))
-    want = f" - {location} {n} rows" + (f" from {inputs}," if inputs else ",")
+    want = f"] {location} {n} rows" + (f" from {inputs}," if inputs else ",")
     check(f"{source}: the reading summary names the inputs of the chain", summary and all(want in line for line in summary), f"{summary[:2]}, expected '{want}'")
 # a whole file with the tree in several folders: the folders not read are named once per file, with the data source to give instead
 hidden = [w for w in run.warnings() if "only the one in" in w]

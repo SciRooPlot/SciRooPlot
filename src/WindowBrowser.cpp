@@ -276,7 +276,7 @@ bool PlotManager::WindowBrowser::BrowseInteractively(const Plot& fullPlot, const
       Hide(canvas.get());
       mDetached = {canvas, {browseX, browseY}};
       mBrowsePosition = std::make_pair(browseX, browseY);
-      logger::log("Detached plot {}.", LabelOf(canvas.get()));
+      logger::info("Detached plot {}.", LabelOf(canvas.get()));
       mBrowseSkip[current] = true;  // no longer browsed
       mBrowseCanvases[current] = nullptr;
       mShownIndex.reset();

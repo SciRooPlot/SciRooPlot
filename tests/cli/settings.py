@@ -32,7 +32,7 @@ INVALID = {
     "bitmapscale": ["0", "-2", "abc", "nan", "inf", "2x"],
     "cache": ["yes", "/tmp/srp-cache"],
 }
-DEFAULTS = {"verbosity": "log", "plotmode": "show", "matchmode": "exact", "matchcase": "sensitive", "screenscale": "1", "bitmapscale": "1", "cache": "off", "current project": "none"}
+DEFAULTS = {"verbosity": "info", "plotmode": "show", "matchmode": "exact", "matchcase": "sensitive", "screenscale": "1", "bitmapscale": "1", "cache": "off", "current project": "none"}
 # the value srp settings shows for a stored value (the cache: on with the folder of the copies)
 SHOWN = {("cache", "on"): lambda config: f"on ({os.path.join(config, 'cache')})"}
 
