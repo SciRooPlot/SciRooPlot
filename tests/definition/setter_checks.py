@@ -210,7 +210,7 @@ order[1].SetMargins(0.9, 0.05, 0.85, 0.1)
 p.pm.AddPlot(order)
 run = p.plot()
 # lines that only follow from a message before them (the plot or data that could not be made because of it)
-CONSEQUENCES = re.compile(r"could not be created|^- missing |Projection failed for |plots? cannot be created due to")
+CONSEQUENCES = re.compile(r"could not be created|^- missing |Projection failed for |plots? could not be created due to")
 lines = run.log.splitlines()
 lines = [line.strip() for line in lines[next(i for i, line in enumerate(lines) if "plots matching the request" in line) + 1 :]]
 lines = [line for line in lines if line and "[ INFO" not in line and not CONSEQUENCES.search(line)]

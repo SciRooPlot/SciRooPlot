@@ -365,7 +365,7 @@ run = f.plot("failing", ".+", "png,svg,pdf")
 written = sorted(files(f.path("out", "failing")))
 check("png,svg,pdf with plots that cannot be made: the files of the others", written == ["ok.pdf", "ok.png", "ok.svg"], f"{written}")
 for text in (
-    "3 of 6 plots cannot be created",
+    "3 of 6 plots could not be created",
     "Plot missing from group failing could not be created",
     "Plot nobase from group failing could not be created",
     "Cannot plot tree",
@@ -374,6 +374,9 @@ for text in (
     "Plot unpaintable from group failing could not be created",
 ):
     check(f"png,svg,pdf: said once: {text}", sum(text in line for line in run.errors()) == 1, " | ".join(run.errors()))
+# the count of the plots that miss data closes the run, below the lines of those plots
+last = [i for i, line in enumerate(run.errors()) if "could not be created" in line]
+check("png,svg,pdf: the count of the plots that could not be created comes after their lines", last and "3 of 6 plots could not be created" in run.errors()[last[-1]], " | ".join(run.errors()))
 # the line of a plot that could not be created names the plot itself: it stands alone, not as a line about the plot named above it
 under = [line for line in run.errors("could not be created") if re.search(r"Plot \S+ from group \S+: Plot ", line)]
 check("png,svg,pdf: 'could not be created' is no line below the header of a plot", not under, " | ".join(under))

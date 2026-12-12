@@ -814,7 +814,6 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
   }
   try {
     if (!mFurtherMode) mReader.FillBuffer();
-    ReportMissingData(selectedPlots);
     mWriter.SetUpJoinedFile(plotMode, selectedPlots);
     mBrowser.Start();
     if (isInteractiveMode) WindowBrowser::SetTerminalKeys(true);
@@ -835,6 +834,7 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
       }
     }
     if (isInteractiveMode) mBrowser.Finish();
+    ReportMissingData(selectedPlots);
     const bool closed = mWriter.CloseJoinedFile();
     const bool saved = mWriter.SaveOutputFile(plotMode, selectedPlots);
     return allCreated && saved && closed;
@@ -868,7 +868,7 @@ void PlotManager::Impl::RequestDataOf(Plot& plot)
 
 //**************************************************************************************************
 /**
- * The summary of the data the plots cannot get, whether not found or failed to read (its details come with each plot).
+ * The summary of the data the plots could not get, whether not found or failed to read, at the end of the run (its details came with each plot).
  */
 //**************************************************************************************************
 void PlotManager::Impl::ReportMissingData(const vector<Plot*>& selectedPlots)
@@ -886,7 +886,7 @@ void PlotManager::Impl::ReportMissingData(const vector<Plot*>& selectedPlots)
     }
   }
   if (nAffectedPlots > 0) {
-    logger::error("{} of {} plots cannot be created due to {}.", nAffectedPlots, selectedPlots.size(), plural(missingItems.size(), "missing data item"));
+    logger::error("{} of {} plots could not be created due to {}.", nAffectedPlots, selectedPlots.size(), plural(missingItems.size(), "missing data item"));
   }
 }
 
