@@ -2933,6 +2933,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
   optional<ULong64_t> nEntries;
   optional<ULong64_t> nUnmatched;  // rows skipped since a joined tree has no matching row
   uint32_t nPasses{};
+  uint32_t nFrames{};  // data frames looping over the rows (requests read on several threads and those on one, one by one after a failed expression)
   uint32_t nRequests{};
   bool autoRange{};                                                                              // a pass of its own found the axis ranges
   vector<std::pair<const data_info_t*, std::pair<optional<ULong64_t>, ULong64_t>>> entryCounts;  // (entries before filter, after filter)
@@ -2956,7 +2957,10 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
       auto mtGuard = disable_implicit_mt(sequential);
       auto df = makeDataFrame();
       auto nEntriesTotal = df->Count();
-      auto passGuard = make_scope_guard([&]() { nPasses += df->GetNRuns(); });
+      auto passGuard = make_scope_guard([&]() {
+        nPasses += df->GetNRuns();
+        if (df->GetNRuns()) ++nFrames;
+      });
 
       const vector<string> matchColumns = (joins) ? match_columns(*df, *joins, joinMatches) : vector<string>{};
       ROOT::RDF::RNode base = *df;
@@ -3082,7 +3086,8 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
     }
   }
   if (nUnmatched && *nUnmatched) joinsDescription += fmt::format(", {} without a match skipped", plural(*nUnmatched, "row"));
-  const string loops = plural(nPasses, "loop") + " over the rows" + ((autoRange && nPasses > 1) ? " (the first finds the axis ranges)" : "");
+  const string frames = (nFrames > 1) ? fmt::format(" in {} data frames", nFrames) : "";
+  const string loops = plural(nPasses, "loop") + " over the rows" + frames + ((autoRange && nPasses > nFrames) ? " (a first one finds the axis ranges)" : "");
   string message = fmt::format(" - {} {} of data source {}: {}{}{}, {}, {}, {:.1f} s", type, name, dataSource, plural(nEntries.value_or(0), "row"), (inputsDescription.empty()) ? "" : " from " + inputsDescription, joinsDescription, plural(nRequests, "data item"), loops, seconds);
   if (logger::detail::verbosity() >= logger::detail::level::hint) logger::info("{}", message);  // the details of reading, from verbosity hint on
   for (const auto& [info, counts] : entryCounts) {
