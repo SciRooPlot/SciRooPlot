@@ -1545,10 +1545,10 @@ void PlotManager::Impl::LogReport(const Plot& plot, TCanvas* canvas, const PlotP
     return (color->GetAlpha() < 1.f) ? fmt::format("{} alpha {:.2g}", rgb, color->GetAlpha()) : rgb;
   };
   auto number = [](double_t value) { return (std::isfinite(value)) ? fmt::format("{:.6g}", value) : string("null"); };
-  // in the report a colour as "colour": "#rrggbb", with "alpha" where it is transparent
+  // in the report a colour as "colour": "#rrggbb", with "alpha" where it is transparent (null for an index without colour)
   auto jsonColor = [](Color_t index) {
     const TColor* color = gROOT->GetColor(index);
-    if (!color) return fmt::format(R"("colour": {})", index);
+    if (!color) return fmt::format(R"("colour": null, "colour_index": {})", index);  // an index without colour: no rgb to give
     auto component = [](float_t value) { return static_cast<int32_t>(value * 255.f + 0.5f); };
     const string rgb = fmt::format(R"("colour": "#{:02x}{:02x}{:02x}")", component(color->GetRed()), component(color->GetGreen()), component(color->GetBlue()));
     return (color->GetAlpha() < 1.f) ? fmt::format(R"({}, "alpha": {:.2g})", rgb, color->GetAlpha()) : rgb;
