@@ -6,7 +6,7 @@ longer than its room, a log axis with one label, values cut off (with how far th
 values far out setting the range beside a reference line (values below a log axis are a tail cut on purpose); marker styles ROOT draws at unequal sizes (not one style in two sizes), markers merging into a band, data
 covered by data drawn after it (an opaque band, larger markers), markers in error bars as wide as them, markers on the upper line of the
 frame, the one-pixel dot marker, a colour that hardly stands out from the frame, colours close to each other; an input drawn with another look in
-the ratio pad, and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour);
+the ratio pad (not in two looks the plot chose), and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour);
 data of several inputs in several colours without a legend (not one input drawn twice), axes without title, data in a narrow part of the x axis, a map in colours without colour scale;
 LaTeX of other programs ($, a backslash) in a title or text, an axis title or a line of text that reads as a name in code.
 Across the plots of a run: an input beside the same inputs with other colours or markers set, and an input giving the frame with other
@@ -56,6 +56,15 @@ def ratio(plot, same_look, line):
     else:
         data.SetColor(S.kMagenta + 1).SetMarkerStyle(S.kFullCircle)
     plot[2].SetRefFunc("1").SetLine(S.kDashed, 2.0, line)
+
+
+def ratio_of_defaults(plot, set_color):
+    """two histograms in the default colours above the ratio of the second to the first, in the default colour or one set"""
+    add_data(plot[1], "hist")
+    add_data(plot[1], "hist_var")
+    data = plot[2].AddRatio(["hist_var", "inputs"], ["hist", "inputs"])
+    if set_color:
+        data.SetColor(S.kMagenta + 1)
 
 
 def ratio_with_copy(plot, first, line):
@@ -204,6 +213,7 @@ PAIRS = {
     "ratio_look": ("show the same input", "1d_ratio", lambda p: ratio(p, False, S.kGreen + 2), lambda p: ratio(p, True, S.kGreen + 2)),
     "reference_line": ("The reference line of pad 2 is not in the colour", "1d_ratio", lambda p: ratio(p, True, S.kGray + 2), lambda p: ratio(p, True, S.kGreen + 2)),
     "no_legend": ("and the plot has no legend", "1d", two_colours, lambda p: labelled(p, ["low", "high"])),
+    "ratio_defaults": ("show the same input", "1d_ratio", lambda p: ratio_of_defaults(p, True), lambda p: ratio_of_defaults(p, False)),
     "one_input": ("and the plot has no legend", "1d", two_colours, one_input_twice),
     "accepted": ("and the plot has no legend", "1d", two_colours, lambda p: (two_colours(p), p[1].AcceptHint("no-legend"))),
     "accepted_all": ("and the plot has no legend", "1d", two_colours, lambda p: (two_colours(p), p[0].AcceptHint("no-legend"))),

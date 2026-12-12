@@ -1090,6 +1090,7 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
     uint32_t number;
     std::array<float_t, 4> color;  // rgb and alpha of the main colour
     optional<Style_t> markerStyle;
+    bool chosen;  // a colour or marker style set in the definition
   };
   std::map<string, vector<look_t>> looks;  // by input
   struct reference_t {
@@ -1120,7 +1121,7 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
       const Color_t index = (hasMarker) ? marker->GetMarkerColor() : ((symbol.find('L') != string::npos || symbol.find('F') == string::npos) ? line->GetLineColor() : fill->GetFillColor());
       const auto color = Rgba(index);
       if (!color) continue;
-      looks[PlotPainter::DrawnName(obj)].push_back({pad->GetNumber(), *number, *color, (hasMarker) ? optional<Style_t>{marker->GetMarkerStyle()} : nullopt});
+      looks[PlotPainter::DrawnName(obj)].push_back({pad->GetNumber(), *number, *color, (hasMarker) ? optional<Style_t>{marker->GetMarkerStyle()} : nullopt, PlotPainter::SetsLook(*definition->second)});
     }
   }
   for (const auto& [input, shown] : looks) {
@@ -1134,6 +1135,8 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
         for (const look_t& a : shown) {
           for (const look_t& b : shown) {
             if (a.pad != first->pad || b.pad != second->pad) continue;
+            // two looks the plot chose itself (e.g. the ratio of a base plot in the first default colour) are left alone
+            sameLook = sameLook || (!a.chosen && !b.chosen);
             const bool equalColor = alike(a.color, b.color);
             const bool equalMarker = !a.markerStyle || !b.markerStyle || *a.markerStyle == *b.markerStyle;
             sameLook = sameLook || (equalColor && equalMarker);
