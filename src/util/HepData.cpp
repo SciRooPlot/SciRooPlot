@@ -592,7 +592,7 @@ std::optional<string> hepdata_file(const string& recordId, const std::filesystem
       string output;
       if (!curl("", recordUrl + "?format=json&light=true", output)) {
         entry->second.second = output;
-      } else if (static const std::regex count(R"("version_count"\s*:\s*(\d+))"); std::regex_search(output, match, count) && std::stoi(match[1].str()) > 0) {
+      } else if (static const std::regex count(R"("version_count"\s*:\s*(\d{1,9})\b)"); std::regex_search(output, match, count) && std::stoi(match[1].str()) > 0) {
         entry->second.first = std::stoi(match[1].str());
       } else {
         entry->second.second = "the server tells no version";
