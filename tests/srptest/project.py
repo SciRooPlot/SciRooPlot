@@ -176,16 +176,25 @@ class Run:
         return [line for line in self.lines("HINT") if text in line]
 
     def messages(self, name, group):
-        """the messages logged while a plot was made (the plots are made one after the other, each ending with "Created plot ...")"""
+        """the messages logged while a plot was made (the plots are made one after the other, each ending with "Created plot ..."; a plot that
+        failed has none: its lines end where a line naming another plot ("<name> from group <group>:") begins that plot's messages)"""
         if not hasattr(self, "_messages"):
-            self._messages, pending = {}, []
+            self._messages, pending, named = {}, [], None
             for line in self.log.splitlines():
                 made = re.search(r"Created plot (\S+) from group (\S+)\.$", line)
+                header = re.match(r"^\[ ?[A-Z]+ *\] (\S+) from group (\S+):$", line)
                 if made:
-                    self._messages[made.groups()] = pending
+                    self._messages.setdefault(made.groups(), []).extend(pending)
+                    pending, named = [], None
+                    continue
+                if header and named and header.groups() != named:
+                    self._messages.setdefault(named, []).extend(pending)
                     pending = []
-                else:
-                    pending.append(line)
+                if header:
+                    named = header.groups()
+                pending.append(line)
+            if named:  # the last plot named, without a line of its own at its end
+                self._messages.setdefault(named, []).extend(pending)
         return self._messages.get((name, group), [])
 
 
