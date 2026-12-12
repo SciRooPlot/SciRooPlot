@@ -65,6 +65,9 @@ def skip(reason):
 
 def finish():
     print(f"\n==== {_passed} passed, {len(_failed)} failed ====")
+    if not _passed and not _failed:
+        print("  FAIL no check ran: a test without checks guarantees nothing")
+        sys.exit(1)
     for line in _failed:
         print(f"  FAIL {line}")
     sys.exit(1 if _failed else 0)
