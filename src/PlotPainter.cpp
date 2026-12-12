@@ -3763,7 +3763,9 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
     if (!rangeMin && !rangeMax) return;
     const bool isBinnedAxis = (histLabel == 'X') || (frameDim > 1 && histLabel == 'Y') || (frameDim == 3 && histLabel == 'Z');
     const bool isPolygonAxis = histLabel != 'Z' && axisHist_ptr->InheritsFrom(TH2Poly::Class());
-    if ((is_graph_1d<data_type>() && histLabel == 'X') || (is_graph_2d<data_type>() && histLabel != 'Z') || isPolygonAxis) {
+    // (a histogram drawn as a graph keeps its labelled bins in the frame: their range is selected as for a histogram)
+    const bool isGraphAxis = (is_graph_1d<data_type>() && histLabel == 'X' && !axis_ptr->GetLabels()) || (is_graph_2d<data_type>() && histLabel != 'Z');
+    if (isGraphAxis || isPolygonAxis) {
       // the frame of a graph is an empty histogram whose bins mean nothing (for a 2d graph the grid it is interpolated on, for a
       // TH2Poly the grid it finds its polygons with): its x (and y) axis is set to the user values instead of the edges of the bins
       // containing them (the dependent axis has no bins)

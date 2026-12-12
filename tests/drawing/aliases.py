@@ -28,6 +28,7 @@ from srptest import (
     Project,
     S,
     add_data,
+    python,
     alias_table,
     base_of,
     cases,
@@ -282,4 +283,35 @@ for i, case in enumerate(variantCases):
         obj, opt = drawn[0]
         want = per_error_set(data) if obj.InheritsFrom("TGraphMultiErrors") and drawnType is not None else data
         check(f"drawn with the ROOT option of the table: {what}", opt == want, f"drawn with '{opt}', expected '{want}'")
+
+# a histogram with bin labels drawn as a graph (bars, points_line) with an x range: the frame keeps the labelled bins and shows those in range
+out = python(
+    f"""
+import ROOT
+import SciRooPlot as S
+labelled = ROOT.TH1D("labelled", "", 4, 0, 4)
+for i, label in enumerate("abcd"):
+    labelled.GetXaxis().SetBinLabel(i + 1, label)
+    labelled.SetBinContent(i + 1, i + 1)
+pm = S.PlotManager()
+pm.SetOutputDirectory({p.path("labelled")!r})
+pm.AddBasePlot(S.PlotManager.MakeBasePlot("1d"))
+pm.AddDataSource("src", [labelled])
+for alias in ("bars", "points_line", "hist"):
+    plot = S.Plot(alias, "g", "1d")
+    plot[1].AddData("labelled", "src").SetDrawOption(getattr(S, alias))
+    plot[1]["X"].SetRange(1, 2.5)
+    pm.AddPlot(plot)
+pm.GeneratePlots("root")
+for alias in ("bars", "points_line", "hist"):
+    file = ROOT.TFile.Open({p.path("labelled", "g")!r} + "/" + alias + ".root")
+    canvas = file.GetListOfKeys().At(0).ReadObj()
+    frame = next(obj for obj in canvas.GetListOfPrimitives().FindObject("Pad_1").GetListOfPrimitives() if obj.InheritsFrom("TH1"))
+    axis = frame.GetXaxis()
+    print("FRAME", alias, axis.GetBinLowEdge(axis.GetFirst()), axis.GetBinUpEdge(axis.GetLast()), "".join(axis.GetBinLabel(b) for b in range(axis.GetFirst(), axis.GetLast() + 1)))
+""",
+)
+frames = {line.split()[1]: line.split()[2:] for line in out.text.splitlines() if line.startswith("FRAME")}
+for alias in ("bars", "points_line", "hist"):
+    check(f"bin labels with an x range: the frame of {alias} shows the bins in range under their labels", frames.get(alias) == ["1.0", "3.0", "bc"], f"{frames.get(alias)}: {out.tail()}")
 finish()
