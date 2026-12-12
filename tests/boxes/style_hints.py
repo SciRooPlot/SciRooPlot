@@ -4,7 +4,7 @@ or with overlapping contents; a legend without free room (with the room that hol
 rows with the same label, showing an object name, all repeating the same words or in the reverse order of the curves; an axis title
 longer than its room, a log axis with one label, values cut off (with how far they reach), points over decades on a linear axis, a few
 values far out setting the range beside a reference line (values below a log axis are a tail cut on purpose); marker styles ROOT draws at unequal sizes (not one style in two sizes), markers merging into a band, data
-covered by data drawn after it (an opaque band, larger markers), markers in error bars as wide as them, markers on the upper line of the
+covered by data drawn after it (an opaque band, larger markers), markers in error bars as wide as them (thinner lines named only where they can be half as wide as the markers), markers on the upper line of the
 frame, the one-pixel dot marker, a colour that hardly stands out from the frame, colours close to each other; an input drawn with another look in
 the ratio pad (not in two looks the plot chose), and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour);
 data of several inputs in several colours without a legend (not one input drawn twice), axes without title, data in a narrow part of the x axis, a map in colours without colour scale;
@@ -205,6 +205,7 @@ PAIRS = {
     "merging": ("merge into a band", "1d", lambda p: framed(p).AddData("dense", "own").SetMarkerStyle(S.kFullCircle), lambda p: framed(p).AddData("sparse", "own").SetMarkerStyle(S.kFullCircle)),
     "covered_band": ("cannot be seen: data 2 drawn after it covers it", "1d", lambda p: covered(p, ("mid_errors", "mid_band")), lambda p: covered(p, ("mid_band", "mid_errors"))),
     "covered_markers": ("cannot be seen: data 2 drawn after it covers it", "1d", lambda p: covered(p, ("small", "large")), lambda p: covered(p, ("large", "small"))),
+    "bars_tiny": ("the markers vanish in the bars. Larger markers (SetMarkerSize(0.4)) show them", "1d", lambda p: framed(p).AddData("sparse_errors", "own").SetMarkerSize(0.2).SetLineWidth(2.0), lambda p: framed(p).AddData("sparse_errors", "own").SetMarkerSize(1.0).SetLineWidth(2.0)),
     "bars": ("the markers vanish in the bars", "1d", lambda p: framed(p).AddData("sparse_errors", "own").SetMarkerSize(0.5).SetLineWidth(6.0), lambda p: framed(p).AddData("sparse_errors", "own").SetMarkerSize(1.0).SetLineWidth(6.0)),
     "on_frame": ("10 of the 20 points of data 1 of pad 1 sit on the upper edge of the frame, its line runs through their markers: plot[1]['Y'].SetRange(0, 1.05)", "1d", lambda p: on_frame(p, 1.0), lambda p: on_frame(p, 1.1)),
     "dot_marker": ("the dot marker of one pixel: SetMarkerStyle(kFullCircle)", "1d", lambda p: markers(p[1], S.kDot), lambda p: markers(p[1], S.kFullSquare)),
@@ -262,6 +263,9 @@ for scale in (1, 2):
 # other x titles (dollar); not an input drawn with the default colours of its pads only
 check("an input beside the same inputs with other colours set in two plots: a hint", run.hints("Input high:own is drawn with another colour"), " | ".join(run.hints("across-plots")))
 check("an input giving the frame with other x titles in two plots: a hint", run.hints("Input rising:own gives the frame"), " | ".join(run.hints("across-plots")))
+# the remedies the hints name do what they say: a marker size that no longer merges (8 pixels per unit, merging below a third of the width)
+for apart, size in re.findall(r"lie ([0-9.]+) pixels apart .*?SetMarkerSize\(([0-9.]+)\)", "\n".join(run.hints("merge into a band"))):
+    check(f"merging markers: SetMarkerSize({size}) no longer merges at {apart} pixels apart", 0.33 * 8 * float(size) <= float(apart) + 0.05, f"{0.33 * 8 * float(size):.2f} pixels")
 check("an input drawn as area and as band with the same fill: no hint across plots", not run.hints("Input mid_band:own is drawn"), " | ".join(run.hints("Input mid_band:own")))
 check("an input with default colours only: no hint across plots", not run.hints("Input decades_y:own is drawn"), " | ".join(run.hints("Input decades_y:own")))
 

@@ -739,8 +739,11 @@ void PlotHints::HintMarkers(TPad* pad) const
       const auto markerColor = Rgba(marker->GetMarkerColor()), lineColor = Rgba(line->GetLineColor());
       const double_t markerWidth = 8. * marker->GetMarkerSize(), lineWidth = line->GetLineWidth();  // as set: both scaled after the hints
       if (markerColor && lineColor && Alike(*markerColor, *lineColor) && lineWidth >= markerWidth && apart >= 2. * markerWidth) {
-        logger::hint({"markers-in-error-bars", pad->GetNumber()}, "The error bars of data {} of pad {} are {:.0f} pixels wide and its markers {:.0f}: the markers vanish in the bars. Larger markers (SetMarkerSize({:.2g})) or thinner lines (SetLineWidth({:.0f})) show them.", *number, pad->GetNumber(),
-                     lineWidth, markerWidth, std::ceil(10. * 1.5 * lineWidth / 8.) / 10., std::max(1., std::floor(0.5 * markerWidth)));
+        // thinner lines only where a line of at least one pixel is half as wide as the markers
+        const double_t thinnerWidth = std::floor(0.5 * markerWidth);
+        const string thinner = (thinnerWidth >= 1.) ? fmt::format(" or thinner lines (SetLineWidth({:.0f}))", thinnerWidth) : "";
+        logger::hint({"markers-in-error-bars", pad->GetNumber()}, "The error bars of data {} of pad {} are {:.0f} pixels wide and its markers {:.0f}: the markers vanish in the bars. Larger markers (SetMarkerSize({:.2g})){} show them.", *number, pad->GetNumber(),
+                     lineWidth, markerWidth, std::ceil(10. * 1.5 * lineWidth / 8.) / 10., thinner);
       }
     }
     // markers on the upper or lower line of the frame: values at a range end (an efficiency of 1 with the range ending at 1) cannot be
@@ -773,8 +776,13 @@ void PlotHints::HintMarkers(TPad* pad) const
     if (!hasMarker || points.size() < kManyPoints) continue;
     const double_t width = 8. * marker->GetMarkerSize();  // the size as set: scaled after the hints
     if (apart < kMerging * width) {
-      logger::hint({"merging-markers", pad->GetNumber()}, "The {} points of data {} of pad {} lie {:.1f} pixels apart and their markers are {:.0f} pixels wide: they merge into a band. Smaller markers (SetMarkerSize({:.2g})), drawing option line or band (SetDrawOption), or wider bins (RebinX(2)) show the shape.", points.size(),
-                   *number, pad->GetNumber(), apart, width, std::max(0.2, marker->GetMarkerSize() * apart / (kMerging * width)));
+      // the size that no longer merges, rounded down to the two digits written; below 0.2 a marker is too small to see
+      const double_t fitting = marker->GetMarkerSize() * apart / (kMerging * width);
+      const double_t digits = std::pow(10., 1. - std::floor(std::log10(fitting)));
+      const double_t smaller = std::floor(fitting * digits) / digits;
+      const string smallerCall = (smaller >= 0.2) ? fmt::format("Smaller markers (SetMarkerSize({:.2g})), d", smaller) : "D";
+      logger::hint({"merging-markers", pad->GetNumber()}, "The {} points of data {} of pad {} lie {:.1f} pixels apart and their markers are {:.0f} pixels wide: they merge into a band. {}rawing option line or band (SetDrawOption), or wider bins (RebinX(2)) show the shape.", points.size(),
+                   *number, pad->GetNumber(), apart, width, smallerCall);
     }
   }
   // marker styles that look much smaller than the largest of the pad
