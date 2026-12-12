@@ -46,6 +46,7 @@ class PlotHints
   void ReportOutsideFrame(TPad* pad) const;
   void HintAlikeData(TPad* pad) const;
   void HintSqueezedData(TPad* pad) const;
+  void HintHBars(TPad* pad) const;
   void HintInvisibleData(TPad* pad) const;
   void HintBoxAlignment(TPad* pad) const;
   void HintBoxTexts(TPad* pad) const;

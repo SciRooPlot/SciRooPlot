@@ -1153,6 +1153,8 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   if (padState.FlatFrame() && !hbarFrame) {
     hints.ReportOutsideFrame(pad_ptr);
     hints.HintSqueezedData(pad_ptr);
+  } else if (padState.FlatFrame()) {
+    hints.HintHBars(pad_ptr);
   }
   hints.HintAlikeData(pad_ptr);
   hints.HintInvisibleData(pad_ptr);

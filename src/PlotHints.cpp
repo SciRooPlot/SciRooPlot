@@ -462,6 +462,54 @@ void PlotHints::HintSqueezedData(TPad* pad) const
 
 //**************************************************************************************************
 /**
+ * Hints at the histograms of a frame drawn with HBAR (bins along the vertical axis, bars along the horizontal one), as for other frames:
+ * bars cut off at the left or right of the frame, and bars within less than a quarter of the height of a linear axis, the rest empty.
+ * Only at verbosity hint.
+ */
+//**************************************************************************************************
+void PlotHints::HintHBars(TPad* pad) const
+{
+  if (logger::muted() || !logger::detail::hints_wanted()) return;
+  const auto frame = PlotPainter::CountedFrame(pad);  // pad coordinates: x the values, y the bins
+  const double_t valueMin = frame[0], binMin = frame[1], valueMax = frame[2], binMax = frame[3];
+  optional<std::pair<double_t, double_t>> extent;  // along the bins, of those with contents
+  for (TObject* obj : *pad->GetListOfPrimitives()) {
+    const auto number = PlotPainter::DataNumber(obj);
+    auto* hist = dynamic_cast<TH1*>(obj);
+    if (!number || number == 0u || !hist || hist->GetDimension() != 1 || !PlotPainter::IsHBarFrame(pad, hist)) continue;
+    size_t bins{}, left{}, right{};
+    double_t lowestCut{std::numeric_limits<double_t>::max()}, highestCut{std::numeric_limits<double_t>::lowest()};
+    for (int32_t bin = hist->GetXaxis()->GetFirst(); bin <= hist->GetXaxis()->GetLast(); ++bin) {  // the bins drawn
+      const double_t content = hist->GetBinContent(bin), center = hist->GetXaxis()->GetBinCenter(bin);
+      if (!std::isfinite(content) || content == 0. || center < binMin || center > binMax) continue;
+      ++bins;
+      const double_t low = std::max(hist->GetXaxis()->GetBinLowEdge(bin), binMin), high = std::min(hist->GetXaxis()->GetBinUpEdge(bin), binMax);
+      extent = (extent) ? std::pair{std::min(extent->first, low), std::max(extent->second, high)} : std::pair{low, high};
+      if (content > valueMax) {
+        ++right;
+        highestCut = std::max(highestCut, content);
+      } else if (content < valueMin && (!pad->GetLogx() || content > 0.)) {
+        ++left;
+        lowestCut = std::min(lowestCut, content);
+      }
+    }
+    if (left + right == 0 || left + right == bins) continue;  // (none cut off, or the whole histogram beyond the frame: set on purpose)
+    const auto definition = mPainter.mPaint.dataDefinitions.find(obj);
+    const string dataName = (definition != mPainter.mPaint.dataDefinitions.end()) ? PlotPainter::DataName(*definition->second) : PlotPainter::DrawnName(obj);
+    const string where = (left && right) ? fmt::format("beyond its left and right edges ({} on the right)", right) : ((right) ? "beyond its right edge" : "beyond its left edge");
+    const double_t newMin = (left) ? lowestCut : valueMin, newMax = (right) ? highestCut : valueMax;
+    logger::hint({"data-cut-off", pad->GetNumber()}, "{} of the {} bins of data {} ({}) within the y range of the frame of pad {} reach {}: cut off (an X range holding them: {}).", left + right, bins, *number, dataName, pad->GetNumber(), where,
+                 RangeCall(pad->GetNumber(), 'X', newMin, newMax, pad->GetLogx()));
+  }
+  const double_t frameHeight = binMax - binMin;
+  if (!pad->GetLogy() && extent && extent->second > extent->first && extent->second - extent->first < frameHeight / 4.) {
+    logger::hint({"narrow-x", pad->GetNumber()}, "The bars of pad {} lie within {:.2g}% of the height of its y axis, from {:.3g} to {:.3g}, the rest of the frame is empty: {} shows them.", pad->GetNumber(), 100. * (extent->second - extent->first) / frameHeight, extent->first,
+                 extent->second, RangeCall(pad->GetNumber(), 'Y', extent->first, extent->second, false));
+  }
+}
+
+//**************************************************************************************************
+/**
  * The red, green, blue and alpha of a colour index; none for an index without colour.
  */
 //**************************************************************************************************

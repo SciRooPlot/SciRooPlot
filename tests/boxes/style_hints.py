@@ -7,7 +7,7 @@ values far out setting the range beside a reference line (values below a log axi
 covered by data drawn after it (an opaque band, larger markers), markers in error bars as wide as them (thinner lines named only where they can be half as wide as the markers), markers on the upper line of the
 frame, the one-pixel dot marker, a colour that hardly stands out from the frame, colours close to each other; an input drawn with another look in
 the ratio pad (not in two looks the plot chose), and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour);
-data of several inputs in several colours without a legend (not one input drawn twice), axes without title, data in a narrow part of the x axis, a map in colours without colour scale;
+data of several inputs in several colours without a legend (not one input drawn twice), axes without title, data in a narrow part of the x axis (bars drawn with HBAR: cut off at the side, in a narrow part of the height), a map in colours without colour scale;
 LaTeX of other programs ($, a backslash) in a title or text, an axis title or a line of text that reads as a name in code.
 Across the plots of a run: an input beside the same inputs with other colours or markers set (a line colour not compared with a fill colour), and an input giving the frame with other
 x titles. Each hint ends with its id; a hint accepted for its pad or for all pads (AcceptHint) is not given, also
@@ -75,6 +75,14 @@ def ratio_with_copy(plot, first, line):
     plot[2].SetRefFunc("1").SetLine(S.kDashed, 2.0, line)
 
 
+def bars(contents):
+    """a histogram from 0 to 10 with these contents"""
+    h = ROOT.TH1D("bars", "", len(contents), 0.0, 10.0)
+    for i, content in enumerate(contents):
+        h.SetBinContent(i + 1, content)
+    return h
+
+
 def graph(points):
     """a graph of these points"""
     g = ROOT.TGraph(len(points))
@@ -112,6 +120,7 @@ OWN = {
     "sparse_errors": errors([(0.5 + 0.45 * i, 5.0) for i in range(20)], 0.0, 1.0),
     "to_one": graph([(0.5 + 0.45 * i, min(1.0, 0.1 * i)) for i in range(20)]),
     "far_out": graph([(0.5 + 0.45 * i, 3.0 if i == 7 else 1.0 + 0.01 * ((i * 7) % 5 - 2)) for i in range(20)]),
+    "bars": bars([1.0 + i for i in range(10)]),
 }
 
 
@@ -205,6 +214,8 @@ PAIRS = {
     "merging": ("merge into a band", "1d", lambda p: framed(p).AddData("dense", "own").SetMarkerStyle(S.kFullCircle), lambda p: framed(p).AddData("sparse", "own").SetMarkerStyle(S.kFullCircle)),
     "covered_band": ("cannot be seen: data 2 drawn after it covers it", "1d", lambda p: covered(p, ("mid_errors", "mid_band")), lambda p: covered(p, ("mid_band", "mid_errors"))),
     "covered_markers": ("cannot be seen: data 2 drawn after it covers it", "1d", lambda p: covered(p, ("small", "large")), lambda p: covered(p, ("large", "small"))),
+    "hbar_cut": ("beyond its right edge: cut off", "1d", lambda p: p[1].AddData("bars", "own").SetDrawOption(S.hbars) and p[1]["X"].SetRange(0, 6), lambda p: p[1].AddData("bars", "own").SetDrawOption(S.hbars) and p[1]["X"].SetRange(0, 11)),
+    "hbar_narrow": ("The bars of pad 1 lie within", "1d", lambda p: p[1].AddData("bars", "own").SetDrawOption(S.hbars) and p[1]["Y"].SetRange(0, 100), lambda p: p[1].AddData("bars", "own").SetDrawOption(S.hbars) and p[1]["Y"].SetRange(0, 10)),
     "bars_tiny": ("the markers vanish in the bars. Larger markers (SetMarkerSize(0.4)) show them", "1d", lambda p: framed(p).AddData("sparse_errors", "own").SetMarkerSize(0.2).SetLineWidth(2.0), lambda p: framed(p).AddData("sparse_errors", "own").SetMarkerSize(1.0).SetLineWidth(2.0)),
     "bars": ("the markers vanish in the bars", "1d", lambda p: framed(p).AddData("sparse_errors", "own").SetMarkerSize(0.5).SetLineWidth(6.0), lambda p: framed(p).AddData("sparse_errors", "own").SetMarkerSize(1.0).SetLineWidth(6.0)),
     "on_frame": ("10 of the 20 points of data 1 of pad 1 sit on the upper edge of the frame, its line runs through their markers: plot[1]['Y'].SetRange(0, 1.05)", "1d", lambda p: on_frame(p, 1.0), lambda p: on_frame(p, 1.1)),
