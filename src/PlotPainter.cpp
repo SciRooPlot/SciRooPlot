@@ -324,7 +324,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   if (canvasWidth <= 0 || canvasHeight <= 0) {
     // a size of the plot is checked where it is set: the scale of the pictures (srp bitmapscale, screenscale) made it smaller than a pixel
     const string scaleHint = (mScale != 1.) ? fmt::format(": the scale {} (srp bitmapscale, srp screenscale) makes it smaller than a pixel", mScale) : "";
-    logger::error("Plot {} has invalid dimensions {}x{}{}.", Plot::Label(plot), canvasWidth, canvasHeight, scaleHint);
+    logger::error("The plot has invalid dimensions {}x{}{}.", canvasWidth, canvasHeight, scaleHint);  // (named by the line before it)
     return nullptr;
   }
   // generate canvas with 'invisible' dummy size to avoid annoying popup window
