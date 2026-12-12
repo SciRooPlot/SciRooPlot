@@ -1089,6 +1089,7 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
     int32_t pad;
     uint32_t number;
     std::array<float_t, 4> color;  // rgb and alpha of the main colour
+    char colorOf;                  // the attribute it is of: P marker, L line, F fill
     optional<Style_t> markerStyle;
     bool chosen;  // a colour or marker style set in the definition
   };
@@ -1118,10 +1119,11 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
       const auto [line, marker, fill] = *attributes;
       const string symbol = PlotPainter::GetLegendSymbol(obj, PlotPainter::DrawOption(pad, obj)).elements;
       const bool hasMarker = symbol.find('P') != string::npos;
-      const Color_t index = (hasMarker) ? marker->GetMarkerColor() : ((symbol.find('L') != string::npos || symbol.find('F') == string::npos) ? line->GetLineColor() : fill->GetFillColor());
+      const char colorOf = (hasMarker) ? 'P' : ((symbol.find('L') != string::npos || symbol.find('F') == string::npos) ? 'L' : 'F');
+      const Color_t index = (colorOf == 'P') ? marker->GetMarkerColor() : ((colorOf == 'L') ? line->GetLineColor() : fill->GetFillColor());
       const auto color = Rgba(index);
       if (!color) continue;
-      looks[PlotPainter::DrawnName(obj)].push_back({pad->GetNumber(), *number, *color, (hasMarker) ? optional<Style_t>{marker->GetMarkerStyle()} : nullopt, PlotPainter::SetsLook(*definition->second)});
+      looks[PlotPainter::DrawnName(obj)].push_back({pad->GetNumber(), *number, *color, colorOf, (hasMarker) ? optional<Style_t>{marker->GetMarkerStyle()} : nullopt, PlotPainter::SetsLook(*definition->second)});
     }
   }
   for (const auto& [input, shown] : looks) {
@@ -1137,7 +1139,7 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
             if (a.pad != first->pad || b.pad != second->pad) continue;
             // two looks the plot chose itself (e.g. the ratio of a base plot in the first default colour) are left alone
             sameLook = sameLook || (!a.chosen && !b.chosen);
-            const bool equalColor = alike(a.color, b.color);
+            const bool equalColor = a.colorOf != b.colorOf || alike(a.color, b.color);  // (a line colour is no fill colour)
             const bool equalMarker = !a.markerStyle || !b.markerStyle || *a.markerStyle == *b.markerStyle;
             sameLook = sameLook || (equalColor && equalMarker);
             sameColor = sameColor || equalColor;
@@ -1389,10 +1391,11 @@ vector<PlotPainter::input_look_t> PlotHints::InputLooks(TCanvas* canvas) const
       const auto [line, marker, fill] = *attributes;
       const string symbol = PlotPainter::GetLegendSymbol(obj, PlotPainter::DrawOption(pad, obj)).elements;
       const bool hasMarker = symbol.find('P') != string::npos;
-      const Color_t index = (hasMarker) ? marker->GetMarkerColor() : ((symbol.find('L') != string::npos || symbol.find('F') == string::npos) ? line->GetLineColor() : fill->GetFillColor());
+      const char colorOf = (hasMarker) ? 'P' : ((symbol.find('L') != string::npos || symbol.find('F') == string::npos) ? 'L' : 'F');
+      const Color_t index = (colorOf == 'P') ? marker->GetMarkerColor() : ((colorOf == 'L') ? line->GetLineColor() : fill->GetFillColor());
       const auto color = Rgba(index);
       if (!color) continue;
-      PlotPainter::input_look_t look{PlotPainter::DrawnName(obj), pad->GetNumber(), *color, (hasMarker) ? optional<int16_t>{marker->GetMarkerStyle()} : nullopt, PlotPainter::SetsLook(*definition->second), nullopt};
+      PlotPainter::input_look_t look{PlotPainter::DrawnName(obj), pad->GetNumber(), *color, colorOf, (hasMarker) ? optional<int16_t>{marker->GetMarkerStyle()} : nullopt, PlotPainter::SetsLook(*definition->second), nullopt};
       if (*number == 1u && frame != mPainter.mResult.frameHists.end() && !pad->GetView() && !logger::detail::is_accepted({"title-across-plots", pad->GetNumber()})) {
         look.xTitle = frame->second->GetXaxis()->GetTitle();
       }

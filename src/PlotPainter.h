@@ -330,6 +330,7 @@ class PlotPainter
     std::string input;  // name and data source as drawn
     int32_t pad{};
     std::array<float_t, 4> color{};      // rgb and alpha of the main colour
+    char colorOf{};                      // the attribute it is of: P marker, L line, F fill (colours of different ones are not compared)
     std::optional<int16_t> markerStyle;  // drawn with markers
     bool set{};                          // colour or marker style set in the definition (not a default of the pad)
     std::optional<std::string> xTitle;   // of its pad, when it is the first data there (it gives the frame)

@@ -9,7 +9,7 @@ frame, the one-pixel dot marker, a colour that hardly stands out from the frame,
 the ratio pad (not in two looks the plot chose), and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour);
 data of several inputs in several colours without a legend (not one input drawn twice), axes without title, data in a narrow part of the x axis, a map in colours without colour scale;
 LaTeX of other programs ($, a backslash) in a title or text, an axis title or a line of text that reads as a name in code.
-Across the plots of a run: an input beside the same inputs with other colours or markers set, and an input giving the frame with other
+Across the plots of a run: an input beside the same inputs with other colours or markers set (a line colour not compared with a fill colour), and an input giving the frame with other
 x titles. Each hint ends with its id; a hint accepted for its pad or for all pads (AcceptHint) is not given, also
 one about a setting without effect in that pad. The run ends with the number of hints;
 with SCIROOPLOT_STRICT a hint fails it (exit status 1, the hints shown at any verbosity), a run without hints passes. The run report
@@ -238,6 +238,12 @@ for name, (text, base, flawed, clean) in PAIRS.items():
         define(plot)
         p.pm.AddPlot(plot)
 
+# one input as an area in one plot and as a band in another, the same fill set: its line colour (area) is not compared with its fill colour (band)
+for alias in ("area", "band"):
+    plot = S.Plot(f"fill_as_{alias}", "hints", "1d")
+    plot[1].AddData("mid_band", "own").SetDrawOption(getattr(S, alias)).SetFill(1001, S.kOrange, 1.0)
+    p.pm.AddPlot(plot)
+
 # as files of the plot, and as pictures of twice the size: sizes in pixels are scaled, what a hint is about is not
 for scale in (1, 2):
     if scale != 1:
@@ -256,6 +262,7 @@ for scale in (1, 2):
 # other x titles (dollar); not an input drawn with the default colours of its pads only
 check("an input beside the same inputs with other colours set in two plots: a hint", run.hints("Input high:own is drawn with another colour"), " | ".join(run.hints("across-plots")))
 check("an input giving the frame with other x titles in two plots: a hint", run.hints("Input rising:own gives the frame"), " | ".join(run.hints("across-plots")))
+check("an input drawn as area and as band with the same fill: no hint across plots", not run.hints("Input mid_band:own is drawn"), " | ".join(run.hints("Input mid_band:own")))
 check("an input with default colours only: no hint across plots", not run.hints("Input decades_y:own is drawn"), " | ".join(run.hints("Input decades_y:own")))
 
 # the count at the end of the run, and the strict mode

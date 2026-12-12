@@ -1212,7 +1212,7 @@ void PlotManager::Impl::HintLooksAcrossPlots() const
         const auto& [plotA, a] = *shown[i];
         const auto& [plotB, b] = *shown[j];
         if (plotA == plotB) continue;
-        const bool otherColor = !PlotHints::Alike(a.color, b.color), otherMarker = a.markerStyle && b.markerStyle && *a.markerStyle != *b.markerStyle;
+        const bool otherColor = a.colorOf == b.colorOf && !PlotHints::Alike(a.color, b.color), otherMarker = a.markerStyle && b.markerStyle && *a.markerStyle != *b.markerStyle;
         // (only beside the same inputs: among other data a colour may well tell apart something else, an energy or a centrality)
         if (!lookSaid && a.set && b.set && a.padInputs == b.padInputs && (otherColor || otherMarker)) {
           lookSaid = true;
