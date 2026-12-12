@@ -103,9 +103,11 @@ for cls, method, params, only, defaults in cppInterface:
         if cppDefault and a is None:
             continue
         S.check(f"{cls}::{method}: default of {name} the same", same(a, b), f"C++ {cppDefault}, Python {pyDefault}")
-# the message functions of the C++ logger (those taking a format or none; a hint also its id) and of SciRooPlot.logger
+# the message functions of the C++ logger (those taking a format or none; a hint also its id; not those of the library, in logger::detail)
+# and of SciRooPlot.logger
 with open(os.path.join(S.SOURCE, "include", "SciRooPlot", "Logger.h"), encoding="utf-8") as f:
-    cppLogger = set(re.findall(r"^inline void (\w+)\((?:(?:hint_id_t about, )?std::string_view fmt_str, Args&&\.\.\. args)?\)", f.read(), re.M))
+    public = re.sub(r"(?ms)^namespace detail\n\{.*?^\}  // end namespace detail\n", "", f.read())
+    cppLogger = set(re.findall(r"^inline void (\w+)\((?:(?:hint_id_t about, )?std::string_view fmt_str, Args&&\.\.\. args)?\)", public, re.M))
 pyLogger = {name for name in dir(S.S.logger) if not name.startswith("_")}
 S.check("the message functions of the C++ logger are those of Python's SciRooPlot.logger", cppLogger == pyLogger and len(cppLogger) > 5, f"C++ only {sorted(cppLogger - pyLogger)}, Python only {sorted(pyLogger - cppLogger)}")
 S.finish()

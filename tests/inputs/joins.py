@@ -459,7 +459,7 @@ for name, setup in (("tracks", lambda pad: pad.AddData("tracks", "trk").Join(["e
     setup(plot[1])
     p.pm.AddPlot(plot)
 
-run = p.plot("joins")
+run = p.plot("joins", env={"SCIROOPLOT_VERBOSITY": "debug"})  # (the reading summary is logged at debug)
 for plotName, (what, ref, contents) in expected.items():
     obs = run.objects(plotName, "joins")
     if contents:

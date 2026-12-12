@@ -73,7 +73,7 @@ def pdfs():
 # the single pdfs of the same plots, each page of the book next to it
 run = p.plot("kinds", "kind.*", "pdf")
 single = {name: pages_of(p.path("out", "kinds", f"{name}.pdf")) for name in (f"kind{i:02d}" for i in range(len(KINDS)))}
-run = p.plot("kinds", "kind.*", "pdf+")
+run = p.plot("kinds", "kind.*", "pdf+", env={"SCIROOPLOT_VERBOSITY": "debug"})  # "Created plot" for each plot made
 written = pdfs()
 titles, pages = written.get("kinds.pdf", ([], []))
 names = [f"kind{i:02d}" for i in range(len(KINDS))]

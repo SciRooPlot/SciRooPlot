@@ -292,7 +292,8 @@ userData = os.path.join(os.environ["SCIROOPLOT_CONFIG_PATH"], "defining", "UserD
 stored = ROOT.TFile.Open(userData) if os.path.exists(userData) else None
 check("two PlotManagers of one project: the objects of both are kept in the project", bool(stored and stored.Get("nameless/named") and stored.Get("other/o")), userData)
 # a name with a line break: the commands that reach the object by its name at paint time still compile
-out = python(f"""
+out = python(
+    f"""
 import ROOT
 import SciRooPlot as S
 ROOT.gROOT.SetBatch(True)
@@ -308,7 +309,9 @@ plot[1].AddData("a\\nb", "s").SetDrawOption(S.colz).SetContours(5)
 pm.AddPlot(plot)
 pm.SetOutputDirectory({p.path("line_break")!r})
 pm.GeneratePlots("png")
-""")
+""",
+    env={"SCIROOPLOT_VERBOSITY": "debug"},
+)  # "Created plot" for each plot made
 check("an object whose name has a line break: drawn with its contour levels, no interpreter error", out.rc == 0 and "error:" not in out.text and "Created plot" in out.text, out.text[-500:])
 # a plot on a base plot the program does not add: reported by every GeneratePlots call of the program
 out = python(f"""

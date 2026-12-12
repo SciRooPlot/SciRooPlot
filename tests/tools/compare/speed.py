@@ -10,6 +10,7 @@ usage: PYTHONPATH=tests python3 tests/tools/compare/speed.py <prefix> [<prefix> 
 """
 
 import argparse
+import glob
 import os
 import shutil
 import statistics
@@ -116,8 +117,10 @@ for _ in range(args.repeat):
             start = time.time()
             done = subprocess.run([os.path.join(prefix, "bin", "plot"), ".+", ".+", args.mode], env=env, capture_output=True, text=True, check=False)
             times.setdefault((project, prefix), []).append(time.time() - start)
-            if done.stdout.count("Created plot") != nPlots.get(project, args.plots):
-                print(f"   {project} with {prefix}: {done.stdout.count('Created plot')} of {nPlots.get(project, args.plots)} plots made")
+            # the plots made: the files written (one per plot in modes writing a file per plot; verbosity debug, saying so, would add its time)
+            written = [f for f in glob.glob(os.path.join(out, f"p{k}", project, "out", "**", "*"), recursive=True) if os.path.isfile(f) and os.path.getmtime(f) >= start]
+            if args.mode not in S.JOINED_MODES and args.mode != "data" and len(written) != nPlots.get(project, args.plots):
+                print(f"   {project} with {prefix}: {len(written)} of {nPlots.get(project, args.plots)} plots made")
 width = max(len(p) for p in prefixes)
 for project in programs:
     print(f"== {project} (mode {args.mode}, median of {args.repeat})")

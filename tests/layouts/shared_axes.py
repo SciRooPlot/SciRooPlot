@@ -446,7 +446,7 @@ for name, scale in (("once", 1.0), ("again", 2.0), ("later", 1.0)):  # later: ma
     plot[2].AddText(0.3, 0.5, "#frac{a}{")  # an unbalanced brace: ROOT's errors at every paint of the text
     plot[2].AddText(1.5, 1.5, "outside").SetPadCoordinates()  # a warning at every paint that is not muted
     painted.pm.AddPlot(plot)
-paintedRun = painted.plot()
+paintedRun = painted.plot(env={"SCIROOPLOT_VERBOSITY": "debug"})  # "Created plot" ends the messages of each plot, ROOT's among them
 said = {name: [line for line in paintedRun.messages(name, "errors") if "Error in <" in line] for name in ("once", "again")}
 check("the errors of the first paint are not repeated by the second", said["once"] and said["again"] == said["once"], f"{len(said['once'])} errors painted once, {len(said['again'])} painted again")
 # with a second mode in the run, which repeats nothing the first one said: the second paint of a plot leaves the later mode as quiet as

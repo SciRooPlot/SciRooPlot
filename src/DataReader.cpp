@@ -3089,7 +3089,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
   const string frames = (nFrames > 1) ? fmt::format(" in {} data frames", nFrames) : "";
   const string loops = plural(nPasses, "loop") + " over the rows" + frames + ((autoRange && nPasses > nFrames) ? " (a first one finds the axis ranges)" : "");
   string message = fmt::format(" - {} {} of data source {}: {}{}{}, {}, {}, {:.1f} s", type, name, dataSource, plural(nEntries.value_or(0), "row"), (inputsDescription.empty()) ? "" : " from " + inputsDescription, joinsDescription, plural(nRequests, "data item"), loops, seconds);
-  if (logger::detail::verbosity() >= logger::detail::level::hint) logger::info("{}", message);  // the details of reading, from verbosity hint on
+  logger::debug("{}", message);  // the details of reading
   for (const auto& [info, counts] : entryCounts) {
     if (!counts.second) logger::warning("No entries selected in {} {} ({}).", type, DataLocation(dataSource, name), info->GetDescription());
   }

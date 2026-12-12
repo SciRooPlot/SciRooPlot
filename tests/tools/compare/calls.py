@@ -27,7 +27,7 @@ plot = ["--args", os.path.join(args.prefix, "bin", "plot"), args.group, args.nam
 start = ["set breakpoint pending on", "set pagination off", "set print thread-events off"]
 counting = start + [f"break {function}" for function in args.functions]
 counting += [f"ignore {k} 100000000" for k in range(1, len(args.functions) + 1)] + ["run", "info breakpoints", "kill", "quit"]
-env = dict(os.environ, SCIROOPLOT_VERBOSITY="hint")  # a line for each plot made
+env = dict(os.environ, SCIROOPLOT_VERBOSITY="debug")  # a line for each plot made
 done = subprocess.run(["gdb", "-batch", *sum((["-ex", c] for c in counting), []), *plot], capture_output=True, text=True, check=False, env=env)
 if args.backtrace:
     tracing = start + [f"break {args.functions[0]}", "run"] + ["bt 12", "continue"] * args.backtrace + ["kill", "quit"]
@@ -42,4 +42,4 @@ for line in done.stdout.splitlines():
         hits[current] = int(hit.group(1))
 for k, function in enumerate(args.functions, start=1):
     print(f"{function:<36} {hits.get(k, 0)}")
-print(f"plots made: {done.stdout.count('Created plot')}")
+print(f"plots made: {(done.stdout + done.stderr).count('Created plot')}")

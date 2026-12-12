@@ -208,12 +208,12 @@ order = S.S.Plot("margins_order", "g", "1d")  # margins with room, which ROOT dr
 order[1].AddData("h", "s")
 order[1].SetMargins(0.9, 0.05, 0.85, 0.1)
 p.pm.AddPlot(order)
-run = p.plot()
+run = p.plot(env={"SCIROOPLOT_VERBOSITY": "debug"})  # "Created plot" ends the lines of each plot
 # lines that only follow from a message before them (the plot or data that could not be made because of it)
 CONSEQUENCES = re.compile(r"could not be created|^- missing |Projection failed for |plots? cannot be created due to")
 lines = run.log.splitlines()
 lines = [line.strip() for line in lines[next(i for i, line in enumerate(lines) if "plots matching the request" in line) + 1 :]]
-lines = [line for line in lines if line and "[ INFO" not in line and not CONSEQUENCES.search(line)]
+lines = [line for line in lines if line and "[ INFO" not in line and ("[ DEBU" not in line or "Created plot" in line) and not CONSEQUENCES.search(line)]
 created = {m.group(1): i for i, line in enumerate(lines) if (m := re.search(r"Created plot (\S+) from group \S+\.$", line))}
 reading = lines[: created["c_start"]]
 previous = created["c_start"]
@@ -235,7 +235,9 @@ def new_messages(case, plain, phase):
     onData = re.compile(r"(at the position set for it) (?:lies on|touches) drawn data.*")
 
     def normal(line, name):
-        return onData.sub(r"\1 is on drawn data", outside.sub("Data {data} lies entirely ", line.replace(name, "{name}")))
+        # (the group the plot is in: the cases of SetGroup change it)
+        line = re.sub(r"Plot \{name\} from group \S+: ", "Plot {name}: ", line.replace(name, "{name}"))
+        return onData.sub(r"\1 is on drawn data", outside.sub("Data {data} lies entirely ", line))
 
     left = [normal(line, plain["name"]) for line in plain[phase] or []]
     new = []

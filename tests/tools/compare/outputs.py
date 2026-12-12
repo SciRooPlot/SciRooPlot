@@ -32,6 +32,7 @@ for tag, prefix in prefixes.items():
     shutil.rmtree(folder, ignore_errors=True)
     env = S.prefix_env(prefix, os.path.join(folder, "config"))
     env["SCIROOPLOT_DATA_DIR"] = os.path.join(prefix, "share", "scirooplot")
+    env["SCIROOPLOT_VERBOSITY"] = "debug"  # a line for each plot made
     steps = []
     for seed in args.seeds:
         project = f"random{seed}"
@@ -43,7 +44,7 @@ for tag, prefix in prefixes.items():
     steps.append(("example", f'cd "{folder}" && srp example-py example "{folder}/example" >/dev/null && cd example && srp select example >/dev/null && plot ".+" ".+" {args.mode}'))
     for label, step in steps:
         done = subprocess.run(["bash", "-c", f'source "{prefix}/share/scirooplot/env.sh" && {step}'], env=env, capture_output=True, text=True, check=False)
-        made = done.stdout.count("Created plot")
+        made = (done.stdout + done.stderr).count("Created plot")  # (at verbosity debug: on standard error)
         print(f"   {label}: {made} plots, exit status {done.returncode}", flush=True)
 
 same, differ, alone = 0, [], []

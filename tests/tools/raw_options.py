@@ -161,7 +161,7 @@ for k, (o, opt, first, firstOpt, logY) in enumerate(cases):
     if logY:
         plot[1]["Y"].SetLog()
     p.pm.AddPlot(plot)
-run = p.plot("raw", mode="png")
+run = p.plot("raw", mode="png", env={"SCIROOPLOT_VERBOSITY": "debug"})  # "Created plot" ends the lines of each plot
 logs = {}
 pending = []
 for line in run.log.splitlines():

@@ -97,7 +97,7 @@ for mode in MODES:
         counts[mode].append(found)
 print("COUNTS " + json.dumps(counts), flush=True)
 """
-out = S.python(program, cwd=p.dir, timeout=3600)
+out = S.python(program, cwd=p.dir, timeout=3600, env={"SCIROOPLOT_VERBOSITY": "debug"})  # "Created plot" for each plot made
 found = [line[7:] for line in out.text.splitlines() if line.startswith("COUNTS ")]
 check("the program runs", out.rc == 0 and found, out.tail(1500))
 if found:

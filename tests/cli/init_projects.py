@@ -7,6 +7,7 @@ in json the one that the tracking maps' second palette is not in the file: JSROO
 Covers: init over an existing project from another folder."""
 
 import os
+import re
 import shutil
 
 from srptest import FILE_MODES, FULL, ROOT, SHELLS, SRP, cases, check, config_files, config_folder, describe, finish, run, shell
@@ -28,7 +29,7 @@ for i, case in enumerate(todo):
     check(f"makes a selected project in a new folder: {what}", out.rc == 0 and program.startswith(where + "/") and "@current proj" in open(os.path.join(config, "projects.info")).read() and os.path.isfile(os.path.join(config, "proj", "plots.info")), out.tail())
     check(f"without warnings: {what}", not out.warnings(), out.tail())
     made = shell("plot '.+' '.+' root+", case["shell"], config=config, timeout=1800)
-    check(f"plot makes its plots without warnings or errors: {what}", made.rc == 0 and not made.warnings() and not made.errors() and "Created plot" in made.text, made.tail())
+    check(f"plot makes its plots without warnings or errors: {what}", made.rc == 0 and not made.warnings() and not made.errors() and re.search(r"Saved \d+ plots? to ", made.text), made.tail())
     if case["kind"].startswith("example"):  # the example in every mode writing files (html needs ROOT 6.42, pdf images too: said once)
         for mode in FILE_MODES:
             made = shell(f"plot '.+' '.+' {mode}", case["shell"], config=config, timeout=1800)

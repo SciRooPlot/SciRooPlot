@@ -281,7 +281,7 @@ check("an input drawn as area and as band with the same fill: no hint across plo
 check("an input with default colours only: no hint across plots", not run.hints("Input decades_y:own is drawn"), " | ".join(run.hints("Input decades_y:own")))
 
 # the count at the end of the run, and the strict mode
-check("the run ends with the number of hints and of the plots they are in", re.search(r"\[ LOG  \]\S* \d+ hints in \d+ plots\.", run.log) is not None, run.log[-300:])
+check("the run ends with the number of hints and of the plots they are in", re.search(r"\[ HINT \]\S* \d+ hints in \d+ plots\.", run.log) is not None, run.log[-300:])
 strict = {"SCIROOPLOT_STRICT": "1", "SCIROOPLOT_VERBOSITY": "warning"}
 flawed = p.plot("^hints$", "^no_legend_flawed$", env=strict)
 check("strict: a hint fails the run", flawed.rc == 1 and flawed.errors("SCIROOPLOT_STRICT"), f"exit status {flawed.rc}: {flawed.log[-300:]}")

@@ -209,6 +209,6 @@ check("no errors", not run.errors(), " | ".join(run.errors()[:5]))
 
 # below verbosity debug: no report (the plot is still made)
 quiet = p.plot(name="r0", env={"SCIROOPLOT_VERBOSITY": "hint"})
-check("the plot is made below verbosity debug", "Created plot r0" in quiet.log and not quiet.errors(), quiet.log[-300:])
+check("the plot is made below verbosity debug", quiet.rc == 0 and not quiet.errors(), quiet.log[-300:])
 check("nothing of the report below verbosity debug", not [line for line in quiet.log.splitlines() if "[ DEBU" in line], quiet.log[-300:])
 finish()

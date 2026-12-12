@@ -326,7 +326,10 @@ check("l prints the line setting the scale shown, to be copied into the code", s
 check("l with the pointer on no axis says what the key is for", text.count("move the pointer onto an axis") == 1, text[-600:])
 
 # show: p saves the plot shown as pdf, or in the modes of srp plotmode writing a file per plot, with the log scales switched by l
+# (at verbosity debug: "Created plot" says the plot was made)
+os.environ["SCIROOPLOT_VERBOSITY"] = "debug"
 proc, log = start("show")
+os.environ["SCIROOPLOT_VERBOSITY"] = "hint"
 key("p1:g", "p")
 step("p: the plot stays in its window", titles("p1"))
 key("p1:g", "x")

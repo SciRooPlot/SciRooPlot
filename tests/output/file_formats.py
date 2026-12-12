@@ -332,12 +332,12 @@ alone = {}
 for mode in ("png", "svg", "pdf", "gif"):
     q.plot("texts", ".+", mode)
     alone.update(files(q.path("out", "texts")))
-run = q.plot("texts", ".+", "png,svg,pdf,gif")
+run = q.plot("texts", ".+", "png,svg,pdf,gif", env={"SCIROOPLOT_VERBOSITY": "debug"})  # "Created plot" for each plot made
 together = files(q.path("out", "texts"))
 check("png,svg,pdf,gif: the files of each mode", sorted(together) == sorted(alone) and len(together) == 8, f"{sorted(together)}")
 same = [name for name in together if name.endswith((".png", ".gif")) and together[name] == alone.get(name)]
 check("png,svg,pdf,gif: the png and gif files as written by the mode alone", len(same) == 4, f"{same}")
-created = [line for line in run.lines("LOG") if "Created plot" in line]
+created = [line for line in run.lines("DEBU") if "Created plot" in line]
 warned = [line for line in run.warnings() if "characters beyond ASCII" in line]
 check("png,svg,pdf,gif: plots and warnings reported once, no line on where the files went", len(created) == 2 and len(warned) == 2 and "Saved " not in run.log and not run.errors(), f"{len(created)} {len(warned)} {run.errors()[:2]}")
 # plots that cannot be made: said once, not again for every mode

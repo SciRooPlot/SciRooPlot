@@ -35,7 +35,8 @@ _PLOT_HEADER = re.compile(r"^(\[ ?\w+ *\]|\s+\|) (\S+ from group \S+):$")
 
 def attributed(text):
     """the output of a stream with each message below the header naming its plot ("<name> from group <group>:", printed when the
-    messages turn to another plot) as "Plot <name> from group <group>: <message>", the header dropped"""
+    messages turn to another plot; the messages about it marked with a dash, " - <message>") as "Plot <name> from group <group>:
+    <message>", the header dropped"""
     lines, plot = [], None
     for line in text.splitlines():
         header = _PLOT_HEADER.match(line)
@@ -43,8 +44,8 @@ def attributed(text):
             plot = header.group(2)
             continue
         tag = re.match(r"^(\[ ?\w+ *\] |\s+\| )", line)
-        if tag and plot and not re.search(r"(Created|Detached) plot ", line):
-            line = f"{tag.group(1)}Plot {plot}: {line[tag.end() :]}"
+        if tag and plot and line[tag.end() :].startswith(" - "):
+            line = f"{tag.group(1)}Plot {plot}: {line[tag.end() + 3 :]}"
         elif tag:
             plot = None
         lines.append(line)
@@ -172,29 +173,35 @@ class Run:
         return [line for line in self.lines("WARN") if text in line]
 
     def hints(self, text=""):
-        """the hints of the run containing text (what a plot shows at a glance)"""
-        return [line for line in self.lines("HINT") if text in line]
+        """the hints of the run containing text (what a plot shows at a glance), not the line closing them ("3 hints in 2 plots.", "No hints.")"""
+        return [line for line in self.lines("HINT") if text in line and not re.search(r"\] (\d+ hints?( in \d+ plots?)?|No hints)\.$", line)]
 
     def messages(self, name, group):
-        """the messages logged while a plot was made (the plots are made one after the other, each ending with "Created plot ..."; a plot that
-        failed has none: its lines end where a line naming another plot ("<name> from group <group>:") begins that plot's messages)"""
+        """the messages logged while a plot was made: those naming it (see attributed), with the lines about no plot before them (reading
+        its data, ROOT's messages); "Created plot ..." (from verbosity debug on) ends them"""
         if not hasattr(self, "_messages"):
             self._messages, pending, named = {}, [], None
+
+            def flush(plot):
+                nonlocal pending
+                self._messages.setdefault(plot, []).extend(pending)
+                pending = []
+
             for line in self.log.splitlines():
                 made = re.search(r"Created plot (\S+) from group (\S+)\.$", line)
-                header = re.match(r"^\[ ?[A-Z]+ *\] (\S+) from group (\S+):$", line)
+                about = re.search(r"\] Plot (\S+) from group (\S+): ", line)
                 if made:
-                    self._messages.setdefault(made.groups(), []).extend(pending)
-                    pending, named = [], None
+                    flush(made.groups())
+                    named = None
                     continue
-                if header and named and header.groups() != named:
-                    self._messages.setdefault(named, []).extend(pending)
-                    pending = []
-                if header:
-                    named = header.groups()
+                if named and (not about or about.groups() != named):  # the lines of the plot before end (one that failed has no "Created plot")
+                    flush(named)
+                    named = None
+                if about:
+                    named = about.groups()
                 pending.append(line)
-            if named:  # the last plot named, without a line of its own at its end
-                self._messages.setdefault(named, []).extend(pending)
+            if named:
+                flush(named)
         return self._messages.get((name, group), [])
 
 
@@ -320,9 +327,9 @@ class Chunks:
         self.groupOf[name] = f"{self.group}/{len(self.groupOf) // self.CHUNK}"
         return self.groupOf[name]
 
-    def plot(self, project, mode="root+"):
+    def plot(self, project, mode="root+", env=None):
         for group in dict.fromkeys(self.groupOf.values()):
-            self.runs[group] = project.plot(f"^{group}$", mode=mode)
+            self.runs[group] = project.plot(f"^{group}$", mode=mode, env=env)
         return self
 
     def unwritten(self):

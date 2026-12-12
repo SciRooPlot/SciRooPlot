@@ -1186,10 +1186,9 @@ bool PlotManager::Impl::GeneratePlot(Plot& plot, const plot_mode_t& mode, shared
 //**************************************************************************************************
 void PlotManager::Impl::LogCreated(const Plot& plot) const
 {
-  // a line for every plot only from verbosity hint on
-  if (mFurtherMode || logger::detail::verbosity() < logger::detail::level::hint) return;
+  if (mFurtherMode) return;
   logger::plot_scope namesPlot("");  // the line names its plot itself
-  logger::log("Created plot {}.", Plot::Label(plot));
+  logger::debug("Created plot {}.", Plot::Label(plot));
 }
 
 //**************************************************************************************************
@@ -1236,12 +1235,13 @@ void PlotManager::Impl::HintLooksAcrossPlots() const
 //**************************************************************************************************
 bool PlotManager::Impl::ReportHints(bool painted) const
 {
+  logger::plot_scope aboutRun("");  // the count is about the run, below no plot
   const auto& [hints, plots] = logger::detail::hint_count();
-  if (hints && logger::detail::verbosity() >= logger::detail::level::hint) {
+  if (hints) {
     const size_t hintedPlots = plots.size() - plots.count("");  // (hints comparing plots belong to none)
-    logger::log("{}{}.", plural(hints, "hint"), (hintedPlots) ? " in " + plural(hintedPlots, "plot") : "");
-  } else if (painted && logger::detail::verbosity() >= logger::detail::level::hint) {
-    logger::log("No hints.");
+    logger::detail::hint_summary("{}{}.", plural(hints, "hint"), (hintedPlots) ? " in " + plural(hintedPlots, "plot") : "");
+  } else if (painted) {
+    logger::detail::hint_summary("No hints.");
   }
   if (!Config::Get().Strict() || !hints) return true;
   logger::error("SCIROOPLOT_STRICT is set and the run gave {}: fix what {} at, or accept a hint whose flaw is meant with Pad::AcceptHint(<id>).", plural(hints, "hint"), (hints == 1) ? "it points" : "they point");

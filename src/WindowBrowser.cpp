@@ -285,7 +285,7 @@ bool PlotManager::WindowBrowser::BrowseInteractively(const Plot& fullPlot, const
       if (browseTo((mBrowseHistory.empty()) ? *NextBrowseIndex(current, true) : mBrowseHistory.back())) break;
     } else if (auto report = (isClick) ? ClickReport(canvas.get()) : nullopt) {
       logger::plot_scope aboutPlot(LabelOf(canvas.get()));
-      if (!boxClicked) logger::print("{}", *report);  // asked for: shown at any verbosity
+      if (!boxClicked) logger::detail::answer("{}", *report);  // asked for: shown at any verbosity
       boxClicked = true;
     } else if (isClick || isValidKey) {
       // browsing goes round: after the last plot comes the first one, before the first one the last one (plots in between are not made)
@@ -574,7 +574,7 @@ bool PlotManager::WindowBrowser::HandleOpenWindows(bool& closeAll)
         }
       } else if (auto report = (canvas->GetEvent() == kButton1Double) ? ClickReport(canvas) : nullopt) {
         logger::plot_scope aboutPlot(LabelOf(canvas));
-        logger::print("{}", *report);  // asked for: shown at any verbosity
+        logger::detail::answer("{}", *report);  // asked for: shown at any verbosity
       }
     }
     anyOpen = true;
@@ -621,7 +621,7 @@ shared_ptr<TCanvas> PlotManager::WindowBrowser::SwitchLog(TCanvas* canvas)
   auto fullPlot = (axisLabel && str_starts_with(padName, "Pad_") && plot) ? mManager.FullPlot(*plot) : nullopt;
   if (!fullPlot) {
     // asked for: shown at any verbosity (not in a 3d view, which ROOT turns with this key)
-    if (!selectedPad || !selectedPad->GetView()) logger::print("Key l switches the log scale of the axis under the pointer: move the pointer onto an axis.");
+    if (!selectedPad || !selectedPad->GetView()) logger::detail::answer("Key l switches the log scale of the axis under the pointer: move the pointer onto an axis.");
     return nullptr;
   }
   auto padID = static_cast<uint8_t>(selectedPad->GetNumber());
@@ -661,8 +661,8 @@ shared_ptr<TCanvas> PlotManager::WindowBrowser::SwitchLog(TCanvas* canvas)
   const string argument = (isLog) ? "" : (isPython) ? "False"
                                                     : "false";
   // asked for: shown at any verbosity
-  logger::print("{}Pad {}, {} axis{}: {}plot[{}]['{}'].SetLog({}){}", logger::begin_color(logger::Color::Yellow), selectedPad->GetNumber(), static_cast<char>(std::tolower(axisLabel)), logger::end_color(),
-                logger::begin_color(logger::Color::Green), setterPad, axisLabel, argument, logger::end_color());
+  logger::detail::answer("{}Pad {}, {} axis{}: {}plot[{}]['{}'].SetLog({}){}", logger::begin_color(logger::Color::Yellow), selectedPad->GetNumber(), static_cast<char>(std::tolower(axisLabel)), logger::end_color(),
+                         logger::begin_color(logger::Color::Green), setterPad, axisLabel, argument, logger::end_color());
   // the pointer is still on the axis: the next key l switches it back without moving the pointer first
   if (auto* pad = dynamic_cast<TPad*>(repainted->GetListOfPrimitives()->FindObject(padName.data()))) {
     const TObject* parent = (axisObject) ? axisObject->GetParent() : nullptr;
@@ -722,7 +722,7 @@ void PlotManager::WindowBrowser::CopyToClipboard(TCanvas* canvas)
   const bool copied = std::filesystem::exists(file, ec) && gSystem->Exec(command.data()) == 0;
   std::filesystem::remove(file, ec);
   if (copied) {
-    logger::print("Copied plot {} to the clipboard.", label);  // asked for: shown at any verbosity
+    logger::detail::answer("Copied plot {} to the clipboard.", label);  // asked for: shown at any verbosity
   } else {
     logger::warning("Plot {} could not be copied to the clipboard.", label);
   }
@@ -777,7 +777,7 @@ void PlotManager::WindowBrowser::SaveShown(TCanvas* canvas)
     logger::error("Plot {} could not be saved.", label);
     return;
   }
-  logger::print("Saved plot {} to {}.", label, util::join_strings(files, ", "));  // asked for: shown at any verbosity
+  logger::detail::answer("Saved plot {} to {}.", label, util::join_strings(files, ", "));  // asked for: shown at any verbosity
 }
 
 //**************************************************************************************************

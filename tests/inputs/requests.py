@@ -596,7 +596,7 @@ for what, dim, text in (
         check(f"a binning ROOT cannot make is refused where it is defined: {what}", text in str(e), str(e))
 
 # ---------------------------------------------------------------------------------------------
-chunks.plot(p)
+chunks.plot(p, env={"SCIROOPLOT_VERBOSITY": "debug"})  # (the reading summary is logged at debug)
 check("every plot run wrote its file", not chunks.unwritten(), " | ".join(chunks.unwritten()))
 for plotName, (case, ref) in expected.items():
     obs = chunks.objects(plotName)

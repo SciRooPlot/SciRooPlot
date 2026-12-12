@@ -143,7 +143,7 @@ for source, (_, name, _) in failing.items():
     plot[1].AddData(name, source).Project1D(("v", 10, [0.0, 100.0]))
     p.pm.AddPlot(plot)
 
-run = p.plot("chains")
+run = p.plot("chains", env={"SCIROOPLOT_VERBOSITY": "debug"})  # (the reading summary is logged at debug)
 for plotName, (what, ids) in expected.items():
     obs = run.objects(plotName, "chains")
     got = [int(obs[0].GetPointX(i)) for i in range(obs[0].GetN())] if obs else None
