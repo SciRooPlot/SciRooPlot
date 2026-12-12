@@ -256,6 +256,13 @@ for alias in ("area", "band"):
     plot[1].AddData("mid_band", "own").SetDrawOption(getattr(S, alias)).SetFill(1001, S.kOrange, 1.0)
     p.pm.AddPlot(plot)
 
+# the plain ratio plot: two inputs in the default colours above the ratio of the first to the second, the black line of the base plot
+plot = S.Plot("ratio_to_second", "hints", "1d_ratio")
+add_data(plot[1], "hist")
+add_data(plot[1], "hist_var")
+plot[2].AddRatio(["hist", "inputs"], ["hist_var", "inputs"])
+p.pm.AddPlot(plot)
+
 # as files of the plot, and as pictures of twice the size: sizes in pixels are scaled, what a hint is about is not
 for scale in (1, 2):
     if scale != 1:
@@ -278,6 +285,7 @@ check("an input giving the frame with other x titles in two plots: a hint", run.
 for apart, size in re.findall(r"lie ([0-9.]+) pixels apart .*?SetMarkerSize\(([0-9.]+)\)", "\n".join(run.hints("merge into a band"))):
     check(f"merging markers: SetMarkerSize({size}) no longer merges at {apart} pixels apart", 0.33 * 8 * float(size) <= float(apart) + 0.05, f"{0.33 * 8 * float(size):.2f} pixels")
 check("an input drawn as area and as band with the same fill: no hint across plots", not run.hints("Input mid_band:own is drawn"), " | ".join(run.hints("Input mid_band:own")))
+check("the black reference line of the base plot beside a denominator in a default colour: no hint", not [line for line in run.hints("The reference line") if "Plot ratio_to_second " in line], " | ".join(run.hints("The reference line")))
 check("an input with default colours only: no hint across plots", not run.hints("Input decades_y:own is drawn"), " | ".join(run.hints("Input decades_y:own")))
 
 # the count at the end of the run, and the strict mode

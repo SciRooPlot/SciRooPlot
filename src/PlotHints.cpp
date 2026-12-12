@@ -1216,6 +1216,7 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
     if (shown == looks.end()) continue;
     // the input is shown in several looks (also modified, e.g. scaled): a line in the colour of one of them reads as that one
     const auto& lineColor = *reference.lineColor;
+    if (std::max({lineColor[0], lineColor[1], lineColor[2]}) < 0.1f) continue;  // a black line reads as no data
     const bool lineLooksAsData = std::any_of(shown->second.begin(), shown->second.end(), [&, ratioPad = padID](const look_t& look) { return look.pad != ratioPad && alike(look.color, lineColor); });
     if (lineLooksAsData) continue;
     for (const look_t& look : shown->second) {
