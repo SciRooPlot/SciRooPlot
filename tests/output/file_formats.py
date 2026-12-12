@@ -374,6 +374,9 @@ for text in (
     "Plot unpaintable from group failing could not be created",
 ):
     check(f"png,svg,pdf: said once: {text}", sum(text in line for line in run.errors()) == 1, " | ".join(run.errors()))
+# the line of a plot that could not be created names the plot itself: it stands alone, not as a line about the plot named above it
+under = [line for line in run.errors("could not be created") if re.search(r"Plot \S+ from group \S+: Plot ", line)]
+check("png,svg,pdf: 'could not be created' is no line below the header of a plot", not under, " | ".join(under))
 for modes in ("pdf,pdf", "pdf,show", "pdf,root+", "png,", ",png", "pdf,gif+", "pdf,pdf+"):
     run = q.plot("texts", ".+", modes)
     refused = [line for line in run.errors() if f"Invalid plot modes '{modes}'" in line and "one file per plot" in line]

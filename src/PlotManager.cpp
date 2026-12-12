@@ -904,10 +904,12 @@ void PlotManager::Impl::ReportFailedPlot(Plot& plot)
     if (!dataInfo.dataDims.empty()) message += " [" + dataInfo.GetDescription() + "]";
     message += mReader.MissingReason(dataSource, name);
   }
-  // about the plot in the run report; the message names it itself, so no line naming it comes before it
-  logger::plot_scope aboutPlot(Plot::Label(plot));
-  logger::detail::printed_context() = Plot::Label(plot);
+  // the message names the plot itself: a line of its own, below no line naming a plot; in the run report it is about the plot
+  logger::plot_scope aboutNone("");
+  auto* reported = logger::detail::reported_messages();
+  const size_t nReported = (reported) ? reported->size() : 0u;
   logger::error("{}", message);
+  if (reported && reported->size() > nReported) reported->back().plot = Plot::Label(plot);
 }
 
 //**************************************************************************************************
