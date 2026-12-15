@@ -168,16 +168,34 @@ std::string DataFrameRequest<DataInfo>::AvailableColumns(ROOT::RDF::RNode& node)
   return " (available columns: " + list + ")";
 }
 
-// an expression with the names that stand for other columns replaced (as whole names, not as part of a longer name or member)
+// an expression with the names that stand for other columns replaced (as whole names, not as part of a longer name or member, nor in a
+// string or character literal)
 template <typename DataInfo>
 std::string DataFrameRequest<DataInfo>::Rename(const std::string& code) const
 {
   auto isNameChar = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; };
+  // whether a position is inside a literal ('1'000' is a digit separator, not a character)
+  auto inLiteral = [](const std::string& text, size_t pos) {
+    char quote{};
+    for (size_t i = 0; i < pos; ++i) {
+      const char c = text[i];
+      if (quote) {
+        if (c == '\\') {
+          ++i;
+        } else if (c == quote) {
+          quote = 0;
+        }
+      } else if (c == '"' || (c == '\'' && (i == 0 || !std::isdigit(static_cast<unsigned char>(text[i - 1]))))) {
+        quote = c;
+      }
+    }
+    return quote != 0;
+  };
   std::string result = code;
   for (const auto& [name, column] : mRenames) {
     for (size_t pos = result.find(name); pos != std::string::npos; pos = result.find(name, pos)) {
       const size_t end = pos + name.size();
-      if ((pos == 0 || (!isNameChar(result[pos - 1]) && result[pos - 1] != '.')) && (end == result.size() || !isNameChar(result[end]))) {
+      if ((pos == 0 || (!isNameChar(result[pos - 1]) && result[pos - 1] != '.')) && (end == result.size() || !isNameChar(result[end])) && !inLiteral(result, pos)) {
         result.replace(pos, name.size(), column);
         pos += column.size();
       } else {
