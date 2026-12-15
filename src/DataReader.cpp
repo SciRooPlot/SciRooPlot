@@ -2868,6 +2868,34 @@ vector<std::pair<string, string>> joined_values(ROOT::RDF::RNode& base, ROOT::RD
   }
   return renames;
 }
+// the bare names of joined columns, renamed to alias.column of the first joined tree that has the column, unless the tree itself has a
+// column of that name or the name is that of a tree (a column of the same name as an alias would turn alias.column into another name)
+template <typename Join>
+void renames_joined_columns(vector<std::pair<string, string>>& renames, ROOT::RDataFrame& df, const vector<Join>& joins, TTree* tree, const string& treeAlias)
+{
+  set<string> taken{treeAlias};
+  for (const auto& join : joins) {
+    taken.insert(join.GetAlias());
+  }
+  for (const auto& [name, column] : renames) {
+    taken.insert(name);
+  }
+  const auto isOwn = [tree](const string& column) {
+    if (!tree) return false;
+    return (tree->GetListOfBranches() && tree->GetListOfBranches()->FindObject(column.data())) || (tree->GetListOfLeaves() && tree->GetListOfLeaves()->FindObject(column.data()));
+  };
+  const auto columns = df.GetColumnNames();
+  for (const auto& join : joins) {
+    const string prefix = join.GetAlias() + ".";
+    for (const auto& column : columns) {
+      if (!str_starts_with(column, prefix)) continue;
+      const string bare = column.substr(prefix.size());
+      if (bare.find('.') != string::npos || taken.count(bare) || isOwn(bare)) continue;
+      taken.insert(bare);
+      renames.emplace_back(bare, column);
+    }
+  }
+}
 }  // end namespace
 
 //**************************************************************************************************
@@ -2976,6 +3004,10 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
           if (column.find('.') == string::npos) renames.emplace_back(prefix + column, column);
         }
       }
+      // a joined column is read as alias.column only, also where it is named by its bare name: ROOT's reader writes into freed memory when
+      // it is done with a chain of several files whose joined column it read by both names (ROOT bug 90), which with several threads can
+      // corrupt the memory of another one
+      if (joins && !joins->empty()) renames_joined_columns(renames, *df, *joins, tree, split_path(name).second);
       for (const auto& column : cStringColumns) {
         if (!df->HasColumn(column) || df->GetColumnType(column) != "ROOT::VecOps::RVec<Char_t>") continue;
         base = base.Redefine(column, [](const ROOT::RVec<Char_t>& chars) { return string(chars.data(), strnlen(chars.data(), chars.size())); }, {column});
