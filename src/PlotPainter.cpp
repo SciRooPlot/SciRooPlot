@@ -453,7 +453,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   if (!anyView && (padDefaults.GetViewTheta() || padDefaults.GetViewPhi())) NoteIgnored(0, "The view of pad 0", "no pad of the plot draws in 3d");
 
   // the setup has to be the first primitive of each pad, so that it runs before anything of the pad is painted: added once all pads are
-  // painted, since each run of a setup goes through the interpreter, which keeps about 30 kB of memory per run (ROOT bug 15); the pads
+  // painted, since each run of a setup goes through the interpreter, which keeps about 30 kB of memory per run; the pads
   // paint with their final setups at the last update
   for (auto& [setupPad, setup] : padSetups) {
     TExec* padSetupExec = new TExec(fmt::format("setup_pad_{}", setupPad->GetNumber()).data(), setup.data());
@@ -7821,7 +7821,7 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
     return true;
   };
 
-  // TProfile2D::ProfileX/ProfileY and TProfile3D::Project3DProfile give a result without axis titles (ROOT bug 67): those of the input
+  // TProfile2D::ProfileX/ProfileY and TProfile3D::Project3DProfile give a result without axis titles: those of the input
   auto withTitles = [&axes, &projInfo](auto* result) {
     result->GetXaxis()->SetTitle(axes[projInfo.dims[0]]->GetTitle());
     if (projInfo.dims.size() == 2) result->GetYaxis()->SetTitle(axes[projInfo.dims[1]]->GetTitle());

@@ -740,7 +740,7 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
   gROOT->SetWebDisplay("off");
   auto quiet = ignore_root_messages_below(kWarning);
   // ROOT's "Something strange: num. of critical sectors not equal 2" for the empty lego plot that draws the frame of every 3d view, in
-  // spherical coordinates over a narrow range (ROOT bug 66): the picture is the same as without it
+  // spherical coordinates over a narrow range: the picture is the same as without it
   auto sectorsGuard = filter_root_messages([](Int_t, Bool_t, const char* location, const char*) { return TString(location) == "TView3D::FindThetaSectors"; });
   // the files opened and closed while plotting would leave gDirectory at gROOT: objects the caller makes afterwards
   // would no longer go into the file it had open

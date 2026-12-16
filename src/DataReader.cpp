@@ -2096,7 +2096,7 @@ shared_ptr<TFile> PlotManager::DataReader::OpenInput(const string& fileName) con
   auto opened = (remote) ? mRemoteFiles.find(fileName) : mRemoteFiles.end();
   if (opened != mRemoteFiles.end()) return opened->second;
   TDirectory::TContext keepDirectory;  // histograms made later must not end up in a file that stays open
-  // a cached copy (srp cache on) whose remote file changed: ROOT copies the file again, but keeps the old copy if one exists (ROOT bug 86);
+  // a cached copy (srp cache on) whose remote file changed: ROOT copies the file again, but keeps the old copy if one exists;
   // the old copy (ROOT names it by the path of the URL) is removed when ROOT finds it outdated, so that the new copy takes its place (the
   // first open of a remote file in a reading is this one)
   const string cachedCopy = CachedCopy(fileName);
@@ -2807,7 +2807,7 @@ vector<string> match_columns(ROOT::RDataFrame& df, const vector<Join>& joins, co
     if (join.keepUnmatched) continue;
     if (!join.keys.empty()) matchColumns.push_back(join.GetAlias() + "." + join.keys[0]);
     // joined by an index column: a column of the joined tree has no value without a match (a single value: RDataFrame takes an array
-    // with a size column for missing in every row, ROOT bug 85)
+    // with a size column for missing in every row)
     if (!join.indexColumn.empty()) {
       const string prefix = join.GetAlias() + ".";
       string first;
@@ -3005,7 +3005,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
         }
       }
       // a joined column is read as alias.column only, also where it is named by its bare name: ROOT's reader writes into freed memory when
-      // it is done with a chain of several files whose joined column it read by both names (ROOT bug 90), which with several threads can
+      // it is done with a chain of several files whose joined column it read by both names, which with several threads can
       // corrupt the memory of another one
       if (joins && !joins->empty()) renames_joined_columns(renames, *df, *joins, tree, split_path(name).second);
       for (const auto& column : cStringColumns) {
@@ -3107,7 +3107,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
     }
   }
   // trees joined by an index column or by keys are read in one thread: with several threads ROOT corrupts its memory now and then when it
-  // reads a chain with such a joined tree (ROOT bug 91)
+  // reads a chain with such a joined tree
   const bool joinedByIndex = joins && std::any_of(joins->begin(), joins->end(), [](const auto& join) { return !join.indexColumn.empty() || !join.keys.empty(); });
   if (!parallelInfos.empty()) processGroup(parallelInfos, onGrid || joinedByIndex);
   if (!sequentialInfos.empty()) processGroup(sequentialInfos, true);
