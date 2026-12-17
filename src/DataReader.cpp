@@ -3106,10 +3106,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
       onGrid = onGrid || str_starts_with(element->GetTitle(), "alien:");  // the title of a chain element is its file
     }
   }
-  // trees joined by an index column or by keys are read in one thread: with several threads ROOT corrupts its memory now and then when it
-  // reads a chain with such a joined tree
-  const bool joinedByIndex = joins && std::any_of(joins->begin(), joins->end(), [](const auto& join) { return !join.indexColumn.empty() || !join.keys.empty(); });
-  if (!parallelInfos.empty()) processGroup(parallelInfos, onGrid || joinedByIndex);
+  if (!parallelInfos.empty()) processGroup(parallelInfos, onGrid);
   if (!sequentialInfos.empty()) processGroup(sequentialInfos, true);
   if (!nRequests) return;
 

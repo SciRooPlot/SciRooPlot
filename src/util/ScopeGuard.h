@@ -20,6 +20,7 @@
 #define SRC_UTIL_SCOPEGUARD_H_
 
 #include <TError.h>
+#include <TList.h>
 #include <TROOT.h>
 #include <TVirtualX.h>
 
@@ -124,6 +125,25 @@ inline auto use_batch_graphics(bool on = true)
   auto guard = make_scope_guard([displayGraphics = gVirtualX]() { gVirtualX = displayGraphics; });
   if (on) gVirtualX = gGXBatch;
   return guard;
+}
+
+// ROOT's message handlers are set aside until the end of the scope: every warning or error of a ROOT object is counted by them, without a
+// lock, so two threads warning at once can corrupt the memory (e.g. those reading the files of a chain in parallel)
+inline auto set_aside_root_message_handlers()
+{
+  auto* handlers = gROOT->GetListOfMessageHandlers();
+  std::vector<TObject*> setAside;
+  if (handlers) {
+    for (auto* handler : *handlers)
+      setAside.push_back(handler);
+    handlers->Clear("nodelete");
+  }
+  return make_scope_guard([setAside]() {
+    auto* handlers = gROOT->GetListOfMessageHandlers();
+    if (!handlers) return;
+    for (auto* handler : setAside)
+      handlers->Add(handler);
+  });
 }
 
 // ROOT runs single-threaded until the end of the scope (if on)

@@ -100,6 +100,7 @@ using util::json_string;
 using util::make_scope_guard;
 using util::plural;
 using util::RegexMatcher;
+using util::set_aside_root_message_handlers;
 using util::str_ends_with;
 using util::str_starts_with;
 using util::use_batch_graphics;
@@ -739,6 +740,7 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
   if (!wasMTEnabled) ROOT::EnableImplicitMT();
   gROOT->SetWebDisplay("off");
   auto quiet = ignore_root_messages_below(kWarning);
+  auto handlersGuard = set_aside_root_message_handlers();
   // ROOT's "Something strange: num. of critical sectors not equal 2" for the empty lego plot that draws the frame of every 3d view, in
   // spherical coordinates over a narrow range: the picture is the same as without it
   auto sectorsGuard = filter_root_messages([](Int_t, Bool_t, const char* location, const char*) { return TString(location) == "TView3D::FindThetaSectors"; });
