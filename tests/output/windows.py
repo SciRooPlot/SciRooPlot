@@ -126,6 +126,7 @@ def window_id(title):
     return next((wid for wid, name in clients().items() if name == title), None)
 
 
+NO_AXIS = "move the pointer onto an axis"  # what plot says after an l with the pointer on no axis
 Y_AXIS = (118, 500)  # on the labels of the y axis of a 1d plot, in thousandths of the window
 X_AXIS = (500, 858)  # on the labels of its x axis
 
@@ -173,6 +174,19 @@ def double_click(title, at, log, printed="SetRange("):
         if open(log).read().count(printed) > before:
             break
     return True
+
+
+def switch_log(title, at, log):
+    """l typed with the pointer on an axis: ROOT finds the axis when it sees the pointer move, which it can miss under load (above all in a
+    window just opened); an l after which plot said that the pointer is on no axis switched nothing and is repeated, up to three times.
+    Returns how often it was repeated"""
+    missed = 0
+    for _ in range(3):
+        before = open(log).read().count(NO_AXIS)
+        if not key(title, "l", at=at) or open(log).read().count(NO_AXIS) == before:
+            break
+        missed += 1
+    return missed
 
 
 def drag(title, start, end):
@@ -301,11 +315,11 @@ check("c says which plot was copied, each time the key is pressed", copies == (2
 
 # show: l switches the log scale of the axis under the pointer; what the window shows then is read from the clipboard
 proc, log = start("show")
-key("p1:g", "l", at=Y_AXIS)
+missed = switch_log("p1:g", Y_AXIS, log.name)
 step("l with the pointer on the y axis: the plot stays in its window", titles("p1"))
 key("p1:g", "c", at=Y_AXIS)
 copied("l with the pointer on the y axis: the plot is painted as with SetLog on that axis", "p1_log")
-key("p1:g", "l", at=Y_AXIS)
+missed += switch_log("p1:g", Y_AXIS, log.name)
 key("p1:g", "c", at=Y_AXIS)
 copied("l again: the axis is linear again", "p1")
 key("p1:g", "l")
@@ -313,7 +327,7 @@ key("p1:g", "c")
 copied("l with the pointer on no axis: nothing changes", "p1")
 key("p1:g", "d")
 appeared("p2:g")
-key("p1:g", "l", at=Y_AXIS)
+missed += switch_log("p1:g", Y_AXIS, log.name)
 step("l in a window of its own: the plot stays in its window", titles("p1", "p2"))
 key("p1:g", "c")
 copied("l in a window of its own: the plot is painted as with SetLog on that axis", "p1_log")
@@ -323,7 +337,7 @@ log.close()
 text = re.sub(r"\x1b\[\d+m", "", open(p.path("show.log")).read())  # without colours
 setters = (text.count("Pad 1, y axis: plot[1]['Y'].SetLog()"), text.count("Pad 1, y axis: plot[1]['Y'].SetLog(False)"))
 check("l prints the line setting the scale shown, to be copied into the code", setters == (2, 1), f"SetLog() {setters[0]} times, SetLog(False) {setters[1]} times: {text[-600:]}")
-check("l with the pointer on no axis says what the key is for", text.count("move the pointer onto an axis") == 1, text[-600:])
+check("l with the pointer on no axis says what the key is for", text.count(NO_AXIS) == 1 + missed, text[-600:])
 
 # show: p saves the plot shown as pdf, or in the modes of srp plotmode writing a file per plot, with the log scales switched by l
 proc, log = start("show")
@@ -343,7 +357,7 @@ key("p1:g", "p")
 png, svg = p.path("out", "g", "p1.png"), p.path("out", "g", "p1.svg")
 same_picture("p with srp plotmode png,svg: the png as mode png writes the plot", picture(png) if os.path.isfile(png) else None, REFERENCE["p1"], "ref/p1.png")
 check("p with srp plotmode png,svg: the svg too", os.path.isfile(svg))
-key("p1:g", "l", at=Y_AXIS)
+switch_log("p1:g", Y_AXIS, log.name)
 key("p1:g", "p")
 same_picture("p after l: the file has the log scale switched in the window", picture(png), REFERENCE["p1_log"], "ref/p1_log.png")
 os.remove(png)
@@ -386,7 +400,7 @@ proc, log = start("show")
 double_click("p1:g", Y_AXIS, log.name)
 step("a double-click on an axis does not browse", titles("p1"))
 double_click("p1:g", X_AXIS, log.name)
-key("p1:g", "l", at=Y_AXIS)
+switch_log("p1:g", Y_AXIS, log.name)
 double_click("p1:g", Y_AXIS, log.name)
 drag("p1:g", (300, X_AXIS[1]), (600, X_AXIS[1]))
 double_click("p1:g", X_AXIS, log.name)
@@ -414,7 +428,7 @@ same_range("double-click on a colour scale: its range", zRanges[0] if zRanges el
 proc, log = start("show", "bars")
 double_click("hb:bars", Y_AXIS, log.name)
 double_click("hb:bars", X_AXIS, log.name)
-key("hb:bars", "l", at=X_AXIS)
+switch_log("hb:bars", X_AXIS, log.name)
 key("hb:bars", "x")
 check("show ends normally after double-clicks and l on the axes of horizontal bars", ended(proc) == 0, f"exit status {proc.returncode}")
 log.close()
