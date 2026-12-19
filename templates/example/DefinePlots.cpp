@@ -227,7 +227,7 @@ void DefineHiggsPlots(PlotManager& pm)
     plot[2].AddRatio({"diphoton/mgg_data", "higgs"}, {"diphoton/mgg_bkgFit"});                           // histogram / function
     // the line at unity is the background fit: in its look
     plot[2].SetRefFunc("1").SetLine(kDashed, 3.0, "#2f4fb0");
-    plot[2]['Y'].SetTitle("data / bkg.").SetRange(0.9, 1.15);
+    plot[2]['Y'].SetTitle("data / bkg.").SetRange(0.87, 1.15);
     for (uint8_t pad : {1, 2}) {  // the signal window as a shape behind the data: not data, so no legend row and not in the axis ranges
       plot[pad].AddRegionX(120.0, 130.0).SetBehindData();
     }
@@ -247,7 +247,7 @@ void DefineHiggsPlots(PlotManager& pm)
     plot[1].AddData("fourLepton/m4l_data", "higgs", "data").SetColor(kBlack).SetMarkerStyle(kFullCircle).SetMarkerSize(1.2);
     plot[1].AddText(0.06, 0.93, {kExperiment, "H #rightarrow ZZ* #rightarrow 4l"});
     plot[1].AddLegend(0.06, 0.75);
-    plot[1]['Y'].SetRange(0.0, 40.0);
+    plot[1]['Y'].SetRange(-2.0, 40.0);
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // "Brazil plot": uncertainty bands, a reference line, the first data defines the frame
@@ -302,7 +302,7 @@ void DefineSpectraPlots(PlotManager& pm)
     plot[1].AddData("ptSpec_published", "published", "published (stat. #oplus syst.)").Scatter("pt", "value", "pt_err", "sqrt(stat*stat + syst*syst)").SetColor("#3a78c2").SetMarkerStyle(kOpenSquare).SetMarkerSize(1.3);
     plot[1].AddLegend();
     plot[1]['X'].SetLog().SetRange(0.1, 20.0);  // room for every published point
-    plot[1]['Y'].SetLog().SetRange(1e-5, 15.0);
+    plot[1]['Y'].SetLog().SetRange(5e-6, 15.0);
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // ---------------------------------------------------------------------------------------
@@ -485,7 +485,7 @@ void DefineDetectorPlots(PlotManager& pm)
     Plot plot("trackingEfficiency", "detector/tracking", "1d");
     plot[1].AddRatio({"hPt", "TrackQA_MC"}, {"hPtGen"}).SetCorrelated().SetRangeX(0.1, 3.0);  // the simulation runs out of tracks above
     plot[1]['X'].SetLog().SetRange(0.1, 5.0);
-    plot[1]['Y'].SetTitle("tracking efficiency").SetRange(0.0, 1.0).SetGrid();
+    plot[1]['Y'].SetTitle("tracking efficiency").SetRange(-0.05, 1.0).SetGrid();
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // ---------------------------------------------------------------------------------------
@@ -640,7 +640,7 @@ void DefineDetectorPlots(PlotManager& pm)
       plot[i + 1].AddText(0.56, 0.93, Form("%g < #it{p}_{T} < %g GeV/#it{c}", low, high));
     }
     plot[1].AddLegend(0.56, 0.8);  // upper left corner, as fractions of the frame like the texts
-    plot[0]['X'].SetRange(60.0, 240.0).SetNumDivisions(505).SetTitle("#it{m}_{#gamma#gamma} (MeV/#it{c}^{2})");
+    plot[0]['X'].SetRange(55.0, 240.0).SetNumDivisions(505).SetTitle("#it{m}_{#gamma#gamma} (MeV/#it{c}^{2})");
     plot[0]['Y'].SetTitle("pairs (norm. region = 1)").SetMinRange(0.0);
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
@@ -1129,7 +1129,7 @@ void DefineHeavyIonPlots(PlotManager& pm)
       plot[i + 1].AddText(0.58, 0.86, label);
     }
     plot[0]['X'].SetRange(0.0, 4.0);
-    plot[0]['Y'].SetLog().SetRange(1e-5, 1.0).SetTitle("normalised counts");
+    plot[0]['Y'].SetLog().SetRange(5e-6, 1.0).SetTitle("normalised counts");
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // two panels side by side, sharing the y axis ------------------------------------------
@@ -1253,10 +1253,10 @@ void DefineHeavyIonPlots(PlotManager& pm)
     plot[1].AddText(0.148, 1.12, "#pi^{0} #rightarrow #gamma#gamma").SetUserCoordinates();  // beside the peak
     plot[1].AddText(0.06, 0.95, {"#gamma#gamma, Pb-Pb 0-10%", "0.1 < #it{k}_{T} < 0.3 GeV/#it{c}"});
     plot[1]['X'].SetRange(0.0, 0.2);
-    plot[1]['Y'].SetRange(0.98, 1.16);
+    plot[1]['Y'].SetRange(0.97, 1.16);
     plot[2].AddLegend(0.06, 0.95);
     plot[2]['X'].SetRange(0.0, 0.08);
-    plot[2]['Y'].SetRange(0.99, 1.025).SetNumDivisions(504);  // room for the legend; labels with few digits leave room for the title
+    plot[2]['Y'].SetRange(0.988, 1.025).SetNumDivisions(504);  // room for the legend; labels with few digits leave room for the title
     plot[0]['X'].SetTitle("#it{q}_{inv} (GeV/#it{c})").SetNumDivisions(505);
     plot[0]['Y'].SetTitle("#it{C}(#it{q}_{inv})").SetTitleCenter();  // at the end of the axis it would run off the top of the pad
     pm.AddPlot(plot);
@@ -1282,7 +1282,7 @@ void DefineHeavyIonPlots(PlotManager& pm)
     }
     plot[1].AddText(0.02, 0.96, kExperiment);
     plot[1]['X'].SetLog().SetRange(1.0, 3e4).SetTitle("#LTd#it{N}_{ch}/d#it{#eta}#GT_{|#it{#eta}| < 0.5}");
-    plot[1]['Y'].SetLog().SetRange(1e-4, 1.0).SetTitle("ratio of yields to (#pi^{+} + #pi^{#minus})");
+    plot[1]['Y'].SetLog().SetRange(5e-5, 1.0).SetTitle("ratio of yields to (#pi^{+} + #pi^{#minus})");
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
 }
@@ -1310,7 +1310,7 @@ void DefineMLPlots(PlotManager& pm)
     plot[1].AddData("hBDT_bkg_test", "ml", "background").Normalize().Cumulative(false).SetDrawOption(line).SetLine(kSolid, 3.0, "#d6403a");
     plot[1].AddLegend(bottom_left);
     plot[1]['X'].SetTitle("cut on the BDT score");
-    plot[1]['Y'].SetLog().SetRange(1e-4, 2.0).SetTitle("efficiency (score > cut)");
+    plot[1]['Y'].SetLog().SetRange(5e-5, 2.0).SetTitle("efficiency (score > cut)");
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // ROC curves of two classifiers; <title> puts the title of each graph (with its AUC) into the label
@@ -1344,7 +1344,7 @@ void DefineMLPlots(PlotManager& pm)
     plot[1].AddData("centres", "clustering", "centres").SetColor(kBlack).SetMarkerStyle(kFullStar).SetMarkerSize(1.8);
     plot[1].AddLegend(0.04, 0.95).SetNumColumns(2);
     plot[1]['X'].SetRange(-4.0, 4.0).SetTitle("feature 1");
-    plot[1]['Y'].SetRange(-4.0, 7.2).SetTitle("feature 2");  // room for the legend above the border
+    plot[1]['Y'].SetRange(-4.6, 7.2).SetTitle("feature 2");  // room for the legend above the border
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   // the components of the mixture density network below: name and colour
@@ -1484,7 +1484,7 @@ void DefineAtomicPlots(PlotManager& pm)
     plot[1].AddText(0.93, 6.e5, "5f").SetUserCoordinates();
     plot[1].AddLegend(0.43, 0.95, "Xe, 800 nm");
     plot[1]['X'].SetRange(0.0, 5.0);
-    plot[1]['Y'].SetLog().SetRange(1.0, 1.e7);  // room for the legend above the peaks
+    plot[1]['Y'].SetLog().SetRange(0.4, 1.e7);  // room for the legend above the peaks
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // above-threshold ionisation at high intensity: direct electrons up to 2 U_p, rescattered ones up to 10 U_p
@@ -1495,7 +1495,7 @@ void DefineAtomicPlots(PlotManager& pm)
     plot[1].AddText(3.5, 2.e7, "direct").SetUserCoordinates();
     plot[1].AddText(28.0, 5.e3, "rescattered").SetUserCoordinates();
     plot[1].AddLegend(0.37, 0.93);
-    plot[1]['Y'].SetLog().SetRange(1.0, 1.e8);
+    plot[1]['Y'].SetLog().SetRange(0.4, 1.e8);
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // a velocity-map image: the momentum slice of the photoelectrons, the laser polarised along z
@@ -1517,7 +1517,7 @@ void DefineAtomicPlots(PlotManager& pm)
     }
     plot[1].AddLegend(0.06, 0.95);
     plot[1]['X'].SetTitle("cos #theta");
-    plot[1]['Y'].SetTitle("electrons").SetRange(0.0, 4500.0);  // room for the legend
+    plot[1]['Y'].SetTitle("electrons").SetRange(-250.0, 4500.0);  // room for the legend
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // photoelectron angular distributions, the light polarised along the angle 0: the cos^2 dipole of He 1s (beta = 2) and the
@@ -1592,7 +1592,7 @@ void DefineAtomicPlots(PlotManager& pm)
     plot[1].AddText(0.021, 300.0, "L edges").SetUserCoordinates();
     plot[1].AddLegend(0.49, 0.93, "lead");
     plot[1]['X'].SetLog().SetRange(0.01, 100.0).SetTitle("photon energy (MeV)");
-    plot[1]['Y'].SetLog().SetRange(1.e-3, 1.e3).SetTitle("#mu/#rho (cm^{2}/g)");
+    plot[1]['Y'].SetLog().SetRange(5.e-4, 1.e3).SetTitle("#mu/#rho (cm^{2}/g)");
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
 }
@@ -1677,7 +1677,7 @@ void DefineNuclearPlots(PlotManager& pm)
       plot[1].AddData("betaDecay/endpoint_" + name, "nuclear", "#it{m}_{#nu} = " + mass + " eV").SetLineWidth(3.0);  // colour from the gradient
     }
     plot[1].AddLegend(0.49, 0.93);
-    plot[1]['X'].SetRange(-3.0, 0.5).SetTitle("#it{E} #minus #it{E}_{0} (eV)");
+    plot[1]['X'].SetRange(-3.2, 0.5).SetTitle("#it{E} #minus #it{E}_{0} (eV)");
     plot[1]['Y'].SetRange(0.0, 10.0).SetTitle("rate (a.u.)");
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
@@ -1725,7 +1725,7 @@ void DefineNuclearPlots(PlotManager& pm)
     plot[1].AddText(0.06, 0.95, "#nu_{#mu} #it{N} #rightarrow #mu^{#minus} #it{X}");
     plot[1].AddLegend(0.06, 0.88).SetNumColumns(2);
     plot[1]['X'].SetLog().SetRange(0.1, 100.0).SetTitle("#it{E}_{#nu} (GeV)");
-    plot[1]['Y'].SetRange(0.0, 2.0).SetTitle("#sigma / #it{E}_{#nu} (10^{#minus38} cm^{2}/GeV)");
+    plot[1]['Y'].SetRange(-0.1, 2.0).SetTitle("#sigma / #it{E}_{#nu} (10^{#minus38} cm^{2}/GeV)");
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
 }
@@ -1747,7 +1747,7 @@ void DefineSearchPlots(PlotManager& pm)
     }
     plot[1].AddLegend(0.28, 0.95, "90% CL upper limits");
     plot[1]['X'].SetLog().SetRange(1.0, 1.e4).SetTitle("WIMP mass (GeV/#it{c}^{2})");
-    plot[1]['Y'].SetLog().SetRange(1.e-50, 1.e-38).SetTitle("#sigma_{SI} (cm^{2})");
+    plot[1]['Y'].SetLog().SetRange(3.e-51, 1.e-38).SetTitle("#sigma_{SI} (cm^{2})");
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // the mass plane of a top-squark search: the upper limit as colour, the excluded region as contours
@@ -1817,7 +1817,7 @@ void DefineNeutronStarPlots(PlotManager& pm)
     plot[1].AddData("structure/nicer_J0740", "neutronstars", "NICER J0740").SetDrawOption(line).SetLine(kSolid, 3.0, "#e8743b");
     plot[1].AddLegend(0.04, 0.95).SetNumColumns(2);
     plot[1]['X'].SetRange(8.0, 16.0).SetTitle("radius (km)");
-    plot[1]['Y'].SetRange(0.0, 3.9).SetTitle("mass (#it{M}_{#odot})");  // room for the legend
+    plot[1]['Y'].SetRange(-0.2, 3.9).SetTitle("mass (#it{M}_{#odot})");  // room for the legend
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // the chirp of the last tenth of a second before the merger: detector data and the template found in it
@@ -1916,7 +1916,7 @@ void DefineBiophysicsPlots(PlotManager& pm)
     plot[1].AddData("fit_openDwellTimes", "biophysics", "<title>").SetLine(kSolid, 3.0, "#d6403a");
     plot[1].AddLegend(0.06, 0.95);
     plot[1]['X'].SetLog();
-    plot[1]['Y'].SetRange(0.0, 400.0);
+    plot[1]['Y'].SetRange(-20.0, 400.0);
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
 }
@@ -2032,7 +2032,7 @@ void DefineTheoryPlots(PlotManager& pm)
     plot[1].AddData("alphaS_measurements", "theory", "measurements").SetColor(kBlack);
     plot[1].AddLegend(0.19, 0.95);
     plot[1]['X'].SetLog().SetRange(1.0, 3000.0).SetTitle("#it{Q} (GeV)");
-    plot[1]['Y'].SetRange(0.05, 0.45).SetTitle("#alpha_{s}(#it{Q})");
+    plot[1]['Y'].SetRange(0.03, 0.45).SetTitle("#alpha_{s}(#it{Q})");
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // what is inside a proton: parton distributions with their uncertainty bands
@@ -2042,7 +2042,7 @@ void DefineTheoryPlots(PlotManager& pm)
     }
     plot[1].AddLegend(0.56, 0.95, "#it{Q}^{2} = 10 GeV^{2}");
     plot[1]['X'].SetLog().SetRange(1e-4, 1.0).SetTitle("#it{x}");
-    plot[1]['Y'].SetRange(0.0, 1.2).SetTitle("#it{x}#it{f}(#it{x}, #it{Q}^{2})");
+    plot[1]['Y'].SetRange(-0.06, 1.2).SetTitle("#it{x}#it{f}(#it{x}, #it{Q}^{2})");
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // QCD matter from the lattice: the crossover from hadrons to quarks and gluons
@@ -2241,7 +2241,7 @@ void DefineOtherSciencePlots(PlotManager& pm)
     plot[1].AddData("membrane", "membrane").Scatter("time", "voltage").SetDrawOption(line).SetLine(kSolid, 3.0, "#3a78c2");
     plot[1]['Y'].SetRange(-85.0, 55.0).SetTitle("membrane voltage (mV)");
     plot[2].AddData("membrane", "membrane").Scatter("time", "current").SetDrawOption(line).SetLine(kSolid, 3.0, "#d6403a");
-    plot[2]['Y'].SetRange(-2.0, 13.0).SetTitle("#it{I} (#muA/cm^{2})");
+    plot[2]['Y'].SetRange(-2.8, 13.0).SetTitle("#it{I} (#muA/cm^{2})");
     plot[0]['X'].SetRange(0.0, 100.0).SetTitle("time (ms)");
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
@@ -2367,7 +2367,7 @@ void DefineAnimations(PlotManager& pm)
       plot[1].AddText(0.37, 0.93, {kExperiment, Form("#sqrt{#it{s}} = 13.6 TeV, %d fb^{-1}", lumi), "H #rightarrow #gamma#gamma"});
       plot[1].AddLegend(0.37, 0.65);
       plot[1]['X'].SetTitle("#it{m}_{#gamma#gamma} (GeV)");
-      plot[1]['Y'].SetRange(0.0, 6500.0).SetTitle("events / GeV");
+      plot[1]['Y'].SetRange(-300.0, 6500.0).SetTitle("events / GeV");
       pm.AddPlot(plot);
     }
   }  // -----------------------------------------------------------------------------------
