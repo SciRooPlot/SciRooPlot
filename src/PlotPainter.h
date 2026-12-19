@@ -402,6 +402,8 @@ class PlotPainter
   template <typename T>
   void ApplyDataStyle(item_state_t& state, T data_ptr, std::optional<draw_option_t> alias);
   template <typename T>
+  bool DrawnWithFill(item_state_t& state, const T* object) const;
+  template <typename T>
   void SetUpFrame(item_state_t& state, T data_ptr, const std::string& polarGridOption);
   template <typename T>
   void FrameOfFunction(item_state_t& state, T data_ptr);

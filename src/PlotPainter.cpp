@@ -1983,8 +1983,9 @@ void PlotPainter::PrepareDrawnCopy(item_state_t& state, T& data_ptr, optional<dr
       const double_t* x = data_ptr->GetX();
       if (!std::is_sorted(x, x + data_ptr->GetN())) Hint({"unsorted-graph"}, state, "The points of graph {} are not in the order of x: they are sorted to draw the area below them.", DataName(*data));
       SortGraph(data_ptr);
-      // the frame spans the area between the points and zero; the data is the line through the points, with its fill below (see below)
-      if (dataIndex == 0) {
+      // the frame spans the area between the points and zero; the data is the line through the points, with its fill below (see below);
+      // without a fill only the line is drawn, and the frame is that of the line
+      if (dataIndex == 0 && DrawnWithFill(state, data_ptr)) {
         auto* polygon = new TGraph(data_ptr->GetN() + 2);
         polygon->SetName(data_ptr->GetName());
         polygon->SetTitle(data_ptr->GetTitle());
@@ -5445,6 +5446,32 @@ void PlotPainter::DivideRatio(item_state_t& state, T& data_ptr)
 
 //**************************************************************************************************
 /**
+ * Whether a 1d histogram or graph will be drawn with a fill: the fill style and colour set for the data, else the next default of the
+ * pad (unless the style of the input is kept), else the input's, both not 0.
+ */
+//**************************************************************************************************
+template <typename T>
+bool PlotPainter::DrawnWithFill(item_state_t& state, const T* object) const
+{
+  const auto& data = state.data;
+  const pad_state_t& padState = state.padState;
+  const auto& usedDefaults = padState.usedDefaults;
+  auto drawnFill = [&](const auto& dataValue, uint16_t index, const auto& padValues, const auto& defaultValues, int16_t inputValue) -> std::decay_t<decltype(*dataValue)> {
+    if (dataValue) return *dataValue;
+    if (!data->GetKeepInputStyle()) {
+      if (auto value = get_first(pick(index, padValues), pick(index, defaultValues))) return *value;
+    }
+    return inputValue;
+  };
+  // the input's fill is visible only with a colour (ROOT's default is colour 0 with a solid style): see keptWithoutFill
+  const int16_t inputFillStyle = (data->GetKeepInputStyle() && !data->GetFillStyle() && object->GetFillColor() == 0) ? 0 : object->GetFillStyle();
+  const int16_t fillStyle = drawnFill(data->GetFillStyle(), usedDefaults.fillStyle, padState.pad.GetDefaultFillStyles(), padState.padDefaults.GetDefaultFillStyles(), inputFillStyle);
+  const color_t fillColor = drawnFill(data->GetFillColor(), usedDefaults.color, padState.pad.GetDefaultFillColors(), padState.fillDefaults(padState.pad, *data), object->GetFillColor());
+  return fillStyle != 0 && fillColor != 0;
+}
+
+//**************************************************************************************************
+/**
  * Prepares the data (the division of a ratio, invalid values, modifiers), decides its drawing option alias and draws it.
  */
 //**************************************************************************************************
@@ -5454,14 +5481,10 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
   pad_state_t& padState = state.padState;
   auto& data = state.data;
   auto& isSampledFunc = state.isSampledFunc;
-  auto& padDefaults = padState.padDefaults;
-  auto& fillDefaults = padState.fillDefaults;
-  auto& pad = padState.pad;
   auto& pad_ptr = padState.pad_ptr;
   auto& axisHist_ptr = padState.axisHist_ptr;
   auto& clippedSteps = padState.clippedSteps;
   auto& dataIndex = padState.dataIndex;
-  auto& usedDefaults = padState.usedDefaults;
 
   using data_type = std::decay_t<decltype(data_ptr)>;
   if constexpr (is_func<data_type>()) isSampledFunc = !data_ptr->GetFormula();
@@ -5487,21 +5510,9 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
     using object_type = std::decay_t<decltype(object)>;
     if constexpr (is_hist_1d<object_type>() || is_graph_1d<object_type>()) {
       constexpr bool isHist = is_hist_1d<object_type>();
-      // the fill the data will be drawn with: set for the data, else the next default of the pad (unless the style of the input is kept), else the input's
-      auto drawnFill = [&](const auto& dataValue, uint16_t index, const auto& padValues, const auto& defaultValues, int16_t inputValue) -> std::decay_t<decltype(*dataValue)> {
-        if (dataValue) return *dataValue;
-        if (!data->GetKeepInputStyle()) {
-          if (auto value = get_first(pick(index, padValues), pick(index, defaultValues))) return *value;
-        }
-        return inputValue;
-      };
-      // the input's fill is visible only with a colour (ROOT's default is colour 0 with a solid style): see keptWithoutFill
-      const int16_t inputFillStyle = (data->GetKeepInputStyle() && !data->GetFillStyle() && object->GetFillColor() == 0) ? 0 : object->GetFillStyle();
-      const int16_t fillStyle = drawnFill(data->GetFillStyle(), usedDefaults.fillStyle, pad.GetDefaultFillStyles(), padDefaults.GetDefaultFillStyles(), inputFillStyle);
-      const color_t fillColor = drawnFill(data->GetFillColor(), usedDefaults.color, pad.GetDefaultFillColors(), fillDefaults(pad, *data), object->GetFillColor());
       bool singlePoint{};  // a line through a single point draws nothing
       if constexpr (!isHist) singlePoint = (object->GetN() == 1);
-      if (fillStyle != 0 && fillColor != 0) return (isHist) ? hist : area;
+      if (DrawnWithFill(state, object)) return (isHist) ? hist : area;
       if (data->GetMarkerStyle() || data->GetMarkerSize() || HasErrors(object, true) || singlePoint) return points;
       return (isHist) ? hist : line;
     } else if constexpr (is_hist_2d<object_type>() || is_hist_3d<object_type>() || is_graph_2d<object_type>() || is_func_2d<object_type>()) {

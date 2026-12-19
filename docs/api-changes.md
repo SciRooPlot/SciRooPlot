@@ -13,6 +13,14 @@ What changed for users between released versions of SciRooPlot, and what to chan
 
 Names are given for C++; the Python name is the same unless stated. Saved definitions (`plots.info`, `dataSources.info`) are not converted: after updating, re-run the plotting program of each project once. `plot` re-runs a Python program only if a `.py` file is newer than `plots.info`, so touch the program or delete `plots.info`.
 
+## 4.2.0 → master
+
+### Plot definitions: changed defaults and behaviour
+
+| Old | New | Kind | Action |
+|---|---|---|---|
+| A graph drawn as `area` without a fill (only its line is drawn) gave a frame reaching down to zero, and the hint about flat data came at the automatic range | Its frame is that of the line through its points | behaviour | Nothing. |
+
 ## 4.1.0 → 4.2.0
 
 ### Plot definitions: renamed, removed, changed signatures

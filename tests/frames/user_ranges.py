@@ -124,7 +124,8 @@ for b in range(1, 11):
 p.pm.AddDataSource("steps", constant)
 # the area filled below a graph reaches from its points to zero: with it the data is not flat at the automatic range (which starts at
 # zero), it is visible in a range the points lie above, and beyond a range between zero and the points only without the fill; a
-# histogram with a fill style but no fill colour is not filled
+# histogram with a fill style but no fill colour is not filled; an area without a fill is the line through its points, its frame that of
+# the line
 high = own(ROOT.TGraph(6))
 high.SetName("high_graph")
 highHist = own(ROOT.TH1D("high_hist", "", 6, 0, 6))
@@ -140,6 +141,7 @@ FILLS = {
     "area_points_above": ("high_graph", True, (-50, 50), False, False),
     "area_beyond": ("high_graph", True, (200, 300), False, True),
     "line_points_above": ("high_graph", False, (-50, 50), False, True),
+    "area_unfilled_automatic": ("high_graph", False, None, False, False),
     "steps_filled_above": ("high_hist", True, (-50, 50), False, False),
     "steps_fill_style_only": ("high_hist", None, (-50, 50), False, True),
 }
