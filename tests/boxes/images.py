@@ -23,7 +23,7 @@ CANVASES = {"wide": (1000, 600), "tall": (600, 1000)}
 level, ROOT.gErrorIgnoreLevel = ROOT.gErrorIgnoreLevel, ROOT.kWarning
 for name, (w, h, fmt) in PICTURES.items():
     canvas = ROOT.TCanvas(f"picture_{name}", "", w, h)
-    canvas.SetFillColor(ROOT.TColor.GetColor(*COLOUR))
+    canvas.SetFillColor(ROOT.TColor.GetColor("#{:02X}{:02X}{:02X}".format(*COLOUR)))  # (PyROOT 6.42 takes three ints for the floats overload)
     canvas.Print(f"{WORK}/{name}.{fmt}")
 ROOT.gErrorIgnoreLevel = level
 SIZE = {}  # the size of each picture in pixels (a canvas is smaller than asked for by its window decorations)
