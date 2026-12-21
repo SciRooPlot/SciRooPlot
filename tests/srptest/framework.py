@@ -29,6 +29,9 @@ shutil.rmtree(WORK, ignore_errors=True)
 os.makedirs(WORK)
 os.environ["SCIROOPLOT_CONFIG_PATH"] = os.path.join(WORK, "config")  # read once per process: set before SciRooPlot is used
 os.environ["SCIROOPLOT_VERBOSITY"] = "hint"  # every message of the programs the tests run, also the hints (not shown by default)
+# what the caller set for their own work must not reach the programs the tests run: a test sets what it checks itself
+for _name in ("SCIROOPLOT_OUTDIR", "SCIROOPLOT_STRICT", "SCIROOPLOT_PROJECT", "SCIROOPLOT_REPORT", "SCIROOPLOT_HEPDATA_SERVER"):
+    os.environ.pop(_name, None)
 
 # the module is in lib/ of a build directory and in lib/pythonX.Y/site-packages of an installation
 for path in [os.path.join(PREFIX, "lib"), *glob.glob(os.path.join(PREFIX, "lib", "python*", "site-packages"))]:
