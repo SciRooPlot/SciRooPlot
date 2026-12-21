@@ -16,7 +16,6 @@ import srptest as S
 from srptest import check, finish
 
 seeds, nPlots = ((1, 2, 3, 4, 5, 6), 60) if S.FULL else ((1,), 40)
-SANITIZERS = ("AddressSanitizer", "LeakSanitizer", "runtime error:")
 modes = [*S.JOINED_MODES, "data", "pdf", "png", "gif", "svg"] + (["macro"] if S.display() else [])
 if "macro" not in modes:
     print("no display: mode macro is left out")
@@ -63,6 +62,6 @@ for seed in seeds:
         if mode in S.JOINED_MODES:  # one file of all plots, named in the last line
             joined = S.saved_file(ran.text, "." + mode.rstrip("+"))
             check(f"seed {seed}, mode {mode}: the joined file is written and named", joined is not None and os.path.isfile(os.path.join(work, "out", joined)), ran.tail(300))
-        errors = [line for line in ran.text.splitlines() if line.startswith("[ ERR") or "Error in <" in line or "Fatal in <" in line or "*** Break" in line or any(s in line for s in SANITIZERS)]
+        errors = [line for line in ran.text.splitlines() if line.startswith("[ ERR") or "Error in <" in line or "Fatal in <" in line or "*** Break" in line or any(mark in line for mark in S.SANITIZER_MARKS)]
         check(f"seed {seed}, mode {mode}: the plot program ends normally without errors", ran.rc == 0 and not errors, f"exit status {ran.rc}: {' | '.join(errors[:5])}"[:1500])
 finish()

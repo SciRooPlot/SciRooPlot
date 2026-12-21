@@ -23,6 +23,10 @@ from .data import DATA_KINDS, STORED_KINDS, data_objects, option, rgba, source_o
 # ---------------------------------------------------------------------------------------------
 # a project and its runs
 # ---------------------------------------------------------------------------------------------
+# how a sanitizer build reports what it found: the program ends with it, often after all its plots are made
+SANITIZER_MARKS = ("ERROR: AddressSanitizer", "ERROR: LeakSanitizer", "runtime error:")
+
+
 def saved_file(log, ending=".root"):
     """the file a run of a mode joining plots (root+, pdf+, gif+) names when it saved them, as it names it: by its path within the output
     directory (None if it saved none)"""
@@ -78,8 +82,8 @@ class Run:
         return [line for line in self.log.splitlines() if f"[ {kind}" in line or f"[{kind}" in line]
 
     def errors(self, text=""):
-        """the errors of the run containing text: SciRooPlot's and ROOT's (Error in <...>, Fatal in <...>), and crashes"""
-        marks = ("[ ERR", "[ERR", "Error in <", "Fatal in <", "*** Break ***", STOPPED)
+        """the errors of the run containing text: SciRooPlot's and ROOT's (Error in <...>, Fatal in <...>), crashes and the reports of a sanitizer"""
+        marks = ("[ ERR", "[ERR", "Error in <", "Fatal in <", "*** Break ***", STOPPED, *SANITIZER_MARKS)
         return [line for line in self.log.splitlines() if any(mark in line for mark in marks) and text in line]
 
     def canvas(self, name, group):
@@ -443,8 +447,8 @@ class Output:
         return [line for line in self.text.splitlines() if text in line]
 
     def errors(self):
-        """SciRooPlot's errors, those of env.sh (Error: ...) and ROOT's"""
-        return [line for line in self.text.splitlines() if line.startswith(("[ ERR", "Error", "Fatal")) or "Error in <" in line]
+        """SciRooPlot's errors, those of env.sh (Error: ...), ROOT's and the reports of a sanitizer"""
+        return [line for line in self.text.splitlines() if line.startswith(("[ ERR", "Error", "Fatal")) or "Error in <" in line or any(mark in line for mark in SANITIZER_MARKS)]
 
     def warnings(self):
         return [line for line in self.text.splitlines() if line.startswith(("[ WARN", "Warning"))]
