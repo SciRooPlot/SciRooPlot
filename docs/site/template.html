@@ -1815,7 +1815,7 @@ const REF = [
 <tr><td>Change where its plots go</td><td><code>srp set @current outdir ~/thesis/figures</code> (<code>@current</code> is the selected project)</td></tr>
 <tr><td>Store a path for the code</td><td><code>srp set @current inputDir /data/2024</code>, read with <code>pm.Setting("inputDir", "/data")</code></td></tr>
 <tr><td>Go to its folder, open its source files or its output folder</td><td><code>srp cd</code>, <code>srp edit</code>, <code>srp out</code></td></tr>
-<tr><td>Rename or forget it</td><td><code>srp rename thesis phd</code>, <code>srp remove talk</code> (your program and plots stay; only the registration goes)</td></tr>
+<tr><td>Rename or forget it</td><td><code>srp rename thesis phd</code>, <code>srp remove talk</code> (the registration and the stored plot definitions go; your program and the files in the output folder stay)</td></tr>
 <tr><td>Where the definitions are stored</td><td><code>srp confdir @current</code>: the folder with the saved plots and data sources of the project</td></tr>
 </tbody></table></div>
 <p class="small muted">The project name in your program, <code>PlotManager("thesis")</code>, must be the registered one: that is where <code>pm.SaveProject()</code> writes. <code>srp init-…</code> fills it in for you.</p>` },
