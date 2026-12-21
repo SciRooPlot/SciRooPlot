@@ -241,8 +241,8 @@ def data_objects(variant="normal"):
     nBins = np.array([18, 3, 3], dtype=np.int32)
     low, high = np.array([lo, 0.0, 0.0]), np.array([hi, 3.0, 3.0])
     thn = ROOT.THnD("thn", "", 2, nBins[:2], low[:2], high[:2])
-    sparse = ROOT.THnSparseD("thn_sparse", "", 2, nBins[:2], low[:2], high[:2])
-    sparse2 = ROOT.THnSparseD("thn_sparse2d", "", 3, np.array([18, 18, 3], dtype=np.int32), np.array([lo, lo, 0.0]), np.array([hi, hi, 3.0]))
+    sparse = ROOT.THnSparseD("thn_sparse", "", 2, nBins[:2], low[:2], high[:2], 16384)
+    sparse2 = ROOT.THnSparseD("thn_sparse2d", "", 3, np.array([18, 18, 3], dtype=np.int32), np.array([lo, lo, 0.0]), np.array([hi, hi, 3.0]), 16384)
     thn2 = ROOT.THnD("thn2d", "", 3, np.array([18, 18, 3], dtype=np.int32), np.array([lo, lo, 0.0]), np.array([hi, hi, 3.0]))
     for b in range(18):
         x = lo + 0.25 + 0.5 * b

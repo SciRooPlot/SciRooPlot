@@ -34,7 +34,7 @@ def sphere(kind):
                 passed.SetBinContent(i, j, j)
         return ROOT.TEfficiency(passed, total)
     if kind == "thn_sparse2d":
-        sparse = ROOT.THnSparseD("s", ";longitude;latitude", 2, np.array([90, 36], dtype=np.int32), np.array([-180.0, -90.0]), np.array([180.0, 90.0]))
+        sparse = ROOT.THnSparseD("s", ";longitude;latitude", 2, np.array([90, 36], dtype=np.int32), np.array([-180.0, -90.0]), np.array([180.0, 90.0]), 16384)
         for i in range(1, 91):
             for j in range(1, 37):
                 sparse.SetBinContent(np.array([i, j], dtype=np.int32), 1.0 + 9.0 * j / 36.0)

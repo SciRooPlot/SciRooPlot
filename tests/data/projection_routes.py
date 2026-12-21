@@ -100,7 +100,7 @@ h3 = ROOT.TH3D("TH3D", ";x;y;z", NBINS, LOW, HIGH, NBINS, LOW, HIGH, NBINS, LOW,
 axes = np.array([NBINS] * 3, dtype=np.int32)
 lows, highs = np.array([LOW] * 3), np.array([HIGH] * 3)
 hn = ROOT.THnD("THnD", "", 3, axes, lows, highs)
-hs = ROOT.THnSparseD("THnSparseD", "", 3, axes, lows, highs)
+hs = ROOT.THnSparseD("THnSparseD", "", 3, axes, lows, highs, 16384)
 for h in (h3, hn, hs):
     h.Sumw2()
 for h in (hn, hs):

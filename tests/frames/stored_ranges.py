@@ -122,7 +122,7 @@ for a in np.linspace(0.5, 9.5, 10):
         p2.Fill(a, b)
 p2.GetYaxis().SetRangeUser(0.0, 3.0)
 nBins = np.array([10, 10, 10], dtype=np.int32)
-sparse = ROOT.THnSparseD("sparse", "", 3, nBins, np.array([0.0, 0.0, 0.0]), np.array([10.0, 10.0, 10.0]))
+sparse = ROOT.THnSparseD("sparse", "", 3, nBins, np.array([0.0, 0.0, 0.0]), np.array([10.0, 10.0, 10.0]), 16384)
 for a in np.linspace(0.5, 9.5, 10):
     for b in np.linspace(0.5, 9.5, 10):
         sparse.Fill(np.array([a, b, b]))

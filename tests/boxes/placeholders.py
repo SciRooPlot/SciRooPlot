@@ -66,7 +66,7 @@ pt, eta, cent = rng.exponential(1.5, n), rng.uniform(-0.9, 0.9, n), rng.uniform(
 h2 = ROOT.TH2D("hPtEta", "a title;#it{p}_{T};#eta", 50, 0, 10, 18, -0.9, 0.9)
 h2u = ROOT.TH2D("hUntitled", "", 50, 0, 10, 18, -0.9, 0.9)
 h3 = ROOT.TH3D("hPtEtaCent", ";#it{p}_{T};#eta;centrality", 50, 0, 10, 18, -0.9, 0.9, 10, 0, 100)
-hs = ROOT.THnSparseD("hSparse", "", 3, np.array([50, 18, 10], dtype=np.int32), np.array([0, -0.9, 0]), np.array([10, 0.9, 100]))
+hs = ROOT.THnSparseD("hSparse", "", 3, np.array([50, 18, 10], dtype=np.int32), np.array([0, -0.9, 0]), np.array([10, 0.9, 100]), 16384)
 hs.GetAxis(0).SetTitle("pt")
 hs.GetAxis(2).SetTitle("centrality")  # axis 1 without title
 h1 = ROOT.TH1D("h", "histogram title", 10, 0, 10)
