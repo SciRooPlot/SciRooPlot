@@ -397,7 +397,7 @@ struct BoxPlacer::occupancy_marker_t {
       }
       // maps drawn in the frame (col, box, text, ...): the filled bins of the visible range; ROOT leaves empty bins blank
       if (auto* poly = dynamic_cast<TH2Poly*>(hist)) {
-        for (auto* obj : *poly->GetBins()) {
+        for (auto* obj : transforms::PolyBins(poly)) {
           auto* bin = static_cast<TH2PolyBin*>(obj);
           if (bin->GetContent() != 0.) SetRect(CellX(PadX(bin->GetXMin())), CellY(PadY(bin->GetYMin())), CellX(PadX(bin->GetXMax())), CellY(PadY(bin->GetYMax())), kMap);
         }

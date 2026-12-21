@@ -2770,7 +2770,7 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
         auto* kept = new TH2Poly(poly->GetName(), poly->GetTitle(), x->GetXmin(), x->GetXmax(), y->GetXmin(), y->GetXmax());
         kept->SetDirectory(nullptr);
         kept->Sumw2();
-        for (TObject* obj : *poly->GetBins()) {
+        for (TObject* obj : transforms::PolyBins(poly)) {
           auto* polyBin = static_cast<TH2PolyBin*>(obj);
           const double_t cx = 0.5 * (polyBin->GetXMin() + polyBin->GetXMax());
           const double_t cy = 0.5 * (polyBin->GetYMin() + polyBin->GetYMax());
@@ -2938,7 +2938,7 @@ void PlotPainter::ApplyDataStyle(item_state_t& state, T data_ptr, optional<draw_
       // levels, COL L, stay ROOT's thin ones: the legend shows no line there)
       auto* poly = dynamic_cast<TH2Poly*>(data_ptr);
       if (poly && !keep && !str_contains(str_upper(drawOption), "COL")) {
-        for (auto* obj : *poly->GetBins()) {
+        for (auto* obj : transforms::PolyBins(poly)) {
           TObject* polygon = static_cast<TH2PolyBin*>(obj)->GetPolygon();
           if (auto* graph = dynamic_cast<TGraph*>(polygon)) {
             CopyStyle(*poly, *graph);
@@ -2993,7 +2993,7 @@ void PlotPainter::SetUpFrame(item_state_t& state, T data_ptr, const string& pola
   if constexpr (is_hist_2d<data_type>()) {
     if (auto* poly = dynamic_cast<TH2Poly*>(data_ptr)) {
       polyPositiveBins.emplace();
-      for (TObject* obj : *poly->GetBins()) {
+      for (TObject* obj : transforms::PolyBins(poly)) {
         auto* bin = static_cast<TH2PolyBin*>(obj);  // (its getters are not const)
         if (bin->GetContent() > 0.) polyPositiveBins->push_back({bin->GetXMin(), bin->GetXMax(), bin->GetYMin(), bin->GetYMax(), bin->GetContent()});
       }
@@ -4685,7 +4685,7 @@ bool PlotPainter::DivideByBinWidth(item_state_t& state, PtrT ptr, const Plot::Pa
     if constexpr (is_hist_2d<ptr_type>()) {
       if (poly) {
         // TH1::Scale(1, "width") leaves a TH2Poly as it is: each polygon is divided by its area
-        for (TObject* obj : *poly->GetBins()) {
+        for (TObject* obj : transforms::PolyBins(poly)) {
           auto* polyBin = static_cast<TH2PolyBin*>(obj);
           const int32_t bin = polyBin->GetBinNumber();
           const double_t area = polyBin->GetArea();
@@ -4826,7 +4826,7 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
         // with that range (DataRanges)
         const bool maximum = (std::string_view(modifier) == "NormalizeToMaximum");
         optional<double_t> result;
-        for (TObject* obj : *poly->GetBins()) {
+        for (TObject* obj : transforms::PolyBins(poly)) {
           auto* polyBin = static_cast<TH2PolyBin*>(obj);
           const double_t centre = 0.5 * (polyBin->GetXMin() + polyBin->GetXMax());
           if ((min && centre < *min) || (max && centre > *max)) continue;
@@ -5954,7 +5954,7 @@ optional<std::pair<double_t, double_t>> PlotPainter::DataExtent(TPad* pad_ptr, T
         option.ReplaceAll("TEXT", "");
         if (axisLabel != 'Z') addHist1d(hist, option.Contains("E"));
       } else if (auto* poly = dynamic_cast<TH2Poly*>(hist)) {
-        for (TObject* binObj : *poly->GetBins()) {
+        for (TObject* binObj : transforms::PolyBins(poly)) {
           auto* bin = static_cast<TH2PolyBin*>(binObj);
           if (axisLabel == 'X') {
             add(bin->GetXMin(), 0.5 * (bin->GetXMin() + bin->GetXMax()), bin->GetXMax());

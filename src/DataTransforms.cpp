@@ -35,6 +35,7 @@
 #include <TH2.h>
 #include <TH2Poly.h>
 #include <TH3.h>
+#include <TList.h>
 #include <TMath.h>
 #include <TSpline.h>
 
@@ -697,7 +698,7 @@ bool Divide(TH1* numerator, TF1* denominator, bool binomialErrors, bool verbose,
   };
   if (auto* poly = dynamic_cast<TH2Poly*>(numerator)) {
     // the cells of a TH2Poly are its polygons (the centre of their bounding box); its sea bins (negative numbers) have no position
-    for (TObject* obj : *poly->GetBins()) {
+    for (TObject* obj : PolyBins(poly)) {
       auto* polyBin = static_cast<TH2PolyBin*>(obj);
       double_t xyz[3] = {0.5 * (polyBin->GetXMin() + polyBin->GetXMax()), 0.5 * (polyBin->GetYMin() + polyBin->GetYMax()), 0.};
       divideBin(polyBin->GetBinNumber(), xyz, false);
@@ -1178,6 +1179,12 @@ TF3* ScaleFunc(TF3* func, double_t domainFactorX, double_t domainFactorY, double
     origFunc->GetZmin() * domainFactorZ, origFunc->GetZmax() * domainFactorZ, 0, 3, TF1::EAddToList::kNo);
   CopyFuncAttributes(origFunc.get(), newFunc, contentFactor);
   return newFunc;
+}
+
+const TList& PolyBins(TH2Poly* poly)
+{
+  static const TList noBins;
+  return (poly->GetBins()) ? *poly->GetBins() : noBins;
 }
 
 }  // end namespace SciRooPlot::transforms

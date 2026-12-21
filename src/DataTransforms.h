@@ -40,6 +40,8 @@ class TGraph;
 class TGraph2D;
 class TGraphBentErrors;
 class TH1;
+class TH2Poly;
+class TList;
 
 namespace SciRooPlot
 {
@@ -75,6 +77,8 @@ void ScaleAxis(TH1* hist, int16_t axisIndex, double_t scaleFactor);
 TF1* ScaleFunc(TF1* func, double_t domainFactorX, double_t contentFactor);
 TF2* ScaleFunc(TF2* func, double_t domainFactorX, double_t domainFactorY, double_t contentFactor);
 TF3* ScaleFunc(TF3* func, double_t domainFactorX, double_t domainFactorY, double_t domainFactorZ, double_t contentFactor);
+// the polygons of a TH2Poly (a TH2Poly without any has no list)
+const TList& PolyBins(TH2Poly* poly);
 
 // warnings about the division are given only with verbose (the frame of a ratio pad is a second copy of the same division), hints for
 // pad hintPad (for Pad::AcceptHint)
