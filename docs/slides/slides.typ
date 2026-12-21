@@ -1305,7 +1305,7 @@
 
       - Other layouts are made with `PanelLayout`#if lang == "cpp" [ (`#include "SciRooPlot/PanelLayout.h"`)]: panels in rows (`Panel`, `Gap()`, `Empty()`), lengths in pixels; panels that touch share their axis, pads are numbered row by row. The code of `MakeBasePlot` is the start for your own.
 
-      - Axes are configured via `plot[pad]['X']`, `['Y']` and `['Z']`; see the #link(<appx-plot>)[#text(fill: main-color)[appendix]] for all `Plot`, `Pad` and `Axis` accessors.
+      - Axes are configured via `plot[pad]['X']`, `['Y']` and `['Z']`; see the #link(<appx-plot>)[#text(fill: main-color)[appendix]] for the `Plot`, `Pad` and `Axis` accessors.
     ],
     [
       #code-block(
@@ -1445,7 +1445,7 @@
 
       - A `Data` object can be defined once and reused as template: `layout("name")` gives the data with all its properties (appearance, projections, modifiers), ensuring a consistent appearance.
 
-      - See the #link(<appx-data>)[#text(fill: main-color)[appendix]] for the complete list of available `Data` and `Ratio` setters.
+      - See the #link(<appx-data>)[#text(fill: main-color)[appendix]] for the `Data` and `Ratio` setters.
     ],
     [
       #code-block(
@@ -1987,14 +1987,15 @@
 ]
 
 // ============================================================================
-// Appendix: complete accessor reference, generated from PlotManager.h / Plot.h / PanelLayout.h
+// Appendix: accessor reference, generated from PlotManager.h / Plot.h / PanelLayout.h
 // (C++/Python parity for these signatures is handled by the show rule near
 // the top of this file.)
 // ============================================================================
 
-#section-slide("Reference", 5, [Every setting on one page per class: look things up while you work.], (
-  [find any setter of a class quickly,],
-  [see which drawing option alias gives which ROOT option.],
+#section-slide("Reference", 5, [The settings on one page per class: look things up while you work.], (
+  [find the setters of a class quickly,],
+  [see which drawing option alias gives which ROOT option,],
+  [find every method in the #link("https://scirooplot.github.io/SciRooPlot/#reference")[#text(fill: main-color)[reference of the website]].],
 ))
 
 #slide[
