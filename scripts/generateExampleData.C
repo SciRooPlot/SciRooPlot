@@ -2677,7 +2677,12 @@ void WriteClimate()
   TFile file((kFolder + "climate.root").data(), "RECREATE");
   TRandom3 random(35);
   TH2D landFraction("landFraction", "", 180, -180., 180., 90, -90., 90.);
-  const std::string earth = std::string(gROOT->GetTutorialDir()) + "/visualisation/graphics/earth.dat";
+  // conda-forge ships the tutorials apart (root-tutorials), in the folder root-config names, not in the one ROOT itself names
+  std::string earth = std::string(gROOT->GetTutorialDir()) + "/visualisation/graphics/earth.dat";
+  if (gSystem->AccessPathName(earth.data())) {
+    const TString tutorials = gSystem->GetFromPipe(TROOT::GetBinDir() + "/root-config --tutdir 2>/dev/null");
+    if (!tutorials.IsNull()) earth = std::string(tutorials.Data()) + "/visualisation/graphics/earth.dat";
+  }
   std::ifstream in(earth);
   if (!in) Error("WriteClimate", "%s (from the tutorials of ROOT) not found: the warming map has no continents", earth.data());
   double lon{}, lat{};

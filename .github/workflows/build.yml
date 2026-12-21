@@ -53,6 +53,7 @@ jobs:
         if: runner.os == 'Linux'
         run: APT_ARCHIVES=~/apt-archives ./.github/scripts/install-linux.sh
 
+      # root-tutorials for ROOT's earth.dat, the land of the maps of the example data (in a package of its own since ROOT 6.42)
       - name: Install ROOT (Linux)
         if: runner.os == 'Linux'
         uses: mamba-org/setup-micromamba@v3
@@ -60,6 +61,7 @@ jobs:
           environment-name: build
           create-args: >-
             root_base
+            root-tutorials
             pip
             -c conda-forge
           cache-environment: true

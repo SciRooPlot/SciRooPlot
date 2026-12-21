@@ -68,13 +68,15 @@ jobs:
       - name: Install the tools of the tests
         run: ./.github/scripts/install-test-tools.sh
 
-      # pandas for the DataFrame part of the test of the Python helpers (left out without it)
+      # pandas for the DataFrame part of the test of the Python helpers (left out without it), root-tutorials for ROOT's earth.dat, the
+      # land of the maps of the example data (in a package of its own since ROOT 6.42)
       - name: Install ROOT and pandas
         uses: mamba-org/setup-micromamba@v3
         with:
           environment-name: build
           create-args: >-
             root_base
+            root-tutorials
             pandas
             -c conda-forge
           cache-environment: true
@@ -188,13 +190,15 @@ jobs:
       - name: Install the tools of the tests
         run: ./.github/scripts/install-test-tools.sh
 
-      # pandas for the DataFrame part of the test of the Python helpers (left out without it)
+      # pandas for the DataFrame part of the test of the Python helpers (left out without it), root-tutorials for ROOT's earth.dat, the
+      # land of the maps of the example data (in a package of its own since ROOT 6.42)
       - name: Install ROOT and pandas
         uses: mamba-org/setup-micromamba@v3
         with:
           environment-name: build
           create-args: >-
             root_base
+            root-tutorials
             pandas
             -c conda-forge
           cache-environment: true

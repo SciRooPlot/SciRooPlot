@@ -63,12 +63,14 @@ jobs:
           sudo apt-get install -y --no-install-recommends -o Dir::Cache::Archives="${HOME}/apt-archives" openbox xcompmgr hsetroot xterm xdotool nano imagemagick bc ffmpeg fonts-dejavu-core
           sudo chown -R "$(id -u):$(id -g)" ~/apt-archives
 
+      # root-tutorials for ROOT's earth.dat, the land of the maps of the example data (in a package of its own since ROOT 6.42)
       - name: Install ROOT
         uses: mamba-org/setup-micromamba@v3
         with:
           environment-name: docs
           create-args: >-
             root_base
+            root-tutorials
             pip
             numpy
             pandas
