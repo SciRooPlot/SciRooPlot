@@ -605,6 +605,7 @@ class PlotPainter
                      int16_t textFont, float_t textSize, TPad* pad);
   std::pair<TObject*, std::string> FindDrawn(TPad* pad, uint16_t dataID, const std::optional<uint8_t>& padID) const;
   std::pair<int16_t, float_t> EntryText(const Plot::Pad::LegendEntry& entry, int16_t textFont, float_t textSize, const TVirtualPad* pad) const;
+  std::pair<int16_t, float_t> ColumnLegendFont(int16_t font, float_t size, const TVirtualPad* pad) const;
   void DrawShapes(pad_state_t& padState, Plot::Pad::Shape::layer_t layer, TObject* insertAfter);
   template <typename BoxType>
   std::pair<double_t, double_t> PlaceBox(const BoxType& box, coordinates_t coordinates, TPad* pad, double_t widthNDC, double_t heightNDC, double_t borderX, double_t borderY, const std::string& boxType) const;

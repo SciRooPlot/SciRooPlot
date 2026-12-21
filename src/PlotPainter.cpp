@@ -6985,6 +6985,21 @@ std::pair<int16_t, float_t> PlotPainter::EntryText(const Plot::Pad::LegendEntry&
 
 //**************************************************************************************************
 /**
+ * The font of a legend of several columns: a font of pixel size (precision 3) as the same font of precision 2, its size a fraction of
+ * the pad. TLegend shares its columns out by the widths TLatex::GetXsize gives the rows, which ROOT 6.42 gets wrong for pixel sizes
+ * (it takes the size in pixels as a fraction of the pad): the columns of such a legend would not fit their rows. The text then scales
+ * with the pad when a window is resized.
+ */
+//**************************************************************************************************
+std::pair<int16_t, float_t> PlotPainter::ColumnLegendFont(int16_t font, float_t size, const TVirtualPad* pad) const
+{
+  if (font % 10 < 3) return {font, size};
+  const auto [width, height] = TextPadSizePixel(pad);
+  return {static_cast<int16_t>(10 * (font / 10) + 2), static_cast<float_t>(mScale * size / std::min(width, height))};
+}
+
+//**************************************************************************************************
+/**
  * Adds the rows of a legend box (their labels with the placeholders replaced: lines) to the legend, in nColumns columns of nRows rows,
  * filled row by row or top down: each with the symbol of the data it refers to (and of the data added with AddSymbolOf) in the look of
  * that data, overridden by the defaults of the box and by the settings of the row.
@@ -7132,7 +7147,8 @@ void PlotPainter::AddLegendRows(TLegend* legend, const Plot::Pad::LegendBox& box
     const Color_t entryTextColor = (curEntry->GetTextColor() == 0 && !entry.GetTextColor() && entry.GetTextAlpha()) ? legend->GetTextColor() : curEntry->GetTextColor();
     curEntry->SetTextColor(ColorWithAlpha(entryTextColor, entry.GetTextColor(), entry.GetTextAlpha()));
     if (entry.GetTextFont() || entry.GetTextSize()) {
-      const auto [font, size] = EntryText(entry, textFont, textSize, pad);
+      auto [font, size] = EntryText(entry, textFont, textSize, pad);
+      if (nColumns > 1) std::tie(font, size) = ColumnLegendFont(font, size, pad);
       curEntry->SetTextFont(font);
       curEntry->SetTextSize(size);
     }
@@ -7175,8 +7191,8 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
     using BoxType = std::decay_t<decltype(*box)>;
     constexpr bool isLegend = std::is_same_v<BoxType, Plot::Pad::LegendBox>;
 
-    const float_t textSize = text.size.value_or(kTextSize);
-    const int16_t textFont = text.font.value_or(kTextFont);
+    float_t textSize = text.size.value_or(kTextSize);
+    int16_t textFont = text.font.value_or(kTextFont);
     // the title of a legend without the empty groups ROOT's TMathText crashes on
     optional<string> title;
     if constexpr (isLegend) {
@@ -7220,6 +7236,7 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
     const uint16_t nRows = (nLines + nColumns - 1) / nColumns;
     if (orderTopDown || nLines < nColumns) nColumns = (nLines + nRows - 1) / nRows;
     auto columnOf = [&](uint16_t lineID) { return (orderTopDown) ? lineID / nRows : lineID % nColumns; };
+    if (nColumns > 1) std::tie(textFont, textSize) = ColumnLegendFont(textFont, textSize, pad);
 
     const auto [padWidthPixel, padHeightPixel] = TextPadSizePixel(pad);
 
@@ -7244,6 +7261,7 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
       if constexpr (isLegend) {
         const auto& entry = box->GetEntries()[lineID];
         if (entry.GetTextFont() || entry.GetTextSize()) std::tie(lineTextFont, lineTextSize) = EntryText(entry, textFont, textSize, pad);
+        if (nColumns > 1) std::tie(lineTextFont, lineTextSize) = ColumnLegendFont(lineTextFont, lineTextSize, pad);
         if (entry.GetRefDataID()) {
           if (TNamed* data_ptr = findPlaceholderData(*entry.GetRefDataID(), entry.GetRefPadID())) {
             Placeholders(*this).Replace(line, data_ptr);
