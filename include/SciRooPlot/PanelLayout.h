@@ -102,7 +102,7 @@ Panel ColorScale(uint8_t padID);
  * a plot made from a layout has them in every panel, so that plots of different layouts look the same.
  * Panels that touch share the axis between them (Plot::ShareAxis: x within a column, y within a row) and their inner labels and
  * titles are hidden (a 3D view or a polar drawing shares no axis and keeps its own; a flat panel beside one keeps them hidden, with a
- * warning); the outer title of a row (x) or column (y) of touching panels is drawn once for all of them (SetCommonTitles).
+ * hint); the outer title of a row (x) or column (y) of touching panels is drawn once for all of them (SetCommonTitles).
  * All panels of a column share the width, all panels of a row the height (cells spanning several columns or rows excepted).
  * The pads of the resulting plot are numbered in reading order, gaps and holes have no pad.
  * Lengths are floating-point pixels of the canvas (the unit of ROOT's line widths and pixel fonts), the defaults are
