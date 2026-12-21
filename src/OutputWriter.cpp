@@ -83,6 +83,18 @@ using util::split_string;
 using util::str_contains;
 using util::str_starts_with;
 
+namespace
+{
+// a file can be written at the path: there is a file there that may be written over, or none in a folder that may be written to (ROOT
+// crashes painting a pdf it could not open)
+bool CanWrite(const string& path)
+{
+  std::error_code error;
+  if (std::filesystem::exists(path, error)) return std::filesystem::is_regular_file(path, error) && !gSystem->AccessPathName(path.data(), kWritePermission);
+  return !gSystem->AccessPathName(std::filesystem::path(path).parent_path().string().data(), kWritePermission);
+}
+}  // namespace
+
 //**************************************************************************************************
 /**
  * The gif of mode gif+ and the pdf of mode pdf+ are closed once all plots are painted: the last frame or page written then.
@@ -586,8 +598,7 @@ bool PlotManager::OutputWriter::AddPdfPage(Plot& fullPlot, const shared_ptr<TCan
   if (!mPdfPages) {
     const string folderName = std::filesystem::path(mPdfName).parent_path().string();
     if (!CreateFolder(folderName)) return false;
-    std::error_code writtenError;
-    if (std::filesystem::is_regular_file(mPdfName, writtenError) && gSystem->AccessPathName(mPdfName.data(), kWritePermission)) {
+    if (!CanWrite(mPdfName)) {
       logger::error("Could not write {}.", mPdfName);
       mPdfName.clear();  // said once
       return false;
@@ -775,10 +786,13 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
   }
   // written: the file exists and, if one was there before, it could be written over (a failed write leaves the earlier file; its time
   // cannot tell, file systems with timestamps in seconds keep it for a picture written again within the same second)
-  std::error_code writtenError;
-  const bool writable = !std::filesystem::is_regular_file(fullName, writtenError) || !gSystem->AccessPathName(fullName.data(), kWritePermission);
+  if (!CanWrite(fullName)) {
+    logger::error("Could not write {}.", fullName);
+    return false;
+  }
   canvas->SaveAs(fullName.data());
-  if (!writable || !std::filesystem::is_regular_file(fullName, writtenError)) {
+  std::error_code writtenError;
+  if (!std::filesystem::is_regular_file(fullName, writtenError)) {
     logger::error("Could not write {}.", fullName);
     return false;
   }
