@@ -1525,7 +1525,7 @@
           plot[1].SetDefaultMarkerStyles(styles);
 
           // continuous color gradient
-          vector<tuple<float, float, float, float>> rainbowColors =
+          vector<std::tuple<float, float, float, float>> rainbowColors =
           { {0.0, 0.0, 1.0, 0.0},   // blue
             {0.0, 1.0, 1.0, 0.25},  // cyan
             {0.0, 1.0, 0.0, 0.5},   // green
