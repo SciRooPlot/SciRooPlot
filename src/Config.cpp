@@ -629,6 +629,10 @@ bool Config::Rename(const string& projectName, const string& newProjectName)
   if (!SaveProjects()) {
     renameEntry(newProjectName, projectName);
     mCurrentProject = previousCurrent;
+    // as on disk again: nothing is left to save at exit, which would fail and say so once more
+    mTouchedProjects.erase(projectName);
+    mTouchedProjects.erase(newProjectName);
+    mCurrentTouched = false;
     return false;
   }
   std::error_code existsError;
@@ -813,9 +817,14 @@ vector<string> Config::RemoveProjects(const vector<string>& projectNames, const 
     mTouchedProjects.insert(projectName);
   };
   if (!SaveProjects()) {
-    while (!removed.empty())
-      restore(removed.begin()->first);
+    // as on disk again: nothing is left to save at exit, which would fail and say so once more
+    while (!removed.empty()) {
+      const string projectName = removed.begin()->first;
+      restore(projectName);
+      mTouchedProjects.erase(projectName);
+    }
     mCurrentProject = previousCurrent;
+    mCurrentTouched = false;
     return {};
   }
   vector<string> deleted;

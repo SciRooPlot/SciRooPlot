@@ -5,7 +5,7 @@ is given once, the file is never written over); a folder is refused as program, 
 the shell did not expand in SCIROOPLOT_CONFIG_PATH is the home folder; with a relative or empty one a program stores and saves nothing
 (an error naming the config path), not even into the current directory; without a project name and without a file, saving and loading
 plots and data sources is refused with one error each, and a file that cannot be written makes the save return False (srp: exit
-status 1) with one error naming what and the file. Removing, renaming and resetting change only what SciRooPlot wrote: program files stay, folders holding other files are
+status 1) with one error naming what and the file, as does a command changing the projects in a read-only configuration folder. Removing, renaming and resetting change only what SciRooPlot wrote: program files stay, folders holding other files are
 kept or refused; clean forgets the projects whose code is gone (the folder of the program, for a C++ project also the sources above its
 build folder). Registering is safe against srp commands and programs running at the same time, and in-memory data moves with a renamed
 project.
@@ -23,6 +23,7 @@ registered (SaveProject and every srp command on it name srp add), a project fol
 import os
 import shutil
 import subprocess
+import sys
 
 from srptest import PLOT, SRP, cases, check, config_files, config_folder, describe, finish, python, run
 
@@ -250,6 +251,20 @@ if os.path.isfile(settings):
 os.makedirs(settings)
 out = run(SRP, "verbosity", "warning", config=config)
 check("srp of a setting whose file cannot be written: exit 1, an error naming the settings and the file", out.rc == 1 and any(f"Cannot save the settings to {settings}:" in e for e in out.errors()), out.tail())
+
+# a configuration folder that cannot be written (read-only; root writes there all the same: the commands then run as nobody): the
+# commands changing the projects fail with one error, the projects stay
+config = setup()
+before = config_files(config)
+os.chmod(config, 0o555)
+unprivileged = "import os, pwd, sys\nif os.geteuid() == 0:\n    user = pwd.getpwnam('nobody')\n    os.setgroups([])\n    os.setgid(user.pw_gid)\n    os.setuid(user.pw_uid)\nos.execv(sys.argv[1], sys.argv[1:])"
+if run(sys.executable, "-c", unprivileged, SRP, "projects", config=config).rc != 0:
+    print("[SKIP] srp cannot run without the rights of root here: the read-only configuration folder is not checked")
+else:
+    for args in (("remove", "B"), ("rename", "B", "C"), ("select", "B")):
+        out = run(sys.executable, "-c", unprivileged, SRP, *args, config=config)
+        check(f"srp {args[0]} in a read-only configuration folder: exit 1, one error saying the projects cannot be saved, nothing changed", out.rc == 1 and len(out.errors()) == 1 and "Cannot save the projects" in out.errors()[0] and config_files(config) == before, out.tail())
+os.chmod(config, 0o755)
 
 # removing, renaming, resetting: only SciRooPlot's files
 config = setup()
