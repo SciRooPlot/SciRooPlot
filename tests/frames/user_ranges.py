@@ -6,7 +6,8 @@ functions have no bins: their frame ends exactly at the values.
 Also: no histogram bin outside the frame is drawn, and widening x around all the data leaves the automatic y range as it is. Values of 1d
 histograms (bins that are not empty) and graphs (points) within the x range of the frame but above or below it are cut off: a hint says how
 many of how many (below a log y axis they are a tail cut on purpose: not counted), and no hint is given where none are (values at a range end are on the frame, also on a log axis: no hint, and no
-warning that a graph of such values lies entirely beyond the frame). A formula of
+warning that a graph of such values lies entirely beyond the frame). A histogram drawn as points whose bins within the x range of the
+frame are all empty shows nothing: warned about (as steps its line at zero is drawn). A formula of
 the plot definition without a range of its own that gives the frame spans the pad range (it has no range but ROOT's default 0 to 1): it is
 drawn across the whole frame, and the automatic y range (colour scale) is that of the drawn function, also of a function drawn
 with many samples (SetNpx).
@@ -172,6 +173,22 @@ for suffix, yRange in TAIL_Y.items():
         plot[1]["X"].SetRange(*xRange)
         yRange(plot[1]["Y"])
         p.pm.AddPlot(plot)
+# a histogram filled only beyond the x range of the frame: as points its bins inside show nothing (empty bins are not drawn), whatever
+# the y range; as steps its line at zero is drawn
+far = own(ROOT.TH1D("far", "", 10, 0, 10))
+for b in range(7, 11):
+    far.SetBinContent(b, 8.0)
+    far.SetBinError(b, 1.0)
+p.pm.AddDataSource("steps", far)
+# name: (drawing option, y range, whether the warning that nothing of it is in the x range is given)
+EMPTY_INSIDE = {"empty_points": (S.points, (0, 12), True), "empty_points_above_zero": (S.points, (5, 12), True), "empty_steps": (S.hist, (0, 12), False)}
+for name, (option, yRange, _) in EMPTY_INSIDE.items():
+    plot = S.Plot(name, "ranges", "1d")
+    plot[1].AddData("constant", "steps")
+    plot[1].AddData("far", "steps").SetDrawOption(option)
+    plot[1]["X"].SetRange(0, 5)
+    plot[1]["Y"].SetRange(*yRange)
+    p.pm.AddPlot(plot)
 run = p.plot("ranges")
 for suffix in TAIL_Y:
     for inName, outName, what in (("inside", "beyond", "at one end of an x range"), ("all_inside", "all_beyond", "at both ends")):
@@ -289,5 +306,9 @@ for name, want in SQUEEZED.items():
 for name, (_, _, _, flat, beyond) in FILLS.items():
     said = run.messages(name, "ranges")
     check(f"the fill below a graph counts down to zero, a fill style without colour does not: {name}", [any("look flat" in m for m in said), any("lies entirely" in m for m in said)] == [flat, beyond], " | ".join(said))
+for name, (_, yRange, warned) in EMPTY_INSIDE.items():
+    said = [m for m in run.messages(name, "ranges") if "far:steps" in m and "nothing of it is visible" in m]
+    nothing = [m for m in said if "has no bin with content within the x range of the frame" in m]
+    check(f"a histogram filled only beyond the x range, y from {yRange[0]}: {'warned that it has nothing in the x range' if warned else 'no warning, its line at zero is drawn'}: {name}", len(said) == len(nothing) == int(warned), " | ".join(said))
 check("no errors from the run", not run.errors(), " | ".join(run.errors()[:3]))
 finish()

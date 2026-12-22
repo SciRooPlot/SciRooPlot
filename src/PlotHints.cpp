@@ -177,8 +177,10 @@ void PlotHints::HintAtPlacedBox(TPad* pad, const string& boxType, coordinates_t 
 /**
  * Warns about 1d histograms and graphs that lie entirely beyond one edge of the frame of a flat pad (called once the pad is updated,
  * so that its ranges are final): every bin or point with its error bars, a filled histogram, the area filled below a graph and its bars down to zero. Data beyond two edges is
- * not warned about, since its lines may cross the frame. At verbosity hint, for data partly in the frame: a hint at the bins (not empty)
- * or points within the x range of the frame whose values lie above or below it, cut off. One pass over the bins or points of each item.
+ * not warned about, since its lines may cross the frame. A histogram drawn with markers or error bars whose bins within the x range of
+ * the frame are all empty shows nothing either: warned about. At verbosity hint, for data partly in the frame: a hint at the bins (not
+ * empty) or points within the x range of the frame whose values lie above or below it, cut off. One pass over the bins or points of each
+ * item.
  */
 //**************************************************************************************************
 void PlotHints::ReportOutsideFrame(TPad* pad) const
@@ -229,12 +231,18 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
       values.push_back(y);
     };
     string unit;
+    bool skipsEmpty{};
     if (auto* hist = dynamic_cast<TH1*>(obj); hist && hist->GetDimension() == 1) {
       unit = "bins";
       const optional<double_t> base = FillBase(pad, hist, link->GetOption());
+      // an empty bin shows nothing where markers or error bars are drawn (unless with E0 or P0); steps, a line, a curve and bars show
+      // it at zero
+      const TString option = PlotPainter::SymbolOption(link->GetOption());
+      skipsEmpty = (option.Contains("E") || option.Contains("P") || PlotPainter::HasErrors(hist)) && !option.Contains("HIST") && !option.Contains("L") && !option.Contains("C") && !option.Contains("B") && !option.Contains("E0") && !option.Contains("P0");
       for (int32_t bin = hist->GetXaxis()->GetFirst(); bin <= hist->GetXaxis()->GetLast() && (!inside || countCut); ++bin) {  // the bins drawn
         const double_t content = hist->GetBinContent(bin);
         if (!std::isfinite(content)) continue;
+        if (content == 0. && skipsEmpty) continue;
         if (countCut && content != 0.) count(hist->GetXaxis()->GetBinCenter(bin), content);
         const auto [low, high] = VerticalExtent(hist, bin, base);
         add(hist->GetXaxis()->GetBinLowEdge(bin), hist->GetXaxis()->GetBinUpEdge(bin), low, high);
@@ -269,6 +277,16 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
       if (lowestCut < yMin) reach += fmt::format("{}down to {:.3g}", (reach.empty()) ? "" : ", ", lowestCut);
       logger::hint({"data-cut-off", pad->GetNumber()}, "{} of the {} {} of data {} ({}) within the x range of the frame of pad {} lie {}: cut off{}.", counted.above + counted.below, counted.values, unit, *number, dataName, pad->GetNumber(), where,
                    (reach.empty()) ? "" : fmt::format(" (they reach {}; the first data, or the data set with SetDefinesFrame, decides the frame: a Y range holding that shows them: {})", reach, RangeCall(pad->GetNumber(), 'Y', std::min(yMin, lowestCut), std::max(yMax, highestCut), pad->GetLogy())));
+    }
+    if (skipsEmpty && !inside && (left + right + below + above) == 0) {
+      // (a histogram without any content is as empty in every range: nothing to point at)
+      const auto* hist = static_cast<const TH1*>(obj);
+      bool filled{};
+      for (int32_t bin = 1; bin <= hist->GetNbinsX() && !filled; ++bin)
+        filled = hist->GetBinContent(bin) != 0.;
+      if (!filled) continue;
+      logger::warning("Data {} has no bin with content within the x range of the frame of its pad (the first data, or the data set with SetDefinesFrame, decides the frame): nothing of it is visible.", dataName);
+      continue;
     }
     if (inside || (left + right + below + above) != 1) continue;
     const char* where = (left) ? "left of" : (right) ? "right of"
