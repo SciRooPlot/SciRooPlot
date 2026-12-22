@@ -16,7 +16,7 @@ by their largest errors, the edges of bands between the cells of the placement, 
 views of functions, boxes on top of each other when there is no room, a box asked for a corner placed before one taking the best corner, the
 hint for a box placed by hand on the data or on another box (covering more than half of the smaller one; neighbours touching get none),
 the same room on both sides of a contour line, the distance from long ticks in a frame of horizontal bars, room beside the angle labels of a polar grid, turned along the radius (O) and as values of an angle range (the label ink from the grid
-painted with and without labels), the line down from the end of steps ending inside the frame, and the named cases.
+painted with and without labels), the line down from the end of steps ending inside the frame, an ellipse on a log axis, and the named cases.
 """
 
 import math
@@ -180,23 +180,27 @@ for name, option in ROOM.items():
     plot[1].AddText(["text", "with two lines"])
     p.pm.AddPlot(plot)
 # steps ending inside the frame: ROOT draws a line from their last bin down to the base (not for hist_open), which a text wider than
-# the steps keeps off, and one too wide for the room beside it lies on with a hint
+# the steps keeps off, and one too wide for the room beside it lies on with a hint; an ellipse on a log axis is where ROOT draws it (the
+# radii added in axis values)
 ends = ROOT.TH1D("ends", "", 40, 0.0, 10.0)
 for b in range(1, 41):
     ends.SetBinContent(b, 90.0 + b % 3)
 p.source("ends", {"ends": ends})
-# name: (log y, the text, whether it has room)
+# name: (end of the steps, log y, with an ellipse, the text, whether it has room)
 ENDS = {
-    "ends_room": (False, "a text wider than steps", True),
-    "ends_no_room": (False, "a text needing more than the right part", False),
-    "ends_no_room_log": (True, "a text needing more than the right part", False),
+    "ends_room": (4.0, False, False, "a text wider than steps", True),
+    "ends_no_room": (4.0, False, False, "a text needing more than the right part", False),
+    "ends_no_room_log": (4.0, True, False, "a text needing more than the right part", False),
+    "ellipse_log": (1.0, True, True, "a text about this wide", True),
 }
-for name, (log, text, _) in ENDS.items():
+for name, (end, log, ellipse, text, _) in ENDS.items():
     plot = S.Plot(name, "boxes", "1d")
-    plot[1].AddData("ends", "ends").SetRangeX(0.0, 4.0).SetDrawOption(S.hist)
+    plot[1].AddData("ends", "ends").SetRangeX(0.0, end).SetDrawOption(S.hist)
     plot[1]["X"].SetRange(0.0, 10.0)
     plot[1]["Y"].SetRange(0.5 if log else 0.0, 100.0).SetLog(log)
-    plot[1].AddText(S.top_left, [text])
+    if ellipse:
+        plot[1].AddEllipse((5.0, 5.0), 4.0, 4.4)
+    plot[1].AddText(S.bottom_right if ellipse else S.top_left, [text])
     p.pm.AddPlot(plot)
 run = p.plot("boxes")
 for name, option in ROOM.items():
@@ -332,10 +336,10 @@ def overlap(a, b, tol):
 
 
 check("no errors", not run.errors(), " | ".join(run.errors()[:5]))
-for name, (log, _, room) in ENDS.items():
+for name, (end, log, ellipse, _, room) in ENDS.items():
     warned = any(text in line for line in run.messages(name, "boxes") for text in NO_SPACE)
-    covered = covered_pixels(name, is_data)
-    what = f"the line down from the end of steps ending inside the frame ({'log' if log else 'linear'} y)"
+    covered = covered_pixels(name, (lambda o: o.InheritsFrom("TEllipse")) if ellipse else is_data)
+    what = "an ellipse on a log axis" if ellipse else f"the line down from the end of steps ending inside the frame ({'log' if log else 'linear'} y)"
     if room:
         check(f"a text is placed off {what}: {name}", covered == 0 and not warned, f"covers {covered} pixels" + ", warned of too little space" * warned)
     else:

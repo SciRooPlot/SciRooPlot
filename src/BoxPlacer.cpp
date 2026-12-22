@@ -671,13 +671,13 @@ struct BoxPlacer::occupancy_marker_t {
         }
         MarkOutline(points, polyline->GetLineWidth(), polyline->GetFillStyle() != 0 && TString(polyline->GetOption()).Contains("f"));
       } else if (auto* ellipse = dynamic_cast<TEllipse*>(obj)) {
-        // the outline, and with a fill the inside (as a polygon of the drawn curve)
+        // the outline, and with a fill the inside (as a polygon of the drawn curve: ROOT adds the radii in axis values, a log axis bends it)
         vector<std::pair<double_t, double_t>> points;
         const double_t phiMin = ellipse->GetPhimin(), phiMax = ellipse->GetPhimax(), theta = ellipse->GetTheta() * TMath::DegToRad();
         for (int32_t i = 0; i <= 72; ++i) {
           const double_t phi = (phiMin + (phiMax - phiMin) * i / 72.) * TMath::DegToRad();
           const double_t dx = ellipse->GetR1() * std::cos(phi), dy = ellipse->GetR2() * std::sin(phi);
-          points.emplace_back(PadX(ellipse->GetX1()) + dx * std::cos(theta) - dy * std::sin(theta), PadY(ellipse->GetY1()) + dx * std::sin(theta) + dy * std::cos(theta));
+          points.emplace_back(PadX(ellipse->GetX1() + dx * std::cos(theta) - dy * std::sin(theta)), PadY(ellipse->GetY1() + dx * std::sin(theta) + dy * std::cos(theta)));
         }
         MarkOutline(points, ellipse->GetLineWidth(), ellipse->GetFillStyle() != 0);
       } else if (auto* subPad = dynamic_cast<TPad*>(obj); subPad && str_starts_with(subPad->GetName(), PlotPainter::kImageBoxPrefix)) {
