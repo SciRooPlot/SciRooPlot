@@ -15,7 +15,8 @@ one about a setting without effect in that pad. The run ends with the number of 
 with SCIROOPLOT_STRICT a hint fails it (exit status 1, the hints shown at any verbosity), a run without hints passes. The run report
 holds the plots and their hints and every file written (of each mode, a file of several plots); a run that fails before its end leaves none, also not one of an earlier run; its folder is made; srp commands that make no plots keep it.
 Cases: one pair of plots per hint, differing in the one setting the hint is about; as files of the plot and as pictures at bitmapscale 2.
-Reference: the pair itself (the hint for the first plot, none of that kind for the second); some hints with the call they name.
+Reference: the pair itself (the hint for the first plot, none of that kind for the second); some hints with the call they name, and
+the plot with that call applied to the letter, which no longer gets the hint (a range named for the pad setting it where pads share the axis).
 """
 
 import glob
@@ -242,7 +243,7 @@ PAIRS = {
     "reference_line_black": ("The reference line of pad 2 is not in the colour", "1d_ratio", lambda p: ratio_with_copy(p, S.kGreen + 2, S.kGray + 2), lambda p: ratio_with_copy(p, S.kBlack, S.kBlack)),
 }
 
-p = Project("style_hints", bases=("1d", "1d_ratio", "2d"))
+p = Project("style_hints", bases=("1d", "1d_ratio", "1d_2x1", "2d"))
 p.inputs()
 p.source("own", OWN)
 for name, (text, base, flawed, clean) in PAIRS.items():
@@ -263,6 +264,30 @@ add_data(plot[1], "hist")
 add_data(plot[1], "hist_var")
 plot[2].AddRatio(["hist", "inputs"], ["hist_var", "inputs"])
 p.pm.AddPlot(plot)
+
+
+def shared_y(plot, top):
+    """two touching panels sharing y, the first one setting its range up to top; the points of the second rise to 10"""
+    plot[1].AddData("low", "own")
+    plot[2].AddData("rising", "own")
+    plot[1]["Y"].SetRange(0, top)
+
+
+# the remedies the hints name, applied to the letter, remove them
+# name: (base plot, the plot with the flaw, the id of its hint, the remedy it names, the plot with that remedy applied)
+REMEDIES = {
+    "shared_range": ("1d_2x1", lambda p: shared_y(p, 6), "data-cut-off", "plot[1]['Y'].SetRange(0, 11)", lambda p: shared_y(p, 11)),
+}
+for name, (base, flawed, _, _, applied) in REMEDIES.items():
+    for variant, define in (("flawed", flawed), ("applied", applied)):
+        plot = S.Plot(f"{name}_{variant}", "remedies", base)
+        define(plot)
+        p.pm.AddPlot(plot)
+remedied = p.plot("^remedies$")
+for name, (_, _, hintID, remedy, _) in REMEDIES.items():
+    given = {variant: [line for line in remedied.hints(f"[{hintID}]") if f"Plot {name}_{variant} from group " in line] for variant in ("flawed", "applied")}
+    check(f"the hint {hintID} names the remedy {remedy}: {name}", len(given["flawed"]) == 1 and remedy in given["flawed"][0], " | ".join(given["flawed"]))
+    check(f"the remedy {remedy} applied to the letter removes the hint {hintID}: {name}", remedied.pad(f"{name}_applied", "remedies") is not None and not given["applied"], " | ".join(given["applied"]))
 
 # as files of the plot, and as pictures of twice the size: sizes in pixels are scaled, what a hint is about is not
 for scale in (1, 2):

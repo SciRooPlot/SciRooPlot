@@ -520,23 +520,7 @@ optional<string> PlotManager::WindowBrowser::ClickReport(TCanvas* canvas)
   if (auto scalePad = pads.find(padID); isScale && scalePad != pads.end() && PlotPainter::IsContentScale(scalePad->second, mManager.mReader.Buffer())) {
     axisLabel = 'C';
   }
-  // pads sharing the axis have one range: the first of them setting it decides (ApplySharedAxes), else the pad itself
-  uint8_t setterPad = padID;
-  const auto sharedAxes = fullPlot->GetSharedAxes();
-  if (auto shared = sharedAxes.find((axisLabel == 'C') ? 'Z' : axisLabel); shared != sharedAxes.end()) {
-    auto setsRange = [&](uint8_t member) {
-      auto memberPad = pads.find(member);
-      if (memberPad == pads.end()) return false;
-      auto memberAxis = memberPad->second.GetAxes().find(axisLabel);
-      return memberAxis != memberPad->second.GetAxes().end() && (memberAxis->second.GetMinRange() || memberAxis->second.GetMaxRange());
-    };
-    for (const auto& group : shared->second) {
-      if (std::find(group.pads.begin(), group.pads.end(), padID) == group.pads.end()) continue;
-      if (auto first = std::find_if(group.pads.begin(), group.pads.end(), setsRange); first != group.pads.end()) {
-        setterPad = *first;
-      }
-    }
-  }
+  const uint8_t setterPad = Impl::RangeSetter(*fullPlot, fullPlot->GetSharedAxes(), padID, axisLabel);
   // four digits, more where the range is narrow against its values (so that its ends stay apart)
   const double_t largest = std::max(std::abs(min), std::abs(max));
   const int32_t digits = std::min(15, 4 + ((max > min && largest > 0.) ? std::max(0, static_cast<int32_t>(std::ceil(std::log10(largest / (max - min))))) : 0));

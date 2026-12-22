@@ -1375,14 +1375,19 @@ void PlotHints::HintTextSyntax(TCanvas* canvas) const
 
 //**************************************************************************************************
 /**
- * The call that sets the range of an axis to hold low to high (values of the axis), the remedy named in hints: with a little room at both
+ * The call that sets the range of an axis to hold low to high (values of the axis), the remedy named in hints, in the pad whose range
+ * setting decides (the first setting one of the pads sharing the axis, else the pad itself): with a little room at both
  * ends unless they have it already (room false), none below zero for values from zero on. Rounded outwards, so that it still holds them:
  * a linear range to the digit after the first one of its width (two digits after it with room false), a log range to three digits,
  * printed with all the digits the rounding keeps.
  */
 //**************************************************************************************************
-string PlotHints::RangeCall(int32_t padID, char axisLabel, double_t low, double_t high, bool log, bool room)
+string PlotHints::RangeCall(int32_t padID, char axisLabel, double_t low, double_t high, bool log, bool room) const
 {
+  // pads sharing the axis have one range: a call in another pad than the one setting it would be ignored
+  if (const auto setter = mPainter.mRangeSetters.find({static_cast<uint8_t>(padID), axisLabel}); setter != mPainter.mRangeSetters.end()) {
+    padID = setter->second;
+  }
   // value rounded down or up to a multiple of 10^exponent (a rounding error past a multiple is none), and the digits it needs then (all
   // digits before the point)
   auto rounded = [](double_t value, int32_t exponent, bool up) {

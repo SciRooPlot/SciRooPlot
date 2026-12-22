@@ -1348,6 +1348,15 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
   auto axisOf = [&](char axisLabel, uint8_t padID) { return (axisLabel == 'Z' && contentPads.count(padID)) ? 'C' : axisLabel; };
   // pads sharing an axis: a log scale, time format or range set in one of them (else in pad 0) holds for all of them
   map<char, vector<vector<uint8_t>>> groups;
+  map<std::pair<uint8_t, char>, uint8_t> rangeSetters;  // as the plot sets its ranges, before the pads of a group get the one of their first
+  for (const auto& [axisLabel, axisGroups] : sharedAxes) {
+    for (const auto& group : axisGroups) {
+      for (uint8_t padID : group.pads) {
+        rangeSetters[{padID, axisLabel}] = RangeSetter(fullPlot, sharedAxes, padID, axisLabel);
+      }
+    }
+  }
+  painter.SetRangeSetters(std::move(rangeSetters));
   for (const auto& [axisLabel, axisGroups] : sharedAxes) {
     for (const auto& group : axisGroups) {
       groups[axisLabel].push_back(group.pads);
@@ -1543,6 +1552,33 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
   auto unmute = make_scope_guard([wasMuted = logger::muted()]() { logger::muted() = wasMuted; });
   logger::muted() = true;
   return Paint(painter, fullPlot);
+}
+
+//**************************************************************************************************
+/**
+ * The pad in which the range of an axis (X, Y, Z, or C for the contents of a 3d histogram) of a pad is set: pads sharing the axis have one
+ * range, the first of them setting it decides (ApplySharedAxes), else the pad itself.
+ */
+//**************************************************************************************************
+uint8_t PlotManager::Impl::RangeSetter(const Plot& fullPlot, const map<char, vector<Plot::shared_group_t>>& sharedAxes, uint8_t padID, char axisLabel)
+{
+  const auto shared = sharedAxes.find((axisLabel == 'C') ? 'Z' : axisLabel);
+  if (shared == sharedAxes.end()) return padID;
+  const auto& pads = fullPlot.GetPads();
+  auto setsRange = [&](uint8_t member) {
+    auto memberPad = pads.find(member);
+    if (memberPad == pads.end()) return false;
+    auto memberAxis = memberPad->second.GetAxes().find(axisLabel);
+    return memberAxis != memberPad->second.GetAxes().end() && (memberAxis->second.GetMinRange() || memberAxis->second.GetMaxRange());
+  };
+  uint8_t setterPad = padID;
+  for (const auto& group : shared->second) {
+    if (std::find(group.pads.begin(), group.pads.end(), padID) == group.pads.end()) continue;
+    if (auto first = std::find_if(group.pads.begin(), group.pads.end(), setsRange); first != group.pads.end()) {
+      setterPad = *first;
+    }
+  }
+  return setterPad;
 }
 
 //**************************************************************************************************

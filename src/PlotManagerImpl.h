@@ -85,6 +85,8 @@ class PlotManager::Impl
   bool GeneratePlot(Plot& plot, const plot_mode_t& mode, std::shared_ptr<TCanvas>* repainted = nullptr);
   std::unique_ptr<TCanvas> Paint(PlotPainter& painter, Plot& toPaint);
   std::unique_ptr<TCanvas> ApplySharedAxes(PlotPainter& painter, Plot& fullPlot, const std::map<char, std::vector<Plot::shared_group_t>>& sharedAxes);
+  // the pad in which the range of an axis of a pad is set: pads sharing the axis have one range, the first of them setting it decides
+  static uint8_t RangeSetter(const Plot& fullPlot, const std::map<char, std::vector<Plot::shared_group_t>>& sharedAxes, uint8_t padID, char axisLabel);
   Plot* FindBasePlot(const std::string& name);
   void LogCreated(const Plot& plot) const;
   bool ReportHints(bool painted) const;

@@ -301,6 +301,8 @@ class PlotPainter
     mSharedAxes = std::move(groups);
     mCommonRanges = std::move(commonRanges);
   }
+  // for the axes of pads sharing them: the pad whose range setting decides (the hints name it)
+  void SetRangeSetters(std::map<std::pair<uint8_t, char>, uint8_t> rangeSetters) { mRangeSetters = std::move(rangeSetters); }
   // the pads with flat frames, from an earlier paint of the plot (see GetFlatPads): the labels and titles a layout hides towards touching panels
   // stay in the others, 3D views and polar drawings (unknown: hidden everywhere)
   // and the axes of flat frames left out of their groups (bin labels narrower than the common range), which show them as well
@@ -634,6 +636,7 @@ class PlotPainter
   // set by the caller before a paint (SetSharedAxes, SetFlatPads)
   std::map<char, std::vector<std::vector<uint8_t>>> mSharedAxes;
   std::set<std::pair<uint8_t, char>> mCommonRanges;
+  std::map<std::pair<uint8_t, char>, uint8_t> mRangeSetters;
   std::optional<std::set<uint8_t>> mFlatPads;
   std::set<std::pair<uint8_t, char>> mUnsharedAxes;  // those left out of their groups (SetFlatPads): they show the labels a layout hides
   // what one GeneratePlot builds up while it paints: reset at its start and end (mPaint = {})
