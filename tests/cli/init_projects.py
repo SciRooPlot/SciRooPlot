@@ -1,6 +1,6 @@
 """srp init-py, init-cpp, example-py and example-cpp (env.sh) make a registered, selected project in a new folder whose program has
 run, without warnings: plot makes its plots without warnings or errors. They refuse, with a message and without registering or creating anything, an
-existing project name (whose program stays where it is), an existing folder, @current, a name that is no project name, a missing name, a name longer than a folder name, words after the folder and a folder that cannot be made. A quoted ~ at the start of the folder is the home folder.
+existing project name (whose program stays where it is), an existing folder (also given as new/.., whose files stay as they are), @current, a name that is no project name, a missing name, a name longer than a folder name, words after the folder and a folder that cannot be made. A quoted ~ at the start of the folder is the home folder.
 C++ projects need cmake and a compiler (left out without them); the examples run in the full test only (they plot every example), also
 in every mode writing files, without warnings (but the one that pdf files lack images with ROOT before 6.42, and mode html refused there;
 in json the one that the tracking maps' second palette is not in the file: JSROOT colours all maps of a file with one palette).
@@ -46,6 +46,10 @@ for i, case in enumerate(todo):
     other = config_folder(f"cwd{i}_other")
     os.makedirs(os.path.join(other, "taken"))
     open(os.path.join(other, "afile"), "w").close()
+    mine = ("DefinePlots.py", "DefinePlots.cpp", "CMakeLists.txt")  # files of the user under the names of the templates
+    for name in mine:
+        with open(os.path.join(other, name), "w") as f:
+            f.write("mine")
     before = config_files(config)
     for args, reason in (
         (("proj",), "already exists"),
@@ -56,14 +60,20 @@ for i, case in enumerate(todo):
         ((), "No project name"),
         (("free", "folder", "junk"), "Too many arguments"),
         (("free", "afile/sub"), "Cannot create folder"),
+        (("free", "new/.."), "already exists"),  # the folder itself, though new/ is not there
         (("n" * 256, "elsewhere"), "is too long"),
     ):
         out = shell(f"srp {case['kind']} {' '.join(args)}; echo status $?", case["shell"], config=config, cwd=other)
-        created = sorted(set(os.listdir(other)) - {"taken", "afile"})
+        created = sorted(set(os.listdir(other)) - {"taken", "afile", *mine})
+        kept = all(open(os.path.join(other, name)).read() == "mine" for name in mine)
         usage = reason in ("No project name", "Too many arguments")  # a command line srp cannot take: exit status 2
-        check(f"refuses {args[0][:20] if args else 'no name'} ({reason}): {what}", ("status 2" in out.stdout) == usage and "status 0" not in out.stdout and reason in out.stderr and config_files(config) == before and not created, f"created {created}: {out.tail()}")
+        check(
+            f"refuses {' '.join(args)[:20] if args else 'no name'} ({reason}): {what}",
+            ("status 2" in out.stdout) == usage and "status 0" not in out.stdout and reason in out.stderr and config_files(config) == before and not created and kept,
+            f"created {created}, files there {'kept' if kept else 'written over'}: {out.tail()}",
+        )
     # a quoted ~ at the start of the folder is the home folder, as for srp add and srp set
     out = shell(f"HOME={other}; srp {case['kind']} free '~/taken'; echo status $?", case["shell"], config=config, cwd=other)
-    created = sorted(set(os.listdir(other)) - {"taken", "afile"})
+    created = sorted(set(os.listdir(other)) - {"taken", "afile", *mine})
     check(f"takes a quoted ~ in the folder as the home folder: {what}", "status 0" not in out.stdout and f"Folder {other}/taken already exists" in out.stderr and config_files(config) == before and not created, f"created {created}: {out.tail()}")
 finish()
