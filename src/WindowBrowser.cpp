@@ -124,6 +124,11 @@ void PlotManager::WindowBrowser::Browse(const vector<Plot*>& selectedPlots, cons
   mBrowseHistory.clear();
   mBrowsePosition.reset();
   while (!mExitInteractiveBrowsing) {
+    // a plot made before, which browsing comes back to past a plot that failed, is shown as it is: it gave its messages when it was made
+    if (mBrowseCanvases[mBrowseIndex]) {
+      BrowseShown();
+      continue;
+    }
     if (!mManager.GeneratePlot(*selectedPlots[mBrowseIndex], mode)) {
       reportFailure(selectedPlots[mBrowseIndex]);
       mBrowseSkip[mBrowseIndex] = true;  // continue in the direction browsing went
@@ -184,19 +189,28 @@ bool PlotManager::WindowBrowser::BrowseInteractively(const Plot& fullPlot, const
     return true;
   }
   KeepOnClose(canvas.get());
+  mBrowseCanvases[mBrowseIndex] = canvas;
+  BrowseShown();
+  return true;
+}
+
+//**************************************************************************************************
+/**
+ * Mode show: the plot browsing is at (made already) is shown in the browsing window, where the keys move to other plots; returns when
+ * one of them has to be made, or browsing ends.
+ */
+//**************************************************************************************************
+void PlotManager::WindowBrowser::BrowseShown()
+{
   // the plot is shown in the browsing window (where the previous plot was), which keeps it until browsing moves on
   size_t current = mBrowseIndex;
-  // made before when browsing comes back to it past a plot that failed: replaced by the new one
-  shared_ptr<TCanvas> previous = mBrowseCanvases[current];
-  mBrowseCanvases[current] = canvas;
+  shared_ptr<TCanvas> canvas = mBrowseCanvases[current];
+  // a plot that could not be made in between leaves no pad selected, which would end the loop below at once
+  if (!gROOT->GetSelectedPad()) gROOT->SetSelectedPad(canvas.get());
   if (mBrowsePosition) {
     ShowAt(canvas.get(), mBrowsePosition->first, mBrowsePosition->second);
   } else {
     canvas->Show();
-  }
-  if (previous) {
-    Hide(previous.get());
-    previous.reset();
   }
   if (mShownIndex && *mShownIndex != current && mBrowseCanvases[*mShownIndex]) Hide(mBrowseCanvases[*mShownIndex].get());
   mShownIndex = current;
@@ -302,7 +316,6 @@ bool PlotManager::WindowBrowser::BrowseInteractively(const Plot& fullPlot, const
     }
     gSystem->Sleep(20);
   }
-  return true;
 }
 
 //**************************************************************************************************
@@ -636,7 +649,13 @@ shared_ptr<TCanvas> PlotManager::WindowBrowser::SwitchLog(TCanvas* canvas)
     switched[{member, axisLabel}] = isLog;
   }
   shared_ptr<TCanvas> repainted;
-  if (!mManager.GeneratePlot(*plot, plot_mode_t("show"), &repainted) || !repainted) {
+  // the plot gave its messages when it was made: not again for the same plot on another scale, nor counted again
+  bool isRepainted{};
+  {
+    auto unmute = make_scope_guard([wasMuted = std::exchange(logger::muted(), true)]() { logger::muted() = wasMuted; });
+    isRepainted = mManager.GeneratePlot(*plot, plot_mode_t("show"), &repainted) && repainted;
+  }
+  if (!isRepainted) {
     mManager.ReportFailedPlot(*plot);
     mWindowLogScales[plot->GetUniqueName()] = switchedBefore;  // the plot shown stays
     return nullptr;

@@ -76,6 +76,7 @@ class PlotManager::WindowBrowser
   static canvas_event_t ConsumeEvent(TCanvas* canvas);
   void OpenWindow(std::shared_ptr<TCanvas> canvas, std::optional<std::pair<int32_t, int32_t>> followTop = std::nullopt, bool cascade = true);
   void ShowDetached();
+  void BrowseShown();  // mode show: the plot browsing is at, made already, is shown and the keys handled until another one has to be made
   std::optional<size_t> NextBrowseIndex(size_t index, bool forward) const;
   bool HandleOpenWindows(bool& closeAll);
   static void LogWindowKeys();

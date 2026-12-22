@@ -7,12 +7,14 @@ modes of srp plotmode (with the log scale switched; the window keeps the dashes 
 scale printing the range shown (also after l and after zooming by hand), both naming the axes of horizontal bars as the code sets them. Prints PASS/FAIL per step; screenshots of the screen after some steps are in the work folder (ImageMagick's import).
 Timing-dependent: the pause after each action is SRP_WINDOWS_WAIT seconds (default 1; the weekly run takes 2) or --wait.
 Needs: Xvfb, openbox, xdotool, wmctrl, xwininfo, xprop, xclip (apt-get install xvfb openbox xdotool wmctrl imagemagick x11-utils xclip); skipped without them.
-Also: show after a plot that could not be made opens one window, for the plot made after it.
+Also: show after a plot that could not be made opens one window, for the plot made after it; a plot painted again (l) or shown again
+(browsing back to it past a plot that cannot be made) gives its messages once, in the terminal and in the run report.
 
 usage: SRP_PREFIX=<build or install> SRP_TESTS_WORK=<folder> PYTHONPATH=tests python3 tests/output/windows.py [--wait 1]
 """
 
 import atexit
+import json
 import os
 import pty
 import re
@@ -60,6 +62,14 @@ plot[1].AddData("nosuch", "inputs")
 p.pm.AddPlot(plot)
 plot = S.S.Plot("after", "fail", "1d")
 plot[1].AddData("hist", "inputs")
+p.pm.AddPlot(plot)
+# a plot with a warning and hints before one that cannot be made: browsing on from the first comes back to it
+plot = S.S.Plot("seen", "again", "1d")
+plot[1].AddData("hist", "inputs")
+plot[1]["X"].SetMinRange(5.0).SetMaxRange(1.0)
+p.pm.AddPlot(plot)
+plot = S.S.Plot("gone", "again", "1d")
+plot[1].AddData("nosuch", "inputs")
 p.pm.AddPlot(plot)
 # a plot with dashed lines: on screen ROOT draws them with line styles of its own, whose dashes gStyle holds while the window is open
 plot = S.S.Plot("dashed", "dash", "1d")
@@ -207,10 +217,10 @@ def titles(*names):
     return {f"{name}:g" for name in names}
 
 
-def start(mode, group="g"):
+def start(mode, group="g", env=None):
     log = open(p.path(f"{mode}.log"), "w")
     # its lines written at once (into a file plot writes in blocks): the double-clicks read what they printed
-    proc = subprocess.Popen(["stdbuf", "-oL", "-eL", S.PLOT, group, ".+", mode], stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    proc = subprocess.Popen(["stdbuf", "-oL", "-eL", S.PLOT, group, ".+", mode], stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=dict(os.environ, **(env or {})))
     time.sleep(8 * wait)
     return proc, log
 
@@ -498,4 +508,21 @@ check("show after a plot that could not be made: one viewable window, for the pl
 os.write(fd, b"x")
 pump(4 * wait)
 step("x closes the window of the plot made after the failing one", set())
+
+# a plot painted again in its window (l switching a log scale) or shown again (browsing back to it past a plot that cannot be made)
+# gave its messages when it was made: they are neither printed nor counted again, and the run report holds the plot once
+report = p.path("again.json")
+proc, log = start("show", "again", env={"SCIROOPLOT_REPORT": report, "SCIROOPLOT_VERBOSITY": "hint"})
+switch_log("seen:again", Y_AXIS, log.name)
+key("seen:again", "s")
+step("s past a plot that cannot be made: the plot made before is shown again", {"seen:again"})
+key("seen:again", "x")
+ended(proc)
+log.close()
+text = re.sub(r"\x1b\[[0-9;]*m", "", open(log.name).read())
+said = {what: text.count(mark) for what, mark in (("created", "Created plot seen from group again"), ("warnings", "is ignored: its minimum is not below its maximum"), ("hints", "[untitled-axis]"))}
+check("show: a plot painted again after l and shown again after s is created once, its warning and hint said once", said == {"created": 1, "warnings": 1, "hints": 1}, str(said))
+summary = json.load(open(report)) if os.path.isfile(report) else {}
+entries = [entry for entry in summary.get("plots", []) if entry["name"] == "seen"]
+check("show: the run report holds that plot once, its warning and hint counted once", len(entries) == 1 and summary.get("warnings") == 1 and summary.get("hints") == 1, f"{len(entries)} entries, {summary.get('warnings')} warnings, {summary.get('hints')} hints counted")
 finish()
