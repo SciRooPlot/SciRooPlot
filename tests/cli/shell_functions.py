@@ -4,7 +4,7 @@ plot gets its patterns unexpanded (.* is not a list of dot files), also after &&
 file globbing works again afterwards, also after plot in a pipeline (in bash also with a PROMPT_COMMAND set later); a variable set in
 front of plot (SCIROOPLOT_PROJECT=p plot ..., any other name) is used for that plot and its program only (also in a pipeline); with
 SCIROOPLOT_REPORT, plot removes the report of an earlier run before the program of the project runs; a folder beside a Python program
-that cannot be read gives no message. srp makes relative program and output paths absolute (add, set),
+that cannot be read gives no message. srp leaves no variables of its own in the shell (zsh: none of its pattern matches). srp makes relative program and output paths absolute (add, set),
 keeps other values and paths starting with ~ or a variable as written; srp cd goes to the program folder; srp edit opens the sources of
 the program (a C++ program: of its CMake source folder, else of its own folder), and fails with a message without any; srp cd and srp out of an
 unknown project, srp out without an output folder or before it exists fail with a message; srp update of a build configured for
@@ -90,6 +90,10 @@ for sh in SHELLS:
     report = os.path.join(folder, f"report_{sh}.json")
     out = shell(f'echo "{{}}" > "{report}"; SCIROOPLOT_REPORT="{report}" SCIROOPLOT_PROJECT=failing plot g p list; echo status $?', sh, config=config, cwd=folder)
     check(f"{sh}: plot of a project whose program fails leaves no run report of an earlier run", "status 0" not in out.stdout and "status" in out.stdout and not os.path.exists(report), out.tail())
+    if sh == "zsh":
+        # zsh fills match, mbegin and mend at a =~ that matches (srp add, here refused): they stay in the function (warn_create_global tells otherwise)
+        out = shell(f'setopt warn_create_global; srp add proj "{program}"; echo "left ${{+match}}${{+mbegin}}${{+mend}}${{+MATCH}}"', sh, config=config, cwd=folder)
+        check("zsh: srp leaves no variables of its pattern matches in the shell, no warning under warn_create_global", "left 0000" in out.stdout and "created globally" not in out.text, out.tail())
     # a folder beside the program that cannot be read (root reads it all the same)
     closed = os.path.join(folder, "prog", "closed")
     os.makedirs(closed)
