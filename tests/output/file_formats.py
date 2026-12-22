@@ -233,6 +233,10 @@ for mode in MODES:
             problem = image_problem(mode, path)
             check(f"{mode} file holds the image: {name}", not problem, problem)
     shutil.rmtree(p.path("out"), ignore_errors=True)
+# a mode after the first of several says what only it can say
+run = p.plot("images", ".+", "png,pdf")
+noPdfImages = run.warnings("Images are missing in the pdf files")
+check("png,pdf with images: one warning that ROOT before 6.42 cannot write them into the pdf files", len(noPdfImages) == (0 if ROOT_642 else 1), str(noPdfImages))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -303,6 +307,9 @@ for name, (base, _, expected, warned) in JSON_PLOTS.items():
     check(f"json of plot {name}: the palette of the first pad drawing a map", matches, f"{got}, expected {expected}")
     warnings = [line for line in run.warnings() if "A json file holds one palette" in line and f"Plot {name} " in line]
     check(f"json of plot {name}: {'one warning naming ' + warned if warned else 'no warning'} about other palettes", len(warnings) == (1 if warned else 0) and (not warned or warned in warnings[0]), str(warnings))
+# a mode after the first of several says what only it can say
+run = m.plot("palettes", "^different$", "png,json")
+check("png,json: the warning about the other palettes of the json file", len(run.warnings("A json file holds one palette")) == 1, str(run.warnings()))
 
 # texts beyond ASCII: ROOT's bitmaps draw them wrongly (one warning per text and run), vector formats draw them
 q = Project("non_ascii", bases=("1d",))
@@ -340,6 +347,14 @@ check("png,svg,pdf,gif: the png and gif files as written by the mode alone", len
 created = [line for line in run.lines("LOG") if "Created plot" in line]
 warned = [line for line in run.warnings() if "characters beyond ASCII" in line]
 check("png,svg,pdf,gif: plots and warnings reported once, no line on where the files went", len(created) == 2 and len(warned) == 2 and "Saved " not in run.log and not run.errors(), f"{len(created)} {len(warned)} {run.errors()[:2]}")
+# what only a later mode of the list can say is said by it, also in the run report: the texts of the bitmaps after a vector format
+report = q.path("report.json")
+run = q.plot("texts", ".+", "svg,png", env={"SCIROOPLOT_REPORT": report})
+warned = sorted(re.findall(r'The text "(.*?)" has characters beyond ASCII', "\n".join(run.warnings())))
+check("svg,png: the texts beyond ASCII of the bitmaps warned about once each", warned == sorted(["Z\u00e4hlrate", "\u03c0\u2070 data"]), str(warned))
+summary = json.load(open(report)) if os.path.isfile(report) else {}
+kept = [message for plot in summary.get("plots", []) for message in plot["messages"] if "characters beyond ASCII" in message["text"]]
+check("svg,png: the warnings of the bitmaps in the run report", len(kept) == 2 and summary.get("warnings") == 2, f"{len(kept)} kept, {summary.get('warnings')} counted")
 # plots that cannot be made: said once, not again for every mode
 f = Project("failing_modes", bases=("1d", "2d"))
 present = ROOT.TH1D("present", "", 10, 0.0, 10.0)

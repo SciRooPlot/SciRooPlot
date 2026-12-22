@@ -695,6 +695,9 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     double_t pageWidthPt = pageWidthCm / 2.54 * 72.;
     gStyle->SetLineScalePS(4. * pageWidthPt / canvasWidthPx);
   }
+  // what only the format of this mode has to say is heard also from a mode after the first of several (pdf,png), whose other messages
+  // the first one gave
+  auto hearFormat = [this]() { return make_scope_guard([wasMuted = std::exchange(logger::muted(), logger::muted() && !mManager.mFurtherMode)]() { logger::muted() = wasMuted; }); };
   // ROOT writes images into PDF files only from version 6.42 on: before, they are missing there. Said once per run (a logo is usually
   // on every plot), instead of ROOT's own warning for every image, which is silenced when the file is written
   bool silenceNoPdfImages = false;
@@ -705,6 +708,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     };
     silenceNoPdfImages = mode.IsPdf() && std::any_of(fullPlot.GetPads().begin(), fullPlot.GetPads().end(), hasImages);
     if (silenceNoPdfImages && !warnedNoPdfImages) {
+      auto heard = hearFormat();
       logger::warning("Images are missing in the pdf files: ROOT {} cannot write them there (from 6.42 on it can). Use eps or png for plots with images.", gROOT->GetVersion());
       warnedNoPdfImages = true;
     }
@@ -779,6 +783,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
       if (palette != firstPalette) otherPads.push_back(std::to_string(padID));
     }
     if (!otherPads.empty()) {
+      auto heard = hearFormat();
       logger::warning("A json file holds one palette, the maps of {} {} are coloured with the palette of pad {} in JSROOT.",
                       (otherPads.size() > 1) ? "pads" : "pad", util::join_strings(otherPads, ", "), firstPad);
     }
@@ -869,6 +874,8 @@ void PlotManager::OutputWriter::WarnNonAsciiTexts(TVirtualPad* pad)
   auto check = [this](const char* text) {
     const bool isAscii = !text || std::all_of(text, text + strlen(text), [](char c) { return static_cast<unsigned char>(c) < 0x80; });
     if (isAscii || !mNonAsciiTexts.insert(text).second) return;
+    // only bitmaps have this to say: heard also from a mode after the first of several (pdf,png), whose other messages the first one gave
+    auto heard = make_scope_guard([wasMuted = std::exchange(logger::muted(), logger::muted() && !mManager.mFurtherMode)]() { logger::muted() = wasMuted; });
     logger::warning("The text \"{}\" has characters beyond ASCII, which ROOT draws wrongly in png, jpg and gif files: write them with ROOT's # syntax (#Delta#phi, #pi^{{0}}, #ddot{{u}}).", text);
   };
   TIter next(pad->GetListOfPrimitives());
