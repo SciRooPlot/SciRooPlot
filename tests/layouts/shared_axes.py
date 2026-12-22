@@ -254,6 +254,10 @@ def compare_pair(prefix, i, c, axis):
         return
     want = union(*alone)
     check(f"both pads show the union of their own {axis} ranges: {what}", same(shared[0], want) and same(shared[1], want), f"{shared}, alone {alone}")
+    if prefix == "z":
+        polygons = [(obj.GetMinimum(), obj.GetMaximum()) for pad in (1, 2) for obj in run.objects(f"{prefix}{i}_True", pad) if obj.InheritsFrom("TH2Poly")]
+        if polygons:
+            check(f"polygons are coloured over the common range, as the scale shows it: {what}", all(same(own, want) for own in polygons), f"{polygons}, common {want}")
     if prefix == "z" and c["group"] == "cell":
         cell = run.pad(f"{prefix}{i}_True", 3)
         scale = cell.GetPrimitive("color_scale_pad_3") if cell else None

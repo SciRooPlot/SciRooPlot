@@ -1049,6 +1049,16 @@ void PlotPainter::FinishPad(pad_state_t& padState)
 
   const bool flatFrame = padState.FlatFrame();
   if (flatFrame) AddAxisRoom(padState);
+  if (flatFrame && axisHist_ptr->GetDimension() == 2) {
+    // ROOT colours polygon bins over the range of their own histogram (THistPainter::PaintTH2PolyColorLevels), the cells of other
+    // maps drawn on a frame over the range of the frame, which the colour scale shows: polygons get that range, final by now
+    for (TObject* primitive : *pad_ptr->GetListOfPrimitives()) {
+      if (primitive == axisHist_ptr || !primitive->InheritsFrom(TH2Poly::Class())) continue;
+      auto* poly = static_cast<TH1*>(primitive);
+      poly->SetMinimum(axisHist_ptr->GetMinimum());
+      poly->SetMaximum(axisHist_ptr->GetMaximum());
+    }
+  }
   if (axisHist_ptr && !flatFrame) {
     for (char axisLabel : {'X', 'Y', 'Z'}) {
       for (const auto* axis : AxisSettings(pad, padDefaults, axisLabel)) {

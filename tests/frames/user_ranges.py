@@ -14,8 +14,9 @@ with many samples (SetNpx).
 1d data filling less than a tenth of the height of a linear y axis (a range set far too wide) gets a hint that it looks flat; not with the
 automatic range, a range a little wider, a log axis or a map in the pad.
 A map of values crossing zero is painted on an empty frame: the frame stays white around the data (a pad range wider than the data, a
-range of the data inside the frame) and in the cells the z range or the lowest colour level leave out; colz_clamped paints the cells of
-the data below the z minimum in the lowest colour, not the frame around them.
+range of the data inside the frame) and in the cells the z range or the lowest colour level leave out (the polygons of a TH2Poly are
+coloured over the z range of the pad as well); colz_clamped paints the cells of the data below the z minimum in the lowest colour, not the
+frame around them.
 Covers: range beyond the axis, exact ends on graph frames, log y headroom, bins outside the frame, formulas spanning the pad range,
 the empty frame of a map of values crossing zero."""
 
@@ -363,10 +364,13 @@ def empty_frame(_, item):
         checks.append((f"the frame beside the data is white: {what}", white(at(0, 0)) and white(at(11.5, 11.5)) and not white(at(5.3, 5.3)), f"beside {at(0, 0):#x} and {at(11.5, 11.5):#x}, on the data {at(5.3, 5.3):#x}"))
     if frame == "data_range" and kind in BINNED_AXES:
         checks.append((f"the frame around the range of the data is white: {what}", white(at(1.7, 1.7)) and white(at(9.2, 9.2)) and not white(at(5.3, 5.3)), f"around {at(1.7, 1.7):#x} and {at(9.2, 9.2):#x}, on the data {at(5.3, 5.3):#x}"))
-    if frame in ("z_range", "levels") and kind in BINNED_AXES:
+    if frame in ("z_range", "levels") and (kind in BINNED_AXES or kind == "hist2poly"):
         hist = next(obj for obj in run.objects(name, "ranges") if obj.InheritsFrom("TH2") and is_data(obj))
         xAxis, yAxis = hist.GetXaxis(), hist.GetYaxis()  # a point of each cell below its centre, where colz_text writes the content
-        cells = [(xAxis.GetBinCenter(i), yAxis.GetBinLowEdge(j) + 0.2 * yAxis.GetBinWidth(j), hist.GetBinContent(i, j)) for i in range(1, hist.GetNbinsX() + 1) for j in range(1, hist.GetNbinsY() + 1)]
+        if kind == "hist2poly":  # polygons take the z range of the pad as the cells of a histogram do
+            cells = [(0.5 * (b.GetXMin() + b.GetXMax()), b.GetYMin() + 0.2 * (b.GetYMax() - b.GetYMin()), b.GetContent()) for b in hist.GetBins()]
+        else:
+            cells = [(xAxis.GetBinCenter(i), yAxis.GetBinLowEdge(j) + 0.2 * yAxis.GetBinWidth(j), hist.GetBinContent(i, j)) for i in range(1, hist.GetNbinsX() + 1) for j in range(1, hist.GetNbinsY() + 1)]
         cells = [(x, y, z) for x, y, z in cells if 0.06 < (x - x0) / (x1 - x0) < 0.94 and 0.06 < (y - y0) / (y1 - y0) < 0.94]  # inside the ticks
         below = [at(x, y) for x, y, z in cells if z < -11]
         above = [at(x, y) for x, y, z in cells if z > -9]
