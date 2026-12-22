@@ -134,6 +134,7 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
   mImpl->mPaintedAny = false;
   // the run report collects the messages of the run and the plots made
   const bool reports = !Config::Get().ReportFile().empty();
+  Config::Get().RemoveEarlierReport();
   mImpl->mReportedMessages.clear();
   mImpl->mReportedPlots.clear();
   mImpl->mWriter.ForgetFilesOfRun();

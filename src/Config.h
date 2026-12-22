@@ -53,6 +53,7 @@ class Config
   int Verbosity() const { return (mStrict) ? std::max<int>(mLogLevelOverride.value_or(mLogLevel), LogLevel::hint) : mLogLevelOverride.value_or(mLogLevel); }
   bool Strict() const { return mStrict; }                        // SCIROOPLOT_STRICT: a hint fails the run (and the hints are shown)
   const std::string& ReportFile() const { return mReportFile; }  // SCIROOPLOT_REPORT: the json file a run reports its plots to (empty: none)
+  void RemoveEarlierReport() const;                              // called where a run starts
   int VerbositySetting() const { return mLogLevel; }             // srp verbosity, without SCIROOPLOT_VERBOSITY
   int Color() const { return mColorMode; }
   const std::string& PlotMode() const { return mPlotMode; }

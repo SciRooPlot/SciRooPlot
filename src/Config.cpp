@@ -158,9 +158,6 @@ Config::Config()
   // a run that writes what its plots show and the messages about them to a json file, for a program that cannot look at the plots
   if (const char* report = gSystem->Getenv("SCIROOPLOT_REPORT"); report && *report) {
     mReportFile = std::filesystem::absolute(report).lexically_normal().string();
-    // the report of an earlier run is removed: a run that ends before writing its own (no plot found, a program that failed) leaves none
-    std::error_code ec;
-    if (std::filesystem::is_regular_file(mReportFile, ec)) std::filesystem::remove(mReportFile, ec);  // (not a folder of that name)
   }
   // the current project of this process alone (e.g. for a program working beside the user's shells), the selection untouched; an
   // unknown name selects none rather than falling back to the selected project
@@ -350,6 +347,18 @@ optional<bool> Config::ApplySetting(const string& key, const string& value)
     return valid;
   }
   return std::nullopt;
+}
+
+//**************************************************************************************************
+/**
+ * Removes the report of an earlier run where a run starts (plot, GeneratePlots): a run that ends before writing its own (no plot
+ * found) leaves none. Commands that make no plots keep the report.
+ */
+//**************************************************************************************************
+void Config::RemoveEarlierReport() const
+{
+  std::error_code ec;
+  if (!mReportFile.empty() && std::filesystem::is_regular_file(mReportFile, ec)) std::filesystem::remove(mReportFile, ec);  // (not a folder of that name)
 }
 
 //**************************************************************************************************

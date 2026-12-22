@@ -13,7 +13,7 @@ Across the plots of a run: an input beside the same inputs with other colours or
 x titles. Each hint ends with its id; a hint accepted for its pad or for all pads (AcceptHint) is not given, also
 one about a setting without effect in that pad. The run ends with the number of hints;
 with SCIROOPLOT_STRICT a hint fails it (exit status 1, the hints shown at any verbosity), a run without hints passes. The run report
-holds the plots and their hints and every file written (of each mode, a file of several plots); a run that fails before its end leaves none, also not one of an earlier run; its folder is made.
+holds the plots and their hints and every file written (of each mode, a file of several plots); a run that fails before its end leaves none, also not one of an earlier run; its folder is made; srp commands that make no plots keep it.
 Cases: one pair of plots per hint, differing in the one setting the hint is about; as files of the plot and as pictures at bitmapscale 2.
 Reference: the pair itself (the hint for the first plot, none of that kind for the second); some hints with the call they name.
 """
@@ -23,7 +23,8 @@ import json
 import os
 import re
 
-from srptest import ROOT, SOURCE, Project, S, add_data, check, finish
+from srptest import ROOT, SOURCE, SRP, Project, S, add_data, check, finish
+from srptest import run as run_command
 
 LONG = "a title that goes on and on about the quantity it names, its definition, its normalisation and the unit it is given in"
 
@@ -323,6 +324,9 @@ for mode, endings in (("pdf,png", {".pdf": 2, ".png": 2}), ("pdf+", {".pdf": 1})
     files = json.load(open(report)).get("files", []) if os.path.isfile(report) else []
     counted = {ending: sum(1 for file in files if file.endswith(ending)) for ending in endings}
     check(f"report: every file of mode {mode} listed", made.rc == 0 and counted == endings and all(os.path.isfile(file) for file in files), f"exit status {made.rc}: {files}")
+# commands that make no plots leave the report of the last run where it is
+asked = [run_command(SRP, *args, env={"SCIROOPLOT_REPORT": report}) for args in (("projects",), ("get", "@current", "program"), ("settings",))]
+check("report: kept by srp commands that make no plots", os.path.isfile(report) and all(out.rc == 0 for out in asked), f"exit statuses {[out.rc for out in asked]}, the report {'kept' if os.path.isfile(report) else 'removed'}")
 
 # the ids AcceptHint takes are those the hints give
 used = set()

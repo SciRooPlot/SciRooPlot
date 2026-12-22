@@ -21,6 +21,12 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 |---|---|---|---|
 | A graph drawn as `area` without a fill (only its line is drawn) gave a frame reaching down to zero, and the hint about flat data came at the automatic range | Its frame is that of the line through its points | behaviour | Nothing. |
 
+### Command line
+
+| Old | New | Kind | Action |
+|---|---|---|---|
+| With `SCIROOPLOT_REPORT` set, every `srp` command removed the report of the last run | Only a plotting run removes it when it starts (`plot`, `PlotManager::GeneratePlots`); `srp` commands that make no plots keep it | CLI | Nothing. |
+
 ## 4.1.0 → 4.2.0
 
 ### Plot definitions: renamed, removed, changed signatures

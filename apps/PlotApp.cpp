@@ -43,6 +43,7 @@ int main(int argc, char* argv[])
 {
   // the config folder is read on first use: a folder that cannot be read ends in the message of the exception
   try {
+    Config::Get().RemoveEarlierReport();  // before anything can end the run
     const string project = Config::Get().CurrentProject();
     if (project.empty()) {
       logger::error("No project selected (srp select <project> selects one).");
