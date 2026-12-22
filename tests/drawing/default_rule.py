@@ -101,7 +101,7 @@ for i, case in enumerate(todo):
     if alias == "colz":  # a 3d histogram: by a histogram of its own (its frame is the binned box)
         frame = run.frame_option(f"c{i}", "rule") or ""
         scaleOwn = drawn_type(case["kind"]) == "hist3d" and any(o.GetName() == "content_scale_pad_1" and "Z" in opt for o, opt in run.links(f"c{i}", "rule"))
-        check(f"colour scale drawn: {what}", scaleOwn or (frame.split()[0].endswith("Z") if frame else False), f"frame '{frame}'")
+        check(f"colour scale drawn: {what}", scaleOwn or ("Z" in frame.split()[0] if frame else False), f"frame '{frame}'")
 check("no warnings", not run.warnings(), " | ".join(run.warnings()[:5]))
 check("no errors", not run.errors(), " | ".join(run.errors()[:5]))
 finish()

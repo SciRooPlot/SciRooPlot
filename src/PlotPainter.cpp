@@ -3367,6 +3367,12 @@ string PlotPainter::FrameOption(item_state_t& state, T data_ptr)
       static const std::regex surface("SURF[0-9]?", std::regex::icase);
       drawOption = std::regex_replace(drawOption, surface, "LEGO");
       if (TString(drawOption).Contains("LEGO", TString::kIgnoreCase) && drawOption.find('0') == string::npos) drawOption += " 0";
+    } else {
+      // drawn flat with COL, ROOT paints the cells of content 0 in the colour of zero where the minimum is negative: the empty frame
+      // would show in that colour around the data and below cells the z range leaves out. COL1 leaves out the empty cells of a
+      // histogram, COL0 the empty polygons of a TH2Poly (widened by a range of the pad, its frame is a histogram)
+      static const std::regex colors("COLZ?", std::regex::icase);
+      drawOption = std::regex_replace(drawOption, colors, "$&01", std::regex_constants::format_first_only);
     }
   }
   // the frame of a 2d histogram, and of a coloured 2d graph or function (drawn from its histogram), also draws the colour axis:

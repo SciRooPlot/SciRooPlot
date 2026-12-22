@@ -13,12 +13,16 @@ drawn across the whole frame, and the automatic y range (colour scale) is that o
 with many samples (SetNpx).
 1d data filling less than a tenth of the height of a linear y axis (a range set far too wide) gets a hint that it looks flat; not with the
 automatic range, a range a little wider, a log axis or a map in the pad.
-Covers: range beyond the axis, exact ends on graph frames, log y headroom, bins outside the frame, formulas spanning the pad range."""
+A map of values crossing zero is painted on an empty frame: the frame stays white around the data (a pad range wider than the data, a
+range of the data inside the frame) and in the cells the z range or the lowest colour level leave out; colz_clamped paints the cells of
+the data below the z minimum in the lowest colour, not the frame around them.
+Covers: range beyond the axis, exact ends on graph frames, log y headroom, bins outside the frame, formulas spanning the pad range,
+the empty frame of a map of values crossing zero."""
 
 import math
 import re
 
-from srptest import BINNED_AXES, DATA_1D, DATA_2D, DATA_KINDS, ROOT, Project, S, add_data, cases, check, close, describe, finish, formula, own
+from srptest import BINNED_AXES, DATA_1D, DATA_2D, DATA_KINDS, ROOT, Project, S, add_data, cases, check, close, describe, finish, formula, has_variant, in_chunks, is_data, own, pixels, source_of
 
 X_RANGES = {"inside": (2.3, 7.7), "beyond": (0.5, 14.0), "above": (1.0, 13.7), "below": (0.5, 10.0), "exact": (1.0, 10.0), "min_only": (3.0, None), "max_only": (None, 7.0)}
 Y_RANGES = {"inside": (2.0, 6.0), "beyond": (0.5, 20.0), "min_only": (2.0, None), "max_only": (None, 30.0)}
@@ -26,7 +30,7 @@ SCALES = {"lin": (), "logx": ("X",), "logy": ("Y",), "logxy": ("X", "Y")}
 CONTAINS_DATA = ("beyond", "above", "below", "exact")  # x ranges around all the data
 
 p = Project("user_ranges")
-p.inputs()
+p.inputs(variants=("normal", "negative"))
 todo = cases(
     {"kind": DATA_1D + DATA_2D, "scale": list(SCALES), "axis": ["X", "Y"], "range": list(X_RANGES)},
     # a lower end above all values (efficiencies end below 1) is an empty range: whole axis with a warning, see robust_frames.py
@@ -189,6 +193,24 @@ for name, (option, yRange, _) in EMPTY_INSIDE.items():
     plot[1]["X"].SetRange(0, 5)
     plot[1]["Y"].SetRange(*yRange)
     p.pm.AddPlot(plot)
+# maps of values crossing zero (-24 to 75 over 1 to 10 in x and y), where ROOT paints empty cells in the colour of zero: a z range and
+# colour levels starting above the lowest values, a pad range wider than the data and a range of the data inside the frame
+MAP_FRAMES = {
+    "z_range": lambda pad, data: pad["Z"].SetRange(-10, 50),
+    "levels": lambda pad, data: data.SetContours([-10, 0, 20, 40]),
+    "pad_range": lambda pad, data: (pad["X"].SetRange(-2, 13), pad["Y"].SetRange(-2, 13)),
+    "data_range": lambda pad, data: data.SetRangeX(3, 7).SetRangeY(3, 7),
+}
+MAP_ALIASES = ("col", "colz_text", "colz_clamped")  # besides the default of the kind
+mapFrames = [(kind, None, frame) for kind in DATA_2D if has_variant(kind, "negative") for frame in MAP_FRAMES if not (kind == "function2d" and frame == "data_range")]
+mapFrames += [("hist2d", alias, frame) for alias in MAP_ALIASES for frame in MAP_FRAMES]
+for kind, alias, frame in mapFrames:
+    plot = S.Plot(f"map_{kind}_{alias}_{frame}", "ranges", "2d")
+    data = add_data(plot[1], kind, source_of("negative"), "negative")
+    if alias:
+        data.SetDrawOption(getattr(S, alias))
+    MAP_FRAMES[frame](plot[1], data)
+    p.pm.AddPlot(plot)
 run = p.plot("ranges")
 for suffix in TAIL_Y:
     for inName, outName, what in (("inside", "beyond", "at one end of an x range"), ("all_inside", "all_beyond", "at both ends")):
@@ -310,5 +332,52 @@ for name, (_, yRange, warned) in EMPTY_INSIDE.items():
     said = [m for m in run.messages(name, "ranges") if "far:steps" in m and "nothing of it is visible" in m]
     nothing = [m for m in said if "has no bin with content within the x range of the frame" in m]
     check(f"a histogram filled only beyond the x range, y from {yRange[0]}: {'warned that it has nothing in the x range' if warned else 'no warning, its line at zero is drawn'}: {name}", len(said) == len(nothing) == int(warned), " | ".join(said))
+
+
+def empty_frame(_, item):
+    """the frame of a map of values crossing zero paints nothing inside itself, and with the data the plot is white where no data is
+    drawn: beside the data, and in the cells of a histogram below the z minimum or the lowest level (colz_clamped paints those)"""
+    kind, alias, frame = item
+    name = f"map_{kind}_{alias}_{frame}"
+    what = f"{kind} drawn {alias or 'by default'}, {frame}"
+    pad = run.pad(name, "ranges")
+    if not pad:
+        return [(f"plot made: {what}", False, " | ".join(run.errors()[:2]))]
+    (x0, x1), (y0, y1) = run.frame(name, "ranges")["X"], run.frame(name, "ranges")["Y"]
+    left, right, bottom, top = pad.GetLeftMargin(), 1 - pad.GetRightMargin(), pad.GetBottomMargin(), 1 - pad.GetTopMargin()
+    background, toPixel = pixels(run.canvas(name, "ranges"), lambda obj: not is_data(obj))
+
+    def white(pixel):
+        return pixel & 0xFEFEFE == 0xFEFEFE  # (the fill of the frame is ROOT's colour 10, a white of 254)
+
+    (c0, r0), (c1, r1) = toPixel(left + 0.04, top - 0.04), toPixel(right - 0.04, bottom + 0.04)  # inside the ticks
+    inside = background[int(r0) : int(r1), int(c0) : int(c1)]
+    checks = [(f"the frame of a map of values crossing zero paints no cells: {what}", bool(white(inside).all()), f"{int((~white(inside)).sum())} of {inside.size} pixels inside the frame painted")]
+    painted, _ = pixels(run.canvas(name, "ranges"), lambda obj: True)
+
+    def at(x, y):
+        column, row = toPixel(left + (x - x0) / (x1 - x0) * (right - left), bottom + (y - y0) / (y1 - y0) * (top - bottom))
+        return painted[int(row), int(column)]
+
+    if frame == "pad_range":
+        checks.append((f"the frame beside the data is white: {what}", white(at(0, 0)) and white(at(11.5, 11.5)) and not white(at(5.3, 5.3)), f"beside {at(0, 0):#x} and {at(11.5, 11.5):#x}, on the data {at(5.3, 5.3):#x}"))
+    if frame == "data_range" and kind in BINNED_AXES:
+        checks.append((f"the frame around the range of the data is white: {what}", white(at(1.7, 1.7)) and white(at(9.2, 9.2)) and not white(at(5.3, 5.3)), f"around {at(1.7, 1.7):#x} and {at(9.2, 9.2):#x}, on the data {at(5.3, 5.3):#x}"))
+    if frame in ("z_range", "levels") and kind in BINNED_AXES:
+        hist = next(obj for obj in run.objects(name, "ranges") if obj.InheritsFrom("TH2") and is_data(obj))
+        xAxis, yAxis = hist.GetXaxis(), hist.GetYaxis()  # a point of each cell below its centre, where colz_text writes the content
+        cells = [(xAxis.GetBinCenter(i), yAxis.GetBinLowEdge(j) + 0.2 * yAxis.GetBinWidth(j), hist.GetBinContent(i, j)) for i in range(1, hist.GetNbinsX() + 1) for j in range(1, hist.GetNbinsY() + 1)]
+        cells = [(x, y, z) for x, y, z in cells if 0.06 < (x - x0) / (x1 - x0) < 0.94 and 0.06 < (y - y0) / (y1 - y0) < 0.94]  # inside the ticks
+        below = [at(x, y) for x, y, z in cells if z < -11]
+        above = [at(x, y) for x, y, z in cells if z > -9]
+        clamped = alias == "colz_clamped" and frame == "z_range"  # the levels of a map are its own: below the lowest one nothing is painted
+        title = "cells below the z minimum are painted in one colour, the lowest" if clamped else "cells below the z minimum or the lowest level are white"
+        passed = bool(below) and bool(above) and not any(white(v) for v in above)
+        passed = passed and (len(set(below)) == 1 and not white(below[0]) if clamped else all(white(v) for v in below))
+        checks.append((f"{title}: {what}", passed, f"{sum(white(v) for v in below)} of {len(below)} cells below white, {sum(white(v) for v in above)} of {len(above)} above"))
+    return checks
+
+
+in_chunks(mapFrames, empty_frame, size=150)  # two paints per plot
 check("no errors from the run", not run.errors(), " | ".join(run.errors()[:3]))
 finish()
