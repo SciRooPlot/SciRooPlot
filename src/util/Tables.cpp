@@ -64,10 +64,10 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
     logger::error("File {} does not exist{}.", inputFileName, existsError ? " or cannot be read (" + existsError.message() + ")" : "");
     return nullopt;
   }
-  auto trim = [](const string& line) {
-    const auto begin = line.find_first_not_of(" \t\r");
+  auto trim = [](const string& line, const char* blanks = " \t\r") {
+    const auto begin = line.find_first_not_of(blanks);
     if (begin == string::npos) return string{};
-    return line.substr(begin, line.find_last_not_of(" \t\r") - begin + 1);
+    return line.substr(begin, line.find_last_not_of(blanks) - begin + 1);
   };
   // split a line into fields (delimiters within double quotes do not count)
   auto split = [](const string& line, char delimiter) {
@@ -98,14 +98,14 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
       hasBom = true;
       line.erase(0, 3);
     }
-    line = trim(line);
-    if (line.empty()) continue;
-    if (line[0] == '#') {
+    const string content = trim(line);
+    if (content.empty()) continue;
+    if (content[0] == '#') {
       if (!lines.empty() && !commentAmongRows) commentAmongRows = lineNumber;
       continue;
     }
-    if (!hashInLine && line.find('#') != string::npos) hashInLine = lineNumber;
-    lines.emplace_back(lineNumber, line);
+    if (!hashInLine && content.find('#') != string::npos) hashInLine = lineNumber;
+    lines.emplace_back(lineNumber, line);  // trimmed once the delimiter is known
   }
   if (lines.empty()) {
     std::error_code directoryError;
@@ -113,17 +113,38 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
     return nullopt;
   }
 
-  // the delimiter must give the same number of fields in all lines, the one giving most fields wins
+  // the delimiter must give the same number of fields in all lines, the one giving most fields wins. Tabs at the ends of a line are
+  // blanks like spaces; where the rows of a tab-separated table have the fields of its header only with them, they delimit empty first
+  // and last cells and are kept
+  const char* const kBlanksButTabs = " \r";
   char delimiter = ',';
   size_t nFields = 1;
+  bool keepEdgeTabs = false;
   for (char candidate : {',', ';', '\t', '|', ' '}) {
-    const size_t nHeaderFields = split(lines[0].second, candidate).size();
+    const size_t nHeaderFields = split(trim(lines[0].second), candidate).size();
     if (nHeaderFields <= nFields) continue;
-    bool consistent = std::all_of(lines.begin(), lines.end(), [&](const auto& entry) { return split(entry.second, candidate).size() == nHeaderFields; });
-    if (consistent) {
+    for (bool keepTabs : {false, true}) {
+      if (keepTabs && candidate != '\t') break;
+      const bool consistent = std::all_of(lines.begin() + 1, lines.end(), [&](const auto& entry) { return split((keepTabs) ? trim(entry.second, kBlanksButTabs) : trim(entry.second), candidate).size() == nHeaderFields; });
+      if (!consistent) continue;
       delimiter = candidate;
       nFields = nHeaderFields;
+      keepEdgeTabs = keepTabs;
+      break;
     }
+  }
+  bool leadingTab = false;  // ROOT must not trim that end of the lines then
+  bool trailingTab = false;
+  auto trimRow = [&](const string& row) {
+    if (!keepEdgeTabs) return trim(row);
+    string content = trim(row, kBlanksButTabs);
+    leadingTab = leadingTab || content.front() == '\t';
+    trailingTab = trailingTab || content.back() == '\t';
+    return content;
+  };
+  lines[0].second = trim(lines[0].second);
+  for (size_t i = 1; i < lines.size(); ++i) {
+    lines[i].second = trimRow(lines[i].second);
   }
   auto delimiterName = [](char c) -> string {
     if (c == '\t') return "tab";
@@ -236,14 +257,14 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
   // check the remaining lines as well, ROOT's csv reader does not tolerate a varying number of fields
   while (std::getline(file, line)) {
     ++lineNumber;
-    line = trim(line);
-    if (line.empty()) continue;
-    if (line[0] == '#') {  // a comment also after the lines above (ROOT then needs to know)
+    const string content = trim(line);
+    if (content.empty()) continue;
+    if (content[0] == '#') {  // a comment also after the lines above (ROOT then needs to know)
       if (!commentAmongRows) commentAmongRows = lineNumber;
       continue;
     }
-    if (!hashInLine && line.find('#') != string::npos) hashInLine = lineNumber;
-    const auto fields = split(line, delimiter);
+    if (!hashInLine && content.find('#') != string::npos) hashInLine = lineNumber;
+    const auto fields = split(trimRow(line), delimiter);
     if (fields.size() != nFields) {
       logger::error("Cannot read table {}: {}.", inputFileName, describeMismatch(delimiter, nFields, lineNumber, fields.size()));
       return nullopt;
@@ -300,14 +321,15 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
     if (forceDouble[column] && !name.empty()) options.fColumnTypes[name] = 'D';
   }
   options.fSkipFirstNLines = lines[0].first - 1;  // the blank and comment lines before the header (also one with the byte order mark)
-  if (hasBom && lines[0].first == 1) {
+  // (also where ROOT does not trim the lines: the names are those of the trimmed header)
+  if ((hasBom && lines[0].first == 1) || leadingTab || trailingTab) {
     for (const auto& field : columnNames) {
       options.fColumnNames.push_back(columnName(field));
     }
   }
   options.fDelimiter = delimiter;
-  options.fLeftTrim = true;  // as for the checks above: only the line as a whole is trimmed
-  options.fRightTrim = true;
+  options.fLeftTrim = !leadingTab;  // as for the checks above: only the line as a whole is trimmed (ROOT takes tabs for blanks too)
+  options.fRightTrim = !trailingTab;
   if (commentAmongRows) options.fComment = '#';
   options.fLinesChunkSize = 50000;
   return options;
