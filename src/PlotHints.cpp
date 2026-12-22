@@ -1353,7 +1353,7 @@ void PlotHints::HintUnreadable(TCanvas* canvas) const
 //**************************************************************************************************
 /**
  * Hints at texts that ROOT draws other than meant: LaTeX of other programs ($ is drawn as it is; a backslash makes it TMathText, drawn
- * in another font and without its spaces; TLatex writes #alpha, p_{T}), and axis titles or lines of a text that read as names in code
+ * in another font and without its spaces; TLatex writes #alpha, p_{T}, and has no #mathrm or #text), and axis titles or lines of a text that read as names in code
  * (pt_reco, nTracks) instead of the quantity. Only at verbosity hint.
  */
 //**************************************************************************************************
@@ -1365,13 +1365,21 @@ void PlotHints::HintTextSyntax(TCanvas* canvas) const
   static const std::regex snakeCase("^[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*_[A-Za-z0-9]{2,}(_[A-Za-z0-9]+)*$");
   static const std::regex camelCase("^[A-Za-z0-9]*[a-z][A-Z][A-Za-z0-9]*$");
   static const std::regex otherLatex(R"(\\[A-Za-z]+)");
+  // the commands of LaTeX that TLatex has under the same name (it draws an unknown #name as it is written)
+  static const std::set<string> tlatexCommands{
+    "alpha", "beta", "gamma", "delta", "epsilon", "varepsilon", "zeta", "eta", "theta", "vartheta", "iota", "kappa", "lambda", "mu", "nu", "xi", "omicron", "pi", "rho", "sigma", "varsigma", "tau", "upsilon", "phi", "varphi", "chi", "psi", "omega",
+    "Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta", "Iota", "Kappa", "Lambda", "Mu", "Nu", "Xi", "Omicron", "Pi", "Rho", "Sigma", "Tau", "Upsilon", "Phi", "Chi", "Psi", "Omega",
+    "frac", "sqrt", "times", "pm", "mp", "leq", "geq", "neq", "approx", "equiv", "propto", "infty", "rightarrow", "leftarrow", "leftrightarrow", "Rightarrow", "Leftarrow", "uparrow", "downarrow",
+    "bullet", "circ", "hbar", "partial", "nabla", "int", "sum", "prod", "in", "notin", "subset", "supset", "cup", "cap", "wedge", "vee", "forall", "exists", "angle", "perp", "parallel",
+    "oplus", "otimes", "odot", "oslash", "aleph", "bar", "vec", "hat", "tilde", "dot", "ddot", "left", "right"};
   auto check = [&](int32_t padID, const string& what, const string& text, bool title) {
     if (text.empty()) return;
     if (text.find('$') != string::npos) {
       logger::hint({"latex-syntax", padID}, "{} ('{}') contains $: ROOT draws it as it is. TLatex needs no math mode: #alpha, p_{{T}}, x^{{2}}, #sqrt{{s}}.", what, text);
     } else if (std::smatch command; std::regex_search(text, command, otherLatex)) {
-      logger::hint({"latex-syntax", padID}, "{} ('{}') contains {}: with a backslash ROOT draws it as TMathText, in another font and without its spaces. TLatex writes #{}.", what, text, command.str(),
-                   command.str().substr(1));
+      const string name = command.str().substr(1);
+      logger::hint({"latex-syntax", padID}, "{} ('{}') contains {}: with a backslash ROOT draws it as TMathText, in another font and without its spaces. {}", what, text, command.str(),
+                   (tlatexCommands.count(name)) ? fmt::format("TLatex writes #{}.", name) : fmt::format("TLatex has no #{}: it has its own commands (#alpha, #frac{{a}}{{b}}, #sqrt{{s}}, #it{{p}}_{{T}}), plain text needs none.", name));
     }
     if (title && (std::regex_match(text, snakeCase) || (text.size() >= 6 && std::regex_match(text, camelCase)))) {
       logger::hint({"code-name", padID}, "{} ('{}') reads as a name in code, not as the quantity: a reader needs what it is and its unit, e.g. SetTitle(\"#it{{p}}_{{T}} (GeV/#it{{c}})\").", what, text);

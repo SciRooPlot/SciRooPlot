@@ -8,7 +8,7 @@ covered by data drawn after it (an opaque band, larger markers), markers in erro
 frame, the one-pixel dot marker, a colour that hardly stands out from the frame, colours close to each other; an input drawn with another look in
 the ratio pad (not in two looks the plot chose), and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour);
 data of several inputs in several colours without a legend (not one input drawn twice), axes without title, data in a narrow part of the x axis (bars drawn with HBAR: cut off at the side, in a narrow part of the height), a map in colours without colour scale;
-LaTeX of other programs ($, a backslash) in a title or text, an axis title or a line of text that reads as a name in code.
+LaTeX of other programs ($, a backslash; the TLatex command named only where it has one of that name) in a title or text, an axis title or a line of text that reads as a name in code.
 Across the plots of a run: an input beside the same inputs with other colours or markers set (a line colour not compared with a fill colour), and an input giving the frame with other
 x titles. Each hint ends with its id; a hint accepted for its pad or for all pads (AcceptHint) is not given, also
 one about a setting without effect in that pad. The run ends with the number of hints;
@@ -239,6 +239,7 @@ PAIRS = {
     "map_scale": ("and the plot has no colour scale", "2d", lambda p: add_data(p[1], "hist2d").SetDrawOption("col"), lambda p: add_data(p[1], "hist2d").SetDrawOption("colz")),
     "dollar": ("contains $: ROOT draws it as it is", "1d", lambda p: unframed(p, "rising")["X"].SetTitle("$p_T$ (GeV)"), lambda p: unframed(p, "rising")["X"].SetTitle("p_{T} (GeV)")),
     "backslash": ("contains \\alpha: with a backslash ROOT draws it as TMathText", "1d", lambda p: unframed(p, "rising").AddText("\\alpha = 0.5"), lambda p: unframed(p, "rising").AddText("#alpha = 0.5")),
+    "backslash_unknown": ("contains \\mathrm: with a backslash ROOT draws it as TMathText, in another font and without its spaces. TLatex has no #mathrm", "1d", lambda p: unframed(p, "rising").AddText("\\mathrm{GeV}"), lambda p: unframed(p, "rising").AddText("GeV")),
     "code_title": ("('pt_reco') reads as a name in code", "1d", lambda p: unframed(p, "rising")["Y"].SetTitle("pt_reco"), lambda p: unframed(p, "rising")["Y"].SetTitle("p_{T}")),
     "code_text": ("('nTracks') reads as a name in code", "1d", lambda p: unframed(p, "rising").AddText("nTracks"), lambda p: unframed(p, "rising").AddText("PbPb")),
     "reference_line_black": ("The reference line of pad 2 is not in the colour", "1d_ratio", lambda p: ratio_with_copy(p, S.kGreen + 2, S.kGray + 2), lambda p: ratio_with_copy(p, S.kBlack, S.kBlack)),
