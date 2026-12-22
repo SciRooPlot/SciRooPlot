@@ -10,8 +10,11 @@ wider histogram that gives the frame, and the named cases.
 Reference: the input objects (bins holding the range ends, points inside it).
 Covers: a data range without bins or points (also with the clipped aliases), the range of a 2d graph (y ignored, x lost in the saved canvas), the range of functions in 3d
 views (cut to the coordinates of the view), a range beyond a function sampled over its range (warned once), a range of data drawn into a
-3d view it does not give the frame of (does not apply: warned once), and the named cases.
+3d view it does not give the frame of (does not apply: warned once), smooth contours of data covering another range than the frame
+(ROOT stretches them over it: warned once, with the alias that keeps its place), and the named cases.
 """
+
+import re
 
 from srptest import DATA_1D, DATA_2D, DATA_KINDS, ROOT, Project, S, add_data, axis_range, base_of, cases, check, close, data_objects, describe, finish, points_of
 
@@ -96,6 +99,22 @@ plot = S.Plot("range_in_view", "named", "2d")  # a range of data drawn into a 3d
 plot[1].AddData("hist2d", "inputs").SetDrawOption(S.lego)
 plot[1].AddData("hist2d", "inputs").SetDrawOption(S.lego).SetRangeX(2.0, 3.0)
 p.pm.AddPlot(plot)
+# smooth contours (ROOT's CONT4) fill the frame whatever range the data covers: said where the two differ, not where the data spans the frame
+SMOOTH = {  # setup of the pad: warns
+    "plain": (lambda pad: add_data(pad, "hist2d").SetDrawOption(S.cont_smoothz), False),
+    "plain_function": (lambda pad: add_data(pad, "tf2").SetDrawOption(S.cont_smooth), False),
+    "plain_graph": (lambda pad: add_data(pad, "graph2d").SetDrawOption(S.cont_smoothz), False),
+    "pad_range": (lambda pad: (add_data(pad, "hist2d").SetDrawOption(S.cont_smoothz), pad["X"].SetRange(-5.0, 15.0)), True),
+    "pad_range_inside": (lambda pad: (add_data(pad, "hist2d").SetDrawOption(S.cont_smoothz), pad["Y"].SetRange(3.0, 7.0)), False),  # the frame cuts the data
+    "data_range": (lambda pad: add_data(pad, "hist2d").SetDrawOption(S.cont_smooth).SetRangeX(3.0, 7.0), True),
+    "second": (lambda pad: (add_data(pad, "hist2d").SetDrawOption(S.colz), add_data(pad, "hist2d").SetDrawOption(S.cont_smooth).SetRangeY(3.0, 7.0)), True),
+    "second_whole": (lambda pad: (add_data(pad, "hist2d").SetDrawOption(S.colz), add_data(pad, "hist2d").SetDrawOption(S.cont_smooth)), False),
+    "filled": (lambda pad: (add_data(pad, "hist2d").SetDrawOption(S.cont_fillz), pad["X"].SetRange(-5.0, 15.0)), False),  # drawn in its place
+}
+for name, (setup, _) in SMOOTH.items():
+    plot = S.Plot(f"smooth_{name}", "named", "2d")
+    setup(plot[1])
+    p.pm.AddPlot(plot)
 
 # a range of a histogram reaching beyond its axis in a frame wider than the axis: the bins of the axis, not its under- or overflow bin
 # (ROOT would draw them as bins beside the first and last one)
@@ -190,6 +209,10 @@ for kind in SAMPLED:
     check(f"a range beyond a sampled function ({kind}): warned once, drawn over its range", len(warned) == 1 and drawn and close(drawn[0].GetXmin(), lo) and close(drawn[0].GetXmax(), hi), f"{warned} {(drawn[0].GetXmin(), drawn[0].GetXmax()) if drawn else None}")
 said = [m for m in run.messages("range_in_view", "named") if "does not apply in a 3d view" in m]
 check("a range of data drawn into a 3d view it does not give the frame of: one warning", len(said) == 1, " | ".join(run.messages("range_in_view", "named")))
+for name, (_, warns) in SMOOTH.items():
+    said = [m for m in run.messages(f"smooth_{name}", "named") if "stretches data drawn with CONT4" in m]
+    named = all("cont_fill keeps its place" in m and re.search(r"\bhist2d\b", m) for m in said)
+    check(f"smooth contours of data covering another range than the frame are said to be stretched over it, once, naming the data and cont_fill{'' if warns else '; not here'}: {name}", len(said) == int(warns) and named, " | ".join(run.messages(f"smooth_{name}", "named")))
 shown = [(obj.GetXaxis().GetFirst(), obj.GetXaxis().GetLast(), obj.GetNbinsX()) for obj, _ in run.drawn("beyond", "beyond") if obj.InheritsFrom("TH1")]
 check("a data range beyond the axis of a histogram shows its bins without under- and overflow", bool(shown) and all(first == 1 and last == n for first, last, n in shown), str(shown))
 finish()

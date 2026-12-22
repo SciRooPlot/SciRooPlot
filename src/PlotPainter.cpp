@@ -2821,6 +2821,30 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
       }
     }
   }
+  if constexpr (is_hist_2d<data_type>() || is_func_2d<data_type>()) {
+    // ROOT paints CONT4 as a surface seen from above, in a view of its own that fills the frame whatever range the data covers
+    // (not checked for a 2d graph: the range of the histogram ROOT interpolates it into is known only once it is painted)
+    if (!pad_ptr->GetView() && !projected && TString(drawOption).Contains("CONT4", TString::kIgnoreCase)) {
+      double_t shownMinX{}, shownMaxX{}, shownMinY{}, shownMaxY{};
+      if constexpr (is_hist_2d<data_type>()) {
+        const TAxis* x = data_ptr->GetXaxis();
+        const TAxis* y = data_ptr->GetYaxis();
+        std::tie(shownMinX, shownMaxX) = std::pair{x->GetBinLowEdge(x->GetFirst()), x->GetBinUpEdge(x->GetLast())};
+        std::tie(shownMinY, shownMaxY) = std::pair{y->GetBinLowEdge(y->GetFirst()), y->GetBinUpEdge(y->GetLast())};
+      } else {
+        std::tie(shownMinX, shownMaxX, shownMinY, shownMaxY) = std::tuple{data_ptr->GetXmin(), data_ptr->GetXmax(), data_ptr->GetYmin(), data_ptr->GetYmax()};
+      }
+      // (the range of the frame's axes: ROOT's view replaces the coordinates of the pad)
+      auto spans = [](const TAxis* frameAxis, double_t shownMin, double_t shownMax) {
+        const double_t frameMin = frameAxis->GetBinLowEdge(frameAxis->GetFirst()), frameMax = frameAxis->GetBinUpEdge(frameAxis->GetLast());
+        constexpr double_t relTol = 1e-9;
+        return std::abs(shownMin - frameMin) <= relTol * (frameMax - frameMin) && std::abs(shownMax - frameMax) <= relTol * (frameMax - frameMin);
+      };
+      if (!spans(axisHist_ptr->GetXaxis(), shownMinX, shownMaxX) || !spans(axisHist_ptr->GetYaxis(), shownMinY, shownMaxY)) {
+        Warn(state, "{} covers another x or y range than its frame: ROOT stretches data drawn with CONT4 (cont_smooth, cont_smoothz) over the whole frame; cont_fill keeps its place.", DataName(*data));
+      }
+    }
+  }
 }
 
 //**************************************************************************************************
