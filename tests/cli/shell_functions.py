@@ -1,7 +1,7 @@
 """The shell functions of env.sh, in bash and zsh: the script must be sourced; sourced, plot and srp work also in scripts, also where
 cd prints (a folder found through CDPATH, a chpwd hook of zsh). At the prompt,
 plot gets its patterns unexpanded (.* is not a list of dot files), also after && and inside braces after ||, keeps its exit status, and
-file globbing works again afterwards, also after plot in a pipeline; a variable set in
+file globbing works again afterwards, also after plot in a pipeline (in bash also with a PROMPT_COMMAND set later); a variable set in
 front of plot (SCIROOPLOT_PROJECT=p plot ..., any other name) is used for that plot and its program only (also in a pipeline). srp makes relative program and output paths absolute (add, set),
 keeps other values and paths starting with ~ or a variable as written; srp cd goes to the program folder; srp edit opens the sources of
 the program (a C++ program: of its CMake source folder, else of its own folder), and fails with a message without any; srp cd and srp out of an
@@ -122,6 +122,10 @@ echo glob *.txt
     check(f"{sh}: a variable of any name set in front of plot reaches the program, also in a pipeline", seen[:2] == ["SEES front", "SEES piped"], f"{seen} {out.tail()}")
     check(f"{sh}: a variable set in front of plot is gone after it, one of the shell has its value again", [line for line in lines if line.startswith("left ")] == ["left nothing shell"] * 2 and seen[2:] == ["SEES None"], f"{lines}")
     check(f"{sh}: globbing works after plots with variables in front", "glob a.txt b.txt" in lines, out.tail())
+    if sh == "bash":
+        # bash turns globbing on again at the prompt: also when PROMPT_COMMAND was set anew after env.sh was sourced
+        out = shell(f"cd {folder}\nPROMPT_COMMAND='true'\nplot g p list | cat\necho glob *.txt\n", sh, config=config, typed=True)
+        check("bash: globbing works after plot in a pipeline with a PROMPT_COMMAND set after env.sh was sourced", "glob a.txt b.txt" in out.stdout.splitlines(), out.tail())
 
     # relative paths of srp add and srp set
     cfg = config_folder(f"config_paths_{sh}")
