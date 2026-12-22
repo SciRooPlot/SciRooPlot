@@ -7,7 +7,7 @@ numbers (0, -1: ROOT's whole axis, flows included) and in axis units (the bins t
 every route; a THn (also sparse) and a tree are projected onto all three axes as well (a TH3D, in the order given). A profile of a histogram averages the centres of the bins of the profiled axis (a tree the values), its under- and overflow
 only when a selection names them by number: ROOT's ProfileX leaves them out for 0, -1, where ProjectionX counts them. Entries are not compared: ROOT counts them differently per class (a THn all fills, a TH3 projection the effective entries).
 Covers: projected axes named by the axis titles of the input, the projections (ProjectX by bins and in user coordinates, a single bin, the last bin, ProfileX,
-THnSparse with a range), profiles of a THn and THnSparse and of a TH3 onto one axis, the axis titles of projections and profiles of TProfile2D and TProfile3D, and the errors for a profile whose averaged axis is not clear, a dimension the input does not have and a type without projections.
+THnSparse with a range), profiles of a THn and THnSparse and of a TH3 onto one axis, the axis titles of projections and profiles of TProfile2D and TProfile3D, and the errors for a profile whose averaged axis is not clear, a dimension the input does not have and a type without projections (the reason, said once).
 """
 
 import numpy as np
@@ -235,7 +235,7 @@ for i, (name, _, kept) in enumerate(TITLED):
     titles = [objs[0][0].GetXaxis().GetTitle(), objs[0][0].GetYaxis().GetTitle()][: len(kept)] if objs else None
     check(f"the axis titles of the input: {name} onto {kept}", titles == list(kept), str(titles))
 for i, (name, _, message) in enumerate(UNCLEAR):
-    expectedErrors += [message, f"Projection failed for {name}:hists", f"Plot u{i} from group routes could not be created"]
+    expectedErrors += [message, f"Plot u{i} from group routes could not be created"]  # the reason once, no second line repeating it
     check(f"reported as not possible: {message}", not run.drawn(f"u{i}", "routes"), "drawn")
 try:
     S.Plot("k", "routes")[1].AddData("THnD", "hists").Profile(0, [0])

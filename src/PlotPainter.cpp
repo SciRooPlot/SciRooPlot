@@ -7692,7 +7692,7 @@ optional<data_ptr_t> PlotPainter::GetDataClone(TObject* obj, const optional<Plot
         }
         mPaint.projectionAxisTitles[std::visit([](auto&& ptr) -> const TObject* { return ptr; }, *returnPointer)] = std::move(axisTitles);
         return returnPointer;
-      } else {
+      } else if (returnPointer) {  // (a projection that is not possible is reported with its reason; here ROOT gave none)
         logger::error("Projection failed for {}.", obj->GetName());
       }
     } else {
