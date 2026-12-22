@@ -1970,9 +1970,9 @@ void PlotPainter::PrepareDrawnCopy(item_state_t& state, T& data_ptr, optional<dr
       for (double_t* ex : {data_ptr->GetEX(), data_ptr->GetEXlow(), data_ptr->GetEXhigh()}) {  // symmetric or asymmetric errors
         if (ex) std::fill(ex, ex + data_ptr->GetN(), 0.);
       }
-    } else if (alias == area && data_ptr->GetN() > 0 && dataIndex != 0) {
+    } else if (alias == area && data_ptr->GetN() > 0 && dataIndex != 0 && !mPaint.sourceHists.count(data_ptr)) {
       // the data range applies to the points, not to the polygon closed at zero below (its corners would be removed with them);
-      // not to the copy that draws the frame, as for all other aliases
+      // not to the copy that draws the frame, as for all other aliases (a histogram drawn as graph got its x range as bins before)
       if (!pad_ptr->GetView() && !RemoveGraphPointsOutside(static_cast<TGraph*>(data_ptr), data->GetMinRangeX(), data->GetMaxRangeX(), data->GetMinRangeY(), data->GetMaxRangeY(), true)) {
         logger::warning("The range of {} contains none of its points: all points are drawn.", DataName(*data));
       }
@@ -2291,7 +2291,8 @@ bool PlotPainter::DrawFillBelow(item_state_t& state, T data_ptr, optional<draw_o
       vector<double_t> x(data_ptr->GetX(), data_ptr->GetX() + data_ptr->GetN());
       vector<double_t> y(data_ptr->GetY(), data_ptr->GetY() + data_ptr->GetN());
       if (alias != hist_clipped) {  // the steps of hist_clipped already go down there at the outer edges
-        const double_t base = (alias == area) ? 0. : ClippedBase(data_ptr, pad_ptr->GetLogy());
+        // (the area of a histogram is filled from the lower edge of the frame, as ROOT fills it)
+        const double_t base = (alias == area && !mPaint.sourceHists.count(data_ptr)) ? 0. : ClippedBase(data_ptr, pad_ptr->GetLogy());
         x.insert(x.begin(), x.front());
         y.insert(y.begin(), base);
         x.push_back(x.back());
@@ -5540,6 +5541,13 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
   }
   if (!optionAlias && !data->GetDrawOption()) optionAlias = defaultAlias(data_ptr);
 
+  // the bins of a histogram drawn as a graph are those in its x range and in the frame (also for its statistics and placeholders)
+  auto drawnBins = [&](TH1* histogram) {
+    if ((data->GetMinRangeX() || data->GetMaxRangeX()) && !SetBinRange(histogram->GetXaxis(), data->GetMinRangeX(), data->GetMaxRangeX())) {
+      logger::warning("The x range of {} contains none of its bins: all bins are drawn.", DataName(*data));
+    }
+    LimitToFrame(histogram->GetXaxis(), axisHist_ptr->GetXaxis());
+  };
   // the clipped aliases draw a histogram as a graph: ROOT cuts the lines of a graph at the frame, while it moves the bins of a histogram
   // that lie outside of the frame onto its edge (HIST, and HIST C on a log axis); the axis frame (first data) is the histogram itself
   auto drawClipped = [&](TH1* histogram, draw_option_t clippedAlias) {
@@ -5550,12 +5558,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
     if (data->GetMinRangeY() || data->GetMaxRangeY()) {
       logger::hint({"y-range-cut", state.padState.padID}, "The y range of {} is not applied with drawing option {}: it is cut at the frame.", DataName(*data), enum_name(clippedAlias));
     }
-    if (!pad_ptr->GetView()) {
-      if ((data->GetMinRangeX() || data->GetMaxRangeX()) && !SetBinRange(histogram->GetXaxis(), data->GetMinRangeX(), data->GetMaxRangeX())) {
-        logger::warning("The x range of {} contains none of its bins: all bins are drawn.", DataName(*data));
-      }
-      LimitToFrame(histogram->GetXaxis(), axisHist_ptr->GetXaxis());  // the bins of the histogram that are drawn (also for its statistics and placeholders)
-    }
+    if (!pad_ptr->GetView()) drawnBins(histogram);
     TGraph* graph = ToClippedGraph(histogram, clippedAlias, pad_ptr->GetLogy());
     mPaint.sourceHists[graph].reset(histogram);
     DrawItem(state, graph, clippedAlias);
@@ -5576,6 +5579,33 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
           return;
         }
         optionAlias = fallback;
+      }
+    }
+  }
+
+  // ROOT leaves out the fill of a histogram drawn as area (HIST LF2) once a bin it draws lies below or above the frame (an empty bin on
+  // a log axis, a range of the pad that cuts the data): such a histogram is drawn as the graph through its bin centres, with the
+  // area below it filled down to the frame
+  if constexpr (is_hist_1d<data_type>()) {
+    if (optionAlias == area && dataIndex != 0 && !pad_ptr->GetView() && DrawnWithFill(state, data_ptr)) {
+      double_t xMin{}, yMin{}, xMax{}, yMax{};  // of the frame, in pad coordinates (ROOT compares the logarithms on a log axis)
+      pad_ptr->GetRangeAxis(xMin, yMin, xMax, yMax);
+      const double_t firstX = std::max(FromPad(xMin, pad_ptr->GetLogx()), data->GetMinRangeX().value_or(std::numeric_limits<double_t>::lowest()));
+      const double_t lastX = std::min(FromPad(xMax, pad_ptr->GetLogx()), data->GetMaxRangeX().value_or(std::numeric_limits<double_t>::max()));
+      const bool logY = pad_ptr->GetLogy();
+      const TAxis* axis = data_ptr->GetXaxis();
+      bool beyondFrame{};
+      for (int32_t bin = axis->GetFirst(); bin <= axis->GetLast() && !beyondFrame; ++bin) {
+        if (axis->GetBinUpEdge(bin) <= firstX || axis->GetBinLowEdge(bin) >= lastX) continue;
+        const double_t content = data_ptr->GetBinContent(bin);
+        beyondFrame = (logY) ? (content <= 0. || std::log10(content) < yMin || std::log10(content) > yMax) : (content < yMin || content > yMax);
+      }
+      if (beyondFrame) {
+        drawnBins(data_ptr);
+        TGraph* graph = ToClippedGraph(data_ptr, curve_clipped, logY);
+        mPaint.sourceHists[graph].reset(data_ptr);
+        DrawItem(state, graph, area);
+        return;
       }
     }
   }

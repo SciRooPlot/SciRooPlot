@@ -5,13 +5,15 @@ warning and draws histograms and graphs as without a drawing option (other types
 histogram (points at one x) and error bands, boxes and brackets of a graph without errors.
 Documented adjustments: polar graphs draw the error bars of the points aliases with E and fill area with F on their grid, 2d graphs with errors add ERR, a TH2Poly is drawn
 flat (col, colz) with a warning instead of lego, surf, polar, boxes, contours, candles and violins, and the frame of a 3d view is an empty lego plot
-(no surface), keeping POL. area without a fill paints what line paints. The drawn data carries the name of the input.
+(no surface), keeping POL. area without a fill paints what line paints; area of a histogram with a fill paints what area of the graph
+through its bin centres paints, also with bins below or above the frame (an empty bin on a log axis, a y range cutting the data).
+The drawn data carries the name of the input.
 Covers: colz_text, clamped maps, 3d histograms, functions, 2d functions, 2d graphs, TH2Poly drawn flat,
 frame of 3d views, error bars of polar graphs, frame of 2d graphs drawn in 3d, and a TEfficiency drawn
 under the name ROOT gives the graph or histogram it makes; data that painted nothing: a graph or a histogram without stored errors drawn
 with a 2d alias, a graph with points at one x drawn as a histogram, error bands and brackets of a graph without errors, boxes, contours and
 candles of a TH2Poly; lines down to zero at both ends of area of a graph; the steps of a histogram keeping its style with a fill colour
-filled by every alias that fills them.
+filled by every alias that fills them; area of a histogram without its fill once a bin lay beyond the frame.
 Hostile data (no entries or points, a single one, a NaN value): every alias on every kind drawn as on plain data, without ROOT errors; where
 the alias falls back to the drawing without option, that of the same data (the default rule decides by the data: an empty histogram has
 no errors, a single point is drawn as a point); data without points, also a histogram drawn as a graph, is not drawn, but for the
@@ -159,6 +161,33 @@ for alias in KEPT_FILL:
     plot = S.Plot(f"kept_fill_{alias}", "aliases", "1d")
     add_data(plot[1], "hist").SetKeepInputStyle().SetFillColor(ROOT.kOrange).SetDrawOption(getattr(S, alias))
     p.pm.AddPlot(plot)
+# area of a histogram with a fill in frames that cut it: name: (bin contents, y range, log y); the graph through the bin centres is the reference
+CUT_AREAS = {
+    "all_bins_inside": ((1, 2, 5, 50, 500, 20, 4, 3, 2, 1), (0.0, 600.0), False),
+    "empty_bins_on_log": ((0, 0, 5, 50, 500, 20, 0, 3, 0, 0), (1.5, 1000.0), True),
+    "bins_below_the_frame": ((1, 2, 5, 50, 500, 20, 4, 3, 2, 1), (10.0, 600.0), False),
+    "bins_above_the_frame": ((1, 2, 5, 50, 500, 20, 4, 3, 2, 1), (0.0, 100.0), False),
+    "bins_below_a_log_frame": ((1, 2, 5, 50, 500, 20, 4, 3, 2, 1), (3.0, 1000.0), True),
+}
+AREA_FILL = ROOT.kAzure - 9
+cutAreas = {}
+for name, (contents, _, _) in CUT_AREAS.items():
+    cutAreas[f"hist_{name}"] = ROOT.TH1D(f"hist_{name}", "", len(contents), 0.0, float(len(contents)))
+    cutAreas[f"graph_{name}"] = ROOT.TGraph(len(contents))
+    cutAreas[f"graph_{name}"].SetName(f"graph_{name}")
+    for i, content in enumerate(contents):
+        cutAreas[f"hist_{name}"].SetBinContent(i + 1, content)
+        cutAreas[f"graph_{name}"].SetPoint(i, i + 0.5, content)
+p.source("cut_areas", cutAreas)
+for name, (contents, rangeY, logY) in CUT_AREAS.items():
+    for kind in ("hist", "graph"):
+        plot = S.Plot(f"cut_area_{kind}_{name}", "aliases", "1d")
+        plot[1].AddData(f"{kind}_{name}", "cut_areas").SetDrawOption(S.area).SetFill(1001, AREA_FILL)
+        plot[1]["X"].SetRange(0.0, float(len(contents)))
+        plot[1]["Y"].SetRange(*rangeY)
+        if logY:
+            plot[1]["Y"].SetLog()
+        p.pm.AddPlot(plot)
 # area of a polar graph with a fill: the polygon through its points, filled on the polar grid (ROOT's F)
 plot = S.Plot("polar_area", "aliases", base_of("graph_polar"))
 add_data(plot[1], "graph_polar").SetDrawOption(S.area).SetFill(1001, ROOT.kOrange)
@@ -258,6 +287,21 @@ def compare(_, item):
     return checks
 
 
+def compare_cut_area(_, name):
+    """area of a histogram with a fill paints what area of the graph through its bin centres paints, and the fill colour"""
+    if not run.drawn(f"cut_area_hist_{name}", "aliases") or not run.drawn(f"cut_area_graph_{name}", "aliases"):
+        return [(f"plots made: area of a histogram, {name}", False, " | ".join(run.errors()[:2]))]
+    hist, _ = pixels(run.canvas(f"cut_area_hist_{name}", "aliases"), lambda obj: True)
+    graph, _ = pixels(run.canvas(f"cut_area_graph_{name}", "aliases"), lambda obj: True)
+    r, g, b, _ = rgba(AREA_FILL)
+    filled = int((hist == (0xFF000000 | r << 16 | g << 8 | b)).sum())
+    return [
+        (f"area of a histogram with a fill is filled: {name}", filled > 1000, f"{filled} pixels of the fill colour"),
+        (f"area of a histogram with a fill paints what area of the graph through its bin centres paints: {name}", (hist == graph).all(), f"{int((hist != graph).sum())} pixels differ"),
+    ]
+
+
+in_chunks(list(CUT_AREAS), compare_cut_area)
 plots = [(f"c{i}", describe(case), case) for i, case in enumerate(todo)] + [(f"repeated_{alias}", f"a graph with points at one x drawn {alias}", None) for alias in REPEATED]
 in_chunks(plots, compare, size=150)  # up to four paints per plot
 
