@@ -1,13 +1,16 @@
 """A pad paints its data with the palette set for it (SetPalette with a ROOT palette and an alpha), else with the one of pad 0, else with ROOT's
 kBird (a ROOT palette of the pad wins over a gradient of pad 0): the colours plain ROOT gives for that palette (gStyle->SetPalette(n, nullptr, alpha)), set before anything of the pad is painted and
 restored to kBird after the canvas, so a session drawing other things afterwards is unaffected; whatever the values of the data (all
-zero, crossing zero, near the largest float). A ColorScale() cell shows its map's scale
+zero, crossing zero, near the largest float). The colour scale of a map is painted once: with a transparent palette it shows the colours of
+the cells. A ColorScale() cell shows its map's scale
 in the palette the map is painted with; panels sharing one colour scale warn once when they are painted with different palettes.
 Covers: the scale cell in the palette of its map, different palettes in a shared scale warn; no warning for settings
 giving the same palette (ROOT's default or alpha 1 set explicitly).
 """
 
-from srptest import DATA_2D, DATA_3D, ROOT, Project, S, add_data, base_of, cases, check, describe, finish, has_variant, rgba, source_of
+import numpy as np
+
+from srptest import DATA_2D, DATA_3D, ROOT, Project, S, add_data, base_of, cases, check, describe, finish, has_variant, pixels, rgba, source_of
 
 PALETTES = {"default": None, "kBird": ROOT.kBird, "kViridis": ROOT.kViridis, "kCividis": ROOT.kCividis, "kDeepSea": ROOT.kDeepSea, "kRainBow": ROOT.kRainBow, "kGreyScale": ROOT.kGreyScale, "pretty": 1}
 OTHER = ROOT.kSunset  # pad 0's palette where the pad sets its own
@@ -27,6 +30,7 @@ p.inputs(VARIANTS)
 todo = cases(
     {"kind": list(MAPS), "palette": list(PALETTES), "where": ["pad", "pad0", "both", "pad0_gradient"], "alpha": [None, 0.5], "variant": list(VARIANTS)},
     valid=lambda c: (c["palette"] != "default" or (c["where"] == "pad" and c["alpha"] is None)) and has_variant(c["kind"], c["variant"]),
+    named=[{"kind": "hist2d", "palette": palette, "where": "pad", "alpha": 0.5, "variant": "normal", "why": "the scale in the colours of the cells"} for palette in ("kBird", "kViridis")],
 )
 for i, case in enumerate(todo):
     plot = S.Plot(f"c{i}", "palettes", base_of(case["kind"]))
@@ -91,6 +95,29 @@ for i, case in enumerate(todo):
     names = [obj.GetName() for obj in pad.GetListOfPrimitives()] if pad else []
     first = next((n for n in names if n != "setup_pad_1" and not n.startswith("define")), None)
     check(f"palette set before anything of the pad is painted: {what}", bool(names) and names[0] == "setup_pad_1", f"{names[:3]} (first painted: {first})")
+# a transparent palette shows how often its colours are painted: the scale beside a map once, as the cells (painted twice, the colour of
+# its highest level is stronger than that of any cell)
+for i, case in enumerate(todo):
+    if not (case["kind"] == "hist2d" and case["variant"] == "normal" and case["alpha"]):
+        continue
+    what = describe(case)
+    frame = run.frame_hist(f"c{i}", "palettes")
+    scale = frame.GetListOfFunctions().FindObject("palette") if frame else None
+    if not scale:
+        check(f"colour scale made: {what}", False, " | ".join(run.errors()[:2]))
+        continue
+    pad = run.pad(f"c{i}", "palettes")
+    corners = (pad.GetLeftMargin() + 0.04, 1 - pad.GetTopMargin() - 0.04), (1 - pad.GetRightMargin() - 0.04, pad.GetBottomMargin() + 0.04)  # inside the ticks
+    top = (0.5 * (scale.GetX1NDC() + scale.GetX2NDC()), scale.GetY2NDC() - 0.02 * (scale.GetY2NDC() - scale.GetY1NDC()))
+    plain(PALETTES[case["palette"]], case["alpha"])  # (the setup of the pad is not run for the pixels)
+    image, toPixel = pixels(run.canvas(f"c{i}", "palettes"), lambda obj: True)
+    (c0, r0), (c1, r1) = (toPixel(*corner) for corner in corners)
+    column, row = toPixel(*top)
+    cells = np.unique(image[int(r0) : int(r1), int(c0) : int(c1)])
+    highest = int(image[int(row), int(column)])
+    # (the cells lie on the white of the frame, 254, the scale on that of the pad, 255)
+    distance = min(max(abs((int(cell) >> shift & 0xFF) - (highest >> shift & 0xFF)) for shift in (0, 8, 16)) for cell in cells)
+    check(f"the scale of a transparent palette is painted once, in the colours of the cells: {what}", distance <= 2, f"highest level {highest:#x}, {distance} from the nearest of {len(cells)} cell colours")
 # a canvas whose pad paints with other colours than ROOT's default palette: without the restore those would stay
 other = next(i for i, case in enumerate(todo) if plain(PALETTES[case["palette"]], case["alpha"]) != plain(None, None))
 canvas = run.canvas(f"c{other}", "palettes")

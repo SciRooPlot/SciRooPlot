@@ -3056,7 +3056,9 @@ void PlotPainter::SetUpFrame(item_state_t& state, T data_ptr, const string& pola
       if (data_ptr->TestBit(kCanDelete)) DropRecords(data_ptr);
     }
     axisHist_ptr->Draw((drawOption + drawOptAxis).data());
-    axisHist_ptr->Draw((drawOption + "SAME AXIG").data());
+    // the copy drawing the grid paints what the frame histogram holds as well, the colour scale of a map among it: a second time, which
+    // shows in a transparent palette (the scale darker than the map). HIST leaves that out (without Z, ROOT would delete the scale)
+    axisHist_ptr->Draw((drawOption + ((axisHist_ptr->GetDimension() == 2) ? "HIST SAME AXIG" : "SAME AXIG")).data());
   }
   const int32_t frameDim = axisHist_ptr->GetDimension();
   if constexpr (is_hist_3d<data_type>()) contentFrame = true;
@@ -3502,7 +3504,7 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
     axisHist_ptr = extended;
     axisHist_ptr->Draw(drawOption.data());
     axisHist_ptr->Draw((drawOption + drawOptAxis).data());
-    axisHist_ptr->Draw((drawOption + "SAME AXIG").data());
+    axisHist_ptr->Draw((drawOption + ((frameDim == 2) ? "HIST SAME AXIG" : "SAME AXIG")).data());  // (HIST: see SetUpFrame)
   }
 }
 
