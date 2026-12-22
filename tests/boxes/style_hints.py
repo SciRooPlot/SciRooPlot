@@ -275,10 +275,17 @@ def shared_y(plot, top):
     plot[1]["Y"].SetRange(0, top)
 
 
-# the remedies the hints name, applied to the letter, remove them
+# the remedies the hints name, applied to the letter, remove them, without a hint at the values they cut off on purpose
 # name: (base plot, the plot with the flaw, the id of its hint, the remedy it names, the plot with that remedy applied)
 REMEDIES = {
     "shared_range": ("1d_2x1", lambda p: shared_y(p, 6), "data-cut-off", "plot[1]['Y'].SetRange(0, 11)", lambda p: shared_y(p, 11)),
+    "far_out": (
+        "1d",
+        lambda p: unframed(p, "far_out").SetRefFunc("1"),
+        "outliers-set-range",
+        "plot[1]['Y'].SetRange(0.96, 1.04) shows the differences (the values far out are then cut off on purpose: plot[1].AcceptHint(\"data-cut-off\"))",
+        lambda p: (unframed(p, "far_out").SetRefFunc("1"), p[1]["Y"].SetRange(0.96, 1.04), p[1].AcceptHint("data-cut-off")),
+    ),
 }
 for name, (base, flawed, _, _, applied) in REMEDIES.items():
     for variant, define in (("flawed", flawed), ("applied", applied)):
@@ -308,9 +315,9 @@ for name, (_, position, system) in POSITIONS.items():
     text_at(name, "positions", position, system)
 remedied = p.plot("^remedies$")
 for name, (_, _, hintID, remedy, _) in REMEDIES.items():
-    given = {variant: [line for line in remedied.hints(f"[{hintID}]") if f"Plot {name}_{variant} from group " in line] for variant in ("flawed", "applied")}
+    given = {variant: [line for line in remedied.hints(f"[{hintID}]") + remedied.hints("[data-cut-off]") * (variant == "applied") if f"Plot {name}_{variant} from group " in line] for variant in ("flawed", "applied")}
     check(f"the hint {hintID} names the remedy {remedy}: {name}", len(given["flawed"]) == 1 and remedy in given["flawed"][0], " | ".join(given["flawed"]))
-    check(f"the remedy {remedy} applied to the letter removes the hint {hintID}: {name}", remedied.pad(f"{name}_applied", "remedies") is not None and not given["applied"], " | ".join(given["applied"]))
+    check(f"the remedy of the hint {hintID} applied to the letter removes it, with no hint at values cut off: {name}", remedied.pad(f"{name}_applied", "remedies") is not None and not given["applied"], " | ".join(given["applied"]))
 
 placed = p.plot("^positions$")
 named = {}

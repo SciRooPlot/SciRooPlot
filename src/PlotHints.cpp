@@ -329,8 +329,8 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
     const double_t low = values[static_cast<size_t>(std::ceil(0.05 * (values.size() - 1)))], high = values[static_cast<size_t>(std::floor(0.95 * (values.size() - 1)))];
     const double_t bulk = high - low;
     if (bulk > 0. && bulk < kBulkOfHeight * (yMax - yMin) && (values.back() > high + kFarOut * bulk || values.front() < low - kFarOut * bulk)) {
-      logger::hint({"outliers-set-range", pad->GetNumber()}, "Nine of ten values of pad {} lie between {:.3g} and {:.3g}, {:.0f}% of the height of its frame ({:.3g} to {:.3g}): a few values far out set the range; {} shows the differences.", pad->GetNumber(), low, high, 100. * bulk / (yMax - yMin), yMin,
-                   yMax, RangeCall(pad->GetNumber(), 'Y', low - 0.4 * bulk, high + 0.4 * bulk, false));
+      logger::hint({"outliers-set-range", pad->GetNumber()}, "Nine of ten values of pad {} lie between {:.3g} and {:.3g}, {:.0f}% of the height of its frame ({:.3g} to {:.3g}): a few values far out set the range; {} shows the differences (the values far out are then cut off on purpose: plot[{}].AcceptHint(\"data-cut-off\")).", pad->GetNumber(), low, high,
+                   100. * bulk / (yMax - yMin), yMin, yMax, RangeCall(pad->GetNumber(), 'Y', low - 0.4 * bulk, high + 0.4 * bulk, false), pad->GetNumber());
     }
   }
 }
