@@ -496,6 +496,15 @@ struct BoxPlacer::occupancy_marker_t {
         }
       }
     }
+    // the lines from both ends of the steps down to the base of a fill (TGraphPainter::PaintGrapHist; not with "]["), where the steps
+    // end inside the frame (at its edges they lie on it)
+    if (hasSteps && !TString(PlotPainter::DrawOption(pad, hist)).Contains("][")) {
+      for (const bool atEnd : {false, true}) {
+        const int32_t bin = (atEnd) ? axis->GetLast() : axis->GetFirst();
+        const double_t x = PadX((atEnd) ? axis->GetBinUpEdge(bin) : axis->GetBinLowEdge(bin));
+        if (x > pad->GetUxmin() && x < pad->GetUxmax()) MarkLine(x, FillBaseY(), x, PadY(hist->GetBinContent(bin)), lineWidth);
+      }
+    }
     // the last bin drawn, for lines and bands through the bin centres
     int32_t previous = 0;
     for (int32_t bin = axis->GetFirst(); bin <= axis->GetLast(); ++bin) {  // only the visible range

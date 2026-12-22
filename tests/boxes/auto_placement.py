@@ -16,7 +16,7 @@ by their largest errors, the edges of bands between the cells of the placement, 
 views of functions, boxes on top of each other when there is no room, a box asked for a corner placed before one taking the best corner, the
 hint for a box placed by hand on the data or on another box (covering more than half of the smaller one; neighbours touching get none),
 the same room on both sides of a contour line, the distance from long ticks in a frame of horizontal bars, room beside the angle labels of a polar grid, turned along the radius (O) and as values of an angle range (the label ink from the grid
-painted with and without labels), and the named cases.
+painted with and without labels), the line down from the end of steps ending inside the frame, and the named cases.
 """
 
 import math
@@ -179,6 +179,25 @@ for name, option in ROOM.items():
     plot[1].AddLegend()
     plot[1].AddText(["text", "with two lines"])
     p.pm.AddPlot(plot)
+# steps ending inside the frame: ROOT draws a line from their last bin down to the base (not for hist_open), which a text wider than
+# the steps keeps off, and one too wide for the room beside it lies on with a hint
+ends = ROOT.TH1D("ends", "", 40, 0.0, 10.0)
+for b in range(1, 41):
+    ends.SetBinContent(b, 90.0 + b % 3)
+p.source("ends", {"ends": ends})
+# name: (log y, the text, whether it has room)
+ENDS = {
+    "ends_room": (False, "a text wider than steps", True),
+    "ends_no_room": (False, "a text needing more than the right part", False),
+    "ends_no_room_log": (True, "a text needing more than the right part", False),
+}
+for name, (log, text, _) in ENDS.items():
+    plot = S.Plot(name, "boxes", "1d")
+    plot[1].AddData("ends", "ends").SetRangeX(0.0, 4.0).SetDrawOption(S.hist)
+    plot[1]["X"].SetRange(0.0, 10.0)
+    plot[1]["Y"].SetRange(0.5 if log else 0.0, 100.0).SetLog(log)
+    plot[1].AddText(S.top_left, [text])
+    p.pm.AddPlot(plot)
 run = p.plot("boxes")
 for name, option in ROOM.items():
     warned = [line for line in run.messages(f"room_{name}", "boxes") if any(text in line for text in NO_SPACE)]
@@ -241,6 +260,22 @@ def compare(i, case):
     return results
 
 
+def covered_pixels(name, hidden):
+    """the pixels painted for the primitives hidden(obj) is true for inside the boxes of a plot (None if it was not made)"""
+    canvas = run.canvas(name, "boxes")
+    if not canvas:
+        return None
+    boxes = [rect(obj) for obj in canvas.GetPrimitive("Pad_1").GetListOfPrimitives() if is_box(obj)]
+    without, _ = pixels(run.canvas(name, "boxes"), lambda o: not is_box(o) and not hidden(o))
+    drawn, toPixel = pixels(run.canvas(name, "boxes"), lambda o: not is_box(o))
+    painted = drawn != without
+    count = 0
+    for x1, y1, x2, y2 in boxes:
+        (c1, r1), (c2, r2) = toPixel(x1, y2), toPixel(x2, y1)
+        count += int(painted[int(r1) + 2 : int(r2) - 1, int(c1) + 2 : int(c2) - 1].sum())
+    return count
+
+
 def room_beside(outline, name, inPixels, toPixel, area):
     """Whether a box would fit beside 2d or 3d data (a map, a 3d view) and the other boxes: somewhere in the frame (without a margin for
     the ticks) a box larger by a cell of the placement grid (10 pixels) on each side touches neither them nor the convex hull of the
@@ -297,6 +332,14 @@ def overlap(a, b, tol):
 
 
 check("no errors", not run.errors(), " | ".join(run.errors()[:5]))
+for name, (log, _, room) in ENDS.items():
+    warned = any(text in line for line in run.messages(name, "boxes") for text in NO_SPACE)
+    covered = covered_pixels(name, is_data)
+    what = f"the line down from the end of steps ending inside the frame ({'log' if log else 'linear'} y)"
+    if room:
+        check(f"a text is placed off {what}: {name}", covered == 0 and not warned, f"covers {covered} pixels" + ", warned of too little space" * warned)
+    else:
+        check(f"a text without room beside {what} gets the hint: {name}", covered and warned, f"covers {covered} pixels" + ", no hint" * (not warned))
 in_chunks(todo, compare)
 
 # a box asked for a corner gets it before a box free to take any corner: with a rising graph the best corner is the top left, which the
