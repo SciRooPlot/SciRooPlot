@@ -2179,7 +2179,7 @@ void DefineOtherSciencePlots(PlotManager& pm)
   {  // regions with their own shapes (countries, districts, detector cells) are a TH2Poly: here lightning over Europe on hexagonal cells of land
     Plot plot("lightningEurope", "climate", "2d_europe");
     plot[1].AddData("lightningEurope", "climate").SetDrawOption(colz);
-    plot[1]['Z'].SetLog().SetRange(0.05, 10.0);
+    plot[1]['Z'].SetLog().SetRange(0.01, 5.0);
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // a Hertzsprung-Russell diagram: the density of 15000 stars of a catalogue
