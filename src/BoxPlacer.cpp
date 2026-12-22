@@ -112,6 +112,23 @@ std::pair<double_t, double_t> BoxPlacer::PlaceBox(const optional<box_placement_t
 
 //**************************************************************************************************
 /**
+ * The position to set for a box, in its coordinates, that puts its upper left corner at (x, y) in NDC: what PlaceBox converts back.
+ */
+//**************************************************************************************************
+std::pair<double_t, double_t> BoxPlacer::PositionToSet(coordinates_t coordinates, TPad* pad, double_t x, double_t y)
+{
+  if (coordinates == frame_coordinates || (coordinates == user_coordinates && pad->GetView())) {
+    const auto [x1, y1, x2, y2] = PlotPainter::FrameInPad(pad);
+    return {(x - x1) / (x2 - x1), (y - y1) / (y2 - y1)};
+  }
+  if (coordinates == user_coordinates) {
+    return {pad->PadtoX(pad->GetX1() + x * (pad->GetX2() - pad->GetX1())), pad->PadtoY(pad->GetY1() + y * (pad->GetY2() - pad->GetY1()))};
+  }
+  return {x, y};
+}
+
+//**************************************************************************************************
+/**
  * The area of a pad (x1, y1, x2, y2 in NDC) the automatic placement puts boxes into: the frame without the ticks of the axes and a small
  * gap (distanceToFrame in units of the tick length; 1: the frame without its ticks); the polar grid of polar graphs fills the pad, which has no frame and no ticks at its edges: the pad without a small gap.
  */

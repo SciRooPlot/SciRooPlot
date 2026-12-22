@@ -44,6 +44,7 @@ class BoxPlacer
   static std::pair<double_t, double_t> SizeUnit(coordinates_t coordinates, const TVirtualPad* pad);  // the NDC of a size of 1 set for a box
   // placement: of a box placed automatically; x, y: the position set for it otherwise
   std::pair<double_t, double_t> PlaceBox(const std::optional<box_placement_t>& placement, double_t x, double_t y, coordinates_t coordinates, TPad* pad, double_t widthNDC, double_t heightNDC, double_t borderX, double_t borderY, const std::string& boxType) const;
+  static std::pair<double_t, double_t> PositionToSet(coordinates_t coordinates, TPad* pad, double_t x, double_t y);  // of a box, for an upper left corner in NDC
   static bool BeyondPad(double_t upperLeftX, double_t upperLeftY, double_t widthNDC, double_t heightNDC);
   bool CoversData(TPad* pad, double_t lowerLeftX, double_t lowerLeftY, double_t width, double_t height, bool touching = false) const;
   std::array<double_t, 4> FreeAreaInFrame(TPad* pad, double_t distanceToFrame = 1.9) const;

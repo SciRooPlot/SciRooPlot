@@ -16,7 +16,8 @@ with SCIROOPLOT_STRICT a hint fails it (exit status 1, the hints shown at any ve
 holds the plots and their hints and every file written (of each mode, a file of several plots); a run that fails before its end leaves none, also not one of an earlier run; its folder is made; srp commands that make no plots keep it.
 Cases: one pair of plots per hint, differing in the one setting the hint is about; as files of the plot and as pictures at bitmapscale 2.
 Reference: the pair itself (the hint for the first plot, none of that kind for the second); some hints with the call they name, and
-the plot with that call applied to the letter, which no longer gets the hint (a range named for the pad setting it where pads share the axis).
+the plot with that call applied to the letter, which no longer gets the hint (a range named for the pad setting it where pads share the axis,
+the free position named for a box in its own coordinates).
 """
 
 import glob
@@ -283,11 +284,48 @@ for name, (base, flawed, _, _, applied) in REMEDIES.items():
         plot = S.Plot(f"{name}_{variant}", "remedies", base)
         define(plot)
         p.pm.AddPlot(plot)
+# the position a hint names for a box is one to set for it, in the coordinates of the box: set to the letter, the hints at it are gone
+# name: (the id of the hint, where the text is put, the setter of its coordinates if not those of the frame)
+POSITIONS = {
+    "on_data_frame": ("box-on-data", (0.27, 0.6), None),
+    "on_data_pad": ("box-on-data", (0.36, 0.6), "SetPadCoordinates"),
+    "on_data_user": ("box-on-data", (2.7, 6.0), "SetUserCoordinates"),
+    "near_ticks_frame": ("box-near-ticks", (0.01, 0.6), None),
+}
+
+
+def text_at(name, group, position, system):
+    """a plot with a text at a position in a coordinate system beside the column of points at x = 3"""
+    plot = S.Plot(name, group, "1d")
+    box = framed(plot, "column").AddText(*position, "text")
+    if system:
+        getattr(box, system)()
+    p.pm.AddPlot(plot)
+
+
+for name, (_, position, system) in POSITIONS.items():
+    text_at(name, "positions", position, system)
 remedied = p.plot("^remedies$")
 for name, (_, _, hintID, remedy, _) in REMEDIES.items():
     given = {variant: [line for line in remedied.hints(f"[{hintID}]") if f"Plot {name}_{variant} from group " in line] for variant in ("flawed", "applied")}
     check(f"the hint {hintID} names the remedy {remedy}: {name}", len(given["flawed"]) == 1 and remedy in given["flawed"][0], " | ".join(given["flawed"]))
     check(f"the remedy {remedy} applied to the letter removes the hint {hintID}: {name}", remedied.pad(f"{name}_applied", "remedies") is not None and not given["applied"], " | ".join(given["applied"]))
+
+placed = p.plot("^positions$")
+named = {}
+for name, (hintID, _, system) in POSITIONS.items():
+    given = [line for line in placed.hints(f"[{hintID}]") if f"Plot {name} from group " in line]
+    coordinates = (system or "SetFrameCoordinates")[3:-11].lower()
+    found = re.search(rf"upper left corner (?:at|to) \(([^,()]+), ([^,()]+)\) in {coordinates} coordinates", given[0]) if len(given) == 1 else None
+    check(f"the hint {hintID} names a position in {coordinates} coordinates: {name}", found is not None, " | ".join(given))
+    if found:
+        named[name] = (float(found.group(1)), float(found.group(2)))
+        text_at(name, "positions_set", named[name], system)
+p.pm.SaveProject()
+moved = p.plot("^positions_set$") if named else None
+for name, (hintID, _, _) in POSITIONS.items():
+    left = [line for line in moved.hints("[box-") if f"Plot {name} from group " in line] if name in named else ["no position named"]
+    check(f"the position the hint {hintID} names, set to the letter, leaves no hint at the box: {name}", not left and moved.pad(name, "positions_set") is not None, " | ".join(left))
 
 # as files of the plot, and as pictures of twice the size: sizes in pixels are scaled, what a hint is about is not
 for scale in (1, 2):

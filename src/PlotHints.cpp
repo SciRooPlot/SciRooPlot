@@ -78,13 +78,26 @@ void PlotHints::HintAtPlacedBox(TPad* pad, const string& boxType, coordinates_t 
     return;
   }
   if (logger::detail::hints_muted() || !logger::detail::hints_wanted()) return;
+  // an upper left corner (in NDC) as the position to set for the box, in its coordinates: to a thousandth of the pad, frame or axis
+  // range at least
+  auto position = [&](double_t x, double_t y) -> string {
+    const auto [setX, setY] = BoxPlacer::PositionToSet(coordinates, pad, x, y);
+    const bool inUser = coordinates == user_coordinates && !pad->GetView();
+    auto digits = [&](double_t value, double_t range, bool log) {
+      if (!inUser || log || !(range > 0.)) return fmt::format("{:.3g}", value);
+      const double_t step = std::pow(10., std::floor(std::log10(range)) - 3.);
+      return fmt::format("{:.10g}", std::round(value / step) * step);
+    };
+    const char* system = (inUser) ? "user" : ((coordinates == pad_coordinates) ? "pad" : "frame");
+    return fmt::format("({}, {}) in {} coordinates", digits(setX, pad->GetX2() - pad->GetX1(), pad->GetLogx()), digits(setY, pad->GetY2() - pad->GetY1(), pad->GetLogy()), system);
+  };
   // where the automatic placement would put it, when there is room beside the data and the other boxes (the remedy named in the hints)
   auto remedy = [&]() -> string {
     const auto freeArea = BoxPlacer(mPainter).FreeAreaInFrame(pad);
     double_t freeX{}, freeY{};
     bool onData{};
     if (pad->GetView() || !BoxPlacer(mPainter).FindFreeSpace(pad, freeArea, widthNDC, heightNDC, best_corner, freeX, freeY, onData) || onData) return "";
-    return fmt::format(" There is free room for it with its upper left corner at ({:.3g}, {:.3g}), where SetAutoPlacement() puts it.", freeX, freeY + heightNDC);
+    return fmt::format(" There is free room for it with its upper left corner at {}, where SetAutoPlacement() puts it.", position(freeX, freeY + heightNDC));
   };
   if (BoxPlacer::BeyondPad(upperLeftX, upperLeftY, widthNDC, heightNDC)) {
     const auto frame = PlotPainter::FrameInPad(pad);
@@ -145,8 +158,7 @@ void PlotHints::HintAtPlacedBox(TPad* pad, const string& boxType, coordinates_t 
         string moved;
         if (std::abs(pixelX) >= 1.) moved += fmt::format("{:.0f} pixels to the {}", std::abs(pixelX), (pixelX > 0.) ? "right" : "left");
         if (std::abs(pixelY) >= 1.) moved += fmt::format("{}{:.0f} pixels {}", (moved.empty()) ? "" : " and ", std::abs(pixelY), (pixelY > 0.) ? "up" : "down");
-        logger::hint({"box-near-ticks", pad->GetNumber()}, "The {} at the position set for it is close to the ticks at the {} edge of the frame while there is room: moved {} (by ({:.3g}, {:.3g}) in units of the pad) it gets the air the automatic placement leaves.", boxType, closeToTicks, moved, shift[0],
-                     shift[1]);
+        logger::hint({"box-near-ticks", pad->GetNumber()}, "The {} at the position set for it is close to the ticks at the {} edge of the frame while there is room: moved {} (its upper left corner to {}) it gets the air the automatic placement leaves.", boxType, closeToTicks, moved, position(upperLeftX + shift[0], upperLeftY + shift[1]));
       }
     }
   }
