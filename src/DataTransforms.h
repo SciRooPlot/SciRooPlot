@@ -97,7 +97,7 @@ TGraph* ToClippedGraph(const TH1* hist, draw_option_t alias, bool logY);
 double_t ClippedBase(const TGraph* graph, bool logY);
 bool SetBinRange(TAxis* axis, const std::optional<double_t>& min, const std::optional<double_t>& max);
 std::pair<int32_t, int32_t> BinRange(const TAxis* axis, const std::optional<double_t>& min, const std::optional<double_t>& max);
-void LimitToFrame(TAxis* axis, const TAxis* frameAxis);
+bool LimitToFrame(TAxis* axis, const TAxis* frameAxis);
 std::string GetAxisStr(int16_t i);
 
 //**************************************************************************************************

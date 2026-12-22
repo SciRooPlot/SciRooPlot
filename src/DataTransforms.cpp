@@ -94,10 +94,11 @@ std::pair<int32_t, int32_t> BinRange(const TAxis* axis, const optional<double_t>
 //**************************************************************************************************
 /**
  * Restricts the bin range of a histogram axis to the bins within the frame (a bin reaching into the frame stays, as with TAxis::SetRangeUser):
- * ROOT clips only bars and fill areas of a histogram to the frame, not its markers, error bars and curves.
+ * ROOT clips only bars and fill areas of a histogram to the frame, not its markers, error bars and curves. False if no bin of its range
+ * lies within the frame: the range stays as it is (TAxis::SetRange would take an empty range as all bins).
  */
 //**************************************************************************************************
-void LimitToFrame(TAxis* axis, const TAxis* frameAxis)
+bool LimitToFrame(TAxis* axis, const TAxis* frameAxis)
 {
   const double_t frameMin = frameAxis->GetBinLowEdge(frameAxis->GetFirst());
   const double_t frameMax = frameAxis->GetBinUpEdge(frameAxis->GetLast());
@@ -108,7 +109,9 @@ void LimitToFrame(TAxis* axis, const TAxis* frameAxis)
   if (axis->GetBinLowEdge(last) >= frameMax || TMath::AreEqualRel(axis->GetBinLowEdge(last), frameMax, relTol)) --last;
   first = std::max(first, axis->GetFirst());
   last = std::min(last, axis->GetLast());
+  if (first > last) return false;
   if (first != axis->GetFirst() || last != axis->GetLast()) axis->SetRange(first, last);
+  return true;
 }
 
 //**************************************************************************************************

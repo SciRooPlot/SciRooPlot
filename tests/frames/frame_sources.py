@@ -1,6 +1,7 @@
 """The frame of a pad comes from one source: the first data drawn, the data marked SetDefinesFrame() (wherever it is in the pad), or an
 input given to Pad::SetFrame (not drawn, not numbered: the data keeps its numbers); the other data of the pad does not widen it: data
-lying entirely beyond one edge of the frame is warned about (not data whose line or fill reaches into the frame). A graph
+lying entirely beyond one edge of the frame is warned about (not data whose line or fill reaches into the frame), also a histogram
+beside the frame drawn as a band (without an error of ROOT) and one whose x range lies beside the frame. A graph
 without points gives no frame: the next data does (also when it is marked), and a pad of only such graphs is still made. A pad without
 data takes its frame from the ranges of its axes, and a pad missing one of them is warned about by name.
 The frame input takes nothing from the data: no number, no colour, no legend row; its bin labels label the frame. It wins over data
@@ -43,11 +44,15 @@ for b in range(1, 6):
 for b, label in enumerate("ABCD", 1):
     labels.GetXaxis().SetBinLabel(b, label)
     four.SetBinContent(b, b)
+beside = ROOT.TH1D("beside", "", 5, 20.0, 25.0)  # right of the frame of hist, with errors
+for b in range(1, 6):
+    beside.SetBinContent(b, 2.0 + b)
+    beside.SetBinError(b, 0.5)
 crossing = ROOT.TGraph(2)  # from below the frame of hist to above it: its line crosses the frame
 crossing.SetPoint(0, 3.0, -100.0)
 crossing.SetPoint(1, 6.0, 100.0)
 crossing.SetName("crossing")
-p.source("other", {"wide": wide, "wide2": wide2, "empty": empty, "hist": hist, "narrow": narrow, "labels": labels, "four": four, "crossing": crossing})
+p.source("other", {"wide": wide, "wide2": wide2, "empty": empty, "hist": hist, "narrow": narrow, "labels": labels, "four": four, "beside": beside, "crossing": crossing})
 
 for kind in KINDS:
     plot = S.Plot(f"alone_{kind}", "frames", base_of(kind))
@@ -87,6 +92,11 @@ NAMED = {  # name: (data of pad 1, frame expected: that of the plot alone_hist o
     "inside": lambda pad: (pad.AddData("hist", "other"), pad.AddData("four", "other")),
     "line_crossing": lambda pad: (pad.AddData("hist", "other"), pad.AddData("crossing", "other").SetDrawOption("L")),
     "filled_above": lambda pad: (pad.AddData("hist", "other"), pad.AddData("narrow", "other").SetDrawOption(S.hist).SetFill(1001, ROOT.kBlue)),
+    # a histogram without bins in the x range of the frame, drawn as a band (ROOT reports a band without points), and one whose x range
+    # lies beside the frame (its bins inside the frame are not drawn)
+    "band_beside": lambda pad: (pad.AddData("hist", "other"), pad.AddData("beside", "other").SetDrawOption(S.band)),
+    "band_smooth_beside": lambda pad: (pad.AddData("hist", "other"), pad.AddData("beside", "other").SetDrawOption(S.band_smooth)),
+    "range_beside": lambda pad: (pad.AddData("hist", "other"), pad.AddData("hist", "other").SetRangeX(0.0, 2.0), pad["X"].SetRange(5.0, 10.0)),
 }
 for name, setup in NAMED.items():
     plot = S.Plot(name, "named", "1d")
@@ -181,6 +191,9 @@ check("a frame input in a base plot: warned when it is added", "The data or fram
 for name, data, n in (("outside_above", "narrow", 1), ("inside", "four", 0), ("line_crossing", "crossing", 0), ("filled_above", "narrow", 0)):
     said = [m for m in run.messages(name, "named") if "lies entirely" in m]
     check(f"{name}: {'warned once that ' + data + ' is outside the frame' if n else 'no warning about data outside the frame'}", len(said) == n and all(f"Data {data}:other lies entirely above" in m for m in said), " | ".join(said))
+for name, data, side in (("band_beside", "beside", "right of"), ("band_smooth_beside", "beside", "right of"), ("range_beside", "hist", "left of")):
+    said = [m for m in run.messages(name, "named") if "lies entirely" in m]
+    check(f"{name}: warned once that {data} lies {side} the frame", len(said) == 1 and f"Data {data}:other lies entirely {side}" in said[0], " | ".join(said))
 for name, result in refused.items():
     check(f"a frame of {name} is refused", isinstance(result, ValueError), f"{result!r}")
 ref = Project("frame_sources_ref")
