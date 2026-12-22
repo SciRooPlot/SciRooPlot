@@ -794,10 +794,15 @@ bool PlotPainter::CollectDrawData(pad_state_t& padState, unique_ptr<TH1>& emptyF
     auto rangeX = range('X');
     auto rangeY = range('Y');
     if (rangeX && rangeY) {
+      // ROOT cannot draw a log axis from a bin starting at zero or below: the bin starts three decades below its end there
+      // (the lower range is reported as ignored when the axis is set up)
+      auto start = [&](char axisLabel, const std::pair<double_t, double_t>& ends) {
+        return (ends.first <= 0. && ends.second > 0. && IsLog(pad, padDefaults, axisLabel).value_or(false)) ? kEmptyLogDecades * ends.second : ends.first;
+      };
       if (range('Z')) {
-        emptyFrame = std::make_unique<TH2D>("frame", "", 1, rangeX->first, rangeX->second, 1, rangeY->first, rangeY->second);
+        emptyFrame = std::make_unique<TH2D>("frame", "", 1, start('X', *rangeX), rangeX->second, 1, start('Y', *rangeY), rangeY->second);
       } else {
-        emptyFrame = std::make_unique<TH1D>("frame", "", 1, rangeX->first, rangeX->second);
+        emptyFrame = std::make_unique<TH1D>("frame", "", 1, start('X', *rangeX), rangeX->second);
       }
       emptyFrame->SetDirectory(nullptr);
       drawData.push_back(std::make_shared<Plot::Pad::Data>("frame", "EMPTY_FRAME", nullopt));
@@ -3818,7 +3823,11 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
         // a positive user range is enough for ROOT (e.g. an empty histogram as frame), as is a positive minimum stored with a histogram
         // that defines the frame (graph frames always have a stored minimum, computed from the points)
         const bool hasPositiveMinimum = (userRangeMin && *userRangeMin > 0.) || (!graphPositivePoints && axisHist_ptr->GetMinimumStored() > 0.);
-        if (!hasPositiveMinimum) {
+        // the frame of a pad without data has no values: its log axis starts three decades below its end, as its binned axes do
+        const bool emptyFrame = pad.GetData().empty() && !pad.GetFrame() && userRangeMax && *userRangeMax > 0.;
+        if (!hasPositiveMinimum && emptyFrame) {
+          axisHist_ptr->SetMinimum(kEmptyLogDecades * *userRangeMax);
+        } else if (!hasPositiveMinimum) {
           ReportIgnored(fmt::format("The log scale of the {} axis of pad {}", axisLabel, padID), "the data has no positive values");
           disableLog();
         }
