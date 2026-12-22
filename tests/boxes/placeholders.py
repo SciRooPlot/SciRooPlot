@@ -21,7 +21,8 @@ Cases: every data kind × every numeric placeholder × legend label or text × t
 points) has no legend row; a text naming it keeps the placeholder, with a warning.
 Reference: the drawn objects read back (bins with their centre inside the frame, the points inside it) and the documented descriptions.
 Covers: <name> for every kind, axis titles in <projection>/<selection>, <stddev> and data numbers in texts, formats with '>' and
-look-alike typos, the entries, mean and standard deviation of the input after DivideBinWidth, <mean> and <stddev> of a TH2Poly (0 from ROOT's empty
+look-alike typos, the entries, mean and standard deviation of the input after DivideBinWidth, the entries of the input after modifiers writing bins one by one
+(NormalizeColumns, NormalizeRows, Cumulative of a density, a NaN bin drawn as zero, polygon bins divided by their area, scaled, normalized), <mean> and <stddev> of a TH2Poly (0 from ROOT's empty
 statistics of its grid), and the named cases.
 """
 
@@ -82,6 +83,14 @@ for value in pt:
 g = ROOT.TGraph(3, np.array([1.0, 2.0, 3.0]), np.array([4.0, 5.0, 6.0]))
 g.SetName("g")
 g.SetTitle("graph title")
+# a histogram with a NaN bin (drawn as zero), and polygon bins: modifiers writing bins one by one keep the entries of the input
+hNan = ROOT.TH1D("hNan", "", 10, 0, 10)
+hPoly = ROOT.TH2Poly("hPoly", "", 0, 8, 0, 8)
+hPoly.Honeycomb(0.0, 0.0, 0.5, 8, 8)
+for value in pt[:100]:
+    hNan.Fill(value)
+    hPoly.Fill(1 + value % 4, 1 + 4 * value % 4)
+hNan.SetBinContent(9, float("nan"))  # 101 entries
 hFlow = ROOT.TH1D("hFlow", "", 10, 0, 10)
 for b in range(12):
     hFlow.SetBinContent(b, b + 1.0)  # underflow 1, overflow 12
@@ -93,7 +102,7 @@ gBeyond = ROOT.TGraph(7, np.array([1.0, 3.0, 5.0, 7.0, 9.0, 11.0, 13.0]), np.arr
 gBeyond.SetName("gBeyond")
 gAlong = ROOT.TGraph(5, np.array([5.0, 20.0, 40.0, 60.0, 80.0]), np.array([1.0, 2.0, 4.0, 6.0, 8.0]))
 gAlong.SetName("gAlong")
-p.source("s", {"hPtEta": h2, "hUntitled": h2u, "hPtEtaCent": h3, "hSparse": hs, "h": h1, "g": g, "hVar": hVar, "hFlow": hFlow, "hBars": hBars, "gBeyond": gBeyond, "gAlong": gAlong})
+p.source("s", {"hPtEta": h2, "hUntitled": h2u, "hPtEtaCent": h3, "hSparse": hs, "h": h1, "g": g, "hVar": hVar, "hNan": hNan, "hPoly": hPoly, "hFlow": hFlow, "hBars": hBars, "gBeyond": gBeyond, "gAlong": gAlong})
 write_tree(p.path("t.root"), {"x": np.arange(100.0), "y": np.arange(100.0) % 7, "w": np.ones(100), "q": np.arange(100.0) % 2})
 p.pm.AddDataSource("t", p.path("t.root"))
 p.pm.AddDataSource("other", p.path("s.root"))
@@ -136,6 +145,13 @@ DESCRIPTIONS = {  # name: (definition, label, expected label)
     "entries_after_cumulative": (lambda pad, lab: pad.AddData("h", "s", lab).Cumulative(), "<entries[d]> entries", "1000 entries"),
     "entries_after_cumulative_scaled": (lambda pad, lab: pad.AddData("h", "s", lab).Cumulative().NormalizeToMaximum(), "<entries[d]> entries", "1000 entries"),
     "statistics_after_divide_bin_width": (lambda pad, lab: pad.AddData("hVar", "s", lab).DivideBinWidth(), "<entries[d]> <mean[.4f]> <stddev[.4f]>", f"{n} {hVar.GetMean():.4f} {hVar.GetStdDev():.4f}"),
+    "entries_after_cumulative_of_density": (lambda pad, lab: pad.AddData("h", "s", lab).DivideBinWidth().Cumulative(), "<entries[d]> entries", "1000 entries"),
+    "entries_after_normalize_columns": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).NormalizeColumns(), "<entries[d]> entries", "1000 entries"),
+    "entries_after_normalize_rows": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).NormalizeRows(), "<entries[d]> entries", "1000 entries"),
+    "entries_with_nan_bin": (lambda pad, lab: pad.AddData("hNan", "s", lab), "<entries[d]> entries", "101 entries"),
+    "entries_of_polygons_divided_by_area": (lambda pad, lab: pad.AddData("hPoly", "s", lab).DivideBinWidth(), "<entries[d]> entries", f"{hPoly.GetEntries():.0f} entries"),
+    "entries_of_polygons_scaled": (lambda pad, lab: pad.AddData("hPoly", "s", lab).Scale(2.0), "<entries[d]> entries", f"{hPoly.GetEntries():.0f} entries"),
+    "entries_of_polygons_normalized": (lambda pad, lab: pad.AddData("hPoly", "s", lab).Normalize(), "<entries[d]> entries", f"{hPoly.GetEntries():.0f} entries"),
     "format_after_number": (lambda pad, lab: pad.AddData("h", "s", lab), "<entries[.1e]>", f"{1000:.1e}"),
     "not_a_placeholder": (lambda pad, lab: pad.AddData("h", "s", lab), "x < 3, y [cm] <x[cm]>", "x < 3, y [cm] <x[cm]>"),
 }

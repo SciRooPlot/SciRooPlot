@@ -4695,7 +4695,8 @@ bool PlotPainter::DivideByBinWidth(item_state_t& state, PtrT ptr, const Plot::Pa
     };
     if constexpr (is_hist_2d<ptr_type>()) {
       if (poly) {
-        // TH1::Scale(1, "width") leaves a TH2Poly as it is: each polygon is divided by its area
+        // TH1::Scale(1, "width") leaves a TH2Poly as it is: each polygon is divided by its area (SetBinContent counts an entry: they stay)
+        const double_t entries = poly->GetEntries();
         for (TObject* obj : transforms::PolyBins(poly)) {
           auto* polyBin = static_cast<TH2PolyBin*>(obj);
           const int32_t bin = polyBin->GetBinNumber();
@@ -4704,6 +4705,7 @@ bool PlotPainter::DivideByBinWidth(item_state_t& state, PtrT ptr, const Plot::Pa
           poly->SetBinContent(bin, (area > 0.) ? poly->GetBinContent(bin) / area : 0.);
           poly->SetBinError(bin, (area > 0.) ? error / area : 0.);
         }
+        poly->SetEntries(entries);
       } else {
         divide();
       }
@@ -4866,6 +4868,12 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
     return result;
   };
 
+  // TH2Poly::Scale sets the content of every polygon, which counts as an entry each: the entries stay those of the input
+  auto scale = [&](double_t factor) {
+    const double_t entries = ptr->GetEntries();
+    ptr->Scale(factor);
+    if (poly) ptr->SetEntries(entries);
+  };
   // normalize to the integral before Cumulative, then normalized distribution results in CDF ending at 1
   if (m.scaleBinWidthNorm) {
     string scaleMode = (isDensity) ? "width" : "";
@@ -4874,7 +4882,7 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
       if (*integral == 0.) {
         Warn(state, "Cannot normalize {} because its integral is zero.", ptr->GetName());
       } else {
-        ptr->Scale(1. / *integral);
+        scale(1. / *integral);
       }
     }
   }
@@ -4890,7 +4898,8 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
         const TAxis* along = (columns) ? ptr->GetYaxis() : ptr->GetXaxis();
         const int32_t nSlices = (columns) ? ptr->GetNbinsX() : ptr->GetNbinsY();
         if (!ptr->GetSumw2N()) ptr->Sumw2();
-        int32_t nZeroSums{};  // slices with contents that sum up to zero (e.g. after a subtraction): left as they are
+        const double_t entries = ptr->GetEntries();  // SetBinContent counts an entry: they stay those of the input
+        int32_t nZeroSums{};                         // slices with contents that sum up to zero (e.g. after a subtraction): left as they are
         for (int32_t slice = 1; slice <= nSlices; ++slice) {
           auto bin = [&](int32_t i) { return (columns) ? ptr->GetBin(slice, i) : ptr->GetBin(i, slice); };
           double_t sum = 0.;
@@ -4910,6 +4919,7 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
             ptr->SetBinError(bin(i), ptr->GetBinError(bin(i)) / std::abs(sum));
           }
         }
+        ptr->SetEntries(entries);
         if (nZeroSums > 0) {
           Warn(state, "Cannot normalize {} of {} ({}): the contents sum up to zero there, they are left as they are.", plural(nZeroSums, (columns) ? "column" : "row"), ptr->GetName(), modifier);
         }
@@ -4924,6 +4934,7 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
       if constexpr (is_one_of_v<ptr_type, TProfile*>()) {
         IgnoreModifier(state, ptr, "Cumulative", "it is not supported for a profile, whose contents are means");
       } else {
+        cumulativeEntries = ptr->GetEntries();  // before SetBinContent counts more
         if (isDensity) {
           // the running sum of a density has to be weighted with the bin widths to yield its integral
           for (int32_t i = 1; i <= ptr->GetNbinsX(); ++i) {
@@ -4938,7 +4949,6 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
         const int32_t storedFirst = summedAxis->GetFirst();
         const int32_t storedLast = summedAxis->GetLast();
         summedAxis->SetRange();
-        cumulativeEntries = ptr->GetEntries();
         TH1* cumulativeHist = ptr->GetCumulative(*m.cumulative, "");  // under the name of the data (ROOT appends _cumulative)
         if (hadRange) cumulativeHist->GetXaxis()->SetRange(storedFirst, storedLast);
         cumulativeHist->SetDirectory(nullptr);
@@ -4968,7 +4978,7 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
   } else if constexpr (is_hist_2d<ptr_type>()) {
     MultiplyFactor(scaleFactor, m.scaleAxisZ);
   }
-  if (scaleFactor) ptr->Scale(*scaleFactor);
+  if (scaleFactor) scale(*scaleFactor);
   // ROOT gives a summed histogram no entries, and TH1::Scale then stores no errors for it: the entries of the input are set after the scaling
   if (cumulativeEntries) ptr->SetEntries(*cumulativeEntries);
 }
@@ -5144,6 +5154,7 @@ void PlotPainter::RemoveInvalid(item_state_t& state, ObjT* ptr, const string& na
     TProfile3D* profile3d{};
     if constexpr (is_hist_3d<ptr_type>()) profile3d = dynamic_cast<TProfile3D*>(ptr);
     int32_t nInvalid{}, nBeyondFloat{};
+    const double_t entries = ptr->GetEntries();
     for (int32_t bin = 0; bin < ptr->GetNcells(); ++bin) {
       const double_t content = ptr->GetBinContent(bin);
       const double_t error = ptr->GetBinError(bin);
@@ -5167,6 +5178,7 @@ void PlotPainter::RemoveInvalid(item_state_t& state, ObjT* ptr, const string& na
       // the statistics summed up while filling (a profile: x of every fill) still hold the cleared bins: ROOT takes them from the bins when the sum is 0
       array<double_t, TH1::kNstat> noStats{};
       ptr->PutStats(noStats.data());
+      ptr->SetEntries(entries);  // SetBinContent counted an entry for every cleared bin
       warnOnce(fmt::format("{} has {} with NaN or infinite values, which are drawn as zero.", name, plural(nInvalid, "bin")));
     }
     if (nBeyondFloat) {

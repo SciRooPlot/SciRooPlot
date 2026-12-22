@@ -21,6 +21,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 |---|---|---|---|
 | A graph drawn as `area` without a fill (only its line is drawn) gave a frame reaching down to zero, and the hint about flat data came at the automatic range | Its frame is that of the line through its points | behaviour | Nothing. |
 | `Data::DivideBinWidth()` (and `Data::Density()`) replaced the statistics of a histogram by those of its divided contents: the statistics box and `<entries>`, `<mean>`, `<stddev>` showed the effective entries, mean and standard deviation of the densities | The histogram keeps the entries, mean and standard deviation of its input | behaviour | Check statistics boxes and placeholders of histograms with `DivideBinWidth`. |
+| The entries of a histogram (statistics box, `<entries>`) grew by one for every bin written by `Data::NormalizeColumns()`, `Data::NormalizeRows()`, `Data::Cumulative()` of a density, by `Data::DivideBinWidth()`, `Data::Scale()` and `Data::Normalize()` of a `TH2Poly`, and for every NaN bin drawn as zero | The entries of the input | behaviour | Nothing. |
 
 ### Command line
 
