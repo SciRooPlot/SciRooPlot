@@ -240,7 +240,7 @@ for i, case in enumerate(todo):
             (any(m.startswith("normalize") or m == "density" for m in mods), "Normalizing ratio {} to its integral is rarely meaningful"),
         ):
             if found:
-                exp.warn(text.format(names[0]))
+                exp.warn(text.format(f"{names[0]} / {names[1]}"))  # a ratio is named by both of its sides
         modified = modifier_reference(base, mods, exp)
         if not (isinstance(ref, dict) and not ref["x"]):  # without points it stays without points
             ref = modified

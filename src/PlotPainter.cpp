@@ -5471,16 +5471,16 @@ void PlotPainter::DivideRatio(item_state_t& state, T& data_ptr)
   constexpr auto hint = "use Numer() / Denom() to apply it to the inputs before the division";
   const auto [rebinsX, rebinsY, rebinsZ] = RebinnedAxes(data->Modify());
   if (rebinsX || rebinsY || rebinsZ) {
-    Warn(state, "Rebinning ratio {} sums ratio values; {}.", data_ptr->GetName(), hint);
+    Warn(state, "Rebinning ratio {} sums ratio values; {}.", DataName(*data), hint);
   }
   if (data->GetCumulative()) {
-    Warn(state, "Cumulative of ratio {} sums ratio values; {}.", data_ptr->GetName(), hint);
+    Warn(state, "Cumulative of ratio {} sums ratio values; {}.", DataName(*data), hint);
   }
   if (data->GetDivideBinWidth().value_or(false)) {
-    Warn(state, "Dividing ratio {} by bin width is rarely meaningful; {}.", data_ptr->GetName(), hint);
+    Warn(state, "Dividing ratio {} by bin width is rarely meaningful; {}.", DataName(*data), hint);
   }
   if (data->GetScaleBinWidthNorm()) {
-    Warn(state, "Normalizing ratio {} to its integral is rarely meaningful; {}.", data_ptr->GetName(), hint);
+    Warn(state, "Normalizing ratio {} to its integral is rarely meaningful; {}.", DataName(*data), hint);
   }
 }
 
