@@ -227,7 +227,7 @@ jobs:
           SRP_TESTS_FULL: 1
           SRP_WINDOWS_WAIT: 2
           TESTS: ${{ needs.changes.outputs.tests }}
-        run: xvfb-run -a ctest --test-dir build --output-on-failure -L "^${{ matrix.folder }}$" ${TESTS:+-R "${TESTS}"}
+        run: xvfb-run -a ctest --test-dir build --output-on-failure --no-tests=error -L "^${{ matrix.folder }}$" ${TESTS:+-R "${TESTS}"}
 
       - name: Collect the work folders of the failed tests
         if: failure()
