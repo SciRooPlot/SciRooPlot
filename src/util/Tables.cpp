@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -187,6 +188,7 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
   // ROOT takes the type of a column from its first value: an integer makes it an integer column, so later decimals are truncated
   // (0.5 is read as 0) and inf or nan cannot be read, while numbers it does not recognise as such (1e-3, inf, nan) make it a text column.
   // Such columns are declared as floating point, from all values of the table (checked as long as the type of the column is open).
+  // An integer beyond 64 bits is such a number too: ROOT takes it for an integer and then cannot read it.
   enum class column_kind_t { open,
                              integer,
                              text_like,
@@ -194,10 +196,16 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
   const auto columnNames = split(lines[0].second, delimiter);
   vector<column_kind_t> columnKinds(columnNames.size(), column_kind_t::open);
   vector<bool> forceDouble(columnNames.size(), false);
-  vector<bool> hasEmptyCell(columnNames.size(), false);  // an integer column with an empty cell is read as floating point: ROOT stores 0 for it otherwise
+  vector<bool> hasEmptyCell(columnNames.size(), false);         // an integer column with an empty cell is read as floating point: ROOT stores 0 for it otherwise
+  vector<bool> startsBeyondInteger(columnNames.size(), false);  // declared as text if the column holds text: ROOT takes its type from the first value
   auto isInteger = [](const string& value) {
     const size_t start = (value[0] == '+' || value[0] == '-') ? 1 : 0;
     return value.size() > start && value.find_first_not_of("0123456789", start) == string::npos;
+  };
+  auto fitsInteger = [](const string& value) {
+    errno = 0;
+    std::strtoll(value.data(), nullptr, 10);
+    return errno != ERANGE;
   };
   auto isNumber = [](const string& value) {
     char* end{};
@@ -230,7 +238,7 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
       if (kind == column_kind_t::open) {
         // as ROOT: integers and numbers with a decimal point are numeric, everything else text
         static const std::regex decimal(R"([+-]?(\d+\.\d*|\d*\.\d+)([eE][+-]?\d+)?)");
-        if (isInteger(value)) {
+        if (isInteger(value) && fitsInteger(value)) {
           kind = column_kind_t::integer;
         } else if (std::regex_match(value, decimal) || !isNumber(value)) {
           if (!isNumber(value)) noteCommentAfterValue(value, column, number);
@@ -238,9 +246,10 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
         } else {
           kind = column_kind_t::text_like;
           forceDouble[column] = true;
+          startsBeyondInteger[column] = isInteger(value);
         }
       } else if (kind == column_kind_t::integer) {
-        if (!isInteger(value)) {
+        if (!isInteger(value) || !fitsInteger(value)) {
           forceDouble[column] = isNumber(value);  // any other value fails with an integer as well as with a floating point type
           kind = column_kind_t::done;
         }
@@ -318,7 +327,12 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
   };
   for (size_t column = 0; column < columnNames.size(); ++column) {
     const string name = columnName(columnNames[column]);
-    if (forceDouble[column] && !name.empty()) options.fColumnTypes[name] = 'D';
+    if (name.empty()) continue;
+    if (forceDouble[column]) {
+      options.fColumnTypes[name] = 'D';
+    } else if (startsBeyondInteger[column]) {
+      options.fColumnTypes[name] = 'T';
+    }
   }
   options.fSkipFirstNLines = lines[0].first - 1;  // the blank and comment lines before the header (also one with the byte order mark)
   // (also where ROOT does not trim the lines: the names are those of the trimmed header)

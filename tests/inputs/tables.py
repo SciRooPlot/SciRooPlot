@@ -3,8 +3,9 @@ is the one of , ; tab | space that splits every line into as many fields as the 
 a byte order mark (also on a comment line), comment lines starting with # anywhere (a # within a value is kept; with comment lines among the
 rows, where ROOT would cut the value there, it is reported), blank lines, Windows line ends, spaces around the
 line and a missing last line end are read as intended. A column is numeric when all its values are numbers: integers stay integers
-(exact also beyond 32 bits, bins of whole-number width), a decimal point anywhere (also only in a late row), exponents, inf and nan make
-it floating point, an empty cell of a numeric column is nan (also the first and the last cell of a line, in tab-separated tables too); a column with text is text (usable in filters). Column names that are no C++
+(exact also beyond 32 bits, bins of whole-number width), a decimal point anywhere (also only in a late row), exponents, inf, nan and
+integers beyond 64 bits make it floating point, an empty cell of a numeric column is nan (also the first and the last cell of a line, in
+tab-separated tables too); a column with text is text (usable in filters). Column names that are no C++
 identifiers can be requested as they are. A table that cannot be read is reported with the reason, and only its plots are lost: lines
 with another number of fields (with a hint for columns aligned by several spaces, also in the header), no data, a value not matching its column (for each
 request); spaces around the delimiters, decimal commas and a comment after a number in the first row (the column is text, since # starts a comment only on a line of its own) are warned about. A program that set a locale with a decimal comma reads
@@ -60,6 +61,9 @@ TABLES = {  # file: (content, raw prefix, {column: values})
     "empty_first.csv": ("a,b\n,1\n0.5,2\n1.5,3\n", b"", {"a": [NAN, 0.5, 1.5], "b": [1, 2, 3]}),
     "graph_not_finite.csv": ("a,b\n1,2\ninf,3\n3,nan\n4,5\n", b"", {"a": [1, 4], "b": [2, 5]}),
     "large.csv": ("a,b\n4294967297,1\n-9007199254740991,2\n", b"", {"a": [4294967297, -9007199254740991], "b": [1, 2]}),
+    # integers beyond 64 bits are floating point, wherever they come in the column
+    "beyond_integer.csv": ("a,b\n12345678901234567890,1\n2,2\n", b"", {"a": [12345678901234567890.0, 2.0], "b": [1, 2]}),
+    "beyond_integer_late.csv": ("a,b\n2,1\n-12345678901234567890,2\n", b"", {"a": [2.0, -12345678901234567890.0], "b": [1, 2]}),
     # tab-separated: a tab at the end of a line delimits an empty first or last cell where the rows have the fields of the header only
     # with it (also with Windows line ends); else it is a blank as before
     "tabs_empty_first.tsv": ("a\tb\n1\t2\n\t3\n3\t4\n", b"", {"a": [1.0, NAN, 3.0], "b": [2, 3, 4]}),
@@ -76,6 +80,7 @@ TEXT = {  # file: (content, filter on its text column, the values of column a it
     "text_exponent.csv": ("a,c\n1,1e-3\n2,abc\n3,1e-3\n", 'c == "1e-3"', [1, 3]),
     "quoted_text.csv": ('a,c\n1,"x, y"\n2,z\n', 'c == "x, y"', [1]),
     "hash_text.csv": ("# runs\na,c\n1,run#3\n2,B\n3,run#3\n", 'c == "run#3"', [1, 3]),
+    "text_beyond_integer.csv": ("a,c\n1,12345678901234567890\n2,abc\n3,abc\n", 'c == "abc"', [2, 3]),
 }
 for file_name, (text, _, _) in TEXT.items():
     table(file_name, text)
