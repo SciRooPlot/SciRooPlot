@@ -67,6 +67,9 @@ inline std::string json_string(std::string_view text)
     if (lead >= 0xe0 && lead <= 0xef) length = 3;
     if (lead >= 0xf0 && lead <= 0xf4) length = 4;
     if (length == 0 || i + length > text.size()) return 0;
+    // no overlong form, no surrogate, nothing beyond U+10FFFF: the second byte decides
+    const auto second = static_cast<unsigned char>(text[i + 1]);
+    if ((lead == 0xe0 && second < 0xa0) || (lead == 0xed && second > 0x9f) || (lead == 0xf0 && second < 0x90) || (lead == 0xf4 && second > 0x8f)) return 0;
     for (size_t k = 1; k < length; ++k) {
       if ((static_cast<unsigned char>(text[i + k]) & 0xc0) != 0x80) return 0;
     }

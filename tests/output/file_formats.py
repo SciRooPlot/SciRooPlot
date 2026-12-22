@@ -355,6 +355,22 @@ check("svg,png: the texts beyond ASCII of the bitmaps warned about once each", w
 summary = json.load(open(report)) if os.path.isfile(report) else {}
 kept = [message for plot in summary.get("plots", []) for message in plot["messages"] if "characters beyond ASCII" in message["text"]]
 check("svg,png: the warnings of the bitmaps in the run report", len(kept) == 2 and summary.get("warnings") == 2, f"{len(kept)} kept, {summary.get('warnings')} counted")
+# bytes that are no UTF-8 (a surrogate, an overlong form, beyond U+10FFFF: in a title from a file of another encoding) leave the run
+# report readable: each is taken as the Latin-1 character it is, the characters of UTF-8 beside them stay
+odd = ROOT.TH1D("odd", "", 10, 0.0, 10.0)
+odd.Fill(3.0)
+odd.GetXaxis().SetTitle(b"s\xed\xa0\x80 o\xe0\x80\x80 b\xf4\x90\x80\x80 \xc3\xa4")
+q.source("odd", {"odd": odd})
+plot = S.Plot("odd", "bytes", "1d")
+plot[1].AddData("odd", "odd")
+q.pm.AddPlot(plot)
+q.pm.SaveProject()
+run = q.plot("bytes", ".+", "png", env={"SCIROOPLOT_REPORT": report})
+try:
+    texts = [message["text"] for entry in json.load(open(report, encoding="utf-8"))["plots"] for message in entry["messages"]]
+except (OSError, ValueError) as error:
+    texts = [f"not read: {error}"]
+check("png: a title of bytes that are no UTF-8 is in the run report as Latin-1 characters", any("s\u00ed\u00a0\u0080 o\u00e0\u0080\u0080 b\u00f4\u0090\u0080\u0080 \u00e4" in text for text in texts), str(texts)[:300])
 # plots that cannot be made: said once, not again for every mode
 f = Project("failing_modes", bases=("1d", "2d"))
 present = ROOT.TH1D("present", "", 10, 0.0, 10.0)
