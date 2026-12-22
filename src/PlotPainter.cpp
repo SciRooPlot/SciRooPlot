@@ -7184,8 +7184,10 @@ void PlotPainter::AddLegendRows(TLegend* legend, const Plot::Pad::LegendBox& box
     }
     // TLegend draws end caps and arrows on the error bar only for a row with a graph as object (and '>'/'|>' in its option), and takes
     // the line, marker and fill of that object: a graph with the look of the row, kept with the data, a single point far outside any frame
+    // (data with nothing painted is deleted with the plot's temporaries: its row keeps the plain error bar)
     TList* functions = nullptr;  // the ends are set only for 1d histograms and graphs
-    if (errorsFrom && !errorsFrom->ends.empty() && str_contains(symbolElements, "E")) {
+    const bool painted = errorsFrom && std::none_of(mPaint.notPainted.begin(), mPaint.notPainted.end(), [&](const auto& item) { return item.second.first == errorsFrom->data; });
+    if (painted && !errorsFrom->ends.empty() && str_contains(symbolElements, "E")) {
       auto hist = dynamic_cast<TH1*>(errorsFrom->data);
       functions = (hist) ? hist->GetListOfFunctions() : static_cast<TGraph*>(errorsFrom->data)->GetListOfFunctions();
     }

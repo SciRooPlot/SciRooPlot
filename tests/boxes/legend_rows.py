@@ -2,13 +2,14 @@
 legend of its own pad (its label with the placeholders of that data replaced, its symbol as the data is drawn), or carries its own label;
 a row of data or a pad that does not exist is warned about and left out, data of the legend's own pad that has its own row there as well
 keeps both rows, with a warning. A legend in a cell without frame (an empty cell of a layout)
-takes such rows as well.
+takes such rows as well. A histogram without entries drawn as a graph (nothing is painted) keeps its row, also with an error bar symbol
+set for the legend where the alias ends the bars in caps or arrows.
 Cases: every data kind in the panel of a two-panel layout, its row in a legend of the other panel and in an empty strip above both.
 Reference: the legend of the data's own pad.
 Covers: the legend rows for data of other pads of the multi-panel features, and the named cases.
 """
 
-from srptest import DATA_KINDS, Project, S, add_data, cases, check, data_name, describe, finish
+from srptest import DATA_KINDS, Project, S, add_data, cases, check, data_name, describe, finish, source_of
 
 todo = cases({"kind": [k for k, (dim, _, props) in DATA_KINDS.items() if dim < 3 and "polar" not in props], "host": ["panel", "strip"]}, always=lambda c: True)
 
@@ -99,4 +100,19 @@ said = emptyRun.messages("empty", "boxes")
 check("an empty legend: a hint naming the plot and the pad", any("Plot empty from group boxes: Legend 1 of pad 2 is empty: it is not drawn." in m for m in emptyRun.hints()), " | ".join(said))
 check("an empty text: a hint naming the plot and the pad", any("Plot empty from group boxes: Text 1 of pad 2 is empty: it is not drawn." in m for m in emptyRun.hints()), " | ".join(said))
 check("rows referring to data that is not there: both warned as legend rows of their plot", sum("Plot empty from group boxes: Legend row '" in m and "there is no data" in m for m in said) == 2, " | ".join(said))
+# a histogram without entries drawn as a graph paints nothing but keeps its row: an error bar set as its symbol, plain (no caps or arrows)
+u = Project("unpainted_rows", bases=("1d",))
+u.inputs(("normal", "empty"))
+UNPAINTED = ("bars", "points_arrows", "points_endcaps")
+for alias in UNPAINTED:
+    plot = S.Plot(f"empty_{alias}", "unpainted", "1d")
+    add_data(plot[1], "hist").SetLegendLabel("filled")
+    add_data(plot[1], "hist", source_of("empty"), "empty").SetLegendLabel("empty").SetDrawOption(getattr(S, alias))
+    plot[1].AddLegend().SetDefaultSymbolElements("EP")
+    u.pm.AddPlot(plot)
+unpaintedRun = u.plot("unpainted")
+check("legend rows of histograms without entries drawn as graphs: the plots are made without errors", not unpaintedRun.errors(), " | ".join(unpaintedRun.errors()[:3]))
+for alias in UNPAINTED:
+    found = [(row[0], row[1].lower()) for row in rows(unpaintedRun.pad(f"empty_{alias}", "unpainted", 1))]
+    check(f"a histogram without entries drawn as {alias}: its row shows the symbol set for the legend", found == [("filled", "ep"), ("empty", "ep")], f"{found}")
 finish()
