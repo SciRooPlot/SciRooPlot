@@ -3,7 +3,8 @@ in a file (file.root:folder, slashes around it ignored, also with wildcards: eve
 (alphabetically: run10.root before run2.root), environment variables, paths with spaces, unicode and parentheses, symlinked files and
 directories. Within a data source the first input holding a name wins, and trees found in several inputs are chained; the same file
 reached by several paths (a symlink, a hard link, ./ in the path) is read once, with a warning naming the skipped spelling. An input that
-cannot be read (a broken symlink, a corrupt file, an unset environment variable, an empty path, no file or folder matching a wildcard)
+cannot be read (a broken symlink, a corrupt file, an unset environment variable, an empty path, no file or folder matching a wildcard,
+a file with ? or # in its path, which ROOT reads as a URL: with that reason)
 is reported and the other inputs are still read (a variable unset only when the plots are made: once, with the input and its data source); a symlinked directory inside a directory input is skipped with a warning, hidden files and directories without one. Of several
 cycles of a key the latest counts; a directory hidden by a newer key of its name is still reached by a path, the search and wildcards. Tables of a directory are read only when they are requested, and a restricted data source
 (src:folder) leaves tables out. A name starting with '/' is read from the top of its data source, with a warning where the data is
@@ -83,6 +84,11 @@ os.symlink(p.path("does-not-exist.root"), p.path("broken.root"))
 with open(p.path("corrupt.root"), "wb") as f:
     f.write(b"root\x00\x00 not really a root file" * 10)
 os.link(a, p.path("hardlink.root"))
+marked = {"question_mark": p.path("marks", "run?3", "m.root"), "hash": p.path("marks", "run#3", "m.root")}  # ROOT ends a file name there
+for path in marked.values():  # written under a plain name and moved there
+    write(p.path("marks", "m.root"), {"h": 701})
+    os.makedirs(os.path.dirname(path))
+    os.rename(p.path("marks", "m.root"), path)
 linkdir = p.path("linkdir")
 os.makedirs(linkdir)
 os.symlink(p.path("in"), os.path.join(linkdir, "sub"))  # a symlinked directory inside a directory input
@@ -141,6 +147,8 @@ sources = {
     "tables_and_folders": [folders, os.path.join(runs, "table.csv")],
     "broken": [p.path("broken.root"), b],
     "corrupt": [p.path("corrupt.root"), b],
+    "question_mark": [marked["question_mark"], b],
+    "hash": [marked["hash"], b],
     "no_match": [p.path("in", "nothing*.root"), b],
     "no_folder": [folders + ":XX_*", b],
     "corrupt_folders": [p.path("corrupt.root") + ":XX_*", b],
@@ -198,6 +206,8 @@ case("a directory of symlinks to files elsewhere: every file", [("t", "filelinks
 case("a directory and one of its files through a symlinked directory: read once", [("t", "dir_and_linked_file", 20)], "entries")
 case("a broken symlink: the other inputs are read", [("h", "broken", 2)])
 case("a corrupt file: the other inputs are read", [("h", "corrupt", 2)])
+for source in marked:
+    case(f"a file ROOT cannot open for the {source.replace('_', ' ')} in its path: the other inputs are read", [("h", source, 2)])
 case("no file matching a wildcard: the other inputs are read", [("h", "no_match", 2)])
 case("no folder matching a wildcard: the other inputs are read", [("h", "no_folder", 2)])
 case("a corrupt file with a wildcard for folders: the other inputs are read", [("h", "corrupt_folders", 2)])
@@ -261,6 +271,7 @@ for what, text in (
     ("a skipped hard link of the same file is named", f"Skipping input {p.path('hardlink.root')} of data source hardlink"),
     ("a broken symlink is reported", f"Input file {p.path('broken.root')} not found"),
     ("a corrupt file is reported", f"Cannot open input file {p.path('corrupt.root')} (data source corrupt)"),
+    *((f"a file with a {source.replace('_', ' ')} in its path is reported with the reason", f"Cannot open input file {path} (data source {source}): ROOT reads ? and # in the path of a file as") for source, path in marked.items()),
     ("a symlink beside the file it points to: the skipped spelling is named", f"Skipping input {os.path.join(runs, 'z_latest.root')} of data source dir: same file as input {os.path.join(runs, 'run2.root')}"),
     ("a symlinked directory inside a directory input is reported", f"Skipping symlinked directory {os.path.join(linkdir, 'sub')} (data source linkdir)"),
     ("no file matching a wildcard is reported", f"No files match {p.path('in', 'nothing*.root')} (data source no_match)"),

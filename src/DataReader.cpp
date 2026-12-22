@@ -749,7 +749,8 @@ vector<string> PlotManager::DataReader::ExpandInputs(const string& dataSource) c
       return;
     }
 
-    // a path that exists as written is taken as it is, even with [ ? * in its name
+    // a path that exists as written is taken as it is, even with [ ? * in its name (ROOT still reads a ? in it as the start of the options
+    // of a URL: the file cannot be opened, see util::open_failure_reason)
     std::error_code existsError;
     if (!literal && hasWildcard(filePart) && !std::filesystem::exists(expand_path(filePart).value_or(""), existsError)) {
       glob_t matches{};

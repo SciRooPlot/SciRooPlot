@@ -29,9 +29,11 @@
 #include <TMap.h>
 #include <TMultiGraph.h>
 
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <string>
+#include <system_error>
 
 #include "util/Grid.h"
 
@@ -40,6 +42,11 @@ namespace SciRooPlot::util
 // why an input file could not be opened, if known (": reason", else empty)
 inline std::string open_failure_reason(const std::string& fileName)
 {
+  // TFile::Open takes the name of a local file for a URL as well: it ends at the first ? (options) or # (anchor)
+  std::error_code existsError;
+  if (fileName.find_first_of("?#") != std::string::npos && std::filesystem::exists(fileName, existsError)) {
+    return ": ROOT reads ? and # in the path of a file as the start of the options and the anchor of a URL (rename the file or its folder)";
+  }
   return grid_failure_reason(fileName);
 }
 
