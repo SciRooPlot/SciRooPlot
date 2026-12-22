@@ -840,6 +840,8 @@ auto Plot::ShareAxis(char axis, const vector<uint8_t>& pads) -> decltype(*this)
 //**************************************************************************************************
 std::map<char, vector<Plot::shared_group_t>> Plot::GetSharedAxes() const
 {
+  // its warnings are those of this plot, also where a program asks for the groups
+  logger::plot_scope aboutPlot(Label(mName, mGroup));
   std::map<char, vector<pair<vector<uint8_t>, bool>>> declared;  // per axis: the groups, whether the layout declared them
   for (const auto& [axis, pads, fromLayout] : mSharedAxes) {
     auto& groups = declared[axis];
@@ -856,7 +858,7 @@ std::map<char, vector<Plot::shared_group_t>> Plot::GetSharedAxes() const
         auto member = std::find(members.begin(), members.end(), padID);
         if (member == members.end()) continue;
         if (!layoutGroup && !fromLayout && members.size() > 1 && pads.size() > 1) {
-          logger::warning("Plot {}: pad {} is listed in two groups sharing the {} axis, the later one is used.", Label(mName, mGroup), padID, axis);
+          logger::warning("Pad {} is listed in two groups sharing the {} axis, the later one is used.", padID, axis);
         }
         members.erase(member);
       }
@@ -885,8 +887,8 @@ std::map<char, vector<Plot::shared_group_t>> Plot::GetSharedAxes() const
     vector<string> padNames;
     for (uint8_t padID : pads)
       padNames.push_back(std::to_string(padID));
-    logger::warning("Plot {}: the layout shows the {} axis of pads {} once, but ShareAxis no longer lets them share it: their ranges can differ unnoticed. Give them the same range, or use a layout with gaps.",
-                    Label(mName, mGroup), axis, join_strings(padNames, ", "));
+    logger::warning("The layout shows the {} axis of pads {} once, but ShareAxis no longer lets them share it: their ranges can differ unnoticed. Give them the same range, or use a layout with gaps.", axis,
+                    join_strings(padNames, ", "));
   }
   return result;
 }

@@ -335,13 +335,15 @@ frames = [run.frame_hist(names["time format in one pad"], pad) for pad in (1, 2)
 check("a time format set in one pad holds for the whole group", all(f and f.GetXaxis().GetTimeDisplay() and f.GetXaxis().GetTimeFormat().startswith("%d.%m") for f in frames), str([(f.GetXaxis().GetTimeDisplay(), f.GetXaxis().GetTimeFormat()) if f else None for f in frames]))
 undone = ranges("undone")
 check("ShareAxis(axis, {}) undoes the axes of touching panels", not same(undone[0], undone[1]), str(undone))
-check("undoing the axes of touching panels warns that the layout shows the axis once", len(warned("undone", "the layout shows the Y axis of pads 1, 2, 3 once")) == 1, str(run.warnings("layout shows")))
+check("undoing the axes of touching panels warns that the layout shows the axis once", len(warned("undone", "The layout shows the Y axis of pads 1, 2, 3 once")) == 1, str(run.warnings("layout shows")))
 regrouped = ranges("regrouped")
 check("a single pad leaves its group, the others keep sharing", same(regrouped[0], regrouped[1]) and not same(regrouped[2], regrouped[0]), str(regrouped))
-check("regrouping touching panels warns that the layout shows the axis once", len(warned("regrouped", "the layout shows the Y axis of pads 1, 2, 3 once")) == 1, str(run.warnings("layout shows")))
+check("regrouping touching panels warns that the layout shows the axis once", len(warned("regrouped", "The layout shows the Y axis of pads 1, 2, 3 once")) == 1, str(run.warnings("layout shows")))
 twice = [axis_range(names["listed twice"], pad, "X") for pad in (2, 3)]
 check("a pad listed in two groups: the later group holds", same(twice[0], twice[1]), str(twice))
-check("a pad listed in two groups is warned about", len(warned("listed twice", "pad 2 is listed in two groups")) == 1, str(run.warnings("listed")))
+check("a pad listed in two groups is warned about", len(warned("listed twice", "Pad 2 is listed in two groups")) == 1, str(run.warnings("listed")))
+aboutGroups = run.warnings("listed in two groups") + run.warnings("ayout shows the")
+check("the warnings about the groups of a plot name it once, in the line above them", aboutGroups and all(line.count(" from group ") == 1 for line in aboutGroups), " | ".join(aboutGroups[:2]))
 again = ranges("given twice", pads=(1, 2))
 check("the same group given twice shares, without a warning", same(again[0], again[1]) and not warned("given twice", "listed in two groups"), f"{again} {run.warnings('listed')}")
 left = ranges("left explicit group", pads=(1, 2))
@@ -370,7 +372,7 @@ check("a 2x2 grid: y per row, x per column", same(grid["Y"][0], grid["Y"][1]) an
 known = (
     "set different maxima",
     "a log scale shows only positive values",
-    "the layout shows",
+    "The layout shows",
     "listed in two groups",
     "no pad 7",
     "is left out of the pads sharing",
