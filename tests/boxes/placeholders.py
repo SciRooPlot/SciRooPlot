@@ -21,7 +21,7 @@ Cases: every data kind × every numeric placeholder × legend label or text × t
 points) has no legend row; a text naming it keeps the placeholder, with a warning.
 Reference: the drawn objects read back (bins with their centre inside the frame, the points inside it) and the documented descriptions.
 Covers: <name> for every kind, axis titles in <projection>/<selection>, <stddev> and data numbers in texts, formats with '>' and
-look-alike typos, <mean> and <stddev> of a TH2Poly (0 from ROOT's empty
+look-alike typos, the entries, mean and standard deviation of the input after DivideBinWidth, <mean> and <stddev> of a TH2Poly (0 from ROOT's empty
 statistics of its grid), and the named cases.
 """
 
@@ -76,6 +76,9 @@ for k in range(n):
     h3.Fill(pt[k], eta[k], cent[k])
     hs.Fill(np.array([pt[k], eta[k], cent[k]]))
     h1.Fill(pt[k])
+hVar = ROOT.TH1D("hVar", "", 6, np.array([0.0, 0.5, 1.0, 2.0, 4.0, 8.0, 32.0]))  # bins of different widths
+for value in pt:
+    hVar.Fill(value)
 g = ROOT.TGraph(3, np.array([1.0, 2.0, 3.0]), np.array([4.0, 5.0, 6.0]))
 g.SetName("g")
 g.SetTitle("graph title")
@@ -90,7 +93,7 @@ gBeyond = ROOT.TGraph(7, np.array([1.0, 3.0, 5.0, 7.0, 9.0, 11.0, 13.0]), np.arr
 gBeyond.SetName("gBeyond")
 gAlong = ROOT.TGraph(5, np.array([5.0, 20.0, 40.0, 60.0, 80.0]), np.array([1.0, 2.0, 4.0, 6.0, 8.0]))
 gAlong.SetName("gAlong")
-p.source("s", {"hPtEta": h2, "hUntitled": h2u, "hPtEtaCent": h3, "hSparse": hs, "h": h1, "g": g, "hFlow": hFlow, "hBars": hBars, "gBeyond": gBeyond, "gAlong": gAlong})
+p.source("s", {"hPtEta": h2, "hUntitled": h2u, "hPtEtaCent": h3, "hSparse": hs, "h": h1, "g": g, "hVar": hVar, "hFlow": hFlow, "hBars": hBars, "gBeyond": gBeyond, "gAlong": gAlong})
 write_tree(p.path("t.root"), {"x": np.arange(100.0), "y": np.arange(100.0) % 7, "w": np.ones(100), "q": np.arange(100.0) % 2})
 p.pm.AddDataSource("t", p.path("t.root"))
 p.pm.AddDataSource("other", p.path("s.root"))
@@ -132,6 +135,7 @@ DESCRIPTIONS = {  # name: (definition, label, expected label)
     "format_integer_beyond_64_bits": (lambda pad, lab: pad.AddData("h", "s", lab).Scale(1.0e30), "<scale[d]>", f"{1.0e30:.0f}"),
     "entries_after_cumulative": (lambda pad, lab: pad.AddData("h", "s", lab).Cumulative(), "<entries[d]> entries", "1000 entries"),
     "entries_after_cumulative_scaled": (lambda pad, lab: pad.AddData("h", "s", lab).Cumulative().NormalizeToMaximum(), "<entries[d]> entries", "1000 entries"),
+    "statistics_after_divide_bin_width": (lambda pad, lab: pad.AddData("hVar", "s", lab).DivideBinWidth(), "<entries[d]> <mean[.4f]> <stddev[.4f]>", f"{n} {hVar.GetMean():.4f} {hVar.GetStdDev():.4f}"),
     "format_after_number": (lambda pad, lab: pad.AddData("h", "s", lab), "<entries[.1e]>", f"{1000:.1e}"),
     "not_a_placeholder": (lambda pad, lab: pad.AddData("h", "s", lab), "x < 3, y [cm] <x[cm]>", "x < 3, y [cm] <x[cm]>"),
 }

@@ -4683,6 +4683,16 @@ bool PlotPainter::DivideByBinWidth(item_state_t& state, PtrT ptr, const Plot::Pa
     // ROOT does not divide the mean values of a profile by the bin widths
     WarnUnsupported(state, ptr, m.divideBinWidth.value_or(false), "DivideBinWidth");
   } else if (m.divideBinWidth.value_or(false)) {
+    // TH1::Scale(1, "width") ends with ResetStats, which takes the statistics from the divided contents (the entries their effective
+    // number, mean and standard deviation those of the density): they stay those of the input
+    auto divide = [&]() {
+      double_t stats[TH1::kNstat] = {};
+      ptr->GetStats(stats);
+      const double_t entries = ptr->GetEntries();
+      ptr->Scale(1., "width");
+      ptr->PutStats(stats);
+      ptr->SetEntries(entries);
+    };
     if constexpr (is_hist_2d<ptr_type>()) {
       if (poly) {
         // TH1::Scale(1, "width") leaves a TH2Poly as it is: each polygon is divided by its area
@@ -4695,10 +4705,10 @@ bool PlotPainter::DivideByBinWidth(item_state_t& state, PtrT ptr, const Plot::Pa
           poly->SetBinError(bin, (area > 0.) ? error / area : 0.);
         }
       } else {
-        ptr->Scale(1., "width");
+        divide();
       }
     } else {
-      ptr->Scale(1., "width");
+      divide();
     }
     isDensity = true;
   }
