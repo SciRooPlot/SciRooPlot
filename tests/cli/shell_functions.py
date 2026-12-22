@@ -3,7 +3,8 @@ cd prints (a folder found through CDPATH, a chpwd hook of zsh). At the prompt,
 plot gets its patterns unexpanded (.* is not a list of dot files), also after && and inside braces after ||, keeps its exit status, and
 file globbing works again afterwards, also after plot in a pipeline (in bash also with a PROMPT_COMMAND set later); a variable set in
 front of plot (SCIROOPLOT_PROJECT=p plot ..., any other name) is used for that plot and its program only (also in a pipeline); with
-SCIROOPLOT_REPORT, plot removes the report of an earlier run before the program of the project runs. srp makes relative program and output paths absolute (add, set),
+SCIROOPLOT_REPORT, plot removes the report of an earlier run before the program of the project runs; a folder beside a Python program
+that cannot be read gives no message. srp makes relative program and output paths absolute (add, set),
 keeps other values and paths starting with ~ or a variable as written; srp cd goes to the program folder; srp edit opens the sources of
 the program (a C++ program: of its CMake source folder, else of its own folder), and fails with a message without any; srp cd and srp out of an
 unknown project, srp out without an output folder or before it exists fail with a message; srp update of a build configured for
@@ -89,6 +90,17 @@ for sh in SHELLS:
     report = os.path.join(folder, f"report_{sh}.json")
     out = shell(f'echo "{{}}" > "{report}"; SCIROOPLOT_REPORT="{report}" SCIROOPLOT_PROJECT=failing plot g p list; echo status $?', sh, config=config, cwd=folder)
     check(f"{sh}: plot of a project whose program fails leaves no run report of an earlier run", "status 0" not in out.stdout and "status" in out.stdout and not os.path.exists(report), out.tail())
+    # a folder beside the program that cannot be read (root reads it all the same)
+    closed = os.path.join(folder, "prog", "closed")
+    os.makedirs(closed)
+    os.chmod(closed, 0)
+    if os.access(closed, os.R_OK):
+        print(f"[SKIP] {sh}: run by root, a folder that cannot be read beside the program is not checked")
+    else:
+        out = shell("plot g p list; echo status $?", sh, config=config)
+        check(f"{sh}: plot of a Python project beside a folder that cannot be read: no message about the folder", "status 0" in out.stdout and " - p from group g" in out.stdout and "denied" not in out.text, out.tail())
+    os.chmod(closed, 0o755)
+    os.rmdir(closed)
 
     # typed at the prompt
     typed = """cd {folder}
