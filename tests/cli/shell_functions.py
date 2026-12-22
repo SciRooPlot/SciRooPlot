@@ -1,8 +1,8 @@
 """The shell functions of env.sh, in bash and zsh: the script must be sourced; sourced, plot and srp work also in scripts, also where
 cd prints (a folder found through CDPATH, a chpwd hook of zsh). At the prompt,
 plot gets its patterns unexpanded (.* is not a list of dot files), also after && and inside braces after ||, keeps its exit status, and
-file globbing works again afterwards, also after plot in a pipeline; a variable set in front of plot (SCIROOPLOT_PROJECT=p plot ...) is
-used for that plot only (also in a pipeline). srp makes relative program and output paths absolute (add, set),
+file globbing works again afterwards, also after plot in a pipeline; a variable set in
+front of plot (SCIROOPLOT_PROJECT=p plot ..., any other name) is used for that plot and its program only (also in a pipeline). srp makes relative program and output paths absolute (add, set),
 keeps other values and paths starting with ~ or a variable as written; srp cd goes to the program folder; srp edit opens the sources of
 the program (a C++ program: of its CMake source folder, else of its own folder), and fails with a message without any; srp cd and srp out of an
 unknown project, srp out without an output folder or before it exists fail with a message; srp update of a build configured for
@@ -49,6 +49,20 @@ pm.AddPlot(plot)
 pm.SaveProject()
 """)
 run(SRP, "add", "other", other, config=config)
+seeing = os.path.join(folder, "seeing", "def.py")  # a program that says what it finds in a variable of its environment
+os.makedirs(os.path.dirname(seeing))
+with open(seeing, "w") as f:
+    f.write("""import os
+from SciRooPlot import *
+print("SEES", os.environ.get("SRPTEST_DATA"))
+pm = PlotManager("seeing")
+pm.AddBasePlot(PlotManager.MakeBasePlot("1d"))
+plot = Plot("s", "g", "1d")
+plot[1].AddFunction("x")
+pm.AddPlot(plot)
+pm.SaveProject()
+""")
+run(SRP, "add", "seeing", seeing, config=config)
 run(SRP, "select", "proj", config=config)
 
 for sh in SHELLS:
@@ -91,6 +105,23 @@ SCIROOPLOT_PROJECT=other plot .* .* list | cat
     check(f"{sh}: a variable set in front of plot in a pipeline is not used by a later plot without the alias", plotted[8:] == [" - r from group h", " - p from group g"], f"{plotted}")
     check(f"{sh}: globbing works after plot, also after plot in a pipeline", globs == ["glob a.txt b.txt"] * 2, f"{globs}")
     check(f"{sh}: no errors at the prompt", not [line for line in out.stderr.splitlines() if "rror" in line or "not found" in line or "read-only" in line], out.stderr[-300:])
+
+    # any variable set in front of plot reaches the program of the project (run again: it is newer than its plots), for that plot only
+    typed = """cd {folder}
+export SCIROOPLOT_PROJECT=seeing SRPTEST_KEPT=shell
+touch {seeing}; SRPTEST_DATA=front SRPTEST_KEPT=changed plot g s list
+echo left ${{SRPTEST_DATA-nothing}} $SRPTEST_KEPT
+touch {seeing}; SRPTEST_DATA=piped plot g s list | cat
+echo left ${{SRPTEST_DATA-nothing}} $SRPTEST_KEPT
+touch {seeing}; plot g s list
+echo glob *.txt
+""".format(folder=folder, seeing=seeing)
+    out = shell(typed, sh, config=config, typed=True)
+    lines = out.stdout.splitlines()
+    seen = [line for line in lines if line.startswith("SEES ")]
+    check(f"{sh}: a variable of any name set in front of plot reaches the program, also in a pipeline", seen[:2] == ["SEES front", "SEES piped"], f"{seen} {out.tail()}")
+    check(f"{sh}: a variable set in front of plot is gone after it, one of the shell has its value again", [line for line in lines if line.startswith("left ")] == ["left nothing shell"] * 2 and seen[2:] == ["SEES None"], f"{lines}")
+    check(f"{sh}: globbing works after plots with variables in front", "glob a.txt b.txt" in lines, out.tail())
 
     # relative paths of srp add and srp set
     cfg = config_folder(f"config_paths_{sh}")
