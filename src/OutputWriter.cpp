@@ -83,17 +83,18 @@ using util::split_string;
 using util::str_contains;
 using util::str_starts_with;
 
-namespace
-{
-// a file can be written at the path: there is a file there that may be written over, or none in a folder that may be written to (ROOT
-// crashes painting a pdf it could not open)
-bool CanWrite(const string& path)
+//**************************************************************************************************
+/**
+ * Whether a file can be written at the path: there is a file there that may be written over, or none in a folder that may be written to
+ * (ROOT crashes painting a pdf it could not open).
+ */
+//**************************************************************************************************
+bool PlotManager::OutputWriter::CanWrite(const string& path)
 {
   std::error_code error;
   if (std::filesystem::exists(path, error)) return std::filesystem::is_regular_file(path, error) && !gSystem->AccessPathName(path.data(), kWritePermission);
   return !gSystem->AccessPathName(std::filesystem::path(path).parent_path().string().data(), kWritePermission);
 }
-}  // namespace
 
 //**************************************************************************************************
 /**
