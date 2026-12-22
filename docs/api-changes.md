@@ -26,6 +26,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | Old | New | Kind | Action |
 |---|---|---|---|
 | With `SCIROOPLOT_REPORT` set, every `srp` command removed the report of the last run | Only a plotting run removes it when it starts (`plot`, `PlotManager::GeneratePlots`); `srp` commands that make no plots keep it | CLI | Nothing. |
+| After the build folder of a C++ project was deleted, `plot` named `srp set @current program <path>` as the fix, and `srp cd` and `srp edit` refused | `plot` names the cmake commands that build the program again; `srp cd` goes to the folder of the sources above the build folder and `srp edit` opens them | CLI | Nothing. |
 
 ## 4.1.0 → 4.2.0
 

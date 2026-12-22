@@ -4,7 +4,8 @@ folder, than the program rebuilt from changed sources, or when srp set gave a se
 nothing changed, only other files did or a setting was set to the value it had. It then plots what the program
 saved. A failing program stops plot with a non-zero exit status before anything is plotted; a program that saved another project's
 definitions is named in a warning (once: the plot program run by plot does not warn again); a missing program is named in a warning
-and the stored definitions are used; a program run by hand (not by plot) says what it saved and how the plots are made (with
+and the stored definitions are used (a C++ program whose build folder was deleted beside its sources: with the commands that build it
+again, and srp cd goes to the sources); a program run by hand (not by plot) says what it saved and how the plots are made (with
 SCIROOPLOT_PROJECT naming another project: that variable, not srp select), and plot names the folder of the files it wrote. In bash
 and zsh.
 The program plot called directly (a script, xvfb-run) runs nothing and warns that the definitions may be outdated exactly when the
@@ -182,4 +183,15 @@ else:
         stamp = os.stat(os.path.join(config, "cpp", "plots.info")).st_mtime
         out = shell("plot '.+' '.+' list", sh, config=config)
         check(f"{sh}: a changed C++ source is rebuilt and run", out.rc == 0 and plots_info(config, "cpp")[0] != stamp and " - myFirstPlot" in out.stdout and not out.warnings(), out.tail())
+    # the build folder deleted, the sources still there: the warning names the commands that build the program again (they do), the
+    # stored definitions are used meanwhile; srp cd goes to the sources
+    for sh in SHELLS:
+        shutil.rmtree(build)
+        out = shell("plot '.+' '.+' list", sh, config=config)
+        named = [w.split("To build it again: ")[1] for w in out.warnings() if "does not exist" in w and "To build it again: " in w]
+        check(f"{sh}: a C++ program whose build folder was deleted: the warning names how to build it again, the stored definitions are used", out.rc == 0 and " - myFirstPlot" in out.stdout and len(named) == 1 and "srp set" not in out.text, out.tail())
+        out = shell("srp cd cpp && pwd", sh, config=config)
+        check(f"{sh}: srp cd of a C++ project whose build folder was deleted goes to its sources", out.stdout.strip().splitlines()[-1:] == [folder], out.tail())
+        rebuilt = shell(f"{named[0] if named else 'false'} >/dev/null && plot '.+' '.+' list", sh, config=config)
+        check(f"{sh}: the commands the warning names build the program again", rebuilt.rc == 0 and os.path.isfile(os.path.join(build, "definePlots")) and " - myFirstPlot" in rebuilt.stdout and not rebuilt.warnings(), rebuilt.tail())
 finish()

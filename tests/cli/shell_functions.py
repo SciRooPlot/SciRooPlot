@@ -6,7 +6,7 @@ front of plot (SCIROOPLOT_PROJECT=p plot ..., any other name) is used for that p
 SCIROOPLOT_REPORT, plot removes the report of an earlier run before the program of the project runs; a folder beside a Python program
 that cannot be read gives no message. srp leaves no variables of its own in the shell (zsh: none of its pattern matches). srp makes relative program and output paths absolute (add, set),
 keeps other values and paths starting with ~ or a variable as written; srp cd goes to the program folder; srp edit opens the sources of
-the program (a C++ program: of its CMake source folder, else of its own folder), and fails with a message without any; srp cd and srp out of an
+the program (a C++ program: of its CMake source folder, also after its build folder was deleted, else of its own folder), and fails with a message without any; srp cd and srp out of an
 unknown project, srp out without an output folder or before it exists fail with a message; srp update of a build configured for
 another prefix fails naming srp reinstall, srp update and srp reinstall of an aliBuild installation naming aliBuild; plot shows why srp cannot give the program of the current project. The srp program alone refuses the
 commands that need env.sh with exit status 1, unknown commands, a missing command and too many arguments with exit status 2 (as the shell
@@ -236,14 +236,14 @@ for opener in ("open", "xdg-open"):  # macOS opens with open, Linux with xdg-ope
         f.write('#!/bin/sh\necho "OPENED $*"\n')
     os.chmod(os.path.join(stub, opener), 0o755)
 tree = config_folder("edit")
-for path in ("py/def.py", "py/helper.py", "cpp/main.cpp", "cpp/build/prog", "loose/prog/prog", "loose/prog/main.cpp", "loose/other/a.cpp"):
+for path in ("py/def.py", "py/helper.py", "cpp/main.cpp", "cpp/build/prog", "loose/prog/prog", "loose/prog/main.cpp", "loose/other/a.cpp", "gone/main.cpp", "gone/CMakeLists.txt"):
     os.makedirs(os.path.join(tree, os.path.dirname(path)), exist_ok=True)
     open(os.path.join(tree, path), "w").close()
 for path in ("cpp/build/prog", "loose/prog/prog"):
     os.chmod(os.path.join(tree, path), 0o755)
 with open(os.path.join(tree, "cpp", "build", "CMakeCache.txt"), "w") as f:
     f.write(f"CMAKE_HOME_DIRECTORY:INTERNAL={os.path.join(tree, 'cpp')}\n")
-edits = {"py/def.py": ("py/def.py", "py/helper.py"), "cpp/build/prog": ("cpp/main.cpp",), "loose/prog/prog": ("loose/prog/main.cpp",)}
+edits = {"py/def.py": ("py/def.py", "py/helper.py"), "cpp/build/prog": ("cpp/main.cpp",), "loose/prog/prog": ("loose/prog/main.cpp",), "gone/build/prog": ("gone/main.cpp",)}  # gone/build: deleted
 editConfig = config_folder("config_edit")
 for k, program in enumerate(edits):
     run(SRP, "add", f"e{k}", os.path.join(tree, program), config=editConfig)
