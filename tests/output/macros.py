@@ -1,6 +1,6 @@
 """Mode macro writes for every plot a ROOT macro that runs in ROOT and makes its canvas again: the macro compiles and runs without errors,
 and the canvas it makes has the primitives of the canvas of mode root+, with the same drawing options, in every sub-pad, and
-the same legend rows (label and symbol), and the setup of every pad (palette, text format, kept axis ranges) runs before the pad is
+the same legend rows (label and symbol, with the graph giving its error bar end caps or arrows), and the setup of every pad (palette, text format, kept axis ranges) runs before the pad is
 painted, and every histogram (frames included) has the line colour and the divisions of its axes (with their max digits, which
 scale the divisions by the pad width) of mode root+; for every data kind of srptest in every variant (every value at least once in the fast run, the normal variant of every kind
 always), for multi-panel plots of every kind (srptest's LAYOUTS: a grid with a colour-scale cell, ratio panels, a gap, a legend strip
@@ -17,7 +17,8 @@ of every macro: the max digits of axes (ROOT drops them from SetNdivisions) and 
 histogram made by the macro takes the colour of the style). Other attributes are not compared (colour scales in the frame's contour
 levels).
 Covers: multi-panel plots (legend strip, grid, 3d views), the setup of a colour-scale cell before it, max digits of axes and
-black lines of histograms."""
+black lines of histograms, legend rows of data drawn with end caps or arrows (the macro draws the graph of each such row in the pad
+of its legend, under its own name: these are not among the primitives of mode root+)."""
 
 import concurrent.futures
 import os
@@ -66,6 +67,16 @@ logo = p.path("logo.png")
 c = ROOT.TCanvas("logo", "", 300, 100)
 c.SetFillColor(ROOT.kAzure + 2)
 c.SaveAs(logo)
+# legend rows with end caps and arrows on their error bars, also for data of another pad
+plot = S.Plot("ends", "macros", "1d_2x1_gap")
+add_data(plot[1], "hist").SetDrawOption(S.points_endcaps).SetLegendLabel("histogram with end caps")
+add_data(plot[1], "graph_errors").SetDrawOption(S.points_xerr_endcaps).SetLegendLabel("graph with end caps")
+add_data(plot[1], "graph_asymm").SetDrawOption(S.points_arrows).SetLegendLabel("graph with arrows")
+add_data(plot[1], "hist").SetDrawOption(S.hist).SetLegendLabel("steps")
+plot[1].AddLegend()
+add_data(plot[2], "graph_errors").SetDrawOption(S.points_endcaps).SetLegendLabel("of this pad")
+plot[2].AddLegend().AddDataEntry(1, 3)
+p.pm.AddPlot(plot)
 plot = S.Plot("image", "macros", "1d")
 add_data(plot[1], "hist")
 plot[1].AddImage(0.3, 0.8, logo)
@@ -109,7 +120,7 @@ void tree(TPad* pad, int depth) {
     if (obj->InheritsFrom(TPad::Class())) tree(static_cast<TPad*>(obj), depth + 1);
     if (obj->InheritsFrom(TLegend::Class())) {
       for (auto* entry : *static_cast<TLegend*>(obj)->GetListOfPrimitives())
-        printf("ROW|%s|%s|%s\\n", obj->GetName(), static_cast<TLegendEntry*>(entry)->GetLabel(), static_cast<TLegendEntry*>(entry)->GetOption());
+        printf("ROW|%s|%s|%s|%s\\n", obj->GetName(), static_cast<TLegendEntry*>(entry)->GetObject() ? static_cast<TLegendEntry*>(entry)->GetObject()->ClassName() : "", static_cast<TLegendEntry*>(entry)->GetLabel(), static_cast<TLegendEntry*>(entry)->GetOption());
     }
   }
 }
@@ -127,7 +138,7 @@ def replay(path):
     proc = subprocess.run(["root", "-l", "-q", f'{DRIVER}("{path}")'], capture_output=True, text=True, timeout=300, check=False)
     lines = (proc.stdout + proc.stderr).splitlines()
     tree = [(int(depth), cls, obj, opt) for depth, cls, obj, opt in (line[5:].split("|", 3) for line in lines if line.startswith("TREE|"))]
-    rows = sorted(tuple(line[4:].split("|", 2)) for line in lines if line.startswith("ROW|"))
+    rows = sorted(tuple(line[4:].split("|", 3)) for line in lines if line.startswith("ROW|"))
     hists = sorted(tuple(line[5:].split("|")) for line in lines if line.startswith("LOOK|"))
     errors = [line for line in lines if re.search(r"error:|Error in <|Fatal|\*\*\* Break", line)]
     if proc.returncode:
@@ -136,13 +147,13 @@ def replay(path):
 
 
 def legend_rows(pad):
-    """the rows of every legend of a canvas or pad and its sub-pads: (legend, label, option)"""
+    """the rows of every legend of a canvas or pad and its sub-pads: (legend, class of the object giving the ends of its error bars, label, option)"""
     found = []
     for obj in pad.GetListOfPrimitives():
         if obj.InheritsFrom("TPad"):
             found += legend_rows(obj)
         elif obj.InheritsFrom("TLegend"):
-            found += [(obj.GetName(), str(entry.GetLabel()), str(entry.GetOption())) for entry in obj.GetListOfPrimitives()]
+            found += [(obj.GetName(), entry.GetObject().ClassName() if entry.GetObject() else "", str(entry.GetLabel()), str(entry.GetOption())) for entry in obj.GetListOfPrimitives()]
     return found
 
 
@@ -161,8 +172,9 @@ def looks(pad, depth=0):
 
 def drawn(tree):
     """what a canvas draws, in any order (ROOT makes the grid of a polar graph again when it draws the graph): its primitives without the
-    TExecs (see setups), images without name and option (a macro makes them under a name of its own)"""
-    return sorted((depth, cls, "", "") if cls == "TASImage" else (depth, cls, name, opt) for depth, cls, name, opt in tree if cls != "TExec")
+    TExecs (see setups) and the graphs of legend rows (a macro draws them in the pad), images without name and option (a macro makes
+    them under a name of its own)"""
+    return sorted((depth, cls, "", "") if cls == "TASImage" else (depth, cls, name, opt) for depth, cls, name, opt in tree if cls != "TExec" and not name.startswith("legend_symbol_"))
 
 
 def pad_setups(tree):
@@ -196,6 +208,7 @@ check("mode macro: no errors", not run.errors(), " | ".join(run.errors()[:3]))
 jobs = [(f"macro runs in ROOT and makes the canvas: {describe(case)}", p.path("out", "macros", f"m{i}.C"), f"m{i}", "macros") for i, case in enumerate(todo)]
 jobs += [(f"macro runs in ROOT and makes the canvas: {describe(case)}", p.path("out", "macros", f"l{i}.C"), f"l{i}", "macros") for i, case in enumerate(multi)]
 jobs.append(("macro runs in ROOT and makes the canvas: plot with an image", p.path("out", "macros", "image.C"), "image", "macros"))
+jobs.append(("macro runs in ROOT and makes the canvas: legend rows with end caps and arrows", p.path("out", "macros", "ends.C"), "ends", "macros"))
 for name, file in NAMES.items():
     jobs.append((f"plot {name!r}: macro {file}.C runs in ROOT and makes the canvas", p.path("out", "names", "a-b", f"{file}.C"), name, "names/a-b"))
 wanted = {}  # the canvas of mode root+: what it draws, the setups of its pads

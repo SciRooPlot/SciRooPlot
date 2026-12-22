@@ -29,6 +29,7 @@
 #include <TExec.h>
 #include <TFile.h>
 #include <TGaxis.h>
+#include <TGraph.h>
 #include <TH1.h>
 #include <TLegend.h>
 #include <TLegendEntry.h>
@@ -674,6 +675,48 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
       }
     };
     copySetups(canvas.get());
+    // the graph a legend row takes the ends of its error bars from is kept with its data (in the list of functions), which a macro
+    // adds there by a name it does not declare, and finds for the row by a name all of them share: each is drawn in the pad of its
+    // legend, before it, under its own name (its single point lies far outside any frame)
+    map<TObject*, TList*> symbolHolders;
+    std::function<void(TPad*)> findSymbols;
+    findSymbols = [&](TPad* pad) {
+      for (TObject* object : *pad->GetListOfPrimitives()) {
+        TList* functions{nullptr};
+        if (auto subPad = dynamic_cast<TPad*>(object)) {
+          findSymbols(subPad);
+        } else if (auto hist = dynamic_cast<TH1*>(object)) {
+          functions = hist->GetListOfFunctions();
+        } else if (auto graph = dynamic_cast<TGraph*>(object)) {
+          functions = graph->GetListOfFunctions();
+        }
+        if (!functions) continue;
+        for (TObject* function : *functions) {
+          if (function->IsA() == TGraph::Class() && string(function->GetName()) == "legend_symbol") symbolHolders[function] = functions;
+        }
+      }
+    };
+    findSymbols(canvas.get());
+    int32_t nSymbols{};
+    std::function<void(TPad*)> drawSymbols;
+    drawSymbols = [&](TPad* pad) {
+      for (auto link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
+        if (auto subPad = dynamic_cast<TPad*>(link->GetObject())) drawSymbols(subPad);
+        auto legend = dynamic_cast<TLegend*>(link->GetObject());
+        if (!legend) continue;
+        for (TObject* entry : *legend->GetListOfPrimitives()) {
+          auto holder = symbolHolders.find(static_cast<TLegendEntry*>(entry)->GetObject());
+          if (holder == symbolHolders.end()) continue;
+          auto symbol = static_cast<TGraph*>(holder->first);
+          holder->second->Remove(symbol);
+          symbol->SetName(("legend_symbol_" + std::to_string(++nSymbols)).data());
+          symbol->SetBit(kCanDelete);
+          pad->GetListOfPrimitives()->AddBefore(link, symbol, "P");
+          symbolHolders.erase(holder);
+        }
+      }
+    };
+    drawSymbols(canvas.get());
   }
 
   if (mode == plot_mode_t::root_joined) {
