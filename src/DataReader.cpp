@@ -3099,14 +3099,16 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
       }
     }
   };
-  // files on the grid (alien://) are read in one thread: ROOT's JAliEn plugin crashes when several threads open them at once
-  bool onGrid = false;
+  // files on the grid (alien://) are read in one thread: ROOT's JAliEn plugin crashes when several threads open them at once;
+  // so are files with * [ ] in their path: ROOT's threads take these for wildcards, find no file and crash
+  bool oneThread = false;
   if (auto* chain = dynamic_cast<TChain*>(tree)) {
     for (auto* element : *chain->GetListOfFiles()) {
-      onGrid = onGrid || str_starts_with(element->GetTitle(), "alien:");  // the title of a chain element is its file
+      const string file = element->GetTitle();  // the title of a chain element is its file
+      oneThread = oneThread || str_starts_with(file, "alien:") || file.find_first_of("*[]") != string::npos;
     }
   }
-  if (!parallelInfos.empty()) processGroup(parallelInfos, onGrid);
+  if (!parallelInfos.empty()) processGroup(parallelInfos, oneThread);
   if (!sequentialInfos.empty()) processGroup(sequentialInfos, true);
   if (!nRequests) return;
 

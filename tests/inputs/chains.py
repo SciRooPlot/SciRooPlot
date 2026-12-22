@@ -8,7 +8,8 @@ holding it; inputs without the tree and trees without rows add nothing; in-memor
 and Entries(a, b) count the rows of the whole chain, across the boundaries of its inputs. RNTuples are chained when they have the same
 path in every input (also given as a path in the name). Inputs that cannot be chained are reported, the plot is lost: a column of another
 type or missing in one input (the error names what the tree is chained from and the reason ROOT's tree reader gives), RNTuples under different paths, a TTree in some inputs and
-an RNTuple in others. The reading summary names the inputs a chain is made of.
+an RNTuple in others. The reading summary names the inputs a chain is made of. A tree in a file whose folders have * [ ] in their
+names (run[1]/) is read like any other, also by requests that are read on several threads.
 Covers: chained trees (AO2D-like folders in the order of the file, wildcards in directories, ordering by
 Entries, the first match per whole file, schema problems), RNTuple chains.
 """
@@ -120,6 +121,10 @@ failing = {  # data source: (inputs, data name, the error)
 }
 for source, (inputs, _, _) in failing.items():
     p.pm.AddDataSource(source, inputs)
+# folders with the characters of a wildcard in their names (a path that exists as written is taken as it is)
+special = {"brackets": "run[1]", "bracket_open": "run[1", "bracket_close": "run1]", "star": "run*1"}
+for block, (source, folderName) in enumerate(special.items(), start=40):
+    p.pm.AddDataSource(source, tree(p.path("special", folderName, "s.root"), block, 20 + block))
 
 
 def rows(order):
@@ -141,6 +146,10 @@ for source, (_, name, order, _) in sources.items():
 for source, (_, name, _) in failing.items():
     plot = S.Plot(source, "failing", "1d")
     plot[1].AddData(name, source).Project1D(("v", 10, [0.0, 100.0]))
+    p.pm.AddPlot(plot)
+for block, source in enumerate(special, start=40):  # projections are read on several threads (the scatter plots above on one)
+    plot = S.Plot(source, "special", "1d")
+    plot[1].AddData("t", source).Project1D(("idx", 100, [block * 100.0, block * 100.0 + 100.0]))
     p.pm.AddPlot(plot)
 
 run = p.plot("chains")
@@ -175,6 +184,14 @@ for source, (_, name, text) in failing.items():
     check(f"{source}: inputs that cannot be chained are reported, the plot is lost", lost and reported, f"plot {'lost' if lost else 'made'}; errors {failed.errors()[:3]}")
     check(f"{source}: reported as missing", f"{source}:{name}" in missing(failed), str(sorted(missing(failed))))
 check("the reason of ROOT's tree reader is in the error, not a line of its own", not [line for line in failed.log.splitlines() if "Error in <TTreeReader" in line], failed.log[-400:])
+
+# a run of its own: ROOT reading such a file on several threads ends the program
+read = p.plot("special")
+for block, (source, folderName) in enumerate(special.items(), start=40):
+    obs = read.objects(source, "special")
+    got = [obs[0].GetBinContent(i) for i in range(1, 101)] if obs else None
+    check(f"a tree in a file of the folder {folderName}/: every row read by a projection", got == [1.0] * (20 + block) + [0.0] * (80 - block), f"{got[:30] if got else got}; {read.errors()[:2]} {read.log[-200:] if not obs else ''}")
+check("the trees in folders with wildcard characters give no warnings or errors", not read.errors() and not read.warnings(), " | ".join((read.errors() + read.warnings())[:5]))
 
 # a program that set a locale (Python's locale.setlocale): the files of a wildcard stay in the order of their bytes, as those of a directory
 for name in ("a_1", "B_2", "c_3"):
