@@ -1,5 +1,5 @@
 """The shell functions of env.sh, in bash and zsh: the script must be sourced; sourced, plot and srp work also in scripts, also where
-cd prints (a folder found through CDPATH, a chpwd hook of zsh). At the prompt,
+cd prints (a folder found through CDPATH, a chpwd hook of zsh); sourced again, it adds nothing to PYTHONPATH. At the prompt,
 plot gets its patterns unexpanded (.* is not a list of dot files), also after && and inside braces after ||, keeps its exit status, and
 file globbing works again afterwards, also after plot in a pipeline (in bash also with a PROMPT_COMMAND set later); a variable set in
 front of plot (SCIROOPLOT_PROJECT=p plot ..., any other name) is used for that plot and its program only (also in a pipeline); with
@@ -77,6 +77,8 @@ for sh in SHELLS:
     check(f"{sh}: env.sh run instead of sourced fails with a message", out.rc != 0 and "must be sourced" in out.text, out.tail())
     out = shell("plot g '.+' list; echo status $?; srp help >/dev/null; echo status $?", sh, config=config)
     check(f"{sh}: sourced in a script, plot and srp work", out.stdout.count("status 0") == 2 and " - p from group g" in out.stdout, out.tail())
+    out = shell(f'first="$PYTHONPATH"; source "{ENV_SCRIPT}"; [ "$PYTHONPATH" = "$first" ] && echo same; unset PYTHONPATH; source "{ENV_SCRIPT}"; echo "now $PYTHONPATH"; python3 -c "import SciRooPlot" && echo imported', sh, config=config)
+    check(f"{sh}: env.sh sourced again leaves PYTHONPATH as it is, and sets it when it is gone", "same" in out.stdout and "now /" in out.stdout and "imported" in out.stdout, out.tail())
     # a cd that prints: bash and zsh name a folder found through CDPATH, zsh also runs the chpwd hook (e.g. one listing the new folder)
     envDir = os.path.dirname(ENV_SCRIPT)
     printing = f'CDPATH=.; source "{os.path.basename(envDir)}/env.sh"; echo "root=$SCIROOPLOT_ROOT cdpath=$CDPATH"; plot g p list'
