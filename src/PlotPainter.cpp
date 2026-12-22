@@ -3112,10 +3112,11 @@ void PlotPainter::FrameOfFunction(item_state_t& state, T data_ptr)
       if (newMin < newMax) std::tie(min, max) = std::make_pair(newMin, newMax);
       if (log && min <= 0. && max > 0. && nSamples > 0) {
         const double_t width = (max - min) / nSamples;  // the bin edges of TAxis
+        // (a range ending right above zero has no such edge below its end: it stays, and the log scale is switched off for the frame)
         int32_t edge = 1;
-        while (min + edge * width <= 0.)
+        while (edge < nSamples && min + edge * width <= 0.)
           ++edge;
-        min += edge * width;
+        if (edge < nSamples) min += edge * width;
       }
     };
     padRange('X', rangeMinX, rangeMaxX, data_ptr->GetNpx(), data->GetMinRangeX(), data->GetMaxRangeX());
@@ -3855,10 +3856,15 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
           while (axis_ptr->GetBinLowEdge(bin) <= 0.) {
             ++bin;
           }
+          // only the last bin reaches above zero: ROOT starts it at a tenth of its width, which lies beyond an end right above zero
+          const bool startBeyondEnd = bin > lastBin && 0.1 * axis_ptr->GetBinWidth(lastBin) >= axis_ptr->GetBinUpEdge(lastBin);
           // start at the first positive bin edge (ROOT would otherwise draw the bins with negative edges left of the frame); set as bins:
           // SetRangeUser up to the last upper edge would add the overflow bin. The empty frame of a 3d function (whose bins mean nothing)
           // gets an axis starting there instead: ROOT paints an empty 3d histogram on a log axis from its first bin (ROOT bug)
-          if constexpr (is_func_3d<data_type>()) {
+          if (startBeyondEnd) {
+            ReportIgnored(fmt::format("The log scale of the {} axis of pad {}", axisLabel, padID), "the axis range has no positive values");
+            disableLog();
+          } else if constexpr (is_func_3d<data_type>()) {
             axis_ptr->Set(axis_ptr->GetNbins(), axis_ptr->GetBinLowEdge(std::min(bin, lastBin)), axis_ptr->GetBinUpEdge(lastBin));
             axis_ptr->SetRange();
           } else {

@@ -6,7 +6,8 @@ with a warning naming it, as data with contents beyond the largest float (ROOT f
 part of its range. A plot that ROOT throws an exception on while painting is reported and loses only itself (an axis too narrow for ROOT
 with that reason). A TGraphMultiErrors without y error sets (ROOT crashes on it) is drawn as a TGraph, with a warning. Data without points
 (a graph, a 1d TEfficiency without events) first in its pad is not drawn and leaves the frame to the data after it. A pad without data
-whose log axis is given a range from zero or below draws that axis from three decades below its end, with the warning that the lower range is ignored.
+whose log axis is given a range from zero or below draws that axis from three decades below its end, with the warning that the lower range is ignored;
+a function giving the frame whose range on a log x axis ends right above zero is drawn on a linear axis, with a warning.
 Covers: crashes on NaN points of TGraphMultiErrors and on empty 2d graphs, misplaced errors of
 2d graphs after removing NaN points, the whole run lost to one plot ROOT could not paint, a map of one value painted in the lowest
 colour (its scale had equal ends), the reasons given for a function NaN everywhere and for an efficiency of three dimensions, a function NaN in part of its range drawn as an empty plot (NaN frame), a function NaN at one point
@@ -98,6 +99,11 @@ plot = S.Plot("a_empty_log", "robust", "1d")
 plot[1]["X"].SetRange(0.0, 10.0).SetLog()
 plot[1]["Y"].SetRange(0.0, 5.0).SetLog()
 p.pm.AddPlot(plot)
+# a function giving the frame on a log x axis whose range ends right above zero: no positive range to show
+plot = S.Plot("a_log_end_at_zero", "robust", "1d")
+plot[1].AddFunction("x+2").SetRangeX(-1.0, 1e-20)
+plot[1]["X"].SetLog()
+p.pm.AddPlot(plot)
 for name in ("tiny", "noy"):
     plot = S.Plot(f"a_{name}", "robust", "1d")
     plot[1].AddData(name, "rootbugs")
@@ -159,6 +165,13 @@ check(
 )
 ignoredStart = [m for m in run.messages("a_empty_log", "robust") if "lower range (0)" in m and "the axis starts at its automatic minimum" in m]
 check("a pad without data with log axes from zero: the lower ranges are reported as ignored", len(ignoredStart) == 2, " | ".join(run.messages("a_empty_log", "robust")))
+endAtZero, endAtZeroPad = run.frame("a_log_end_at_zero", "robust"), run.pad("a_log_end_at_zero", "robust")
+check("a function on a log x axis ending right above zero: drawn on a linear axis over its range", bool(endAtZero) and endAtZeroPad.GetLogx() == 0 and close(endAtZero["X"][0], -1.0, 1e-6) and abs(endAtZero["X"][1]) < 1e-6, f"{endAtZero}")
+check(
+    "a function on a log x axis ending right above zero: the log scale is reported as ignored",
+    any("The log scale of the X axis of pad 1 is ignored: the axis range has no positive values" in m for m in run.messages("a_log_end_at_zero", "robust")),
+    " | ".join(run.messages("a_log_end_at_zero", "robust")),
+)
 noErrorSetsDrawn = run.objects("a_noy", "robust")
 check("a TGraphMultiErrors without y error sets is drawn as a TGraph", [o.ClassName() for o in noErrorSetsDrawn] == ["TGraph"], str([o.ClassName() for o in noErrorSetsDrawn]))
 check("a TGraphMultiErrors without y error sets is reported", bool(run.warnings("rootbugs:noy is a TGraphMultiErrors without y errors")), " | ".join(run.warnings()[:3]))
