@@ -3,7 +3,8 @@
 
 The stubs give IDEs and type checkers the classes, methods, argument names and return types of the compiled module.
 They are committed to the repository and installed next to the module, so users need no extra package;
-the CI regenerates them and fails if they differ from the committed ones.
+the CI regenerates them and fails if they differ from the committed ones. ROOT's own constants (kRed, kFullCircle, …) are in the
+stubs as the ROOT of the last generation has them, but not compared: a constant a newer ROOT adds does not make the stubs outdated.
 
 usage: scripts/generate-python-stubs.py [--check]
 Needs pybind11-stubgen (pip install pybind11-stubgen) and the built module importable (source env.sh of the build or install).
@@ -24,6 +25,7 @@ PYBIND11_3 = {"typing.SupportsInt": "int", "typing.SupportsFloat": "float", "col
 DATA_ARGUMENT = re.compile(r"(\w+: )Data(?=[,)])")
 SIGNATURE = re.compile(r"^(\s*def \w+\()(.*)(\) -> .*)$", re.MULTILINE)
 LIST_PARAMETER = re.compile(r"\blist\[(?!str\])")
+ROOT_CONSTANT = re.compile(r"^(k\w+): int = -?\d+\n", re.MULTILINE)  # the module constants read from ROOT's enums, the only ones that are numbers
 
 
 def generate(target: Path) -> dict[str, str] | None:
@@ -49,6 +51,16 @@ def generate(target: Path) -> dict[str, str] | None:
     return stubs
 
 
+def own_api(stubs: dict[str, str]) -> dict[str, str]:
+    """the stubs without ROOT's constants (their lines, their names in __all__), which follow the ROOT version and not SciRooPlot"""
+    own = {}
+    for name, text in stubs.items():
+        constants = set(ROOT_CONSTANT.findall(text))
+        text = ROOT_CONSTANT.sub("", text)
+        own[name] = re.sub(r"^__all__: list\[str\] = \[.*\]$", lambda m: re.sub(r"'(\w+)'(?:, )?", lambda n: "" if n[1] in constants else n[0], m[0]), text, flags=re.MULTILINE)
+    return own
+
+
 def main() -> int:
     check = "--check" in sys.argv[1:]
     with tempfile.TemporaryDirectory() as tmp:
@@ -58,6 +70,7 @@ def main() -> int:
         return 1
     committed = {str(f.relative_to(OUTPUT)): f.read_text() for f in sorted(OUTPUT.rglob("*.pyi"))} if OUTPUT.exists() else {}
     if check:
+        stubs, committed = own_api(stubs), own_api(committed)
         if stubs == committed:
             return 0
         changed = sorted(name for name in stubs.keys() | committed.keys() if stubs.get(name) != committed.get(name))
