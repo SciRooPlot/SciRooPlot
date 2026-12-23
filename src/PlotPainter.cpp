@@ -1752,6 +1752,13 @@ void PlotPainter::DrawItem(item_state_t& state, T data_ptr, optional<draw_option
     if constexpr (is_2d<data_type>() || is_3d<data_type>()) {
       drawOption.erase(std::remove_if(drawOption.begin(), drawOption.end(), [](char c) { return c == 'Z' || c == 'z'; }), drawOption.end());
     }
+    if constexpr (is_2d<data_type>()) {
+      // ROOT paints the cells of COL2 as an image of the screen (THistPainter::PaintColorLevelsFast): a file gets none of them
+      static const std::regex fastColors("COL[01]*2", std::regex::icase);
+      if (std::regex_search(drawOption, fastColors)) {
+        Warn(state, "ROOT paints the cells of {} drawn with COL2 only in a window, not into a file: COL paints the same cells everywhere.", DataName(*data));
+      }
+    }
 
     ApplyDataStyle(state, data_ptr, alias);
 

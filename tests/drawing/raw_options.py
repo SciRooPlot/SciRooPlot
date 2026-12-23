@@ -7,11 +7,12 @@ first data drawn the same way; only SciRooPlot's own cleanups change it:
 - a TH2Poly asked for LEGO or SURF is drawn as COL (COLZ) with a warning (ROOT draws polygon bins in 3d only with OpenGL), also
   asked for COL in polar coordinates (ROOT paints polygon bins only in cartesian coordinates);
 - SetTextAngle is written after TEXT (an angle already in the option is kept, angles outside 0-90 are clamped with a warning);
-- arrows (ARR) get ROOT's line width 1 unless the data sets one.
+- arrows (ARR) get ROOT's line width 1 unless the data sets one;
+- COL2 (COLZ2), whose cells ROOT paints as an image of the screen that reaches no file, is warned about, once, naming the data.
 A histogram is drawn with stored errors (Sumw2) only where its input has them, so the empty option draws a histogram filled without
 weights as ROOT does: as steps, without its errors.
 The colour scale Z of 2d and 3d data is drawn by the frame (see aliases.py), so it is compared without it.
-Covers: SAME, RX/RY, A of graphs, polar grid letters, arrow width, AXIS/AXIG.
+Covers: SAME, RX/RY, A of graphs, polar grid letters, arrow width, AXIS/AXIG, a map drawn with COL2 left empty without a word.
 """
 
 import re
@@ -94,6 +95,10 @@ for i, case in enumerate(arrows):
     if case["width"]:
         data.SetLineWidth(case["width"])
     p.pm.AddPlot(plot)
+# the fast painter of colours, alone and over a first map: (option, drawn as, warnings)
+FAST = {"COL2": ("COL2", 1), "COLZ2": ("COL2", 1), "colz2": ("COL2", 1), "COL2 TEXT": ("COL2 TEXT", 1), "COLZ1": ("COL1", 0), "COL0": ("COL0", 0)}
+for name, second in ((name, second) for name in FAST for second in (False, True)):
+    add_plot(f"fast_{name.replace(' ', '_')}{'_second' if second else ''}", "hist2d", name, second)
 # text angle: (option, angle, drawn option, warnings)
 TEXTS = {"inserted": ("TEXT", 45, "TEXT45", 0), "kept": ("TEXT30", 45, "TEXT30", 0), "clamped": ("TEXT", 120, "TEXT90", 1), "no_text": ("HIST", 45, "HIST", 0)}  # an angle without text option: a hint
 for name, (opt, angle, *_) in TEXTS.items():
@@ -173,6 +178,14 @@ for i, case in enumerate(arrows):
     drawn = run.drawn(f"arr{i}", "raw")
     widths = [obj.GetLineWidth() for obj, opt in drawn if "ARR" in opt]
     check(f"arrow line width {case['width'] or 1}: {describe(case)}", widths == [case["width"] or 1], f"{widths} {' | '.join(run.errors()[:2])}")
+for name, (want, n) in FAST.items():
+    for second in (False, True):
+        plotName = f"fast_{name.replace(' ', '_')}{'_second' if second else ''}"
+        opts = [opt for _, opt in run.drawn(plotName, "raw")]
+        said = [m for m in run.messages(plotName, "raw") if "drawn with COL2 only in a window, not into a file" in m]
+        named = all(re.search(rf"(?<!\w){re.escape(data_name('hist2d'))}(?!\w)", m) for m in said)
+        # (over a first map drawn the same way both are named: two warnings)
+        check(f"raw option '{name}' {'over a first map' if second else 'alone'}: passed as it is, {'warned about per data' if n else 'no warning'}", opts == [want] * (1 + second) and len(said) == n * (1 + second) and named, f"drawn with {opts}; {' | '.join(said)}")
 for name, (opt, angle, want, _) in TEXTS.items():
     drawn = run.drawn(f"text_{name}", "raw")
     opts = [o for _, o in drawn]
@@ -187,7 +200,7 @@ for (kind, text), n in sorted(counted.items()):
     if n or found:
         check(f"{n} warnings '{text}' for {kind}", len(found) == n, f"{len(found)}: {' | '.join(found[:2])}")
 # col_clamped as raw option: ROOT makes a 3d frame of it, into which the map is not drawn
-known = [text for _, text in counted] + ["text angle", "is drawn flat (col_clamped)"]
+known = [text for _, text in counted] + ["text angle", "is drawn flat (col_clamped)", "drawn with COL2 only in a window"]
 others = [w for w in run.warnings() if not any(t in w for t in known)]
 check("no other warnings", not others, " | ".join(others[:4]))
 check("no errors", not run.errors(), " | ".join(run.errors()[:4]))
