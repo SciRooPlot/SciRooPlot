@@ -11,7 +11,8 @@ Reference: the input objects (bins holding the range ends, points inside it).
 Covers: a data range without bins or points (also with the clipped aliases), the range of a 2d graph (y ignored, x lost in the saved canvas), the range of functions in 3d
 views (cut to the coordinates of the view), a range beyond a function sampled over its range (warned once), a range of data drawn into a
 3d view it does not give the frame of (does not apply: warned once), smooth contours of data covering another range than the frame
-(ROOT stretches them over it: warned once, with the alias that keeps its place), and the named cases.
+(ROOT stretches them over it: warned once, with the alias that keeps its place; a 2d graph covers the range of its points, also where
+the frame is narrower), and the named cases.
 """
 
 import re
@@ -110,7 +111,13 @@ SMOOTH = {  # setup of the pad: warns
     "second": (lambda pad: (add_data(pad, "hist2d").SetDrawOption(S.colz), add_data(pad, "hist2d").SetDrawOption(S.cont_smooth).SetRangeY(3.0, 7.0)), True),
     "second_whole": (lambda pad: (add_data(pad, "hist2d").SetDrawOption(S.colz), add_data(pad, "hist2d").SetDrawOption(S.cont_smooth)), False),
     "filled": (lambda pad: (add_data(pad, "hist2d").SetDrawOption(S.cont_fillz), pad["X"].SetRange(-5.0, 15.0)), False),  # drawn in its place
+    # a 2d graph covers the range of its points (those in its own range), which the frame does not cut
+    "graph_pad_range": (lambda pad: (add_data(pad, "graph2d").SetDrawOption(S.cont_smoothz), pad["X"].SetRange(-5.0, 15.0)), True),
+    "graph_pad_range_inside": (lambda pad: (add_data(pad, "graph2d").SetDrawOption(S.cont_smoothz), pad["Y"].SetRange(3.0, 7.0)), True),
+    "graph_data_range": (lambda pad: add_data(pad, "graph2d").SetDrawOption(S.cont_smooth).SetRangeX(3.0, 7.0), True),
+    "graph_second": (lambda pad: (add_data(pad, "hist2d").SetDrawOption(S.colz), add_data(pad, "graph2d").SetDrawOption(S.cont_smooth).SetRangeY(3.0, 7.0)), True),
 }
+SMOOTH_GRAPHS = ("plain_graph", "graph_pad_range", "graph_pad_range_inside", "graph_data_range", "graph_second")
 for name, (setup, _) in SMOOTH.items():
     plot = S.Plot(f"smooth_{name}", "named", "2d")
     setup(plot[1])
@@ -211,7 +218,7 @@ said = [m for m in run.messages("range_in_view", "named") if "does not apply in 
 check("a range of data drawn into a 3d view it does not give the frame of: one warning", len(said) == 1, " | ".join(run.messages("range_in_view", "named")))
 for name, (_, warns) in SMOOTH.items():
     said = [m for m in run.messages(f"smooth_{name}", "named") if "stretches data drawn with CONT4" in m]
-    named = all("cont_fill keeps its place" in m and re.search(r"\bhist2d\b", m) for m in said)
+    named = all("cont_fill keeps its place" in m and re.search(rf"\b{'graph2d' if name in SMOOTH_GRAPHS else 'hist2d'}:", m) for m in said)
     check(f"smooth contours of data covering another range than the frame are said to be stretched over it, once, naming the data and cont_fill{'' if warns else '; not here'}: {name}", len(said) == int(warns) and named, " | ".join(run.messages(f"smooth_{name}", "named")))
 shown = [(obj.GetXaxis().GetFirst(), obj.GetXaxis().GetLast(), obj.GetNbinsX()) for obj, _ in run.drawn("beyond", "beyond") if obj.InheritsFrom("TH1")]
 check("a data range beyond the axis of a histogram shows its bins without under- and overflow", bool(shown) and all(first == 1 and last == n for first, last, n in shown), str(shown))

@@ -2836,16 +2836,23 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
       }
     }
   }
-  if constexpr (is_hist_2d<data_type>() || is_func_2d<data_type>()) {
+  if constexpr (is_2d<data_type>()) {
     // ROOT paints CONT4 as a surface seen from above, in a view of its own that fills the frame whatever range the data covers
-    // (not checked for a 2d graph: the range of the histogram ROOT interpolates it into is known only once it is painted)
-    if (!pad_ptr->GetView() && !projected && TString(drawOption).Contains("CONT4", TString::kIgnoreCase)) {
+    bool hasRange{true};  // a 2d graph without points has none
+    if constexpr (is_graph_2d<data_type>()) hasRange = data_ptr->GetN() > 0;
+    if (!pad_ptr->GetView() && !projected && hasRange && TString(drawOption).Contains("CONT4", TString::kIgnoreCase)) {
       double_t shownMinX{}, shownMaxX{}, shownMinY{}, shownMaxY{};
       if constexpr (is_hist_2d<data_type>()) {
         const TAxis* x = data_ptr->GetXaxis();
         const TAxis* y = data_ptr->GetYaxis();
         std::tie(shownMinX, shownMaxX) = std::pair{x->GetBinLowEdge(x->GetFirst()), x->GetBinUpEdge(x->GetLast())};
         std::tie(shownMinY, shownMaxY) = std::pair{y->GetBinLowEdge(y->GetFirst()), y->GetBinUpEdge(y->GetLast())};
+      } else if constexpr (is_graph_2d<data_type>()) {
+        // ROOT interpolates a 2d graph into a histogram over the range of its points with their errors (the points in the range of
+        // the data; the frame cuts none), widened by the margin of the graph (TGraph2D::GetHistogram)
+        const double_t marginX = data_ptr->GetMargin() * (data_ptr->GetXmaxE() - data_ptr->GetXminE());
+        const double_t marginY = data_ptr->GetMargin() * (data_ptr->GetYmaxE() - data_ptr->GetYminE());
+        std::tie(shownMinX, shownMaxX, shownMinY, shownMaxY) = std::tuple{data_ptr->GetXminE() - marginX, data_ptr->GetXmaxE() + marginX, data_ptr->GetYminE() - marginY, data_ptr->GetYmaxE() + marginY};
       } else {
         std::tie(shownMinX, shownMaxX, shownMinY, shownMaxY) = std::tuple{data_ptr->GetXmin(), data_ptr->GetXmax(), data_ptr->GetYmin(), data_ptr->GetYmax()};
       }
