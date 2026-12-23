@@ -534,7 +534,13 @@ optional<string> PlotManager::WindowBrowser::ClickReport(TCanvas* canvas)
   if (auto scalePad = pads.find(padID); isScale && scalePad != pads.end() && PlotPainter::IsContentScale(scalePad->second, mManager.mReader.Buffer())) {
     axisLabel = 'C';
   }
-  const uint8_t setterPad = Impl::RangeSetter(*fullPlot, fullPlot->GetSharedAxes(), padID, axisLabel);
+  // the plot gave the warnings about the axes it shares when it was made
+  std::map<char, vector<Plot::shared_group_t>> sharedAxes;
+  {
+    auto unmute = make_scope_guard([wasMuted = std::exchange(logger::muted(), true)]() { logger::muted() = wasMuted; });
+    sharedAxes = fullPlot->GetSharedAxes();
+  }
+  const uint8_t setterPad = Impl::RangeSetter(*fullPlot, sharedAxes, padID, axisLabel);
   // four digits, more where the range is narrow against its values (so that its ends stay apart)
   const double_t largest = std::max(std::abs(min), std::abs(max));
   const int32_t digits = std::min(15, 4 + ((max > min && largest > 0.) ? std::max(0, static_cast<int32_t>(std::ceil(std::log10(largest / (max - min))))) : 0));
@@ -632,7 +638,12 @@ shared_ptr<TCanvas> PlotManager::WindowBrowser::SwitchLog(TCanvas* canvas)
   }
   // pads sharing the axis have one scale: the first of them setting it in the code decides (ApplySharedAxes), else the pad itself
   vector<uint8_t> group{padID};
-  const auto sharedAxes = fullPlot->GetSharedAxes();
+  std::map<char, vector<Plot::shared_group_t>> sharedAxes;
+  {
+    // the plot gave the warnings about the axes it shares when it was made
+    auto unmute = make_scope_guard([wasMuted = std::exchange(logger::muted(), true)]() { logger::muted() = wasMuted; });
+    sharedAxes = fullPlot->GetSharedAxes();
+  }
   if (auto shared = sharedAxes.find(axisLabel); shared != sharedAxes.end()) {
     for (const auto& candidate : shared->second) {
       if (std::find(candidate.pads.begin(), candidate.pads.end(), padID) != candidate.pads.end()) group = candidate.pads;

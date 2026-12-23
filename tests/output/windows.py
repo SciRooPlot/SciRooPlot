@@ -9,7 +9,8 @@ Timing-dependent: the pause after each action is SRP_WINDOWS_WAIT seconds (defau
 Needs: Xvfb, openbox, xdotool, wmctrl, xwininfo, xprop, xclip (apt-get install xvfb openbox xdotool wmctrl imagemagick x11-utils xclip); skipped without them.
 Also: show after a plot that could not be made opens one window, for the plot made after it; a plot painted again (l) or shown again
 (browsing back to it past a plot that cannot be made) gives its messages once, in the terminal and in the run report; a warning that
-only the scale switched with l brings is given once and not counted.
+only the scale switched with l brings is given once and not counted; a double-click on an axis and l do not repeat the warnings about
+the shared axes of the plot.
 
 usage: SRP_PREFIX=<build or install> SRP_TESTS_WORK=<folder> PYTHONPATH=tests python3 tests/output/windows.py [--wait 1]
 """
@@ -49,7 +50,7 @@ else:
         check("the window manager runs on the virtual display", False, f"openbox exit status {manager.poll()}: {log.read()[-500:]}")
     finish()
 
-p = S.Project("windows")
+p = S.Project("windows", bases=("1d", "2d", "1d_2x1"))
 p.inputs()
 PLOTS = ("p1", "p2", "p3", "p4", "p5")
 for name in PLOTS:
@@ -98,6 +99,12 @@ plot[1].AddData("hist", "inputs", "p1")
 plot[1]["X"].SetMinRange(5.0).SetMaxRange(1.0)
 plot[1]["Y"].SetMinRange(-1.0)
 p.pm.AddPlot(plot)
+# two touching panels whose y axis the layout shares, the first one taken out: a warning about its shared axes
+plot = S.S.Plot("apart", "shared", "1d_2x1")
+for pad in (1, 2):
+    plot[pad].AddData("hist", "inputs", "p1")
+plot.ShareAxis("Y", [1])
+p.pm.AddPlot(plot)
 first = p.plot()  # saves and selects the project
 # the ranges a double-click on an axis reports: the frames of the plots, the ends of the colour scale; where the colour scale is in its
 # window (in thousandths of the window, the middle of the bar)
@@ -107,6 +114,9 @@ mapFrame = first.frame_hist("m", "map")
 SCALE_RANGE = (mapFrame.GetMinimum(), mapFrame.GetMaximum())
 scale, mapPad = mapFrame.GetListOfFunctions().FindObject("palette"), first.pad("m", "map")
 SCALE = (round(1000 * (mapPad.GetXlowNDC() + mapPad.GetWNDC() * (scale.GetX1NDC() + scale.GetX2NDC()) / 2)), round(1000 * (1 - mapPad.GetYlowNDC() - mapPad.GetHNDC() * (scale.GetY1NDC() + scale.GetY2NDC()) / 2)))
+# where the labels of the y axis of the first of the two panels are in their window
+apartPad = first.pad("apart", "shared")
+APART_Y = (round(1000 * (apartPad.GetXlowNDC() + 0.6 * apartPad.GetLeftMargin() * apartPad.GetWNDC())), round(1000 * (1 - apartPad.GetYlowNDC() - 0.5 * apartPad.GetHNDC())))
 p.plot("ref", ".+", "png")
 
 
@@ -547,4 +557,16 @@ said = {what: text.count(mark) for what, mark in (("when made", "is ignored: its
 check("show: a warning that only the log scale switched with l brings is given once, the warning of the plot as made not again", said == {"when made": 1, "on the log scale": 1, "switched": 3}, str(said))
 summary = json.load(open(report)) if os.path.isfile(report) else {}
 check("show: the run report counts the warning of the plot as made only", summary.get("warnings") == 1, f"{summary.get('warnings')} warnings counted")
+
+# a plot gave the warnings about the axes it shares when it was made: a double-click on such an axis and l do not repeat them
+proc, log = start("show", "shared")
+for _ in range(2):
+    double_click("apart:shared", APART_Y, log.name)
+switch_log("apart:shared", APART_Y, log.name)
+key("apart:shared", "x")
+ended(proc)
+log.close()
+text = re.sub(r"\x1b\[[0-9;]*m", "", open(log.name).read())
+said = {"warnings": text.count("ShareAxis no longer lets them share it"), "ranges": len(ranges(text, "Y")), "switched": text.count("['Y'].SetLog(")}
+check("show: the warning about the shared axes of a plot is given once, not again at each double-click on an axis or l", said == {"warnings": 1, "ranges": 2, "switched": 1}, f"{said}: {text[-600:]}")
 finish()
