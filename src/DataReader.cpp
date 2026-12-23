@@ -1716,7 +1716,9 @@ void PlotManager::DataReader::ReadData(TObject* folder, set<string>& dataNames, 
       return;
     }
     // requests (Project, Profile, Scatter, Efficiency) need a tree or table: otherwise the data would only be reported missing
-    if (auto infos = mDataInfoBuffer[dataSource].find(fullName); infos != mDataInfoBuffer[dataSource].end()) {
+    // (not where another input holds a tree of that name: the requests are read from it)
+    const bool isTreeElsewhere = mTreeInputs[dataSource].find(fullName) != mTreeInputs[dataSource].end();
+    if (auto infos = mDataInfoBuffer[dataSource].find(fullName); infos != mDataInfoBuffer[dataSource].end() && !isTreeElsewhere) {
       for (const auto& info : infos->second) {
         if (info.dataDims.empty()) continue;
         logger::error("Cannot read {} ({}): it is a {}, Project, Profile, Scatter and Efficiency apply to trees and tables only.", DataLocation(dataSource, fullName), info.GetDescription(), obj->ClassName());

@@ -1,7 +1,8 @@
 """Every form of input of a data source gives the documented data (skill, Data sources): a file (the ending .root in any case), a folder
 in a file (file.root:folder, slashes around it ignored, also with wildcards: every matching folder), a directory (every ROOT and table file below it, alphabetically), wildcards in file names
 (alphabetically: run10.root before run2.root), environment variables, paths with spaces, unicode and parentheses, symlinked files and
-directories. Within a data source the first input holding a name wins, and trees found in several inputs are chained; the same file
+directories. Within a data source the first input holding a name wins, and trees found in several inputs are chained (a later input holding
+a histogram of the name of a tree leaves its requests as they are, without an error); the same file
 reached by several paths (a symlink, a hard link, ./ in the path) is read once, with a warning naming the skipped spelling. An input that
 cannot be read (a broken symlink, a corrupt file, an unset environment variable, an empty path, no file or folder matching a wildcard,
 a file with ? or # in its path, which ROOT reads as a URL: with that reason)
@@ -60,6 +61,7 @@ def write(path, contents, trees=(), folders=None):
 a, b = p.path("in", "a.root"), p.path("in", "b.root")
 write(a, {"h": 1, "only_a": 11}, {"t": 10})
 write(b, {"h": 2, "only_b": 12}, {"t": 10})
+write(p.path("in", "tree_h.root"), {}, {"h": 7})  # a tree of the name of the histograms
 runs = p.path("runs")
 for run, content in ((2, 102), (10, 110)):
     write(os.path.join(runs, f"run{run}.root"), {"h": content}, {"t": 10})
@@ -127,6 +129,7 @@ sources = {
     "file": [a],
     "two": [a, b],
     "reversed": [b, a],
+    "tree_first": [p.path("in", "tree_h.root"), a],
     "dir": [runs + "/"],
     "wildcard": [os.path.join(runs, "run*.root")],
     "wildcard_one": [os.path.join(runs, "run?.root")],
@@ -186,6 +189,7 @@ case("a file", [("h", "file", 1)])
 case("two files: the first holding a name wins", [("h", "two", 1), ("only_b", "two", 12)])
 case("two files in the other order", [("h", "reversed", 2), ("only_a", "reversed", 11)])
 case("two files: a tree chained over both", [("t", "two", 20)], "entries")
+case("a tree in the first file whose name is a histogram in the second: its requests are read from the tree", [("h", "tree_first", 7)], "entries")
 case("a directory: its files alphabetically without the hidden ones, the first holding a name wins", [("h", "dir", 110)])
 case("a directory: a tree chained over its files, a symlink beside its file read once, hidden files left out", [("t", "dir", 20)], "entries")
 case("wildcards in file names: alphabetically", [("h", "wildcard", 110)])
