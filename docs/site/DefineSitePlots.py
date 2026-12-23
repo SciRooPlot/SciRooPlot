@@ -69,7 +69,7 @@ def DefineTour(pm: PlotManager):
     plot[1].AddLegend()
     plot[1].AddText(["My Experiment", "pp, #sqrt{#it{s}} = 13.6 TeV"])
     plot[2].AddRatio(["ptSpec", "data"], ["ptSpec", "mc"])
-    plot[2]['Y'].SetTitle("data / sim.").SetRange(0.7, 1.3)
+    plot[2]['Y'].SetTitle("data / sim.").SetRange(0.6, 2.4)
     plot[0]['X'].SetLog().SetRange(0.15, 15.0).SetTitle("#it{p}_{T} (GeV/#it{c})")
     pm.AddPlot(plot)
 
