@@ -3,7 +3,9 @@ entry n of the marker, line and fill lists (repeating) of its pad, else of pad 0
 where a fill style is set for the data, the pad or pad 0). Each colour setter sets only its own part (SetColor all three); data taking
 any of the three moves the next data on to the next entry, data setting all three or keeping the style of its input (SetKeepInputStyle,
 its colours as stored) does not, nor does the reference function of the pad. Alpha setters change only the transparency.
-Data that is not drawn (a graph without points) takes its entry too, so the data after it gets the colours it would get if it were drawn.
+Data that is not drawn (a graph without points, data that does not fit the frame of its pad: drawn in 3d in a flat frame or flat in a
+3d frame, a polar graph without polar grid, a TH2Poly in a 3d frame) takes its entry too, so the data after it gets the colours it would
+get if it were drawn.
 Every data kind, with lists of the pad, of pad 0 and of both, separate marker, line and fill lists of different lengths, and plots
 without a base plot.
 Data of a pad drawn alike (the same drawing option, colours, styles and sizes of lines, markers and fills; 1d data only) is named in a
@@ -118,6 +120,21 @@ for i, case in enumerate(todo):
     add_data(plot[1], case["kind"])
     p.pm.AddPlot(plot)
 
+# data that does not fit the frame of its pad is not drawn and takes its entry all the same: the data after it is the third
+# name: (base plot, first data and the data after, the data that is not drawn, each as (kind, drawing option))
+UNFIT = {
+    "lego_in_flat_frame": ("1d", ("hist", S.points), ("hist2d", S.lego)),
+    "polar_graph_in_cartesian_frame": ("1d", ("graph", S.points), ("graph_polar", S.points)),
+    "flat_in_3d_frame": ("2d", ("hist2d", S.lego), ("hist2d", S.box)),
+    "poly_in_3d_frame": ("2d", ("hist2d", S.lego), ("hist2poly", S.col)),
+}
+for name, (base, (kind, option), (unfitKind, unfitOption)) in UNFIT.items():
+    plot = S.Plot(f"unfit_{name}", chunks.add(f"unfit_{name}"), base)
+    add_data(plot[1], kind).SetDrawOption(option)
+    add_data(plot[1], unfitKind).SetDrawOption(unfitOption)
+    add_data(plot[1], kind).SetDrawOption(option)
+    p.pm.AddPlot(plot)
+
 # colour overview of a pad of a base plot: its boxes show, in order, the marker colours the data of that pad gets when it sets none
 GRADIENT = [(ROOT.kRed + 1, 0.0), (ROOT.kBlue + 1, 1.0)]
 OVERVIEWS = {  # base plot setup, pad, number of boxes
@@ -227,6 +244,11 @@ for i, case in enumerate(todo):
     alike = {(next(m for m in sorted(looks) if looks[m] == looks[n]), n) for n in looks} - {(n, n) for n in looks}
     said = {tuple(int(v) for v in m.groups()) for line in run.messages(f"c{i}") if (m := re.search(r"[Dd]ata (\d+) and (\d+) of pad 1 look alike", line))}
     check(f"data drawn alike named in a hint, other data not: {what}", said == alike, f"alike {sorted(alike)}, hinted {sorted(said)}")
+for name in UNFIT:
+    drawn = {int(obj.GetName().split(":")[0]): obj for obj, _ in run.drawn(f"unfit_{name}")}
+    notDrawn = [m for m in run.messages(f"unfit_{name}") if "It is not drawn." in m]
+    found = colour_diff(DEFAULT_COLORS[2], drawn[3].GetLineColor()) if sorted(drawn) == [1, 3] else f"data {sorted(drawn)} drawn"
+    check(f"data that does not fit its frame is not drawn (one warning) and takes its entry: the data after it gets the third colour: {name}", len(notDrawn) == 1 and not found, f"{found} | " + " | ".join(run.messages(f"unfit_{name}")[:3]))
 for name, (_, padID, n) in OVERVIEWS.items():
     boxes = [obj for obj, _ in overviewRun.links(f"overview_{name}", "overview") if obj.InheritsFrom("TPave")]
     data = [obj for obj, _ in overviewRun.drawn(f"data_{name}", "overview", padID) if not obj.GetName().startswith("0:")]  # 0: reference function
@@ -235,7 +257,7 @@ for name, (_, padID, n) in OVERVIEWS.items():
         continue
     found = [f"box {k + 1}: " + colour_diff(d.GetMarkerColor(), b.GetFillColor()) for k, (b, d) in enumerate(zip(boxes, data)) if colour_diff(d.GetMarkerColor(), b.GetFillColor())]
     check(f"colour overview of the pad of a base plot ({name}): the marker colours its data gets, in order", not found, " | ".join(found))
-others = [line for line in run.warnings() + overviewRun.warnings() if "inputs_empty has no points: it is not drawn" not in line]
-check("no warnings but those of graphs without points", not others, " | ".join(others[:5]))
+others = [line for line in run.warnings() + overviewRun.warnings() if "inputs_empty has no points: it is not drawn" not in line and "Plot unfit_" not in line]
+check("no warnings but those of data that is not drawn", not others, " | ".join(others[:5]))
 check("no errors", not run.errors() + overviewRun.errors(), " | ".join((run.errors() + overviewRun.errors())[:5]))
 finish()

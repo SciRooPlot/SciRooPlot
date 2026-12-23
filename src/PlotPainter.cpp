@@ -1723,7 +1723,14 @@ void PlotPainter::DrawItem(item_state_t& state, T data_ptr, optional<draw_option
   const string polarGridOption = TakeAxesLetters(state, data_ptr);
   ApplyTextOptions(state, alias);
   string projection;
-  if (!MapDrawing(state, data_ptr, optionAlias, alias, optionName, projection)) return;
+  // data that is not drawn takes its entries of the default lists of the pad all the same (the look of the data after it does not
+  // depend on it), and the next data keeps its number
+  auto skip = [&](bool styled) {
+    if (!styled) ApplyDataStyle(state, data_ptr, alias);
+    ++dataIndex;
+    drawOption = "SAME ";
+  };
+  if (!MapDrawing(state, data_ptr, optionAlias, alias, optionName, projection)) return skip(false);
   const bool projected = !projection.empty();
   if (dataIndex == 0) padProjection = projection;
   PrepareDrawnCopy(state, data_ptr, alias);
@@ -1739,7 +1746,7 @@ void PlotPainter::DrawItem(item_state_t& state, T data_ptr, optional<draw_option
     }
     SetUpFrame(state, data_ptr, polarGridOption);
   } else {
-    if (!FitsFrame(state, data_ptr, optionName, projection)) return;
+    if (!FitsFrame(state, data_ptr, optionName, projection)) return skip(false);
     // do not draw the colour scale a second time (only types that have one: for graphs 'Z' means no end caps on the error bars)
     // the 'Z' is removed, not blanked, so that suffixes stay attached to their option (COLZ2 -> COL2)
     if constexpr (is_2d<data_type>() || is_3d<data_type>()) {
@@ -1768,7 +1775,7 @@ void PlotPainter::DrawItem(item_state_t& state, T data_ptr, optional<draw_option
     KeepAtEveryPaint(state, data_ptr, hasRangeX, hasRangeY);
     const bool hasFillBelow = DrawFillBelow(state, data_ptr, alias);
     ExtendColorRange(state, data_ptr);
-    if (!PaintData(state, data_ptr, alias, projected)) return;
+    if (!PaintData(state, data_ptr, alias, projected)) return skip(true);
     if (showStats) DrawStatsBox(state, data_ptr, statsHist);
     if (alias == points_text) DrawPointValues(state, data_ptr);
     AddLegendRow(state, hasFillBelow);
@@ -1931,7 +1938,7 @@ bool PlotPainter::MapDrawing(item_state_t& state, T data_ptr, optional<draw_opti
     // (a flat colour map in a 3d frame lands at the wrong place, so there it is not drawn at all)
     if (data_ptr->InheritsFrom(TH2Poly::Class()) && !upper.Contains("GL")) {
       if (dataIndex != 0 && pad_ptr->GetView()) {
-        return NotDrawn(state, data_ptr, "TH2Poly {} cannot be drawn in the 3d frame of its pad (ROOT draws polygon bins in 3d only with OpenGL). It is not drawn.", DataName(*data));
+        return NotDrawn(data_ptr, "TH2Poly {} cannot be drawn in the 3d frame of its pad (ROOT draws polygon bins in 3d only with OpenGL). It is not drawn.", DataName(*data));
       }
       // drawn coloured by the content where ROOT's painter of polygon bins (THistPainter::PaintTH2PolyBins) has no such drawing: in polar
       // coordinates it paints the cell array of TH2 as well (the polygons land unpolarized beside a polar frame); the aliases of boxes,
@@ -2043,14 +2050,14 @@ bool PlotPainter::FitsFrame(item_state_t& state, T data_ptr, const string& optio
   const bool isRefFunc = padState.hasRefFunc && dataIndex == 1;
   if (!isRefFunc && isPolarGraph != (padState.polargram != nullptr)) {
     if (isPolarGraph) {
-      return NotDrawn(state, data_ptr, "Data {} is a polar graph and needs a polar grid: the data giving the frame of its pad must be a polar graph. It is not drawn.", DataName(*data));
+      return NotDrawn(data_ptr, "Data {} is a polar graph and needs a polar grid: the data giving the frame of its pad must be a polar graph. It is not drawn.", DataName(*data));
     }
-    return NotDrawn(state, data_ptr, "Data {} cannot be drawn on the polar grid of its pad (the data giving the frame of the pad is a polar graph). It is not drawn.", DataName(*data));
+    return NotDrawn(data_ptr, "Data {} cannot be drawn on the polar grid of its pad (the data giving the frame of the pad is a polar graph). It is not drawn.", DataName(*data));
   }
   // 1d data in a 3d frame: ROOT paints nothing but a flat frame box around the view
   if constexpr (!is_2d<data_type>() && !is_3d<data_type>()) {
     if (!isRefFunc && pad_ptr->GetView() && !IsView3d(drawOption)) {
-      return NotDrawn(state, data_ptr, "Data {} is drawn flat ({}) and cannot be drawn in the 3d frame of its pad (the data giving the frame of the pad is drawn in 3d). It is not drawn.", DataName(*data), optionName);
+      return NotDrawn(data_ptr, "Data {} is drawn flat ({}) and cannot be drawn in the 3d frame of its pad (the data giving the frame of the pad is drawn in 3d). It is not drawn.", DataName(*data), optionName);
     }
   }
   // data drawn in 3d needs the 3d frame of a first data drawn in 3d, flat data a flat frame: ROOT paints a 3d view over a flat map
@@ -2065,9 +2072,9 @@ bool PlotPainter::FitsFrame(item_state_t& state, T data_ptr, const string& optio
     }
     if (drawn3d != (pad_ptr->GetView() != nullptr)) {
       if (drawn3d) {
-        return NotDrawn(state, data_ptr, "Data {} is drawn in 3d ({}) and needs a 3d frame: the data giving the frame of the pad drawn in 3d (e.g. lego, surf, triangles or points). It is not drawn.", DataName(*data), optionName);
+        return NotDrawn(data_ptr, "Data {} is drawn in 3d ({}) and needs a 3d frame: the data giving the frame of the pad drawn in 3d (e.g. lego, surf, triangles or points). It is not drawn.", DataName(*data), optionName);
       }
-      return NotDrawn(state, data_ptr, "Data {} is drawn flat ({}) and cannot be drawn in the 3d frame of its pad (the data giving the frame of the pad is drawn in 3d). It is not drawn.", DataName(*data), optionName);
+      return NotDrawn(data_ptr, "Data {} is drawn flat ({}) and cannot be drawn in the 3d frame of its pad (the data giving the frame of the pad is drawn in 3d). It is not drawn.", DataName(*data), optionName);
     }
     if constexpr (is_graph_2d<data_type>()) {
       // ROOT interpolates a 2d graph (maps, surfaces, triangles) over the Delaunay triangles of its points: points on one line have none
@@ -2090,7 +2097,7 @@ bool PlotPainter::FitsFrame(item_state_t& state, T data_ptr, const string& optio
     }
     if (projection != padProjection) {
       auto drawn = [](const string& keyword) { return (keyword.empty()) ? string("without a map projection") : "as a map (" + keyword + ")"; };
-      return NotDrawn(state, data_ptr, "Data {} is drawn {} and cannot be drawn in its pad, whose frame is given by data drawn {}. It is not drawn.", DataName(*data), drawn(projection), drawn(padProjection));
+      return NotDrawn(data_ptr, "Data {} is drawn {} and cannot be drawn in its pad, whose frame is given by data drawn {}. It is not drawn.", DataName(*data), drawn(projection), drawn(padProjection));
     }
   }
   return true;
@@ -2409,7 +2416,7 @@ bool PlotPainter::PaintData(item_state_t& state, T data_ptr, optional<draw_optio
       mPaint.undrawn.emplace_back(data_ptr);
     } else if (data_ptr->GetN() == 0) {
       // no legend row and no statistics box either, as for other data that is not drawn (TH2Poly in 3d)
-      return NotDrawn(state, data_ptr, "Graph {} has no points: it is not drawn.", DataName(*data));
+      return NotDrawn(data_ptr, "Graph {} has no points: it is not drawn.", DataName(*data));
     } else {
       if constexpr (is_graph_1d<data_type>()) {
         // a graph with several sets of y errors draws them as the parts of the option after ';' say, one per set, the first part being
@@ -2484,16 +2491,14 @@ void PlotPainter::AddLegendRow(item_state_t& state, bool hasFillBelow)
 
 //**************************************************************************************************
 /**
- * Reports data that cannot be drawn: kept until the plot is done, the next data keeps its number. False, for the caller to return.
+ * Reports data that cannot be drawn: kept until the plot is done. False, for the caller to return (DrawItem then moves on to the next data).
  */
 //**************************************************************************************************
 template <typename T, typename... Args>
-bool PlotPainter::NotDrawn(item_state_t& state, T data_ptr, Args&&... args)
+bool PlotPainter::NotDrawn(T data_ptr, Args&&... args)
 {
   logger::warning(std::forward<Args>(args)...);
   mPaint.undrawn.emplace_back(data_ptr);
-  ++state.padState.dataIndex;
-  state.padState.drawOption = "SAME ";
   return false;
 }
 

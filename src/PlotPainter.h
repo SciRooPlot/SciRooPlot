@@ -395,7 +395,7 @@ class PlotPainter
   bool PaintData(item_state_t& state, T data_ptr, std::optional<draw_option_t> alias, bool projected);
   void AddLegendRow(item_state_t& state, bool hasFillBelow);
   template <typename T, typename... Args>
-  bool NotDrawn(item_state_t& state, T data_ptr, Args&&... args);
+  bool NotDrawn(T data_ptr, Args&&... args);
   template <typename T>
   void DrawStatsBox(item_state_t& state, T data_ptr, TH1* statsHist);
   template <typename T>
