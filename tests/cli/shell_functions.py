@@ -3,6 +3,7 @@ cd prints (a folder found through CDPATH, a chpwd hook of zsh); sourced again, i
 plot gets its patterns unexpanded (.* is not a list of dot files), also after && and inside braces after ||, keeps its exit status, and
 file globbing works again afterwards, also after plot in a pipeline (in bash also with a PROMPT_COMMAND set later); a variable set in
 front of plot (SCIROOPLOT_PROJECT=p plot ..., any other name) is used for that plot and its program only (also in a pipeline); with
+an invalid SCIROOPLOT_VERBOSITY, plot says so once; with
 SCIROOPLOT_REPORT, plot removes the report of an earlier run before the program of the project runs, and a relative path names the file
 below the folder of the caller for that program too (plot runs it in its own folder); a folder beside a Python program
 that cannot be read gives no message. srp leaves no variables of its own in the shell (zsh: none of its pattern matches). srp makes relative program and output paths absolute (add, set),
@@ -107,6 +108,10 @@ for sh in SHELLS:
     report = os.path.join(folder, f"report_{sh}.json")
     out = shell(f'echo "{{}}" > "{report}"; SCIROOPLOT_REPORT="{report}" SCIROOPLOT_PROJECT=failing plot g p list; echo status $?', sh, config=config, cwd=folder)
     check(f"{sh}: plot of a project whose program fails leaves no run report of an earlier run", "status 0" not in out.stdout and "status" in out.stdout and not os.path.exists(report), out.tail())
+    # an invalid verbosity: said once by plot, not by each program it runs (srp for the project, its program, the plot program)
+    out = shell('rm -f "$(srp confdir reporting)/plots.info"; export SCIROOPLOT_VERBOSITY=loud; SCIROOPLOT_PROJECT=reporting plot g s list; echo "kept $SCIROOPLOT_VERBOSITY"', sh, config=config, cwd=folder)
+    said = out.text.count("Ignoring invalid SCIROOPLOT_VERBOSITY 'loud'")
+    check(f"{sh}: plot reports an invalid SCIROOPLOT_VERBOSITY once and leaves the variable of the shell as it is", said == 1 and "REPORTS TO" in out.stdout and " - s from group g" in out.stdout and "kept loud" in out.stdout, f"{said} times: {out.tail()}")
     # a relative report file is the one below the folder plot is called from, also for the program plot runs in the folder of the program
     out = shell(f'rm -f "$(srp confdir reporting)/plots.info"; SCIROOPLOT_REPORT=report_{sh}_relative.json SCIROOPLOT_PROJECT=reporting plot g s list', sh, config=config, cwd=folder)
     check(f"{sh}: a relative SCIROOPLOT_REPORT names the file below the folder of the caller for the program of the project too", f"REPORTS TO {os.path.join(folder, f'report_{sh}_relative.json')}\n" in out.stdout + "\n", out.tail())
