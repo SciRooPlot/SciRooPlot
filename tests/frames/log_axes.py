@@ -15,13 +15,14 @@ value and coordinates at and below zero (variant crossing), without a range and 
   data or bins without positive values, the whole range applies to the linear axis, as without log: the frame widened to it, a range
   then empty warned about as without log, and only then)
 - a range beyond the bins of an axis with bin labels is ignored at both ends with a warning (the bins cannot be widened);
+- on a log axis with bin labels ROOT writes the numbers of the scale in place of the labels: warned about once, naming the axis and the pad;
 - a log x or y axis of a flat frame with SetMoreLogLabelsIfFew (x of the base plots) whose range holds fewer than three powers of ten is
   labelled between the powers of ten too, with no hint; a plot without base plot keeps ROOT's labels; Axis::SetMoreLogLabels reaches the drawn x, y and z axis, and with SetMoreLogLabels(false) on an
   axis holding no power of ten, the hint names it
 Covers: lowest bins of log z not drawn, log y minimum from bins and points outside the frame, graph on log x
 lost its small-x points, widening below the first positive bin edge, log x frame below zero ends at the last bin,
 lower range at or below zero warns, the y range of a graph from the points shown, the z range of a 2d graph read before it is
-deleted, the positive TH2Poly bins of a widened frame, a function drawn with the samples of the frame.
+deleted, the positive TH2Poly bins of a widened frame, a function drawn with the samples of the frame, bin labels lost on a log axis without a word.
 """
 
 import math
@@ -325,6 +326,10 @@ for i, case in enumerate(todo):
         if a in frame:
             check(f"positive {a} range on the log axis: {what}", 0 < frame[a][0] < frame[a][1], fmt(frame[a]))
 
+    # a log axis with bin labels: ROOT writes the numbers of the scale, not the labels, which is said once (of that axis, in no other plot)
+    lost = [m for m in run.messages(f"c{i}", "log") if "has bin labels and a log scale" in m]
+    labelled = "X" in logs and "labels" in DATA_KINDS[case["kind"]][2]
+    check(f"bin labels lost on a log x axis are warned about once, naming axis and pad{'' if labelled else ' (not here)'}: {what}", len(lost) == int(labelled) and all("The X axis of pad 1 has" in m for m in lost), " | ".join(lost))
     # the x axis (and y of 2d data)
     if rangeX and rangeX[0] <= 0 and "X" in logs:  # (also a range inside data crossing zero)
         nIgnored += 1

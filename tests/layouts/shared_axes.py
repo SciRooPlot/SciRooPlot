@@ -384,6 +384,7 @@ known = (
     "with a log z axis: ROOT then paints its colour scale without colours",
     "implies a text size in pixel",
     "its labels have no room",  # maps on the base plots for 1d data
+    "has bin labels and a log scale",  # the random scales of the cases on an axis with bin labels
 )  # ROOT on the pixel-font plots
 extra = [line for line in run.lines("WARN") if not any(k in line for k in known)]
 check("no other warnings", not extra, " | ".join(extra[:5]))

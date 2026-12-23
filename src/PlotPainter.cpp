@@ -3898,6 +3898,10 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
       const int32_t firstBin = std::max(axis_ptr->GetFirst(), 1);
       const int32_t lastBin = std::min(axis_ptr->GetLast(), axis_ptr->GetNbins());
       const bool isGraphFrame = (axisLabel == 'X') && graphPositiveMinimumX && !std::isinf(*graphPositiveMinimumX);
+      // on a log axis ROOT writes the numbers of the scale and loses the bin labels (it writes one of them at most, at the end of the axis)
+      if (axis_ptr->GetLabels() && mReportedIgnored.insert(fmt::format("bin labels on log axis {} {}", axisLabel, padID)).second) {
+        logger::warning("The {} axis of pad {} has bin labels and a log scale: ROOT writes the numbers of the log scale in place of the labels, which need a linear axis.", axisLabel, padID);
+      }
       if (isGraphFrame && axis_ptr->GetBinLowEdge(firstBin) <= 0. && axis_ptr->GetBinUpEdge(lastBin) > 0.) {
         // the frame of a graph is an empty histogram with linear bins, whose first positive edge can lie above the smallest points:
         // its axis is redefined to start just below them, as ROOT does for a graph drawn on a log x axis (or at a positive minimum set by the user)
