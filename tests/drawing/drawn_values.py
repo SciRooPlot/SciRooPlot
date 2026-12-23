@@ -7,15 +7,18 @@
   through every bin, the two bins meeting in its middle), the edge in the middle of an overlap (with a warning), else half way between the
   points (documented rule; with a warning when a point lies within the bin of the one before);
 - points_text writes the value of every point that is drawn and of no other: the bins and points inside the frame and the ranges of the
-  data, polar graphs at their points on the polar grid;
+  data, polar graphs at their points on the polar grid; the automatic y range leaves the highest value its line of text below the top
+  of the frame, for histograms and graphs, on linear and log axes; a maximum set for the axis is kept, and where the highest value
+  crosses the top of the frame for it a warning says so, once, naming the data and the pad;
 - the colours of the 2d data of a flat pad span the values of all of it: the colour axis covers the range each data item has alone (for
   2d graphs with errors the range of their values, which ROOT's frame of such a graph widens by the errors), at each end the user did not
   set (Z SetMinRange or SetMaxRange alone), also in a frame that a range on x makes wider than the maps.
 Covers: the smooth curve of a graph with gaps between its x errors dipping to zero in each gap, graphs with overlapping x errors and with a point within the bin of the one before, converted histograms losing their statistics box and placeholders, points_text writing values of points outside the frame and
-ranges, and a single value at the wrong place for polar graphs, 2d functions drawn after other data cut at the colour axis of the frame, the colour axis of two maps and of a map of one value under a range on x beyond their bins.
+ranges, the highest value of a graph on a log axis written across the top of the frame, and a single value at the wrong place for polar graphs, 2d functions drawn after other data cut at the colour axis of the frame, the colour axis of two maps and of a map of one value under a range on x beyond their bins.
 """
 
 import math
+import re
 
 from srptest import DATA_KINDS, ROOT, Project, S, add_data, alias_table, cases, check, close, data_objects, describe, drawn_type, finish, graph_values, has_variant, own, source_of, values_diff
 
@@ -74,19 +77,40 @@ SETUPS = {  # setup of the plot and the data
     "pad_x": lambda plot, data: plot[1]["X"].SetRange(2.0, 6.0),
     "pad_y": lambda plot, data: plot[1]["Y"].SetRange(2.5, 5.5),
     "log_y": lambda plot, data: plot[1]["Y"].SetLog().SetRange(2.5, 5.5),
+    "log_auto": lambda plot, data: plot[1]["Y"].SetLog(),
 }
+AUTOMATIC_Y = ("none", "data_x", "pad_x", "log_auto")  # setups leaving the y range to the data
 TEXT_KINDS = tuple(k for k, (dim, _, props) in DATA_KINDS.items() if dim == 1 and TABLE["points_text"][drawn_type(k)] != "-")
 texts = cases(
     {"kind": list(TEXT_KINDS), "setup": list(SETUPS), "variant": ["normal", "negative"]},
-    valid=lambda c: has_variant(c["kind"], c["variant"]) and not ("polar" in DATA_KINDS[c["kind"]][2] and c["setup"] != "none"),
+    valid=lambda c: has_variant(c["kind"], c["variant"]) and not ("polar" in DATA_KINDS[c["kind"]][2] and c["setup"] != "none") and not (c["setup"] == "log_auto" and c["variant"] != "normal"),
     always=lambda c: c["kind"] in ("hist", "graph") or "polar" in DATA_KINDS[c["kind"]][2],
     named=[
         {"kind": "hist", "setup": "pad_y", "variant": "normal", "why": "values outside the frame not written"},
         {"kind": "graph_polar", "setup": "none", "variant": "normal", "why": "the values of a polar graph at its points"},
+        {"kind": "graph_errors", "setup": "log_auto", "variant": "normal", "why": "room above the highest value of a graph on a log axis"},
     ],
 )
 for i, case in enumerate(texts):
     plot_of(f"t{i}", "texts", case["kind"], case["variant"], "points_text", SETUPS[case["setup"]])
+# values up to 90000: a maximum right above them leaves the highest value no room, one far above does
+decades = {"steep_hist": own(ROOT.TH1D("steep_hist", "", 5, 0.5, 5.5)), "steep_graph": own(ROOT.TGraphErrors(5))}
+for j, value in enumerate((3.0, 40.0, 500.0, 7000.0, 90000.0)):
+    decades["steep_hist"].SetBinContent(j + 1, value)
+    decades["steep_hist"].SetBinError(j + 1, 0.1 * value)
+    decades["steep_graph"].SetPoint(j, j + 1.0, value)
+    decades["steep_graph"].SetPointError(j, 0.2, 0.1 * value)
+p.source("decades", decades)
+MAXIMA = {"tight": (1e5, True), "roomy": (1e7, False), "automatic": (None, False)}  # maximum of the y axis: warned about
+for name in decades:
+    for log in (False, True):
+        for which, (maximum, _) in MAXIMA.items():
+            plot = S.Plot(f"max_{name}_{'log' if log else 'lin'}_{which}", "maxima", "1d")
+            plot[1].AddData(name, "decades").SetDrawOption(S.points_text)
+            plot[1]["Y"].SetLog(log)
+            if maximum:
+                plot[1]["Y"].SetMaxRange(maximum)
+            p.pm.AddPlot(plot)
 
 # the frames of clipped steps
 CLIPPED = {"hist_clipped": "hist", "hist_open_clipped": "hist_open", "curve_clipped": "curve"}
@@ -277,18 +301,31 @@ for i, case in enumerate(texts):
     got = sorted((v, round(x, 6)) for v, x, _ in labels)
     want = sorted((float(f"{v:g}"), round(x, 6)) for v, x, _ in points)
     check(f"a value for every point drawn and no other: {what}", got == want, f"labels {got[:6]}, expected {want[:6]}")
-    if obj.InheritsFrom("TH1") and labels and case["setup"] in ("none", "data_x", "pad_x"):
+    if not obj.InheritsFrom("TGraphPolar") and labels and case["setup"] in AUTOMATIC_Y:
         # the automatic y range leaves the highest value its line of text below the top of the frame (digits are 0.7 of the text size high)
         text = next(t for t in pad.GetListOfPrimitives() if t.IsA() == ROOT.TLatex.Class())
         padHeight = pad.GetWh() * pad.GetAbsHNDC()
         size = text.GetTextSize() if text.GetTextFont() % 10 == 3 else text.GetTextSize() * min(padHeight, pad.GetWw() * pad.GetAbsWNDC())
         needed = 0.7 * size / (padHeight * (1.0 - pad.GetTopMargin() - pad.GetBottomMargin()))
-        free = (y1 - max(y for _, _, y in labels)) / (y1 - y0)
-        check(f"the highest value of a histogram is written below the top of the frame: {what}", free >= needed, f"{free:.4f} of the frame free above its base line, the text needs {needed:.4f}")
+        along = math.log10 if pad.GetLogy() else float  # the place along the axis as drawn
+        free = (along(y1) - max(along(y) for _, _, y in labels)) / (along(y1) - along(y0))
+        check(f"the highest value is written below the top of the frame: {what}", free >= needed, f"{free:.4f} of the frame free above its base line, the text needs {needed:.4f}")
     if obj.InheritsFrom("TGraphPolar"):
         gap = 0.015 * (pad.GetUymax() - pad.GetUymin())
         at = sorted((round(x, 6), round(y, 6)) for _, x, y in labels)
         check(f"values of a polar graph just above its points: {what}", at == sorted((round(x, 6), round(y + gap, 6)) for _, x, y in points), f"{at[:3]}")
+for name in decades:
+    for log in (False, True):
+        for which, (maximum, warned) in MAXIMA.items():
+            plotName = f"max_{name}_{'log' if log else 'lin'}_{which}"
+            said = [m for m in run.messages(plotName, "maxima") if "does not fit below the maximum set for the Y axis of pad 1" in m]
+            frame = run.frame(plotName, "maxima")
+            kept = bool(frame) and (maximum is None or close(frame["Y"][1], maximum))
+            check(
+                f"a maximum set for the y axis is kept, and the highest value crossing the top of the frame for it is warned about once, naming the data{'' if warned else ' (not here)'}: {plotName}",
+                kept and len(said) == int(warned) and all(re.search(rf"\b{name}\b", m) for m in said),
+                f"frame {frame} | " + " | ".join(run.messages(plotName, "maxima")),
+            )
 
 for i, case in enumerate(clipped):
     what = describe(case)

@@ -2616,15 +2616,6 @@ void PlotPainter::DrawPointValues(item_state_t& state, T data_ptr)
       drawLabel(data_ptr->GetBinCenter(bin), content + data_ptr->GetBinError(bin), content);
       if (!highest || content + data_ptr->GetBinError(bin) > highest->first) highest = {content + data_ptr->GetBinError(bin), content};
     }
-    // ROOT's margin above a histogram is smaller than a line of text: the frame leaves room for the highest value (AddAxisRoom),
-    // which is the gap, the text as it is written (tilted) and the gap again
-    if (highest && !polargram) {
-      label.SetTitle(TString::Format(format.data(), highest->second).Data());
-      uint32_t width{}, height{};
-      label.GetBoundingBox(width, height, true);
-      const double_t frameHeight = pad_ptr->GetWh() * pad_ptr->GetAbsHNDC() * (1. - pad_ptr->GetTopMargin() - pad_ptr->GetBottomMargin());
-      if (frameHeight > 0.) padState.valuesRoom = std::max(padState.valuesRoom.value_or(0.), std::min(2 * 0.015 + height / frameHeight, 0.5));
-    }
   } else if constexpr (is_graph_1d<data_type>()) {
     if (polargram && data_ptr->InheritsFrom(TGraphPolar::Class())) {
       // the points where TGraphPainter::PaintGraphPolar puts them: the radial range from the centre to the edge of the grid, the
@@ -2642,8 +2633,27 @@ void PlotPainter::DrawPointValues(item_state_t& state, T data_ptr)
       // points outside the data range are removed already
       for (int32_t i = 0; i < data_ptr->GetN(); ++i) {
         if (!inFrame(data_ptr->GetPointX(i), data_ptr->GetPointY(i))) continue;
-        drawLabel(data_ptr->GetPointX(i), data_ptr->GetPointY(i) + std::max(data_ptr->GetErrorYhigh(i), 0.), data_ptr->GetPointY(i));  // -1 for graphs without errors
+        const double_t top = data_ptr->GetPointY(i) + std::max(data_ptr->GetErrorYhigh(i), 0.);  // -1 for graphs without errors
+        drawLabel(data_ptr->GetPointX(i), top, data_ptr->GetPointY(i));
+        if (!highest || top > highest->first) highest = {top, data_ptr->GetPointY(i)};
       }
+    }
+  }
+  // ROOT's margin above a histogram, and above a graph on a log axis, is smaller than a line of text: the frame leaves room for the
+  // highest value (AddAxisRoom), which is the gap, the text as it is written (tilted) and the gap again
+  if (highest && !polargram) {
+    label.SetTitle(TString::Format(format.data(), highest->second).Data());
+    uint32_t width{}, height{};
+    label.GetBoundingBox(width, height, true);
+    const double_t frameHeight = pad_ptr->GetWh() * pad_ptr->GetAbsHNDC() * (1. - pad_ptr->GetTopMargin() - pad_ptr->GetBottomMargin());
+    if (frameHeight <= 0.) return;
+    padState.valuesRoom = std::max(padState.valuesRoom.value_or(0.), std::min(2 * 0.015 + height / frameHeight, 0.5));
+    // a maximum set for the axis stays as it is: the value is then written across the upper edge of the frame, or beyond it
+    const bool logY = pad_ptr->GetLogy();
+    const double_t textTop = ToPad(highest->first, logY) + gapY + height / frameHeight * (pad_ptr->GetUymax() - pad_ptr->GetUymin());
+    if (MaxRange(padState.pad, padState.padDefaults, 'Y') && (!logY || highest->first > 0.) && textTop > pad_ptr->GetUymax() && !IsHBarFrame(pad_ptr, padState.axisHist_ptr)) {
+      Warn(state, "The highest value written above {} (points_text) does not fit below the maximum set for the Y axis of pad {}: it crosses the upper edge of the frame, give the axis a larger maximum.",
+           DataName(*data), padState.padID);
     }
   }
 }
