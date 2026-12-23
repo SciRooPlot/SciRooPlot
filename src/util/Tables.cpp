@@ -115,18 +115,19 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
   }
 
   // the delimiter must give the same number of fields in all lines, the one giving most fields wins. Tabs at the ends of a line are
-  // blanks like spaces; where the rows of a tab-separated table have the fields of its header only with them, they delimit empty first
-  // and last cells and are kept
+  // blanks like spaces; where the lines of a tab-separated table have the same number of fields only with them, they delimit empty first
+  // and last cells (in the header: a column without name) and are kept
   const char* const kBlanksButTabs = " \r";
   char delimiter = ',';
   size_t nFields = 1;
   bool keepEdgeTabs = false;
   for (char candidate : {',', ';', '\t', '|', ' '}) {
-    const size_t nHeaderFields = split(trim(lines[0].second), candidate).size();
-    if (nHeaderFields <= nFields) continue;
     for (bool keepTabs : {false, true}) {
       if (keepTabs && candidate != '\t') break;
-      const bool consistent = std::all_of(lines.begin() + 1, lines.end(), [&](const auto& entry) { return split((keepTabs) ? trim(entry.second, kBlanksButTabs) : trim(entry.second), candidate).size() == nHeaderFields; });
+      auto countFields = [&](const string& text) { return split((keepTabs) ? trim(text, kBlanksButTabs) : trim(text), candidate).size(); };
+      const size_t nHeaderFields = countFields(lines[0].second);
+      if (nHeaderFields <= nFields) continue;
+      const bool consistent = std::all_of(lines.begin() + 1, lines.end(), [&](const auto& entry) { return countFields(entry.second) == nHeaderFields; });
       if (!consistent) continue;
       delimiter = candidate;
       nFields = nHeaderFields;
@@ -143,9 +144,8 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
     trailingTab = trailingTab || content.back() == '\t';
     return content;
   };
-  lines[0].second = trim(lines[0].second);
-  for (size_t i = 1; i < lines.size(); ++i) {
-    lines[i].second = trimRow(lines[i].second);
+  for (auto& entry : lines) {
+    entry.second = trimRow(entry.second);
   }
   auto delimiterName = [](char c) -> string {
     if (c == '\t') return "tab";

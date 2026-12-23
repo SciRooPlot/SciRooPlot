@@ -5,7 +5,7 @@ rows, where ROOT would cut the value there, it is reported), blank lines, Window
 line and a missing last line end are read as intended. A column is numeric when all its values are numbers: integers stay integers
 (exact also beyond 32 bits, bins of whole-number width), a decimal point anywhere (also only in a late row), exponents, inf, nan and
 integers beyond 64 bits make it floating point, an empty cell of a numeric column is nan (also the first and the last cell of a line, in
-tab-separated tables too); a column with text is text (usable in filters). Column names that are no C++
+tab-separated tables too); a header starting or ending with a delimiter (a tab as well) names a column without name; a column with text is text (usable in filters). Column names that are no C++
 identifiers can be requested as they are. A table that cannot be read is reported with the reason, and only its plots are lost: lines
 with another number of fields (with a hint for columns aligned by several spaces, also in the header), no data, a value not matching its column (for each
 request); spaces around the delimiters, decimal commas and a comment after a number in the first row (the column is text, since # starts a comment only on a line of its own) are warned about. A program that set a locale with a decimal comma reads
@@ -71,6 +71,10 @@ TABLES = {  # file: (content, raw prefix, {column: values})
     "tabs_empty_last_crlf.tsv": ("b\ta\r\n1\t2\r\n3\t\r\n5\t6\r\n", b"", {"a": [2.0, NAN, 6.0], "b": [1, 3, 5]}),
     "tabs_empty_ends.tsv": ("a\tb\tc\n\t1\t\n3\t2\t7\n\t3\t\n", b"", {"a": [NAN, 3.0, NAN], "b": [1, 2, 3]}),
     "tabs_after_rows.tsv": ("a\tb\n1\t2.5\t\n2\t3.5\t\n", b"", {"a": [1, 2], "b": [2.5, 3.5]}),
+    # a header starting or ending with a delimiter: a column without name beside the named ones
+    "tabs_nameless_first.tsv": ("\ta\tb\n0\t1\t2.5\n1\t2\t3.5\n", b"", {"a": [1, 2], "b": [2.5, 3.5]}),
+    "tabs_nameless_last.tsv": ("a\tb\t\n1\t2.5\tx\n2\t3.5\ty\n", b"", {"a": [1, 2], "b": [2.5, 3.5]}),
+    "nameless_first.csv": (",a,b\n0,1,2.5\n1,2,3.5\n", b"", {"a": [1, 2], "b": [2.5, 3.5]}),
     "names.csv": ("pT [GeV],y-value\n1.5,2\n2.5,3\n", b"", {"pT [GeV]": [1.5, 2.5], "y-value": [2, 3]}),
 }
 for file_name, (text, raw, _) in TABLES.items():
