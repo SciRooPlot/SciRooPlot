@@ -4281,6 +4281,9 @@ std::pair<double_t, double_t> PlotPainter::FiniteRange(const item_state_t& state
     if (first < 0) first = i;
     last = i;
   }
+  // an end that alone is NaN (sin(x)/x from 0, a number right beside it) is such a point as well: the range stays as given
+  if (first == 1 && !isNaN(std::nextafter(min, max))) first = 0;
+  if (last == nSamples - 2 && !isNaN(std::nextafter(max, min))) last = nSamples - 1;
   if (first == 0 && last == nSamples - 1 && !gap) return {min, max};
   if (first < 0) {
     Warn(at, state, "Function {} is NaN in all of [{:g}, {:g}]: ROOT cannot draw it, give it a range where it is a number (SetRangeX).",

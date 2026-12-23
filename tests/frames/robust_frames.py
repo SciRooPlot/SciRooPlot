@@ -11,7 +11,7 @@ a function giving the frame whose range on a log x axis ends right above zero is
 Covers: crashes on NaN points of TGraphMultiErrors and on empty 2d graphs, misplaced errors of
 2d graphs after removing NaN points, the whole run lost to one plot ROOT could not paint, a map of one value painted in the lowest
 colour (its scale had equal ends), the reasons given for a function NaN everywhere and for an efficiency of three dimensions, a function NaN in part of its range drawn as an empty plot (NaN frame), a function NaN at one point
-(a removable singularity) taken for one ROOT cannot draw, the frame of an empty TEfficiency (0 to 1.1) hiding the data after it.
+(a removable singularity, inside the range or at one of its ends) taken for one ROOT cannot draw, the frame of an empty TEfficiency (0 to 1.1) hiding the data after it.
 """
 
 import math
@@ -66,6 +66,15 @@ p.pm.AddPlot(plot)
 plot = S.Plot("a_removable", "robust", "1d")
 plot[1].AddFunction("sin(x)/x").SetRangeX(-10.0, 10.0)
 p.pm.AddPlot(plot)
+# the same point at an end of the range (the function a number right beside it), as the frame and drawn into the frame of other data
+REMOVABLE_ENDS = {"start": ("sin(2*x)/x", 0.0, 20.0), "end": ("sin(x-20)/(x-20)", 0.0, 20.0), "start_far": ("sin(x-1e6)/(x-1e6)", 1e6, 1e6 + 20.0)}
+for name, (text, low, high) in REMOVABLE_ENDS.items():
+    for second in (False, True):
+        plot = S.Plot(f"a_removable_{name}{'_second' if second else ''}", "robust", "1d")
+        if second:
+            plot[1].AddFunction("1").SetRangeX(low, high)
+        plot[1].AddFunction(text).SetRangeX(low, high)
+        p.pm.AddPlot(plot)
 
 # a function that is NaN everywhere in its range, and an efficiency of three dimensions: not drawn, each with the reason
 plot = S.Plot("a_nowhere", "robust", "1d")
@@ -190,6 +199,17 @@ check(
     removable and math.isclose(removable.GetUxmin(), -10.0) and math.isclose(removable.GetUxmax(), 10.0) and not any("sin(x)/x" in line for line in run.warnings()),
     " | ".join(line for line in run.warnings() if "sin(x)/x" in line),
 )
+for name, (text, low, high) in REMOVABLE_ENDS.items():
+    for second in (False, True):
+        plotName = f"a_removable_{name}{'_second' if second else ''}"
+        ranges = [(obj.GetXmin(), obj.GetXmax()) for obj in run.objects(plotName, "robust") if obj.InheritsFrom("TF1") and text in str(obj.GetTitle())]
+        frame = run.frame(plotName, "robust")
+        said = [line for line in run.warnings() if text in line]
+        check(
+            f"a function NaN only at an end of its range is drawn over the whole range, which the frame shows, without a warning: {plotName}",
+            ranges == [(low, high)] and bool(frame) and frame["X"] == (low, high) and not said,
+            f"drawn over {ranges}, frame {frame and frame['X']} | " + " | ".join(said),
+        )
 named = {message_name(case["kind"], case["variant"], source_of(case["variant"], case["storage"])) for case in todo if holds_nonfinite(case["kind"], case["variant"], case["storage"])}
 unreported = sorted(name for name in named if not any(message_text(line).startswith(f"{name} ") and "NaN" in line for line in run.warnings()))
 check("data with a NaN or infinite value is reported by name", not unreported, ", ".join(unreported))
