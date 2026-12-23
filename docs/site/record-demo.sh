@@ -123,7 +123,7 @@ TERMW=$(xdotool search --name '^Terminal$' | head -1)
 t() { xdotool type --window "$TERMW" --delay 70 "$1"; }
 key() { xdotool key --window "$TERMW" "$@"; }
 waitwin() { for _ in $(seq 100); do xdotool search --name "$1" >/dev/null 2>&1 && return; sleep 0.1; done; }
-waitlog() { for _ in $(seq 100); do grep -q "$1" "$WORK/terminal.log" 2>/dev/null && return; sleep 0.1; done; }
+waitfile() { for _ in $(seq 100); do [[ -s $1 ]] && return; sleep 0.1; done; }
 clean() { xdotool type --window "$TERMW" --delay 0 'clear'; key Return; sleep 0.5; }  # between scenes, not recorded
 FF=0
 SCENE=0 T0=0
@@ -174,7 +174,7 @@ edit_scene DefinePlots.py
 stop; clean
 
 start 4  # files for a paper or slides
-t 'plot higgs .* pdf'; sleep 0.6; run waitlog 'brazilPlot[^ ]* from group'; sleep 2.0  # the name is coloured
+t 'plot higgs .* pdf'; sleep 0.6; run waitfile "$EXDIR/output/higgs/brazilPlot.pdf"; sleep 2.0  # the last plot of the group (plot prints nothing)
 t 'ls my-analysis/output/higgs'; sleep 0.5; key Return; sleep 4.5
 stop; clean
 
