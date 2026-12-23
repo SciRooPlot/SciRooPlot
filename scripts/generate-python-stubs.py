@@ -25,6 +25,7 @@ PYBIND11_3 = {"typing.SupportsInt": "int", "typing.SupportsFloat": "float", "col
 DATA_ARGUMENT = re.compile(r"(\w+: )Data(?=[,)])")
 SIGNATURE = re.compile(r"^(\s*def \w+\()(.*)(\) -> .*)$", re.MULTILINE)
 LIST_PARAMETER = re.compile(r"\blist\[(?!str\])")
+ADDED_DATA = re.compile(r"(def (?:__call__\(self, arg0|GetData\(self, dataID): int\) -> )Data:")
 ROOT_CONSTANT = re.compile(r"^(k\w+): int = -?\d+\n", re.MULTILINE)  # the module constants read from ROOT's enums, the only ones that are numbers
 
 
@@ -45,6 +46,9 @@ def generate(target: Path) -> dict[str, str] | None:
         # std::vector arguments take any sequence; list is invariant, so a list variable of e.g. (str, float) stops would not match
         # list[tuple[int | str | ..., float]]: annotate the parameters as Sequence (list[str] stays, a str is itself a sequence of str)
         text = SIGNATURE.sub(lambda m: m[1] + LIST_PARAMETER.sub("typing.Sequence[", m[2]) + m[3], text)
+        # the data of a pad by its number is the Data or the Ratio added there (pybind11 hands out the class of the object), where the
+        # signature names the Data the C++ method returns
+        text = ADDED_DATA.sub(r"\1Data | Ratio:", text)
         # trailing whitespace from docstrings would be stripped by the pre-commit hooks
         lines = [line.rstrip() for line in text.splitlines()]
         stubs[str(file.relative_to(target / "SciRooPlot-stubs"))] = "\n".join(lines).strip("\n") + "\n"

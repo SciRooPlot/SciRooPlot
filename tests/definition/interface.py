@@ -5,7 +5,8 @@ and parameter names, unless the reference marks it C++ only, and every binding i
 of parameters (Python cannot name them). The default values are the same (an empty optional, list or text {} of C++ is None, [] or '' of Python;
 objects made by a constructor are not compared). The differences by design are listed below with their reason. The message functions of
 the C++ logger (Logger.h) are those of Python's SciRooPlot.logger.
-Covers: the differences by design between the C++ and the Python interface (listed below).
+Covers: the differences by design between the C++ and the Python interface (listed below); the classes the stubs declare for the data of
+a pad by its number.
 """
 
 import math
@@ -103,6 +104,17 @@ for cls, method, params, only, defaults in cppInterface:
         if cppDefault and a is None:
             continue
         S.check(f"{cls}::{method}: default of {name} the same", same(a, b), f"C++ {cppDefault}, Python {pyDefault}")
+# the data of a pad by its number: the stubs name both classes the bindings hand out, the Data and the Ratio
+with open(os.path.join(os.path.dirname(S.S.__file__), "SciRooPlot-stubs", "__init__.pyi"), encoding="utf-8") as f:
+    stubs = f.read()
+pad = S.S.Plot("stubs", "g")[1]
+pad.AddData("h", "in")
+pad.AddRatio(("h", "in"), ("g", "in"))
+for method, call in (("__call__", pad.__call__), ("GetData", pad.GetData)):
+    declared = re.search(rf"(?ms)^class Pad:.*?^    def {method}\(self, \w+: int\) -> ([^\n]*):$", stubs)
+    declared = set(declared.group(1).split(" | ")) if declared else set()
+    handed = {type(call(dataID)).__name__ for dataID in (1, 2)}
+    S.check(f"the stubs declare the classes Pad.{method} hands out for the data and the ratio of a pad", handed == {"Data", "Ratio"} and handed <= declared, f"handed out {sorted(handed)}, declared {sorted(declared)}")
 # the message functions of the C++ logger (those taking a format or none; a hint also its id; not those of the library, in logger::detail)
 # and of SciRooPlot.logger
 with open(os.path.join(S.SOURCE, "include", "SciRooPlot", "Logger.h"), encoding="utf-8") as f:
