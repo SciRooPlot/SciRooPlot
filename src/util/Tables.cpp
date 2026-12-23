@@ -137,15 +137,25 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
   }
   bool leadingTab = false;  // ROOT must not trim that end of the lines then
   bool trailingTab = false;
-  auto trimRow = [&](const string& row) {
+  // spaces beyond a kept tab stay a cell of their own for ROOT (it trims tabs along with spaces, or nothing): the first such line
+  struct blank_beside_tab_t {
+    size_t line = 0;
+    bool atStart = false;
+  } blankBesideTab;
+  auto trimRow = [&](const string& row, size_t number) {
     if (!keepEdgeTabs) return trim(row);
     string content = trim(row, kBlanksButTabs);
     leadingTab = leadingTab || content.front() == '\t';
     trailingTab = trailingTab || content.back() == '\t';
+    if (!blankBesideTab.line) {
+      const string written = trim(row, "\r");
+      if (content.front() == '\t' && written.front() == ' ') blankBesideTab = {number, true};
+      if (content.back() == '\t' && written.back() == ' ') blankBesideTab = {number, false};
+    }
     return content;
   };
   for (auto& entry : lines) {
-    entry.second = trimRow(entry.second);
+    entry.second = trimRow(entry.second, entry.first);
   }
   auto delimiterName = [](char c) -> string {
     if (c == '\t') return "tab";
@@ -273,7 +283,7 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
       continue;
     }
     if (!hashInLine && content.find('#') != string::npos) hashInLine = lineNumber;
-    const auto fields = split(trimRow(line), delimiter);
+    const auto fields = split(trimRow(line, lineNumber), delimiter);
     if (fields.size() != nFields) {
       logger::error("Cannot read table {}: {}.", inputFileName, describeMismatch(delimiter, nFields, lineNumber, fields.size()));
       return nullopt;
@@ -298,6 +308,11 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
         break;
       }
     }
+  }
+
+  if (blankBesideTab.line) {
+    logger::warning("Table {} has spaces {} line {}, which are not read as an empty cell (a column of numbers cannot be read with them); remove them.", inputFileName,
+                    (blankBesideTab.atStart) ? "before the tab starting" : "after the tab ending", blankBesideTab.line);
   }
 
   // numbers with decimal commas cannot be read by ROOT (they end up as text)
