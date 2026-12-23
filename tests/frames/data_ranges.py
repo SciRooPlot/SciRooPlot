@@ -12,7 +12,7 @@ Covers: a data range without bins or points (also with the clipped aliases), the
 views (cut to the coordinates of the view), a range beyond a function sampled over its range (warned once), a range of data drawn into a
 3d view it does not give the frame of (does not apply: warned once), smooth contours of data covering another range than the frame
 (ROOT stretches them over it: warned once, with the alias that keeps its place; a 2d graph covers the range of its points, also where
-the frame is narrower), and the named cases.
+the frame is narrower), the arrows of ARR of such data (ROOT spreads them over the frame: warned once), and the named cases.
 """
 
 import re
@@ -118,6 +118,18 @@ SMOOTH = {  # setup of the pad: warns
     "graph_second": (lambda pad: (add_data(pad, "hist2d").SetDrawOption(S.colz), add_data(pad, "graph2d").SetDrawOption(S.cont_smooth).SetRangeY(3.0, 7.0)), True),
 }
 SMOOTH_GRAPHS = ("plain_graph", "graph_pad_range", "graph_pad_range_inside", "graph_data_range", "graph_second")
+# the arrows of ARR are put where the bins would be if they shared the frame among them: said likewise
+ARROWS = {
+    "plain": (lambda pad: add_data(pad, "hist2d").SetDrawOption("ARR"), False),
+    "over_map": (lambda pad: (add_data(pad, "hist2d").SetDrawOption(S.colz), add_data(pad, "hist2d").SetDrawOption("ARR")), False),
+    "pad_range": (lambda pad: (add_data(pad, "hist2d").SetDrawOption("ARR COLZ"), pad["X"].SetRange(-5.0, 15.0)), True),
+    "pad_range_inside": (lambda pad: (add_data(pad, "hist2d").SetDrawOption("ARR"), pad["Y"].SetRange(3.0, 7.0)), False),  # the frame cuts the data
+    "data_range": (lambda pad: (add_data(pad, "hist2d").SetDrawOption(S.colz), add_data(pad, "hist2d").SetDrawOption("ARR").SetRangeX(3.0, 7.0)), True),
+}
+for name, (setup, _) in ARROWS.items():
+    plot = S.Plot(f"arrows_{name}", "named", "2d")
+    setup(plot[1])
+    p.pm.AddPlot(plot)
 for name, (setup, _) in SMOOTH.items():
     plot = S.Plot(f"smooth_{name}", "named", "2d")
     setup(plot[1])
@@ -220,6 +232,9 @@ for name, (_, warns) in SMOOTH.items():
     said = [m for m in run.messages(f"smooth_{name}", "named") if "stretches data drawn with CONT4" in m]
     named = all("cont_fill keeps its place" in m and re.search(rf"\b{'graph2d' if name in SMOOTH_GRAPHS else 'hist2d'}:", m) for m in said)
     check(f"smooth contours of data covering another range than the frame are said to be stretched over it, once, naming the data and cont_fill{'' if warns else '; not here'}: {name}", len(said) == int(warns) and named, " | ".join(run.messages(f"smooth_{name}", "named")))
+for name, (_, warns) in ARROWS.items():
+    said = [m for m in run.messages(f"arrows_{name}", "named") if "spreads the arrows of data drawn with ARR over the whole frame" in m]
+    check(f"arrows of data covering another range than the frame are said to be spread over it, once, naming the data{'' if warns else '; not here'}: {name}", len(said) == int(warns) and all(re.search(r"\bhist2d:", m) for m in said), " | ".join(run.messages(f"arrows_{name}", "named")))
 shown = [(obj.GetXaxis().GetFirst(), obj.GetXaxis().GetLast(), obj.GetNbinsX()) for obj, _ in run.drawn("beyond", "beyond") if obj.InheritsFrom("TH1")]
 check("a data range beyond the axis of a histogram shows its bins without under- and overflow", bool(shown) and all(first == 1 and last == n for first, last, n in shown), str(shown))
 finish()

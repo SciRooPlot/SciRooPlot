@@ -2837,10 +2837,13 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
     }
   }
   if constexpr (is_2d<data_type>()) {
-    // ROOT paints CONT4 as a surface seen from above, in a view of its own that fills the frame whatever range the data covers
+    // ROOT paints CONT4 as a surface seen from above, in a view of its own that fills the frame whatever range the data covers,
+    // and puts the arrows of ARR where the bins of the data would be if they shared the frame among them (THistPainter::PaintArrows)
+    const bool smooth = TString(drawOption).Contains("CONT4", TString::kIgnoreCase);
+    const bool arrows = TString(drawOption).Contains("ARR", TString::kIgnoreCase);
     bool hasRange{true};  // a 2d graph without points has none
     if constexpr (is_graph_2d<data_type>()) hasRange = data_ptr->GetN() > 0;
-    if (!pad_ptr->GetView() && !projected && hasRange && TString(drawOption).Contains("CONT4", TString::kIgnoreCase)) {
+    if (!pad_ptr->GetView() && !projected && (smooth || arrows) && hasRange) {
       double_t shownMinX{}, shownMaxX{}, shownMinY{}, shownMaxY{};
       if constexpr (is_hist_2d<data_type>()) {
         const TAxis* x = data_ptr->GetXaxis();
@@ -2863,7 +2866,8 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
         return std::abs(shownMin - frameMin) <= relTol * (frameMax - frameMin) && std::abs(shownMax - frameMax) <= relTol * (frameMax - frameMin);
       };
       if (!spans(axisHist_ptr->GetXaxis(), shownMinX, shownMaxX) || !spans(axisHist_ptr->GetYaxis(), shownMinY, shownMaxY)) {
-        Warn(state, "{} covers another x or y range than its frame: ROOT stretches data drawn with CONT4 (cont_smooth, cont_smoothz) over the whole frame; cont_fill keeps its place.", DataName(*data));
+        if (smooth) Warn(state, "{} covers another x or y range than its frame: ROOT stretches data drawn with CONT4 (cont_smooth, cont_smoothz) over the whole frame; cont_fill keeps its place.", DataName(*data));
+        if (arrows) Warn(state, "{} covers another x or y range than its frame: ROOT spreads the arrows of data drawn with ARR over the whole frame, away from their bins.", DataName(*data));
       }
     }
   }
