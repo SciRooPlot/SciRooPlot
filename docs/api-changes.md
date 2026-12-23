@@ -33,6 +33,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 |---|---|---|---|
 | With `SCIROOPLOT_REPORT` set, every `srp` command removed the report of the last run | Only a plotting run removes it when it starts (`plot`, `PlotManager::GeneratePlots`); `srp` commands that make no plots keep it | CLI | Nothing. |
 | After the build folder of a C++ project was deleted, `plot` named `srp set @current program <path>` as the fix, and `srp cd` and `srp edit` refused | `plot` names the cmake commands that build the program again; `srp cd` goes to the folder of the sources above the build folder and `srp edit` opens them | CLI | Nothing. |
+| Every value of `SCIROOPLOT_STRICT` but `0` and nothing switched the strict mode on, also `false`, `off` and `no` | Only `1`, `on`, `true` and `yes` switch it on (in any case of the letters); `0`, `off`, `false`, `no` and nothing leave it off; any other value is ignored with a message | CLI | Write `SCIROOPLOT_STRICT=1`. |
 
 ## 4.1.0 → 4.2.0
 

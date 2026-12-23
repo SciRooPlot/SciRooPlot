@@ -12,7 +12,8 @@ LaTeX of other programs ($, a backslash; the TLatex command named only where it 
 Across the plots of a run: an input beside the same inputs with other colours or markers set (a line colour not compared with a fill colour), and an input giving the frame with other
 x titles. Each hint ends with its id; a hint accepted for its pad or for all pads (AcceptHint) is not given, also
 one about a setting without effect in that pad. The run ends with the number of hints;
-with SCIROOPLOT_STRICT a hint fails it (exit status 1, the hints shown at any verbosity), a run without hints passes. The run report
+with SCIROOPLOT_STRICT a hint fails it (exit status 1, the hints shown at any verbosity), a run without hints passes; only a value saying
+yes (1, on, true, yes) switches it on, one saying neither yes nor no is reported and ignored. The run report
 holds the plots and their hints and every file written (of each mode, a file of several plots); a run that fails before its end leaves none, also not one of an earlier run; its folder is made; srp commands that make no plots keep it.
 Cases: one pair of plots per hint, differing in the one setting the hint is about; as files of the plot and as pictures at bitmapscale 2.
 Reference: the pair itself (the hint for the first plot, none of that kind for the second); some hints with the call they name, and
@@ -368,6 +369,12 @@ check("strict: a hint fails the run", flawed.rc == 1 and flawed.errors("SCIROOPL
 check("strict: the hints are shown at verbosity warning", flawed.hints("[no-legend]") and "2 hints in 1 plot." in flawed.log, flawed.log[-300:])
 clean = p.plot("^hints$", "^untitled_clean$", env=strict)
 check("strict: a run without hints passes", clean.rc == 0 and "No hints." in clean.log, f"exit status {clean.rc}: {clean.log[-300:]}")
+# only a value saying yes switches the strict mode on (in any case of its letters); one saying neither is reported and ignored
+for value, on in (("true", True), ("ON", True), ("yes", True), ("0", False), ("false", False), ("off", False), ("No", False), ("maybe", False)):
+    valued = p.plot("^hints$", "^no_legend_flawed$", env={"SCIROOPLOT_STRICT": value, "SCIROOPLOT_VERBOSITY": "warning"})
+    check(f"strict: SCIROOPLOT_STRICT={value} switches it {'on' if on else 'off'}", (valued.rc == 1 and bool(valued.errors("SCIROOPLOT_STRICT"))) if on else (valued.rc == 0 and not valued.hints()), f"exit status {valued.rc}: {valued.log[-300:]}")
+    ignored = valued.log.count(f"Ignoring invalid SCIROOPLOT_STRICT '{value}'")
+    check(f"strict: SCIROOPLOT_STRICT={value} is {'reported as invalid once' if value == 'maybe' else 'taken without a message'}", ignored == (value == "maybe"), f"{ignored} messages")
 
 # the run report: what the plots show and the hints about them, also where the verbosity shows no hints
 report = p.path("report.json")

@@ -152,9 +152,14 @@ Config::Config()
     mLogLevelOverride = ParseLogLevel(verbosity);
     if (!mLogLevelOverride) std::cerr << "Ignoring invalid SCIROOPLOT_VERBOSITY '" << verbosity << "' (debug | hint | log | info | warning | error | silent)." << std::endl;
   }
-  // a run that fails on any hint (e.g. for a program fixing its plots until none is left); 0 or nothing leaves it off
-  const char* strict = gSystem->Getenv("SCIROOPLOT_STRICT");
-  mStrict = strict && *strict && std::string_view(strict) != "0";
+  // a run that fails on any hint (e.g. for a program fixing its plots until none is left); a value saying no, or nothing, leaves it off
+  if (const char* strict = gSystem->Getenv("SCIROOPLOT_STRICT"); strict && *strict) {
+    const string value = util::str_lower(strict);
+    mStrict = value == "1" || value == "on" || value == "true" || value == "yes";
+    if (!mStrict && value != "0" && value != "off" && value != "false" && value != "no") {
+      std::cerr << "Ignoring invalid SCIROOPLOT_STRICT '" << strict << "' (1 | on | true | yes | 0 | off | false | no)." << std::endl;
+    }
+  }
   // a run that writes what its plots show and the messages about them to a json file, for a program that cannot look at the plots
   if (const char* report = gSystem->Getenv("SCIROOPLOT_REPORT"); report && *report) {
     mReportFile = std::filesystem::absolute(report).lexically_normal().string();
