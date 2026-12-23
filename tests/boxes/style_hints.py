@@ -11,7 +11,7 @@ data of several inputs in several colours without a legend (not one input drawn 
 LaTeX of other programs ($, a backslash; the TLatex command named only where it has one of that name) in a title or text, an axis title or a line of text that reads as a name in code.
 Across the plots of a run: an input beside the same inputs with other colours or markers set (a line colour not compared with a fill colour), and an input giving the frame with other
 x titles. Each hint ends with its id; a hint accepted for its pad or for all pads (AcceptHint) is not given, also
-one about a setting without effect in that pad. The run ends with the number of hints;
+one about a setting without effect in that pad; accepting one of the two hints across plots leaves the other. The run ends with the number of hints;
 with SCIROOPLOT_STRICT a hint fails it (exit status 1, the hints shown at any verbosity), a run without hints passes; only a value saying
 yes (1, on, true, yes) switches it on, one saying neither yes nor no is reported and ignored. The run report
 holds the plots and their hints and every file written (of each mode, a file of several plots); a run that fails before its end leaves none, also not one of an earlier run; its folder is made; srp commands that make no plots keep it.
@@ -314,6 +314,17 @@ def text_at(name, group, position, system):
 
 for name, (_, position, system) in POSITIONS.items():
     text_at(name, "positions", position, system)
+# an input in two plots with other colours set and other x titles; the second plot accepts one of the two hints across plots
+# name: the hint the second plot accepts
+ACROSS = {"low": "look-across-plots", "mid": "title-across-plots"}
+for name, accepted in ACROSS.items():
+    for variant, color in (("first", S.kRed + 1), ("second", S.kBlue + 1)):
+        plot = S.Plot(f"{name}_{variant}", "across", "1d")
+        framed(plot, name).GetData(1).SetColor(color)
+        plot[1]["X"].SetTitle(f"the {variant} quantity")
+        if variant == "second":
+            plot[1].AcceptHint(accepted)
+        p.pm.AddPlot(plot)
 remedied = p.plot("^remedies$")
 for name, (_, _, hintID, remedy, _) in REMEDIES.items():
     given = {variant: [line for line in remedied.hints(f"[{hintID}]") + remedied.hints("[data-cut-off]") * (variant == "applied") if f"Plot {name}_{variant} from group " in line] for variant in ("flawed", "applied")}
@@ -354,6 +365,12 @@ for scale in (1, 2):
 # other x titles (dollar); not an input drawn with the default colours of its pads only
 check("an input beside the same inputs with other colours set in two plots: a hint", run.hints("Input high:own is drawn with another colour"), " | ".join(run.hints("across-plots")))
 check("an input giving the frame with other x titles in two plots: a hint", run.hints("Input rising:own gives the frame"), " | ".join(run.hints("across-plots")))
+# each of the two is accepted on its own: the other one is still given
+across = p.plot("^across$")
+for name, accepted in ACROSS.items():
+    given = {"look-across-plots": across.hints(f"Input {name}:own is drawn with another colour"), "title-across-plots": across.hints(f"Input {name}:own gives the frame")}
+    other = next(hintID for hintID in given if hintID != accepted)
+    check(f"a pad accepting {accepted}: that hint is not given, {other} still is", not given[accepted] and len(given[other]) == 1, " | ".join(across.hints("across-plots")))
 # the remedies the hints name do what they say: a marker size that no longer merges (8 pixels per unit, merging below a third of the width)
 for apart, size in re.findall(r"lie ([0-9.]+) pixels apart .*?SetMarkerSize\(([0-9.]+)\)", "\n".join(run.hints("merge into a band"))):
     check(f"merging markers: SetMarkerSize({size}) no longer merges at {apart} pixels apart", 0.33 * 8 * float(size) <= float(apart) + 0.05, f"{0.33 * 8 * float(size):.2f} pixels")

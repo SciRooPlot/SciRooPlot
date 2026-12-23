@@ -1472,8 +1472,8 @@ bool PlotHints::Alike(const std::array<float_t, 4>& a, const std::array<float_t,
 //**************************************************************************************************
 /**
  * The look of each 1d data item of a painted plot (its main colour and marker, whether they are set in its definition, the inputs beside it)
- * and the x title of its pad when it gives the frame: what the hints at an input looking different in the plots of a run compare. Pads that accept these
- * hints are left out.
+ * and the x title of its pad when it gives the frame: what the hints at an input looking different in the plots of a run compare. A pad that accepts
+ * one of these hints leaves out what that hint compares, a pad that accepts both is left out.
  */
 //**************************************************************************************************
 vector<PlotPainter::input_look_t> PlotHints::InputLooks(TCanvas* canvas) const
@@ -1481,7 +1481,10 @@ vector<PlotPainter::input_look_t> PlotHints::InputLooks(TCanvas* canvas) const
   vector<PlotPainter::input_look_t> looks;
   for (TObject* padObj : *canvas->GetListOfPrimitives()) {
     auto* pad = dynamic_cast<TPad*>(padObj);
-    if (!pad || logger::detail::is_accepted({"look-across-plots", pad->GetNumber()})) continue;
+    if (!pad) continue;
+    // each of the two hints is accepted on its own
+    const bool comparesLook = !logger::detail::is_accepted({"look-across-plots", pad->GetNumber()}), comparesTitle = !logger::detail::is_accepted({"title-across-plots", pad->GetNumber()});
+    if (!comparesLook && !comparesTitle) continue;
     const auto frame = mPainter.mResult.frameHists.find(static_cast<uint8_t>(pad->GetNumber()));
     for (TObject* obj : *pad->GetListOfPrimitives()) {
       const auto definition = mPainter.mPaint.dataDefinitions.find(obj);
@@ -1496,7 +1499,8 @@ vector<PlotPainter::input_look_t> PlotHints::InputLooks(TCanvas* canvas) const
       const auto color = Rgba(index);
       if (!color) continue;
       PlotPainter::input_look_t look{PlotPainter::DrawnName(obj), pad->GetNumber(), *color, colorOf, (hasMarker) ? optional<int16_t>{marker->GetMarkerStyle()} : nullopt, PlotPainter::SetsLook(*definition->second), nullopt};
-      if (*number == 1u && frame != mPainter.mResult.frameHists.end() && !pad->GetView() && !logger::detail::is_accepted({"title-across-plots", pad->GetNumber()})) {
+      look.comparesLook = comparesLook;
+      if (*number == 1u && frame != mPainter.mResult.frameHists.end() && !pad->GetView() && comparesTitle) {
         look.xTitle = frame->second->GetXaxis()->GetTitle();
       }
       looks.push_back(std::move(look));

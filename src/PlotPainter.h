@@ -338,6 +338,7 @@ class PlotPainter
     bool set{};                          // colour or marker style set in the definition (not a default of the pad)
     std::optional<std::string> xTitle;   // of its pad, when it is the first data there (it gives the frame)
     std::set<std::string> padInputs;     // all inputs of its pad: what its colour tells apart there
+    bool comparesLook{true};             // its look is compared with the other plots (its pad does not accept that hint)
   };
   const std::vector<input_look_t>& GetInputLooks() const { return mResult.inputLooks; }
 

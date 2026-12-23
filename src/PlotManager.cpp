@@ -1218,7 +1218,7 @@ void PlotManager::Impl::HintLooksAcrossPlots() const
         if (plotA == plotB) continue;
         const bool otherColor = a.colorOf == b.colorOf && !PlotHints::Alike(a.color, b.color), otherMarker = a.markerStyle && b.markerStyle && *a.markerStyle != *b.markerStyle;
         // (only beside the same inputs: among other data a colour may well tell apart something else, an energy or a centrality)
-        if (!lookSaid && a.set && b.set && a.padInputs == b.padInputs && (otherColor || otherMarker)) {
+        if (!lookSaid && a.comparesLook && b.comparesLook && a.set && b.set && a.padInputs == b.padInputs && (otherColor || otherMarker)) {
           lookSaid = true;
           logger::hint({"look-across-plots", 0}, "Input {} is drawn with another {} in plot {} (pad {}) than in plot {} (pad {}), both set in the definitions: the same data keeps its look across figures, one Data template for it gives it in both.",
                        input, (otherColor && otherMarker) ? "colour and marker" : ((otherColor) ? "colour" : "marker"), plotB, b.pad, plotA, a.pad);
