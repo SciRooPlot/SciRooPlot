@@ -364,6 +364,11 @@ int command_help(const vector<string>&)
   row("srp colorwheel [<file>]", "ROOT's colours with their names");
   heading("Environment");
   row("SCIROOPLOT_CONFIG_PATH", "config folder (default ~/.SciRooPlot)");
+  row("SCIROOPLOT_PROJECT", "current project of one command, the selection kept");
+  row("SCIROOPLOT_OUTDIR", "output folder of one command, the stored one kept");
+  row("SCIROOPLOT_VERBOSITY", "<level> of one command, the setting kept");
+  row("SCIROOPLOT_STRICT", "1: a run that gives a hint fails (exit status 1)");
+  row("SCIROOPLOT_REPORT", "json file a run writes its plots and messages to");
   heading("Arguments");
   row("<project>", "a project name (@current: selected project)");
   row("<property>", "program | outdir | <setting>");

@@ -1856,6 +1856,16 @@ const REF = [
 <tr><td>Change defaults</td><td><code>srp plotmode pdf</code>, <code>srp matchmode contains</code>, <code>srp screenscale 0.8</code> (window size), <code>srp bitmapscale 2</code> (PNG resolution), <code>srp settings</code> (all); what each one does: <a href="#ref-settings">Settings</a></td></tr>
 <tr><td>Look into a ROOT file</td><td><code>srp print &lt;file&gt;</code> (its contents in the terminal; <code>srp print &lt;file&gt;:&lt;path&gt;</code> of one object: its axes, binning, entries and contents), <code>srp open &lt;file&gt;</code> (ROOT's browser), <code>srp plot &lt;file&gt;[:&lt;path&gt;] &lt;pattern&gt;</code> (the matching histograms, graphs and functions on screen, one by one with <kbd>s</kbd> and <kbd>a</kbd>; no project needed), <code>srp plot a.root:hPt b.root:hPt</code> (the objects named in one frame, the legend telling them apart), <code>srp compare a.root b.root [&lt;pattern&gt;]</code> (the histograms of the same name in two files: which differ, and each 1d one of both files in one frame with their ratio, those that differ first); <code>srp print hepdata:ins1419244</code> lists the data names of a HEPData record per table; <code>srp print &lt;table&gt;.csv</code> the data name, rows and column types of a table; <code>srp print &lt;data source&gt;</code> what a data source of the current project holds, as it is read (a tree chained over the inputs, other data from the first input holding it)</td></tr>
 <tr><td>Update or get help</td><td><code>srp update</code>, <code>srp help</code></td></tr>
+</tbody></table></div>
+<h3>Environment variables</h3>
+<p class="small muted">Each one applies to the commands that see it and stores nothing: put it in front of one command (<code>SCIROOPLOT_VERBOSITY=hint plot spectra .+ png</code>) or <code>export</code> it for a shell. They suit scripts and checks that must leave your selected project, your settings and your files as they are.</p>
+<div class="tablewrap"><table class="cmd"><thead><tr><th>Variable</th><th>What it does</th></tr></thead><tbody>
+<tr><td><code>SCIROOPLOT_CONFIG_PATH=&lt;folder&gt;</code></td><td>the config folder, instead of <code>~/.SciRooPlot</code>: your settings, the registered projects and their saved plots, e.g. to keep a second set of projects apart</td></tr>
+<tr><td><code>SCIROOPLOT_PROJECT=&lt;project&gt;</code></td><td>the current project of this command, whatever <code>srp select</code> selected; a name that is not registered leaves no project current (and says so)</td></tr>
+<tr><td><code>SCIROOPLOT_OUTDIR=&lt;folder&gt;</code></td><td>the folder the files are written to, instead of the output folder of the project (with the subfolders of the groups, as there); empty counts as not set</td></tr>
+<tr><td><code>SCIROOPLOT_VERBOSITY=&lt;level&gt;</code></td><td>the verbosity of this command, whatever <code>srp verbosity</code> stores: <code>debug</code> <code>hint</code> <code>log</code> <code>info</code> <code>warning</code> <code>error</code> <code>silent</code></td></tr>
+<tr><td><code>SCIROOPLOT_STRICT=1</code></td><td>a run that gives a <a href="#ref-hints">hint</a> fails (exit status 1), and the hints are shown at any verbosity; <code>0</code> or empty leaves it off</td></tr>
+<tr><td><code>SCIROOPLOT_REPORT=&lt;file&gt;.json</code></td><td>the run writes what it made to this file: every plot with the file written, what its pads show (ranges, data as drawn, boxes, legend rows) and its hints, warnings and errors (also those the verbosity does not show), and how many there were. A plotting run removes the file when it starts, so a run that fails early leaves none</td></tr>
 </tbody></table></div>` },
   { id: "settings", g: "basics", t: "Settings: what srp changes", body: `<p>Three places decide how things turn out, and it helps to keep them apart:</p>
 <div class="tablewrap"><table><thead><tr><th>What</th><th>Where</th><th>Applies to</th></tr></thead><tbody>
@@ -2014,6 +2024,16 @@ plot.ShareAxis('Z', {4, 5});</pre></div>` },
 <tr><td>optional arguments left out</td><td>left out, or <code>None</code></td></tr>
 <tr><td>project rebuilt with CMake by <code>plot</code></td><td>program run with the interpreter of the environment; type stubs give completion in editors</td></tr>
 </tbody></table></div>` },
+  { id: "hints", g: "help", t: "Hints: a plot checked in words", body: `<p>A hint says in words what you would see at a glance in the picture: a legend covering data, labels running into each other, data cut off by the frame, two curves that look alike, an axis without a title. Hints are for whoever cannot look at every plot: a script making hundreds of them, a check before a commit, a program writing the plot definitions.</p>
+<div class="tablewrap"><table class="cmd"><thead><tr><th>You want</th><th>You type</th></tr></thead><tbody>
+<tr><td>See the hints</td><td><code>SCIROOPLOT_VERBOSITY=hint plot spectra .+ png</code> for one run, <code>srp verbosity hint</code> for all; the run ends with their number (<code>3 hints in 2 plots.</code>)</td></tr>
+<tr><td>Fail a run that gives a hint</td><td><code>SCIROOPLOT_STRICT=1 plot spectra .+ png</code>: exit status 1 if there is one</td></tr>
+<tr><td>Read them in a program</td><td><code>SCIROOPLOT_REPORT=report.json plot spectra .+ png</code>: each plot with its hints (text, id and pad), at any verbosity</td></tr>
+</tbody></table></div>
+<p>Each hint names the plot and the pad, usually the call that fixes it, and ends with its id in square brackets:</p>
+<div class="term-line">[ HINT ] ptSpectrum from group spectra:<br>[ HINT ]  - The Y axis of pad 1 has labels but no title: a reader needs the quantity and its unit, e.g. plot[1]['Y'].SetTitle("&lt;quantity&gt; (&lt;unit&gt;)") (on pad 0: for all pads). [untitled-axis]</div>
+<p>Where what the hint points at is meant, accept it with its id: <code>plot[1].AcceptHint("untitled-axis")</code>. The hint is then not given for this pad again (<code>plot[0].AcceptHint(…)</code>: for no pad of the plot), every other hint still is.</p>
+<p class="small muted">An id names one kind of hint (<code>data-cut-off</code>, <code>box-on-data</code>, <code>no-legend</code>, <code>log-x</code>, …). <a href="#ref-messages">Error and warning messages</a> lists every hint with its id under <i>All errors, warnings and hints</i>. <code>AcceptHint</code> with an id that no hint has is ignored, with an error listing the ids.</p>` },
   { id: "messages", g: "help", t: "Error and warning messages", body: `<p>Paste a message SciRooPlot printed to see what it usually means and how to fix it. The errors, warnings and hints of the library, the Python module, <code>srp</code> and the shell functions are listed below, taken from their sources.</p>
 <div class="msgq"><input id="msgq" type="text" spellcheck="false" placeholder="Paste a message, e.g. Nothing to be drawn in pad 2" aria-label="Paste a message"></div>
 <div id="msgres"></div>
@@ -3677,7 +3697,7 @@ const MESSAGES = /*MESSAGES*/;
 const msgRe = t => new RegExp(t.split("…").map(p => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")).join("[\\s\\S]*?"), "i");
 MESSAGES.forEach(m => { m.re = msgRe(m.t); m.h = MSG_HELP.find(([key]) => m.t.includes(key) || msgRe(key).test(m.t)) });
 function msgHTML(m) {
-  return `<div class="msg ${m.k.startsWith("error") ? "err" : "warn"}"><div class="mt"><span class="mk">${m.k}</span><code>${esc(m.t)}</code></div>` +
+  return `<div class="msg ${m.k.startsWith("error") ? "err" : "warn"}"><div class="mt"><span class="mk">${m.k}</span><code>${esc(m.t)}${m.i ? ` [${m.i}]` : ""}</code></div>` +
     (m.h ? `<div class="mh"><p><b>Why</b> ${m.h[1]}</p><p><b>Fix</b> ${m.h[2]}</p></div>` : "") + `</div>` }
 function initMessages() {
   const q = document.getElementById("msgq"); if (!q || q.dataset.init) return; q.dataset.init = 1;

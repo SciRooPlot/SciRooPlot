@@ -5,7 +5,7 @@ in every combination of matchmode and matchcase: a group word offers the main gr
 match (any match in contains mode), a name word the names of the plots plot selects for the complete group word, trailing slashes
 included, for the project SCIROOPLOT_PROJECT names if set. bash inserts a single match and keeps the typed word (group or name), open for
 editing, when the matches do not all start with it. srp: the commands, plot modes and
-setting values it offers are exactly those srp help documents, and srp accepts each of them; the projects offered are the registered ones (also with a ~ in SCIROOPLOT_CONFIG_PATH that the shell did not expand);
+setting values it offers are exactly those srp help documents, and srp accepts each of them; srp help names the environment variables the commands read; the projects offered are the registered ones (also with a ~ in SCIROOPLOT_CONFIG_PATH that the shell did not expand);
 the properties offered for a project are program, outdir and the settings its program declares, with their descriptions, and the values
 offered for a setting are on and off of a switch or the choices of a text, each accepted by srp set; bash inserts them escaped (a choice with spaces,
 quotes or braces stays one word) and offers them for their typed start, also typed escaped as it inserts them.
@@ -205,6 +205,10 @@ modes = {re.sub(r"\[.*", "", m) for row in modeRows.splitlines() for m in re.spl
 values = {"color": re.search(r"srp color \(([^)]*)\)", helpText).group(1), "matchmode": re.search(r"srp matchmode \(([^)]*)\)", helpText).group(1), "matchcase": re.search(r"srp matchcase \(([^)]*)\)", helpText).group(1), "verbosity": re.search(r"^\s+<level>\s+(.*)", helpText, re.MULTILINE).group(1)}
 values = {k: set(v.split(" | ")) for k, v in values.items()}
 values["plotmode"] = modes
+# the variables that set something for one command without storing it, and the config folder
+variables = ("SCIROOPLOT_CONFIG_PATH", "SCIROOPLOT_PROJECT", "SCIROOPLOT_OUTDIR", "SCIROOPLOT_VERBOSITY", "SCIROOPLOT_STRICT", "SCIROOPLOT_REPORT")
+documented = set(re.findall(r"SCIROOPLOT_[A-Z_]+", re.search(r"Environment\n(.*?)\n\S", helpText, re.DOTALL).group(1)))
+check("srp help names the environment variables the commands read", documented == set(variables), f"documented {sorted(documented)}")
 got, out = bash_complete("srp", "")
 check("srp offers the commands of srp help", set(got) == commands, f"offers but not documented {sorted(set(got) - commands)}, documented but not offered {sorted(commands - set(got))}")
 got, out = bash_complete("plot", "QA1", "p1", "")
