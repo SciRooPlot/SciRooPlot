@@ -483,6 +483,11 @@ string Placeholders::Formatted(double_t value, const string& given, const string
   const bool integerFormat = !format.empty() && (format.back() == 'd' || format.back() == 'i');
   if (integerFormat) format.back() = 'd';  // printf's i is d for fmt
   if (!integerFormat && format.find_first_of("eEfFgG") == string::npos) format += "g";
+  // printf's flag '-' aligns to the left, which is '<' for fmt (its '-' is the sign shown anyway); not in a format that aligns as fmt does
+  if (const size_t flag = format.find('-'); flag < format.find_first_not_of("-+#0") && format.find_first_of("<>^") == string::npos) {
+    format.erase(flag, 1);
+    format.insert(0, "<");
+  }
   // all values are doubles; integer formats need an integer argument, which holds up to 9.2e18: a value beyond that (or one that is
   // no number) is written as a double without decimals
   const bool asInteger = integerFormat && std::abs(value) < 9.2e18;

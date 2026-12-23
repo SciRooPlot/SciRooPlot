@@ -8,7 +8,7 @@
   source, what is filled in the notation of TTree::Draw, which entries or bins with the axis titles of the input); <title> the title of the
   drawn object; an empty one takes one separating space with it
 - in a legend label the data of its row, in a text, a legend title or a legend row without data (AddEntry) the data named by number (<mean:2>, <mean:1@2> for data 1 of pad 2), the format in
-  brackets ([.2f], [>8.2f], [d], the last also for a value beyond the 64 bits of an integer); a placeholder without number in a text, a number without data, a malformed number or format and a word
+  brackets ([.2f], [>8.2f], [-8.2f] aligned to the left as by printf, [d], the last also for a value beyond the 64 bits of an integer); a placeholder without number in a text, a number without data, a malformed number or format and a word
   that is no placeholder are left as they are, with a warning (a known word followed by other text, <mean value>, is text); a format
   given to a text (<name[.2f]>) is ignored with a warning
 - a range in x in parentheses after the word, (min,max) with either end left out, restricts <integral>, <mean>, <stddev>, <median>,
@@ -139,6 +139,9 @@ DESCRIPTIONS = {  # name: (definition, label, expected label)
     "title_hist": (lambda pad, lab: pad.AddData("h", "s", lab), "<title>", "histogram title"),
     "title_graph": (lambda pad, lab: pad.AddData("g", "s", lab), "<title>", "graph title"),
     "format_aligned": (lambda pad, lab: pad.AddData("h", "s", lab), "<entries[>8.1f]>|", f"{1000:>8.1f}|"),
+    "format_left_as_printf": (lambda pad, lab: pad.AddData("h", "s", lab), "<entries[-8.1f]>|", f"{1000:<8.1f}|"),
+    "format_left_as_printf_with_sign": (lambda pad, lab: pad.AddData("h", "s", lab), "<entries[%-+8.1f]>|", f"{1000:<+8.1f}|"),
+    "format_minus_as_sign_of_fmt": (lambda pad, lab: pad.AddData("h", "s", lab), "<entries[>-8.1f]>|", f"{1000:>-8.1f}|"),
     "format_integer": (lambda pad, lab: pad.AddData("h", "s", lab), "<entries[d]> entries", "1000 entries"),
     "format_integer_printf_i": (lambda pad, lab: pad.AddData("h", "s", lab), "<entries[%i]> entries", "1000 entries"),
     "format_integer_beyond_64_bits": (lambda pad, lab: pad.AddData("h", "s", lab).Scale(1.0e30), "<scale[d]>", f"{1.0e30:.0f}"),
