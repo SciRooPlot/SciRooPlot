@@ -2966,6 +2966,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
   uint32_t nRequests{};
   bool autoRange{};                                                                              // a pass of its own found the axis ranges
   vector<std::pair<const data_info_t*, std::pair<optional<ULong64_t>, ULong64_t>>> entryCounts;  // (entries before filter, after filter)
+  set<const data_info_t*> rangesReported;                                                        // requests that got their automatic ranges: their messages are not given anew when a group that failed is read again one by one
 
   // process a group of requests on a common data frame
   std::function<void(const vector<const data_info_t*>&, bool)> processGroup;
@@ -3054,7 +3055,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
       }
       vector<ROOT::RDF::RResultHandle> handles;
       for (auto& request : requests) {
-        if (request.Book()) {
+        if (request.Book(rangesReported.insert(request.GetInfo()).second)) {
           for (auto& handle : request.GetHandles())
             handles.push_back(handle);
         }

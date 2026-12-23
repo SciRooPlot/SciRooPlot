@@ -91,7 +91,7 @@ class DataFrameRequest
   // names written in expressions that stand for columns of another name (alias.matched: RDataFrame allows no '.' in defined names)
   void SetRenames(std::vector<std::pair<std::string, std::string>> renames) { mRenames = std::move(renames); }
   bool NeedsAutoRange() const;
-  bool Book();
+  bool Book(bool reportRanges);  // reportRanges: say what the automatic ranges leave out or cannot hold (not when the request is read again)
 
   const DataInfo* GetInfo() const { return mInfo; }
   const std::vector<ROOT::RDF::RResultHandle>& GetHandles() const { return mHandles; }
@@ -509,14 +509,14 @@ void DataFrameRequest<DataInfo>::SetEfficiency(ROOT::RDF::RResultPtr<T> passed, 
 
 // book the final result (once the axis ranges are known)
 template <typename DataInfo>
-bool DataFrameRequest<DataInfo>::Book()
+bool DataFrameRequest<DataInfo>::Book(bool reportRanges)
 {
   ROOT::RDF::RNode& node = *mNode;  // a non-dependent type: the typed actions below need no template keyword (clang)
   auto& dataDims = mDims;
   for (size_t i = 0; i < dataDims.size(); ++i) {
     if (mAutoRanges[i]) {
       const auto [min, max, nNonFinite] = mAutoRanges[i]();
-      if (nNonFinite) {
+      if (nNonFinite && reportRanges) {
         logger::warning("{} of {} in {} {} not finite (inf or nan): the axis range is determined without {}.", util::plural(static_cast<size_t>(nNonFinite), "value"), dataDims[i].var, mContext, (nNonFinite > 1) ? "are" : "is", (nNonFinite > 1) ? "them" : "it");
       }
       if (mIsIntegerAxis[i] && min <= max) {
@@ -524,7 +524,7 @@ bool DataFrameRequest<DataInfo>::Book()
       } else if (const auto range = util::auto_axis_range(min, max)) {
         std::tie(dataDims[i].edges[0], dataDims[i].edges[1]) = *range;
       } else {
-        logger::error("The values of {} in {} reach from {:g} to {:g}, too far for an axis: give it a range (or leave such values out with a filter).", dataDims[i].var, mContext, min, max);
+        if (reportRanges) logger::error("The values of {} in {} reach from {:g} to {:g}, too far for an axis: give it a range (or leave such values out with a filter).", dataDims[i].var, mContext, min, max);
         return false;
       }
     }

@@ -11,7 +11,7 @@ in the order of their filters give the same. C strings also as members of a leaf
 Aliases stored with a tree (also naming other aliases, in a file and chained) can be used in every expression; a column keeps its name.
 Weighted profiles read in parallel, where some inputs hold weights of 1 only, have the errors of the profile filled directly. An invalid request (a column that is a string, unknown columns, an expression throwing while
 the rows are read, a scatter in 3d of a collection, a profile with too many axes, a tree without request) loses only its own plot, with
-the reason; the others of the same tree are read as usual. A binning ROOT cannot make (an end or edge that is not finite, edges
+the reason; the others of the same tree are read as usual, their warnings given once. A binning ROOT cannot make (an end or edge that is not finite, edges
 not increasing, an inverted range) is refused where it is defined, with the reason. The reading summary names the rows, the inputs a tree is chained from and
 the loops over the rows (at most two per group of requests: the automatic ranges, then the results).
 Covers: tree aliases, typed requests: the column types, 'return' in identifiers, function bodies, C-string columns in filters,
@@ -579,6 +579,11 @@ for source in ("tree", "csv", "rntuple", "table"):
     plot[1].AddData("t", source).Project1D(("x", 20, [-3.0, 3.0])).Filter("y > 5").SetShowOverflowBins()
     p.pm.AddPlot(plot)
     valids[plotName] = source
+# a warning of a request read beside one that fails while the rows are read (they are then read again one by one)
+for source in ("tree", "csv"):
+    plot = S.Plot(f"once_{source}", "errors", "1d")
+    plot[1].AddData("t", source).Project1D("xnf")
+    p.pm.AddPlot(plot)
 
 # a binning ROOT cannot make is refused where it is defined, saying why
 for what, dim, text in (
@@ -667,6 +672,9 @@ for plotName, source in valids.items():
     check(f"{source}: valid requests beside invalid ones are read as usual", not diff, diff)
     kind = "table" if source == "csv" else "tree"
     check(f"{source}: a request selecting no entries is drawn empty, with a warning", any(f"No entries selected in {kind} {source}:t (projection of x; Filter y > 5)" in w for w in errorRun.warnings()), " | ".join(errorRun.warnings()[:3]))
+for source in ("tree", "csv"):
+    given = [w for w in errorRun.warnings() if "of xnf in" in w and f"{source}:t" in w and "not finite (inf or nan)" in w]
+    check(f"{source}: a warning of a request beside one failing while the rows are read is given once", len(given) == 1, f"{len(given)} times")
 
 # several modes at once read the data once, also what could not be read: the same number of files opened as for one mode
 opened = {}
