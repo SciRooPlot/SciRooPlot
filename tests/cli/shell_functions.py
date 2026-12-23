@@ -3,7 +3,8 @@ cd prints (a folder found through CDPATH, a chpwd hook of zsh); sourced again, i
 plot gets its patterns unexpanded (.* is not a list of dot files), also after && and inside braces after ||, keeps its exit status, and
 file globbing works again afterwards, also after plot in a pipeline (in bash also with a PROMPT_COMMAND set later); a variable set in
 front of plot (SCIROOPLOT_PROJECT=p plot ..., any other name) is used for that plot and its program only (also in a pipeline); with
-SCIROOPLOT_REPORT, plot removes the report of an earlier run before the program of the project runs; a folder beside a Python program
+SCIROOPLOT_REPORT, plot removes the report of an earlier run before the program of the project runs, and a relative path names the file
+below the folder of the caller for that program too (plot runs it in its own folder); a folder beside a Python program
 that cannot be read gives no message. srp leaves no variables of its own in the shell (zsh: none of its pattern matches). srp makes relative program and output paths absolute (add, set),
 keeps other values and paths starting with ~ or a variable as written; srp cd goes to the program folder; srp edit opens the sources of
 the program (a C++ program: of its CMake source folder, also after its build folder was deleted, else of its own folder), and fails with a message without any; srp cd and srp out of an
@@ -65,6 +66,20 @@ pm.AddPlot(plot)
 pm.SaveProject()
 """)
 run(SRP, "add", "seeing", seeing, config=config)
+reporting = os.path.join(folder, "reporting", "def.py")  # a program that says which file it takes for the run report
+os.makedirs(os.path.dirname(reporting))
+with open(reporting, "w") as f:
+    f.write("""import os
+from SciRooPlot import *
+print("REPORTS TO", os.path.abspath(os.environ.get("SCIROOPLOT_REPORT", "")))
+pm = PlotManager("reporting")
+pm.AddBasePlot(PlotManager.MakeBasePlot("1d"))
+plot = Plot("s", "g", "1d")
+plot[1].AddFunction("x")
+pm.AddPlot(plot)
+pm.SaveProject()
+""")
+run(SRP, "add", "reporting", reporting, config=config)
 failing = os.path.join(folder, "failing", "def.py")  # a program that fails before it defines a plot
 os.makedirs(os.path.dirname(failing))
 with open(failing, "w") as f:
@@ -92,6 +107,9 @@ for sh in SHELLS:
     report = os.path.join(folder, f"report_{sh}.json")
     out = shell(f'echo "{{}}" > "{report}"; SCIROOPLOT_REPORT="{report}" SCIROOPLOT_PROJECT=failing plot g p list; echo status $?', sh, config=config, cwd=folder)
     check(f"{sh}: plot of a project whose program fails leaves no run report of an earlier run", "status 0" not in out.stdout and "status" in out.stdout and not os.path.exists(report), out.tail())
+    # a relative report file is the one below the folder plot is called from, also for the program plot runs in the folder of the program
+    out = shell(f'rm -f "$(srp confdir reporting)/plots.info"; SCIROOPLOT_REPORT=report_{sh}_relative.json SCIROOPLOT_PROJECT=reporting plot g s list', sh, config=config, cwd=folder)
+    check(f"{sh}: a relative SCIROOPLOT_REPORT names the file below the folder of the caller for the program of the project too", f"REPORTS TO {os.path.join(folder, f'report_{sh}_relative.json')}\n" in out.stdout + "\n", out.tail())
     if sh == "zsh":
         # zsh fills match, mbegin and mend at a =~ that matches (srp add, here refused): they stay in the function (warn_create_global tells otherwise)
         out = shell(f'setopt warn_create_global; srp add proj "{program}"; echo "left ${{+match}}${{+mbegin}}${{+mend}}${{+MATCH}}"', sh, config=config, cwd=folder)
