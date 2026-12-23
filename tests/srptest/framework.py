@@ -22,6 +22,26 @@ _script = os.path.abspath(sys.argv[0])
 _ownWork = os.path.join(PREFIX, "tests", "work", f"{os.path.basename(os.path.dirname(_script))}.{os.path.splitext(os.path.basename(_script))[0]}")
 WORK = os.path.abspath(os.environ.get("SRP_TESTS_WORK") or _ownWork)
 FULL = os.environ.get("SRP_TESTS_FULL") == "1"
+COMPLETE = os.environ.get("SRP_TESTS_COMPLETE") == "1"
+# what a part of a test can need beyond the build, by the name that exempts the part in a complete run (SRP_TESTS_EXEMPT)
+PARTS = {
+    "superuser": "the rights of root",
+    "unprivileged": "a user without the rights of root",
+    "locales": "the locales en_US.UTF-8 and de_DE.UTF-8",
+    "zsh": "zsh",
+    "compiler": "cmake and a C++ compiler",
+    "clang": "clang++",
+    "display": "a display (DISPLAY, or Xvfb to start one)",
+    "screenshot": "ImageMagick's import",
+    "window-tools": "Xvfb, openbox, xdotool, wmctrl, xwininfo, xprop and xclip",
+    "root-executable": "the root executable",
+    "webgui": "ROOT built with its web canvas (webgui)",
+    "xrootd": "an xrootd server and ROOT's XRootD plugin",
+    "pandas": "pandas",
+}
+EXEMPT = set(os.environ.get("SRP_TESTS_EXEMPT", "").replace(",", " ").split())
+if EXEMPT - set(PARTS):
+    sys.exit(f"SRP_TESTS_EXEMPT names {', '.join(sorted(EXEMPT - set(PARTS)))}: the parts are {', '.join(PARTS)}")
 SOURCE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the source tree
 if os.path.commonpath([WORK, os.getcwd()]) == WORK:
     sys.exit(f"SRP_TESTS_WORK must name a scratch folder, not {WORK}: it is emptied, and it holds the current directory")
@@ -61,8 +81,21 @@ def check(name, ok, detail=""):
     print(f"[{'PASS' if ok else 'FAIL'}] {name}" + (f": {detail}" if detail and not ok else ""))
 
 
-def skip(reason):
-    print(f"SKIPPED: {reason}")
+def left_out(part, what):
+    """a part of the test that cannot run here: what names its checks, part (a key of PARTS) what they need. Said in the output; a
+    failed check in a complete run (SRP_TESTS_COMPLETE=1), unless SRP_TESTS_EXEMPT names the part"""
+    if COMPLETE and part not in EXEMPT:
+        check(f"complete run: {what}", False, f"left out, needs {PARTS[part]} (part {part})")
+    else:
+        print(f"[LEFT OUT] {what}: needs {PARTS[part]}")
+
+
+def skip(part):
+    """ends a test that cannot run here at all (part: a key of PARTS, what it needs): skipped, failed in a complete run as by left_out"""
+    if COMPLETE and part not in EXEMPT:
+        left_out(part, "the whole test")
+        finish()
+    print(f"SKIPPED: needs {PARTS[part]}")
     sys.exit(77)
 
 

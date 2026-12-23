@@ -28,9 +28,9 @@ import subprocess
 from srptest import DATA_KINDS, LAYOUT_BASES, LAYOUTS, VARIANTS, WORK, Project, ROOT, S, add_data, base_of, canvas_tree, cases, check, describe, display, finish, has_layout, has_variant, layout_plot, skip, source_of
 
 if not display():
-    skip("mode macro needs a display (DISPLAY, or Xvfb to start one)")
+    skip("display")
 if not subprocess.run(["root", "-b", "-q", "-l", "-e", "0"], capture_output=True, check=False).returncode == 0:
-    skip("the root executable is needed to run the macros")
+    skip("root-executable")
 
 # (kind, variant or None for every variant): macros ROOT cannot write
 ROOT_CANNOT = {("tf3_cpp", None), ("graph_multi", "zeros"), ("profile3d", None), ("graph2d", "single"), ("graph_polar", "empty"), ("tf1_cpp", "undefined")}

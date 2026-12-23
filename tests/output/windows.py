@@ -33,9 +33,11 @@ from srptest import check, finish  # noqa: E402
 
 missingTools = [tool for tool in ("Xvfb", "openbox", "xdotool", "wmctrl", "xwininfo", "xprop", "xclip") if not shutil.which(tool)]
 if missingTools:
-    S.skip(f"needs {', '.join(missingTools)}")
+    S.skip("window-tools")
 if not S.display(own=True, screen="1920x1080"):  # a display of its own, ended with the test
-    S.skip("no virtual display could be started")
+    S.skip("display")
+if not shutil.which("import"):
+    S.left_out("screenshot", "the screenshots kept beside the work files")
 managerLog = os.path.join(S.WORK, "openbox.log")
 with open(managerLog, "w") as log:
     manager = subprocess.Popen(["openbox", "--sm-disable"], stdout=log, stderr=subprocess.STDOUT)  # without --sm-disable it fails

@@ -17,7 +17,10 @@ import os
 import shutil
 import time
 
-from srptest import PLOT, PREFIX, SHELLS, SRP, cases, check, config_folder, describe, finish, run, shell
+from srptest import PLOT, PREFIX, SHELLS, SRP, cases, check, config_folder, describe, finish, left_out, run, shell
+
+if "zsh" not in SHELLS:
+    left_out("zsh", "the checks in zsh")
 
 PYTHON = """import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -151,7 +154,7 @@ for sh in SHELLS:
 
 # C++: programs in a CMake build folder are rebuilt first, also in a folder not named build
 if not (shutil.which("cmake") and (shutil.which("c++") or shutil.which("g++") or shutil.which("clang++"))):
-    print("no cmake or C++ compiler: the C++ checks are left out")
+    left_out("compiler", "the C++ programs rebuilt before a rerun")
 else:
     config = config_folder("config_cpp")
     folder = os.path.normpath(os.path.join(config, "..", "cpp"))

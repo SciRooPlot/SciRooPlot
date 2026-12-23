@@ -9,7 +9,7 @@ per entry and written again without it, keeping the valid entries."""
 import os
 import re
 
-from srptest import SRP, WORK, cases, check, config_files, config_folder, describe, finish, python, run
+from srptest import SRP, WORK, cases, check, config_files, config_folder, describe, finish, left_out, python, run
 
 MODES = ["show", "spread", "pdf", "pdf+", "eps", "ps", "svg", "png", "jpg", "gif", "gif+", "gif+20", "gif+20++", "gif+20++3", "root", "html", "json", "xml", "macro", "root+", "data", "print", "list"]
 VALID = {
@@ -118,7 +118,7 @@ comma = config_folder("comma")
 run(SRP, "screenscale", "1.5", config=comma)
 kept = python("import locale\ntry:\n    locale.setlocale(locale.LC_ALL, 'de_DE.UTF-8')\nexcept locale.Error:\n    print('NO_LOCALE')\nfrom SciRooPlot import *\npm = PlotManager('c')\npm.SaveProject()", config=comma)
 if "NO_LOCALE" in kept.text:
-    print("[SKIP] the locale de_DE.UTF-8 is not installed: the decimal-comma case is not run")
+    left_out("locales", "a program with a decimal-comma locale")
 else:
     text = read_text(os.path.join(comma, "settings.info"))
     check("a program with a decimal-comma locale keeps the scale settings", "screenscale 1.5" in text, kept.tail() + text)

@@ -17,7 +17,7 @@ Entries, the first match per whole file, schema problems), RNTuple chains.
 import os
 
 import numpy as np
-from srptest import ROOT, Project, S, check, finish, missing, python, write_tree
+from srptest import ROOT, Project, S, check, finish, left_out, missing, python, write_tree
 
 p = Project("chains")
 blocks = {}  # block number: its row ids
@@ -212,7 +212,7 @@ for source in ("wildcard", "directory"):
 """
 out = python(code)
 if "NO_LOCALE" in out.text:
-    print("[SKIP] the locale en_US.UTF-8 is not installed: the order of a wildcard under a locale is not checked")
+    left_out("locales", "the order of a wildcard under a locale")
 else:
     for source in ("WILDCARD", "DIRECTORY"):
         got = next((line.split()[1:] for line in out.text.splitlines() if line.startswith(source)), None)

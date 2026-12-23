@@ -25,7 +25,7 @@ import shutil
 import subprocess
 import sys
 
-from srptest import PLOT, SRP, cases, check, config_files, config_folder, describe, finish, python, run
+from srptest import PLOT, SRP, cases, check, config_files, config_folder, describe, finish, left_out, python, run
 
 PROGRAMS = config_folder("programs")
 counter = [0]
@@ -259,7 +259,7 @@ before = config_files(config)
 os.chmod(config, 0o555)
 unprivileged = "import os, pwd, sys\nif os.geteuid() == 0:\n    user = pwd.getpwnam('nobody')\n    os.setgroups([])\n    os.setgid(user.pw_gid)\n    os.setuid(user.pw_uid)\nos.execv(sys.argv[1], sys.argv[1:])"
 if run(sys.executable, "-c", unprivileged, SRP, "projects", config=config).rc != 0:
-    print("[SKIP] srp cannot run without the rights of root here: the read-only configuration folder is not checked")
+    left_out("unprivileged", "a read-only configuration folder")
 else:
     for args in (("remove", "B"), ("rename", "B", "C"), ("select", "B")):
         out = run(sys.executable, "-c", unprivileged, SRP, *args, config=config)

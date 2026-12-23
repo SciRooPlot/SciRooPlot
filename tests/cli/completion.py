@@ -20,7 +20,10 @@ import shlex
 import signal
 import time
 
-from srptest import ENV_SCRIPT, PLOT, SHELLS, SRP, WORK, cases, check, config_folder, describe, finish, listed, run, shell
+from srptest import ENV_SCRIPT, PLOT, SHELLS, SRP, WORK, cases, check, config_folder, describe, finish, left_out, listed, run, shell
+
+if "zsh" not in SHELLS:
+    left_out("zsh", "the checks in zsh")
 
 PLOTS = [("p1", "QA1"), ("p2", "QA1"), ("p1", "QA1/sub"), ("p1", "QA2"), ("p1", "QAd"), ("p1", "QA_x"), ("p1", "QA-y"), ("p1", "qa3"), ("h_1", "ab"), ("h_d", "ab"), ("hx", "ab")]
 PLOTS += [("p", "group"), ("q", "group/sub"), ("r", "groupx"), ("s", "other/group")]

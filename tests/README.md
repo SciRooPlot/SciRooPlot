@@ -7,7 +7,16 @@ ctest --test-dir build -j4                 all tests
 ctest --test-dir build -L frames           the tests of one folder
 ctest --test-dir build -R user_ranges      one test
 SRP_TESTS_FULL=1 ctest --test-dir build    the full case lists (as the weekly CI run)
+SRP_TESTS_COMPLETE=1 ctest --test-dir build   a test fails where it leaves out a part (as the weekly CI run)
 ```
+
+A test leaves out the parts that cannot run where it runs (no zsh, no display, a locale that is not installed, no rights of root …), or is
+skipped as a whole, and says so in its output (`[LEFT OUT] …`, `SKIPPED: …`). With `SRP_TESTS_COMPLETE=1` each of them is a failed check
+instead, so that a run that passes has checked everything. `SRP_TESTS_EXEMPT` names the parts that may still be left out, separated by
+spaces: `superuser` (the rights of root), `unprivileged` (a user without them), `locales` (en_US.UTF-8 and de_DE.UTF-8), `zsh`, `compiler`
+(cmake and a C++ compiler), `clang`, `display` (DISPLAY or Xvfb), `screenshot` (ImageMagick's `import`), `window-tools`,
+`root-executable`, `webgui`, `xrootd`, `pandas` (`PARTS` in `srptest/framework.py`). The weekly CI run is complete but for the parts its
+workflow names.
 
 The long tests of `extended/` are registered with `-DSCIROOPLOT_EXTENDED_TESTS=ON` and run with `ctest --test-dir build -L extended`
 (the weekly CI runs them with the full lists, and with the sanitizer build).
@@ -63,6 +72,9 @@ docstring how to run it. The windows of modes show and spread are driven on a vi
   SciRooPlot code. Histograms it keeps after closing their file need `TH1::AddDirectory(false)`.
 - Read back from a multi-panel plot: a pad that draws nothing is not in the canvas (give every checked pad data or a text that fits
   inside it).
+- Checks that cannot run everywhere (a tool, a locale, the rights of root): `left_out(part, what)` where they are left out, `skip(part)`
+  for the whole test, with the part from `PARTS` (a new need gets a name there and in the list above): never only a line of output,
+  which a complete run would not notice.
 - A finding is fixed, or the guarantee is narrowed in the docstring with the reason: no known-failure marks. Named cases, check titles
   and the "Covers:" line say in words what they check. A new or rewritten check must fail on the code without the fix it covers.
 - To find the plot behind a ROOT error: run `<build>/bin/plot <group> '<name regex>' root+` with the configuration of the test

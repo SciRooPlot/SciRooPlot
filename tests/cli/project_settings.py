@@ -17,7 +17,7 @@ import os
 import re
 import shutil
 
-from srptest import SRP, WORK, cases, check, config_files, config_folder, cpp_program, finish, python, run, syntax_check
+from srptest import SRP, WORK, cases, check, config_files, config_folder, cpp_program, finish, left_out, python, run, syntax_check
 
 # name: default, description, choices, values srp set accepts, values it refuses, the value the program gets for an accepted one
 KINDS = {
@@ -138,11 +138,13 @@ check("srp projects shows the default where the value differs", "off  (default o
 
 # C++: the same declarations give the same values
 if not (shutil.which("cmake") and (shutil.which("c++") or shutil.which("g++") or shutil.which("clang++"))):
-    print("no cmake or C++ compiler: the C++ checks are left out")
+    left_out("compiler", "the C++ declarations")
 else:
     built, build, command = cpp_program(os.path.join(WORK, "cpp"), CPP, "settings_cpp")
     check("the C++ declarations compile (no ambiguous overload)", built is not None, build.tail(1500))
-    if built and shutil.which("clang++"):
+    if not shutil.which("clang++"):
+        left_out("clang", "the C++ declarations compiled with clang++")
+    elif built:
         clang = syntax_check("clang++", command)
         check("the C++ declarations compile with clang", clang.rc == 0, clang.tail(1500))
     if built:

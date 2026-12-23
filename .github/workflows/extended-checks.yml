@@ -121,10 +121,14 @@ jobs:
 
       # every test in tests/ (the fast case lists) with the sanitizer build: the runtimes preloaded as above, but not into the virtual
       # display; the C++ programs the tests build are instrumented too (they link the instrumented library); not the window test, whose
-      # synthetic clicks are timed for a build at full speed (the tests job runs it)
+      # synthetic clicks are timed for a build at full speed (the tests job runs it). A test fails where it leaves out a part
+      # (SRP_TESTS_COMPLETE), but for the parts named: a mount needs the rights of root; clang++ and ROOT's web canvas may be missing
+      # here, the root executable and a virtual display started by a test may not run with the preloaded runtimes
       - name: Tests
         shell: bash -el {0}
         env:
+          SRP_TESTS_COMPLETE: 1
+          SRP_TESTS_EXEMPT: superuser clang webgui root-executable display
           ASAN_OPTIONS: detect_leaks=0
           UBSAN_OPTIONS: print_stacktrace=1
           CXXFLAGS: -fsanitize=address,undefined
@@ -221,10 +225,14 @@ jobs:
         run: |
           cmake --build build --parallel
 
+      # a test fails where it leaves out a part (SRP_TESTS_COMPLETE), but for the parts named: a mount needs the rights of root;
+      # clang++ and ROOT's web canvas may be missing here
       - name: Tests
         shell: bash -el {0}
         env:
           SRP_TESTS_FULL: 1
+          SRP_TESTS_COMPLETE: 1
+          SRP_TESTS_EXEMPT: superuser clang webgui
           SRP_WINDOWS_WAIT: 2
           TESTS: ${{ needs.changes.outputs.tests }}
         run: xvfb-run -a ctest --test-dir build --output-on-failure --no-tests=error -L "^${{ matrix.folder }}$" ${TESTS:+-R "${TESTS}"}

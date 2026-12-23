@@ -14,7 +14,7 @@ import time
 
 import numpy as np
 
-from srptest import PLOT, WORK, Project, ROOT, S, bitmap, check, display, finish, gif_info, python, rgb
+from srptest import PLOT, WORK, Project, ROOT, S, bitmap, check, display, finish, gif_info, left_out, python, rgb
 
 p = Project("scaling")
 plot = S.Plot("lines", "scaling", "1d")
@@ -116,8 +116,10 @@ for scale, found in files.items():
     check(f"bitmapscale {scale}: filled marker filled", found["filled"])
 
 # the plot on screen: a screenshot of the window of mode show (a virtual screen without window manager: the window has no decoration)
-if not shutil.which("import") or not display(own=True):
-    print("the screen part is left out: it needs Xvfb and ImageMagick's import")
+if not shutil.which("import"):
+    left_out("screenshot", "the plot on screen")
+elif not display(own=True):
+    left_out("display", "the plot on screen")
 else:
     for scale in (1, 2):
         p.srp("screenscale", str(scale))

@@ -22,7 +22,10 @@ import os
 import re
 import shutil
 
-from srptest import ENV_SCRIPT, ROOT, SHELLS, SOURCE, SRP, check, config_folder, finish, run, shell
+from srptest import ENV_SCRIPT, ROOT, SHELLS, SOURCE, SRP, check, config_folder, finish, left_out, run, shell
+
+if "zsh" not in SHELLS:
+    left_out("zsh", "the checks in zsh")
 
 config = config_folder("config")
 folder = config_folder("cwd")
@@ -124,7 +127,7 @@ for sh in SHELLS:
     os.makedirs(closed)
     os.chmod(closed, 0)
     if os.access(closed, os.R_OK):
-        print(f"[SKIP] {sh}: run by root, a folder that cannot be read beside the program is not checked")
+        left_out("unprivileged", f"{sh}: a folder that cannot be read beside the program")
     else:
         out = shell("plot g p list; echo status $?", sh, config=config)
         check(f"{sh}: plot of a Python project beside a folder that cannot be read: no message about the folder", "status 0" in out.stdout and " - p from group g" in out.stdout and "denied" not in out.text, out.tail())

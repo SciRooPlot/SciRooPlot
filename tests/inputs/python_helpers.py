@@ -21,7 +21,7 @@ try:
 except ImportError:
     pd = None
 if pd is None:
-    skip("pandas is not installed")
+    skip("pandas")
 
 rng = np.random.default_rng(1)
 N = 1000

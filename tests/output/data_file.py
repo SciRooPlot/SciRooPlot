@@ -16,7 +16,7 @@ import os
 import re
 import subprocess
 
-from srptest import DATA_KINDS, ROOT, VARIANTS, Project, S, add_data, base_of, captured, cases, check, data_objects, describe, finish, func_diff, graph_diff, has_variant, hist_diff, points_name, source_of
+from srptest import DATA_KINDS, ROOT, VARIANTS, Project, S, add_data, base_of, captured, cases, check, data_objects, describe, finish, func_diff, graph_diff, has_variant, hist_diff, left_out, points_name, source_of
 from srptest import formula as formula_of
 from srptest import python
 
@@ -246,4 +246,6 @@ print("RESULTS", [pm.GeneratePlots("png") for _ in range(4)], flush=True)
 """)
     subprocess.run(["umount", mounted])
     check("a picture written again within one second of a file system with timestamps in seconds: not reported", "RESULTS [True, True, True, True]" in out.stdout and "Could not write" not in out.text, out.text[-400:])
+else:
+    left_out("superuser", "a picture written again on a mounted file system with timestamps in seconds")
 finish()

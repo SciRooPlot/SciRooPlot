@@ -18,10 +18,10 @@ from srptest import check, finish
 seeds, nPlots = ((1, 2, 3, 4, 5, 6), 60) if S.FULL else ((1,), 40)
 modes = [*S.JOINED_MODES, "data", "pdf", "png", "gif", "svg"] + (["macro"] if S.display() else [])
 if "macro" not in modes:
-    print("no display: mode macro is left out")
+    S.left_out("display", "mode macro")
 compiler = shutil.which("cmake") and (shutil.which("c++") or shutil.which("g++") or shutil.which("clang++"))
 if not compiler:
-    print("no cmake or C++ compiler: the C++ programs are left out")
+    S.left_out("compiler", "the C++ programs")
 
 folder = os.path.join(S.WORK, "inputs")
 os.makedirs(folder)

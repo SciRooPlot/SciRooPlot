@@ -10,13 +10,16 @@ import os
 import re
 import shutil
 
-from srptest import FILE_MODES, FULL, ROOT, SHELLS, SRP, cases, check, config_files, config_folder, describe, finish, run, shell
+from srptest import FILE_MODES, FULL, ROOT, SHELLS, SRP, cases, check, config_files, config_folder, describe, finish, left_out, run, shell
+
+if "zsh" not in SHELLS:
+    left_out("zsh", "the checks in zsh")
 
 ROOT_642 = ROOT.gROOT.GetVersionInt() >= 64200
 
 hasCpp = bool(shutil.which("cmake") and (shutil.which("c++") or shutil.which("g++") or shutil.which("clang++")))
 if not hasCpp:
-    print("no cmake or C++ compiler: the C++ projects are left out")
+    left_out("compiler", "the C++ projects")
 KINDS = ["init-py", "init-cpp", "example-py", "example-cpp"]
 todo = cases({"shell": list(SHELLS), "kind": KINDS}, valid=lambda c: (hasCpp or "cpp" not in c["kind"]) and (FULL or "example" not in c["kind"]), named=[{"shell": "bash", "kind": "init-py", "why": "init over an existing project"}])
 for i, case in enumerate(todo):

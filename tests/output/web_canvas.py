@@ -25,7 +25,7 @@ import json
 from srptest import ROOT, Project, S, add_data, cases, check, close, describe, finish, rgba, skip
 
 if not hasattr(ROOT, "TWebCanvas") or not hasattr(ROOT.TWebCanvas, "CreateCanvasJSON"):
-    skip("ROOT is built without its web canvas (webgui)")
+    skip("webgui")
 ROOT.gROOT.SetWebDisplay("batch")  # canvases read back get a TWebCanvas, as in a session showing them in the browser
 
 PALETTES = {"default": None, "kViridis": ROOT.kViridis, "kRainBow": ROOT.kRainBow, "kGreyScale": ROOT.kGreyScale}

@@ -11,7 +11,7 @@ import numpy as np
 from srptest import PLOT, ROOT, SRP, WORK, Run, check, cpp_program, drawn_diff, finish, python, run, run_in_terminal, skip
 
 if not (shutil.which("cmake") and (shutil.which("c++") or shutil.which("g++") or shutil.which("clang++"))):
-    skip("no cmake or C++ compiler")
+    skip("compiler")
 
 folder = os.path.join(WORK, "memory")
 os.makedirs(folder)

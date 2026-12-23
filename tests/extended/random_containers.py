@@ -171,7 +171,7 @@ if unknown:
         f.write('#include <TList.h>\nclass MyList : public TList {\n public:\n  ClassDefOverride(MyList, 1)\n};\n')
     unknown = ROOT.gROOT.ProcessLine(f".L {code}+") == 0 and hasattr(ROOT, "MyList")
 if not unknown:
-    print("no C++ compiler: the list of a class without dictionary is left out")
+    S.left_out("compiler", "the list of a class without dictionary")
 
 cases = []  # (plot name, data name, data source, expected ident, what)
 for seed in seeds:

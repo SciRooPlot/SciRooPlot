@@ -140,6 +140,7 @@ out = run(SRP, "compare", one, two, "map", env=noDisplay, timeout=60)
 check("srp compare of 2d histograms only: the summary, no window", out.rc == 0 and out.stdout.splitlines() == ["1 histogram in both one and two: 1 differs", "- differs: map (not 1d: not shown)"], out.tail())
 
 if not S.display():
+    S.left_out("display", "the plots shown in the terminal")
     finish()
 
 

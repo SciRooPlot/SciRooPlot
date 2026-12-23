@@ -19,7 +19,7 @@ import math
 import os
 
 import numpy as np
-from srptest import ROOT, Project, S, check, drawn_diff, finish, python
+from srptest import ROOT, Project, S, check, drawn_diff, finish, left_out, python
 
 p = Project("tables")
 NAN = float("nan")
@@ -213,7 +213,7 @@ print("DECIMAL", locale.localeconv()["decimal_point"])
 """
 out = python(code)
 if "NO_LOCALE" in out.text:
-    print("[SKIP] the locale de_DE.UTF-8 is not installed: the decimal-comma case is not run")
+    left_out("locales", "a table read in a program with a decimal-comma locale")
 else:
     f = ROOT.TFile(os.path.join(localeFolder, "g.root"))
     canvas = f.Get("g/p")

@@ -23,9 +23,9 @@ import srptest
 from srptest import ROOT, SRP, Project, S, check, finish, missing, skip, write_tree
 
 if not shutil.which("xrootd"):
-    skip("no xrootd server installed")
+    skip("xrootd")
 if not ROOT.gSystem.DynamicPathName("libNetxNG", True):
-    skip("ROOT is built without its XRootD plugin")
+    skip("xrootd")
 
 served = tempfile.mkdtemp(prefix="srp-xrootd-")  # outside the work directory: the server may run as another user
 os.chmod(served, 0o755)

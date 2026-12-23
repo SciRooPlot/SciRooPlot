@@ -17,7 +17,7 @@ import shutil
 import srptest as S
 
 if not (shutil.which("cmake") and (shutil.which("c++") or shutil.which("g++") or shutil.which("clang++"))):
-    S.skip("no cmake or C++ compiler")
+    S.skip("compiler")
 
 cases, problems = S.setter_cases()
 S.check("every overload of the interface has a case", not problems, "; ".join(problems))
@@ -156,6 +156,8 @@ program, build, command = S.cpp_program(os.path.join(S.WORK, "cpp"), source)
 S.check("the C++ program compiles", program is not None, build.tail(1500))
 if program is None:
     S.finish()
+if not shutil.which("clang++"):
+    S.left_out("clang", "the C++ program compiled with clang++")
 for compiler in ("g++", "clang++"):
     if shutil.which(compiler) and command[0]:
         out = S.syntax_check(compiler, command)
