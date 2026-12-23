@@ -317,17 +317,28 @@ void export_logging(py::module_& m)
 //**************************************************************************************************
 void export_draw_options(py::module_& m)
 {
+  // An enum value is no number: pybind11 lets its enums convert to one (__int__, __index__), with which AddText(top_left, 0.5, "x") took
+  // the placement as x position. Without the conversion such a call matches no signature; what pybind11 builds on it (comparison, hash,
+  // repr, pickling) goes through the value here, and != follows ==.
+  auto notANumber = [](py::object type) {
+    for (auto name : {"__int__", "__index__", "__ne__"})
+      py::delattr(type, name);
+    type.attr("__eq__") = py::cpp_function([](const py::object& self, const py::object& other) { return py::type::of(self).is(py::type::of(other)) && self.attr("value").equal(other.attr("value")); }, py::name("__eq__"), py::is_method(type), arg("other"));
+    type.attr("__hash__") = py::cpp_function([](const py::object& self) { return py::hash(self.attr("value")); }, py::name("__hash__"), py::is_method(type));
+    type.attr("__getstate__") = py::cpp_function([](const py::object& self) { return py::int_(self.attr("value")); }, py::name("__getstate__"), py::is_method(type));
+    type.attr("__repr__") = py::cpp_function([](const py::object& self) { return py::str("<{}: {}>").format(py::str(self), self.attr("value")); }, py::name("__repr__"), py::is_method(type));
+  };
 #define OPT(name, ...) .value(#name, draw_option_t::name)
-  py::enum_<draw_option_t>(m, "draw_option_t") DRAW_OPTIONS.export_values();
+  notANumber(py::enum_<draw_option_t>(m, "draw_option_t") DRAW_OPTIONS.export_values());
 #undef OPT
 #define PLACEMENT(name) .value(#name, box_placement_t::name)
-  py::enum_<box_placement_t>(m, "box_placement_t") BOX_PLACEMENTS.export_values();
+  notANumber(py::enum_<box_placement_t>(m, "box_placement_t") BOX_PLACEMENTS.export_values());
 #undef PLACEMENT
 #define COORDINATES(name) .value(#name, coordinates_t::name)
-  py::enum_<coordinates_t>(m, "coordinates_t") COORDINATE_SYSTEMS.export_values();
+  notANumber(py::enum_<coordinates_t>(m, "coordinates_t") COORDINATE_SYSTEMS.export_values());
 #undef COORDINATES
 #define RATIO_ERROR(name) .value(#name, ratio_errors_t::name)
-  py::enum_<ratio_errors_t>(m, "ratio_errors_t") RATIO_ERRORS.export_values();
+  notANumber(py::enum_<ratio_errors_t>(m, "ratio_errors_t") RATIO_ERRORS.export_values());
 #undef RATIO_ERROR
 }
 

@@ -27,6 +27,12 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | Data that is not drawn because it does not fit the frame of its pad (drawn in 3D in a flat frame or flat in a 3D frame, a polar graph without a polar grid, a `TH2Poly` in a 3D frame, a map of another projection) took no entry of the default colours, marker styles, line styles and fill styles of its pad (`Plot::Pad::SetDefaultColors()`, `Plot::Pad::SetDefaultMarkerStyles()`, ...), while a graph without points took one | All data that is not drawn takes its entries: the data after it looks the same whether it is drawn or not | behaviour | Check the colours of data added after data that is not drawn. |
 | A projection or profile range in axis units reaching beyond the axis (`Data::ProjectX(-100, 4, true)`, `Data::ProjectY`, `Data::Project`, `Data::Profile`, `Data::ProfileX`, `Data::ProfileY`) added the underflow or overflow of that axis | The range ends with the first and last bin of the axis; under- and overflow are selected by bin numbers only (`Data::ProjectX(0, 4)`) | behaviour | Give the range as bin numbers where the underflow or overflow should be added. |
 
+### Input validation
+
+| Old | New | Kind | Action |
+|---|---|---|---|
+| Python: a value of `draw_option_t`, `box_placement_t`, `coordinates_t` or `ratio_errors_t` was taken where a number is expected (`Pad::AddText(top_left, 0.5, "x")` put the text at x = 1; `int(top_left)`), and was equal to its number (`top_left == 1`) | `TypeError`; a value is equal only to the same value of its enum | input validation | Give the number meant; write `top_left.value` for the number of a value. |
+
 ### Command line
 
 | Old | New | Kind | Action |

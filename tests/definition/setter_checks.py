@@ -23,10 +23,13 @@ where it has a name (the axis, the data, the plot with its group, which margin o
 Style numbers (markers, lines, fills) are not checked: ROOT draws an unknown style in its default style.
 Covers: the same tree joined again, a selection of data that is not projected, pad margins without room for the
 frame, ranges inverted by single-end setters, calls replacing each other, a projection range in bin numbers with a fraction,
-Normalize(min, max) without isDensity, a Define column name that is no identifier, an empty base plot name.
+Normalize(min, max) without isDensity, a Define column name that is no identifier, an empty base plot name, an enum value where a
+number is expected.
 """
 
+import copy
 import os
+import pickle
 import re
 
 import numpy as np
@@ -371,6 +374,26 @@ for what, (call, text) in NAMED.items():
 # a normalization range without isDensity would be taken as isDensity and minimum: refused by the conversion (in C++ a deleted overload)
 result, _ = S.captured(lambda: S.S.Data("h", "s").Normalize(2.0, 6.0))
 S.check("Normalize(min, max) without isDensity is refused", isinstance(result, TypeError), repr(result))
+# an enum value (a box placement, a drawing option) is no number: refused where a number is expected, in a position, a style, a
+# colour or the number of a pad; it stays what it is where it is meant, equal to itself only, a key of a dict, and can be copied
+pad = S.S.Plot("enum_values", "g", "1d")[1]
+NO_NUMBERS = {
+    "a placement as x position of a text": lambda: pad.AddText(S.S.top_left, 0.5, "t"),
+    "a placement as y position of a text": lambda: pad.AddText(0.5, S.S.top_left, "t"),
+    "a drawing option as marker style": lambda: S.S.Data("h", "s").SetMarkerStyle(S.S.points),
+    "a drawing option as marker size": lambda: S.S.Data("h", "s").SetMarkerSize(S.S.points),
+    "a placement as colour": lambda: S.S.Data("h", "s").SetColor(S.S.top_left),
+    "a placement as number of a pad": lambda: S.S.Plot("enum_pad", "g", "1d")[S.S.top_right],
+    "a coordinate system as number": lambda: int(S.S.pad_coordinates),
+}
+for what, call in NO_NUMBERS.items():
+    result, _ = S.captured(call)
+    S.check(f"an enum value is no number: {what} is refused", isinstance(result, TypeError), repr(result))
+result, printed = S.captured(lambda: (pad.AddText(S.S.top_left, "t"), S.S.Data("h", "s").SetDrawOption(S.S.points), pad.AddLegend(S.S.best_corner)))
+S.check("an enum value is taken where it is meant", not isinstance(result, Exception) and not printed.strip(), f"{result!r} | {printed}")
+same = S.S.top_left == S.S.box_placement_t(S.S.top_left.value) and not S.S.top_left != S.S.top_left and S.S.top_left != S.S.top_right and S.S.top_left != S.S.top_left.value and S.S.points != S.S.top_left
+kept = {S.S.points: "points", S.S.line: "line"}[S.S.line] == "line" and copy.deepcopy(S.S.points) == S.S.points and pickle.loads(pickle.dumps(S.S.top_left)) == S.S.top_left
+S.check("an enum value is equal to itself only, a key of a dict, copied and pickled, and named", same and kept and repr(S.S.top_left) == "<box_placement_t.top_left: 1>" and S.S.top_left.name == "top_left", f"{same} {kept} {S.S.top_left!r}")
 # the column name of Define is used in expressions: one that is no identifier is refused where set; an empty base plot name is ignored
 refused, _ = S.captured(lambda: S.S.Data("tracks", "s").Define("a b", "1"))
 S.check("Define with a column name that is no identifier: refused where set", isinstance(refused, Exception) and "a column name has letters, digits and _" in str(refused), str(refused))
