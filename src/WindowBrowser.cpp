@@ -106,6 +106,7 @@ void PlotManager::WindowBrowser::Start()
   mDetached.reset();
   mBrowseCanvases.clear();
   mWindowLogScales.clear();
+  mWindowWarnings.clear();
 }
 
 //**************************************************************************************************
@@ -649,10 +650,15 @@ shared_ptr<TCanvas> PlotManager::WindowBrowser::SwitchLog(TCanvas* canvas)
     switched[{member, axisLabel}] = isLog;
   }
   shared_ptr<TCanvas> repainted;
-  // the plot gave its messages when it was made: not again for the same plot on another scale, nor counted again
+  // the plot gave its messages when it was made: not again for the same plot on another scale, nor counted again; a warning that
+  // only the other scale brings is given
   bool isRepainted{};
   {
-    auto unmute = make_scope_guard([wasMuted = std::exchange(logger::muted(), true)]() { logger::muted() = wasMuted; });
+    auto& given = mWindowWarnings[plot->GetUniqueName()];
+    auto unmute = make_scope_guard([&given, wasMuted = std::exchange(logger::muted(), true), gaveNew = std::exchange(given.givesNew, true)]() {
+      logger::muted() = wasMuted;
+      given.givesNew = gaveNew;
+    });
     isRepainted = mManager.GeneratePlot(*plot, plot_mode_t("show"), &repainted) && repainted;
   }
   if (!isRepainted) {

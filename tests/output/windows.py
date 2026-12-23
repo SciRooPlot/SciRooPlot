@@ -8,7 +8,8 @@ scale printing the range shown (also after l and after zooming by hand), both na
 Timing-dependent: the pause after each action is SRP_WINDOWS_WAIT seconds (default 1; the weekly run takes 2) or --wait.
 Needs: Xvfb, openbox, xdotool, wmctrl, xwininfo, xprop, xclip (apt-get install xvfb openbox xdotool wmctrl imagemagick x11-utils xclip); skipped without them.
 Also: show after a plot that could not be made opens one window, for the plot made after it; a plot painted again (l) or shown again
-(browsing back to it past a plot that cannot be made) gives its messages once, in the terminal and in the run report.
+(browsing back to it past a plot that cannot be made) gives its messages once, in the terminal and in the run report; a warning that
+only the scale switched with l brings is given once and not counted.
 
 usage: SRP_PREFIX=<build or install> SRP_TESTS_WORK=<folder> PYTHONPATH=tests python3 tests/output/windows.py [--wait 1]
 """
@@ -90,6 +91,12 @@ p.pm.AddPlot(plot)
 # horizontal bars: ROOT draws the x axis of the histogram vertically, the code sets the vertical axis as Y
 plot = S.S.Plot("hb", "bars", "1d")
 plot[1].AddData("hist", "inputs", "p1").SetDrawOption(S.S.hbars)
+p.pm.AddPlot(plot)
+# a plot with a warning when it is made and one that only a log y axis brings (the lower end of its range is not positive)
+plot = S.S.Plot("lower", "scale", "1d")
+plot[1].AddData("hist", "inputs", "p1")
+plot[1]["X"].SetMinRange(5.0).SetMaxRange(1.0)
+plot[1]["Y"].SetMinRange(-1.0)
 p.pm.AddPlot(plot)
 first = p.plot()  # saves and selects the project
 # the ranges a double-click on an axis reports: the frames of the plots, the ends of the colour scale; where the colour scale is in its
@@ -525,4 +532,19 @@ check("show: a plot painted again after l and shown again after s is created onc
 summary = json.load(open(report)) if os.path.isfile(report) else {}
 entries = [entry for entry in summary.get("plots", []) if entry["name"] == "seen"]
 check("show: the run report holds that plot once, its warning and hint counted once", len(entries) == 1 and summary.get("warnings") == 1 and summary.get("hints") == 1, f"{len(entries)} entries, {summary.get('warnings')} warnings, {summary.get('hints')} hints counted")
+
+# a warning that only the scale switched with l brings is given, once however often the scale is switched, and is not counted: the
+# run report is about the plots as they were made
+report = p.path("scale.json")
+proc, log = start("show", "scale", env={"SCIROOPLOT_REPORT": report})
+for _ in range(3):
+    switch_log("lower:scale", Y_AXIS, log.name)
+key("lower:scale", "x")
+ended(proc)
+log.close()
+text = re.sub(r"\x1b\[[0-9;]*m", "", open(log.name).read())
+said = {what: text.count(mark) for what, mark in (("when made", "is ignored: its minimum is not below its maximum"), ("on the log scale", "a log scale shows only positive values"), ("switched", "['Y'].SetLog("))}
+check("show: a warning that only the log scale switched with l brings is given once, the warning of the plot as made not again", said == {"when made": 1, "on the log scale": 1, "switched": 3}, str(said))
+summary = json.load(open(report)) if os.path.isfile(report) else {}
+check("show: the run report counts the warning of the plot as made only", summary.get("warnings") == 1, f"{summary.get('warnings')} warnings counted")
 finish()

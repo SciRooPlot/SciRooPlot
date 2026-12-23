@@ -1083,6 +1083,9 @@ bool PlotManager::Impl::GeneratePlot(Plot& plot, const plot_mode_t& mode, shared
     return false;
   }
   if (mode == plot_mode_t::data) return GetMissingData(plot).empty();  // the input data is written as read: nothing is painted, no base plot needed
+  // a plot in a window remembers its warnings, so that painting it again there on another scale (key l) gives only new ones
+  auto* outerWarnings = std::exchange(logger::warning_memory(), (isInteractiveMode) ? &mBrowser.GivenWarnings(plot) : nullptr);
+  auto forgetWarnings = make_scope_guard([outerWarnings]() { logger::warning_memory() = outerWarnings; });
   // the messages from here on are about this plot, until the plot is shown in a window (browsing gives messages of other plots)
   std::optional<logger::plot_scope> aboutPlot{std::in_place, Plot::Label(plot)};
   auto withBasePlot = FullPlot(plot);
@@ -1175,6 +1178,7 @@ bool PlotManager::Impl::GeneratePlot(Plot& plot, const plot_mode_t& mode, shared
   if (isInteractiveMode) {
     if (reports) mReportedPlots.push_back({Plot::Label(fullPlot), fullPlot.GetName(), fullPlot.GetGroup(), "", std::move(reportedPads)});
     aboutPlot.reset();
+    logger::warning_memory() = outerWarnings;
     return mBrowser.BrowseInteractively(fullPlot, mode, canvas);
   }
 

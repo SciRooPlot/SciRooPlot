@@ -61,6 +61,8 @@ class PlotManager::WindowBrowser
   // the log scales switched in the window of the plot with key l
   void ApplyLogScales(Plot& fullPlot) const;
   void ForgetCanvases() { mBrowseCanvases.clear(); }
+  // the warnings the plot gave in its window
+  logger::warning_memory_t& GivenWarnings(const Plot& plot) { return mWindowWarnings[plot.GetUniqueName()]; }
   static void SetTerminalKeys(bool on);
 
  private:
@@ -105,6 +107,7 @@ class PlotManager::WindowBrowser
   std::optional<std::pair<int32_t, int32_t>> mBrowsePosition;  // the top left corner of the browsing window
   // modes "show" and "spread": plot (unique name) -> the log scales switched in its window with key l, per pad and axis
   std::map<std::string, std::map<std::pair<uint8_t, char>, bool>> mWindowLogScales;
+  std::map<std::string, logger::warning_memory_t> mWindowWarnings;  // modes "show" and "spread": plot (unique name) -> the warnings given for it
   int32_t mWindowOffsetY{};
   std::optional<bool> mHasDisplay;  // a graphical display is available (required for modes "show", "spread" and "macro"), determined by the first GeneratePlots in such a mode
 };

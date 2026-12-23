@@ -177,6 +177,19 @@ inline bool& muted()
   return isMuted;
 }
 
+// the warnings given for a plot in its window, so that painting it again there (on another scale) gives only new ones: while it
+// is in use the warnings are recorded, and with givesNew those not recorded yet are printed though the messages are muted
+struct warning_memory_t {
+  std::set<std::string> texts{};
+  bool givesNew{};
+};
+// set while the warnings of a plot in a window are remembered
+inline warning_memory_t*& warning_memory()
+{
+  static warning_memory_t* memory{};
+  return memory;
+}
+
 // the errors given while something is done a first time, so that doing it again gives only new ones (a plot painted twice, a run in
 // several modes): recorded, then muted. A memory set up while another one is in use (outer) lets pass only what that one does
 struct error_memory_t {
@@ -364,15 +377,19 @@ inline void hint_summary(std::string_view fmt_str, Args&&... args)
 template <typename... Args>
 inline void warning(std::string_view fmt_str, Args&&... args)
 {
-  if (muted()) return;
+  warning_memory_t* given = warning_memory();
+  const bool onlyNew = muted() && given && given->givesNew;
+  if (muted() && !onlyNew) return;
   const bool printed = detail::verbosity() >= detail::level::warning;
   if (!printed && !detail::reported_messages()) return;
   std::string text = fmt::format(fmt::runtime(fmt_str), std::forward<Args>(args)...);
+  if (given && !given->texts.insert(text).second && onlyNew) return;
   if (printed) {
     detail::announce_plot(stderr, fmt::format("{}[ WARN ]{} ", begin_color(Color::Yellow), end_color()));
     fmt::print(stderr, "{}[ WARN ]{} {}{}\n", begin_color(Color::Yellow), end_color(), detail::under_plot(), text);
   }
-  detail::report("warning", {}, std::move(text));
+  // a new warning of a plot painted again belongs to no plot of the run: printed, not counted
+  if (!onlyNew) detail::report("warning", {}, std::move(text));
 }
 
 template <typename... Args>
