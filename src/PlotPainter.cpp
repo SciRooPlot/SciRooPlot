@@ -520,11 +520,12 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   const string webOnce = WebOnceCommand();
   const string webEachPaint = WebEachPaintCommand(canvas_ptr.get());
   const bool webTitles = !anyHidesTitle;
-  TExec* webExec = new TExec(
-    "web_canvas",
-    fmt::format("if (gPad->GetCanvas()->IsWeb()) {{ gROOT->ProcessLine(Form(\"{{ auto* w = (TWebCanvas*)%p; w->SetPaletteDelivery(3); if (!w->IsFixedSize()) w->SetCanvasSize({}, {}); }}\", (void*)gPad->GetCanvas()->GetCanvasImp())); gStyle->SetOptTitle({});{}{} }}",
-                static_cast<uint32_t>(canvasWidth), static_cast<uint32_t>(canvasHeight), webTitles ? 1 : 0, webOnce, webEachPaint)
-      .data());
+  // the code for the web canvas is a text the interpreter compiles only there: as a part of the command it would be compiled at every
+  // paint of the canvas anywhere, and the interpreter keeps the memory of all it compiled
+  const string webCode =
+    fmt::format("{{ gROOT->ProcessLine(Form(\"{{ auto* w = (TWebCanvas*)%p; w->SetPaletteDelivery(3); if (!w->IsFixedSize()) w->SetCanvasSize({}, {}); }}\", (void*)gPad->GetCanvas()->GetCanvasImp())); gStyle->SetOptTitle({});{}{} }}",
+                static_cast<uint32_t>(canvasWidth), static_cast<uint32_t>(canvasHeight), webTitles ? 1 : 0, webOnce, webEachPaint);
+  TExec* webExec = new TExec("web_canvas", fmt::format("if (gPad->GetCanvas()->IsWeb()) gROOT->ProcessLine({});", CppQuoted(webCode)).data());
   webExec->SetBit(kCanDelete);
   canvas_ptr->GetListOfPrimitives()->AddFirst(webExec);
   // the colours of the canvas that are not predefined by ROOT are defined by its first primitive, so that a canvas read from a file

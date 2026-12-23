@@ -12,6 +12,8 @@ json hold it in its sub-pad; pdf only from ROOT 6.42 on, before which one warnin
 The same for multi-panel plots (srptest's LAYOUTS: a grid, ratio panels, a gap with an explicit group, a legend strip with the rows of
 other pads, a flat panel beside a 3D view): as pdf of every data kind, in every mode of a 1d and a 2d histogram (normal variant; the
 variants of the data are the single-pad plots' part).
+The canvas of mode root+ holds the code for ROOT's web canvas as a text of the command it runs at every paint, compiled only in a web
+canvas.
 No mode gives errors, or warnings mode root+ does not give for the same data. Texts with characters beyond ASCII, which ROOT's png, jpg and
 gif output draws wrongly, are warned about there, once per text and run, not in the vector formats.
 Mode html needs ROOT 6.42 (before, ROOT writes PostScript under that name): with an older ROOT it is refused with an error and writes
@@ -65,6 +67,13 @@ for name in ("image1", "image2"):  # two plots with images: the pdf warning is g
 
 reference = p.plot()  # mode root+: the canvases of mode root+, and the warnings about the data (its NaN and infinite values)
 check("mode root+: no errors", not reference.errors(), " | ".join(reference.errors()[:3]))
+# what the canvas runs at every paint for ROOT's web canvas: one short command holding the code as a text, which is compiled only
+# in a web canvas (the interpreter keeps the memory of all it compiles); the text is code that compiles
+webCommand = reference.canvas("image1", "images").GetListOfPrimitives().FindObject("web_canvas").GetTitle()
+webText = re.fullmatch(r'if \(gPad->GetCanvas\(\)->IsWeb\(\)\) gROOT->ProcessLine\((".*")\);', webCommand, re.S)
+check("the code for the web canvas is a text of the command run at every paint", webText is not None, webCommand[:200])
+compiles = webText is not None and ROOT.gInterpreter.Declare(f"const char* srpWebCode = {webText.group(1)};") and ROOT.gInterpreter.Declare(f"void srpWebCanvas() {ROOT.srpWebCode}")
+check("the code for the web canvas compiles", bool(compiles), webCommand[:200])
 
 
 def aspect(width, height):
