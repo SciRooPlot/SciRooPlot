@@ -16,7 +16,7 @@ by their largest errors, the edges of bands between the cells of the placement, 
 views of functions, boxes on top of each other when there is no room, a box asked for a corner placed before one taking the best corner, the
 hint for a box placed by hand on the data or on another box (covering more than half of the smaller one; neighbours touching get none),
 the same room on both sides of a contour line, the distance from long ticks in a frame of horizontal bars, room beside the angle labels of a polar grid, turned along the radius (O) and as values of an angle range (the label ink from the grid
-painted with and without labels), the line down from the end of steps ending inside the frame, an ellipse on a log axis, and the named cases.
+painted with and without labels), the line down from the end of steps ending inside the frame, an ellipse on a log axis, the thick outlines of hollow bars and error boxes, and the named cases.
 """
 
 import math
@@ -202,6 +202,21 @@ for name, (end, log, ellipse, text, _) in ENDS.items():
         plot[1].AddEllipse((5.0, 5.0), 4.0, 4.4)
     plot[1].AddText(S.bottom_right if ellipse else S.top_left, [text])
     p.pm.AddPlot(plot)
+# hollow bars and error boxes are outlined with the line width, half of which lies outside of them: a text of more and more lines
+# beside thick outlines stays off them, until it has no room and lies on the data with the hint
+stairs = ROOT.TH1D("stairs", "", 10, 0.0, 10.0)
+for b in range(1, 11):
+    stairs.SetBinContent(b, 9.0 if b <= 5 else 3.0)
+    stairs.SetBinError(b, 1.0)
+p.source("stairs", {"stairs": stairs})
+OUTLINES = [(option, lines) for option in ("boxes_nomarkers", "bars", "hbars") for lines in (4, 5, 6, 7)]
+for option, lines in OUTLINES:
+    plot = S.Plot(f"outline_{option}_{lines}", "boxes", "1d")
+    plot[1].AddData("stairs", "stairs").SetDrawOption(getattr(S, option)).SetLineWidth(30).SetFillStyle(0)
+    if option != "hbars":
+        plot[1]["Y"].SetRange(0.0, 10.0)
+    plot[1].AddText(["a text of some width"] * lines)
+    p.pm.AddPlot(plot)
 run = p.plot("boxes")
 for name, option in ROOM.items():
     warned = [line for line in run.messages(f"room_{name}", "boxes") if any(text in line for text in NO_SPACE)]
@@ -344,6 +359,11 @@ for name, (end, log, ellipse, _, room) in ENDS.items():
         check(f"a text is placed off {what}: {name}", covered == 0 and not warned, f"covers {covered} pixels" + ", warned of too little space" * warned)
     else:
         check(f"a text without room beside {what} gets the hint: {name}", covered and warned, f"covers {covered} pixels" + ", no hint" * (not warned))
+for option, lines in OUTLINES:
+    name = f"outline_{option}_{lines}"
+    warned = any(text in line for line in run.messages(name, "boxes") for text in NO_SPACE)
+    covered = covered_pixels(name, is_data)
+    check(f"a text is placed off the thick outlines of hollow {option}, or gets the hint: {lines} lines", covered is not None and (covered == 0 or warned), f"covers {covered} pixels, no hint")
 in_chunks(todo, compare)
 
 # a box asked for a corner gets it before a box free to take any corner: with a rising graph the best corner is the top left, which the

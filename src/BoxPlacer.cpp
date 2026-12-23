@@ -296,6 +296,15 @@ struct BoxPlacer::occupancy_marker_t {
       SetRect(cx1 + t * dx - halfCells, cy1 + t * dy - halfCells, cx1 + t * dx + halfCells, cy1 + t * dy + halfCells, value);
     }
   }
+  // a bar or an error box (in pad coordinates): a hollow one is outlined with the line width, half of which lies outside of it
+  void MarkBar(double_t x1, double_t y1, double_t x2, double_t y2, const TAttFill* fill, double_t lineWidth)
+  {
+    const double_t halfCells = (fill->GetFillStyle() == 0) ? 0.5 * std::max(lineWidth - 1., 0.) * scale / cellSize : 0.;
+    double_t cx1 = CellX(x1), cy1 = CellY(y1), cx2 = CellX(x2), cy2 = CellY(y2);
+    if (cx1 > cx2) std::swap(cx1, cx2);
+    if (cy1 > cy2) std::swap(cy1, cy2);
+    SetRect(cx1 - halfCells, cy1 - halfCells, cx2 + halfCells, cy2 + halfCells, kObject);
+  }
   // the ticks across both ends of a vertical error bar (gStyle's end error size in pixels, times mPainter.mScale)
   void MarkEnds(double_t x, double_t low, double_t high)
   {
@@ -470,9 +479,9 @@ struct BoxPlacer::occupancy_marker_t {
         const double_t width = (up - low) * hist->GetBarWidth();
         low += hist->GetBarOffset() * (up - low);
         if (isHorizontal) {
-          SetRect(CellX(pad->GetUxmin()), CellY(low), CellX(PadX(hist->GetBinContent(bin))), CellY(low + width), kObject);
+          MarkBar(pad->GetUxmin(), low, PadX(hist->GetBinContent(bin)), low + width, hist, hist->GetLineWidth());
         } else {
-          SetRect(CellX(low), CellY(pad->GetUymin()), CellX(low + width), CellY(PadY(hist->GetBinContent(bin))), kObject);
+          MarkBar(low, pad->GetUymin(), low + width, PadY(hist->GetBinContent(bin)), hist, hist->GetLineWidth());
         }
       }
       return;
@@ -546,7 +555,7 @@ struct BoxPlacer::occupancy_marker_t {
       if (hasErrorBand) {
         SetRect(CellX(xCenter), CellY(low), CellX(xCenter), CellY(high), kObject);
       } else if (hasErrorArea) {
-        SetRect(CellX(xLow), CellY(low), CellX(xUp), CellY(high), kObject);
+        MarkBar(xLow, low, xUp, high, hist, lineWidth);
       } else if (hasErrors) {
         MarkLine(xCenter, low, xCenter, high, lineWidth);
         if (hasEndTicks) MarkEnds(xCenter, low, high);
@@ -589,7 +598,7 @@ struct BoxPlacer::occupancy_marker_t {
       const auto [xMin, xMax] = std::minmax_element(graph->GetX(), graph->GetX() + n);
       const double_t halfWidth = 0.5 * (*xMax - *xMin) / n * gStyle->GetBarWidth();
       for (int32_t i = 0; i < n; ++i) {
-        SetRect(CellX(PadX(graph->GetPointX(i) - halfWidth)), CellY(FillBaseY()), CellX(PadX(graph->GetPointX(i) + halfWidth)), CellY(PadY(graph->GetPointY(i))), kObject);
+        MarkBar(PadX(graph->GetPointX(i) - halfWidth), FillBaseY(), PadX(graph->GetPointX(i) + halfWidth), PadY(graph->GetPointY(i)), graph, lineWidth);
       }
     }
     if (option.Contains("F") && graph->GetFillColor() != 0 && graph->GetFillStyle() != 0) {
@@ -609,7 +618,7 @@ struct BoxPlacer::occupancy_marker_t {
       const double_t exLow = errorXlow(i), exHigh = errorXhigh(i);
       const double_t eyLow = errorYlow(i), eyHigh = errorYhigh(i);
       if (hasErrorBoxes) {
-        SetRect(CellX(PadX(xUser - exLow)), CellY(PadY(yUser - eyLow)), CellX(PadX(xUser + exHigh)), CellY(PadY(yUser + eyHigh)), kObject);
+        MarkBar(PadX(xUser - exLow), PadY(yUser - eyLow), PadX(xUser + exHigh), PadY(yUser + eyHigh), graph, lineWidth);
         continue;
       }
       if (exLow > 0. || exHigh > 0.) MarkLine(PadX(xUser - exLow), y, PadX(xUser + exHigh), y, lineWidth);
