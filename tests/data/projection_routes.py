@@ -1,10 +1,10 @@
 """Every route to the same histogram gives the one plain ROOT gives: one sample of weighted events (x, y, z, with entries below and above
 every axis) is stored as TH3D, THnD, THnSparseD, as the TH2D (x, y) and TProfile2D (mean of z) ROOT makes of it, and as a tree; each is
 projected onto x, y, (x, y) and (y, x), or profiled (the averaged axis named, or the only one left), with the same selection of the other axes (none, bin numbers, bin numbers including
-under- and overflow, ranges on bin edges and inside bins in axis units), as a projection of the stored histogram or as a tree request
+under- and overflow, ranges on bin edges, inside bins and reaching beyond the axis in axis units), as a projection of the stored histogram or as a tree request
 with a filter, and must give the contents and errors of the histogram filled directly with the selected events. A selection by bin
 numbers (0, -1: ROOT's whole axis, flows included) and in axis units (the bins the range reaches into) selects the same events in
-every route; a THn (also sparse) and a tree are projected onto all three axes as well (a TH3D, in the order given). A profile of a histogram averages the centres of the bins of the profiled axis (a tree the values), its under- and overflow
+every route: a range in axis units reaching beyond the axis ends with its first or last bin, the flows are selected by bin numbers only; a THn (also sparse) and a tree are projected onto all three axes as well (a TH3D, in the order given). A profile of a histogram averages the centres of the bins of the profiled axis (a tree the values), its under- and overflow
 only when a selection names them by number: ROOT's ProfileX leaves them out for 0, -1, where ProjectionX counts them. Entries are not compared: ROOT counts them differently per class (a THn all fills, a TH3 projection the effective entries).
 Covers: projected axes named by the axis titles of the input, the projections (ProjectX by bins and in user coordinates, a single bin, the last bin, ProfileX,
 THnSparse with a range), profiles of a THn and THnSparse and of a TH3 onto one axis, the axis titles of projections and profiles of TProfile2D and TProfile3D, and the errors for a profile whose averaged axis is not clear, a dimension the input does not have and a type without projections (the reason, said once).
@@ -32,6 +32,8 @@ SELECTIONS = {
     "inside": [(1, 2.5, 6.5, True), (2, 4.2, 4.3, True)],
     "edges_y": [(1, 3.0, 6.0, True)],  # y alone: what a 2d histogram can select
     "inside_y": [(1, 2.5, 6.5, True)],
+    "beyond": [(1, -100.0, 4.0, True), (2, 6.5, 1000.0, True)],  # reaching beyond the axis: its first and last bin, not the flows
+    "beyond_y": [(1, -100.0, 4.0, True)],
 }
 TARGETS = {"x": [0], "y": [1], "xy": [0, 1], "yx": [1, 0], "xyz": [0, 1, 2], "zxy": [2, 0, 1], "profile_x": [0], "profile_xy": [0, 1]}  # profiles: the mean of the next axis (named for x, the only one left for xy)
 INPUTS = ("TH3D", "THnD", "THnSparseD", "TH2D", "tree")
@@ -137,6 +139,8 @@ todo = cases(
         {"input": "TH2D", "target": "x", "selection": "last_bin", "why": "the last bin, by its number"},
         {"input": "TH2D", "target": "x", "selection": "inside_y", "why": "a 2d histogram projected over a range of axis values"},
         {"input": "THnSparseD", "target": "x", "selection": "edges", "why": "a THnSparse with a range"},
+        {"input": "TH2D", "target": "x", "selection": "beyond_y", "why": "a range of axis values reaching beyond the axis adds no underflow"},
+        {"input": "TH3D", "target": "x", "selection": "beyond", "why": "ranges of axis values beyond both ends of the axes add no flows"},
         {"input": "THnD", "target": "profile_x", "selection": "with_flows", "why": "a THn profile with the flows of the averaged axis"},
         {"input": "THnD", "target": "zxy", "selection": "none", "why": "a THn onto three axes in another order"},
     ],

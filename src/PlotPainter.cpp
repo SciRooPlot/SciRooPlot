@@ -7999,7 +7999,8 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
                     axis->GetNbins(), axis->GetXmin(), axis->GetXmax());
       return false;
     }
-    axis->SetRange(first, last);
+    // a range reaching beyond the axis ends with its first and last bin: the flows are selected by bin numbers only
+    axis->SetRange(std::max(first, 1), std::min(last, axis->GetNbins()));
     return true;
   };
 
