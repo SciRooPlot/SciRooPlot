@@ -1148,11 +1148,24 @@ struct Values {
   size_t size() const { return array ? static_cast<size_t>(array.size()) : list.size(); }
 };
 
+// the masked entries of a numpy masked array as missing values (converting it gives the numbers below the mask): NaN for numbers,
+// None for others; anything else is returned as it is
+auto withoutMask(py::handle input) -> py::object
+{
+  auto array = py::reinterpret_borrow<py::object>(input);
+  py::module_ ma = py::module_::import("numpy").attr("ma");
+  if (!py::isinstance(input, ma.attr("MaskedArray")) || !ma.attr("is_masked")(array).cast<bool>()) return array;
+  const string kind = array.attr("dtype").attr("kind").cast<string>();
+  if (kind == "f") return array.attr("filled")(std::nan(""));
+  if (kind == "i" || kind == "u" || kind == "b") return array.attr("astype")("f8").attr("filled")(std::nan(""));
+  return array.attr("tolist")();
+}
+
 auto values(py::handle input, const string& what)
 {
   Values v;
   if (py::module_::import("sys").attr("modules").contains("numpy")) {
-    v.array = py::array_t<double, py::array::c_style | py::array::forcecast>::ensure(input);
+    v.array = py::array_t<double, py::array::c_style | py::array::forcecast>::ensure(withoutMask(input));
     if (!v.array || v.array.ndim() != 1) {
       throw py::type_error("The " + what + " must be a one-dimensional sequence of numbers.");
     }
@@ -1446,7 +1459,7 @@ auto table(const string& name, py::object data, py::object columnNames)
   }
   vector<pair<string, py::array>> columns;
   auto add = [&](py::handle key, py::handle column) {
-    columns.emplace_back(py::str(key).cast<string>(), np.attr("asarray")(column).cast<py::array>());
+    columns.emplace_back(py::str(key).cast<string>(), np.attr("asarray")(withoutMask(column)).cast<py::array>());
   };
   const bool isDict = py::isinstance<py::dict>(data);
   const bool isStructured = py::hasattr(data, "dtype") && py::hasattr(data.attr("dtype"), "names") && !data.attr("dtype").attr("names").is_none();
@@ -1461,7 +1474,7 @@ auto table(const string& name, py::object data, py::object columnNames)
     } catch (const py::cast_error&) {
       throw py::type_error("columns= must be a list of names.");
     }
-    auto matrix = np.attr("asarray")(data).cast<py::array>();
+    auto matrix = np.attr("asarray")(withoutMask(data)).cast<py::array>();
     if (matrix.ndim() == 1 && names.size() == 1) {
       columns.emplace_back(names[0], matrix);
     } else if (matrix.ndim() != 2) {
@@ -1594,6 +1607,6 @@ void export_python_data_interfaces(py::module_& m)
   m.def("table", python_data::table,
         "A tree with one branch per column of a dict of arrays, a numpy structured array or a pandas DataFrame, or of a 2D array (rows x columns) "
         "with the names in columns, to be used with Project1D, Filter, Define: "
-        "numbers and bools keep their type, strings become std::string, other columns are skipped with a warning.",
+        "numbers and bools keep their type, strings become std::string, other columns are skipped with a warning; missing numbers (masked or NA) are NaN.",
         arg("name"), arg("data"), arg("columns") = py::none());
 }

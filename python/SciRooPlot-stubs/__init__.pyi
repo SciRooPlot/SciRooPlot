@@ -1706,7 +1706,7 @@ def histo2d(name: str, x: typing.Any, y: typing.Any, bins: typing.Any = None, ra
     """
 def table(name: str, data: typing.Any, columns: typing.Any = None) -> typing.Any:
     """
-    A tree with one branch per column of a dict of arrays, a numpy structured array or a pandas DataFrame, or of a 2D array (rows x columns) with the names in columns, to be used with Project1D, Filter, Define: numbers and bools keep their type, strings become std::string, other columns are skipped with a warning.
+    A tree with one branch per column of a dict of arrays, a numpy structured array or a pandas DataFrame, or of a 2D array (rows x columns) with the names in columns, to be used with Project1D, Filter, Define: numbers and bools keep their type, strings become std::string, other columns are skipped with a warning; missing numbers (masked or NA) are NaN.
     """
 area: draw_option_t
 area_smooth: draw_option_t

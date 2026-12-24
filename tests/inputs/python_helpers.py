@@ -5,7 +5,7 @@ weights with errors from the sum of their squares) from numpy arrays of any nume
 TGraphErrors with optional errors; table makes a tree of a dict of arrays, a structured array, a DataFrame or a 2d array with column
 names: numbers and bools keep their type, strings become std::string, columns that cannot be stored are skipped with a warning naming
 the reason (a type that cannot be stored, a name a branch cannot have or one taken before, several values per row). Wrong input raises an exception saying what is wrong (a TypeError for the wrong kind of argument, a ValueError for wrong
-values). Arrays, lists of numbers and dicts of columns given to AddDataSource directly raise a TypeError naming the helpers; a dict of
+values). Masked entries of numpy masked arrays count as NaN. Arrays, lists of numbers and dicts of columns given to AddDataSource directly raise a TypeError naming the helpers; a dict of
 ROOT objects one saying they are given as a list. Handed to
 AddDataSource, a table works with Project1D and Filter (also on strings), a histogram is drawn as filled.
 Covers: histo, histo2d, graph, table and their checks.
@@ -148,6 +148,11 @@ h, said = captured(lambda: S.histo("h", [1.0, math.nan, math.inf, -math.inf, 0.5
 check("histo: infinite values with a range go to the flows, NaN is left out with a warning", [h.GetBinContent(i) for i in range(4)] == [1, 1, 1, 1] and h.GetEntries() == 4 and said.count("with NaN left out") == 1, f"{[h.GetBinContent(i) for i in range(4)]}, {h.GetEntries()} entries; {said}")
 h2, said = captured(lambda: S.histo2d("h2", [0.5, math.nan, 1.5], [0.5, 0.5, math.nan], 2, ((0.0, 2.0), (0.0, 2.0))))
 check("histo2d: entries with NaN in x or y are left out with a warning", h2.GetEntries() == 1 and h2.GetBinContent(1, 1) == 1 and said.count("2 entries with NaN left out") == 1, f"{h2.GetEntries()} entries; {said}")
+masked = np.ma.masked_array([1, 7, 1], [False, True, False])
+h, said = captured(lambda: S.histo("h", masked, 2, (0.0, 10.0)))
+check("histo: masked values are left out with a warning", [h.GetBinContent(1), h.GetBinContent(2)] == [2, 0] and said.count("1 entry with NaN left out") == 1, f"{[h.GetBinContent(i) for i in range(4)]}; {said}")
+h, said = captured(lambda: S.histo("h", [1.0, 7.0, 1.0], 2, (0.0, 10.0), weights=np.ma.masked_array([2.0, 1.0, 1.0], [False, False, True])))
+check("histo: values with a masked weight are left out with a warning", [h.GetBinContent(1), h.GetBinContent(2)] == [2, 1] and "left out" in said, f"{[h.GetBinContent(i) for i in range(4)]}; {said}")
 
 # histo2d
 for form in ("float64", "list", "Series"):
@@ -178,6 +183,8 @@ g = S.graph("g", np.arange(5.0), np.arange(5) ** 2, yerr=np.full(5, 0.5))
 check("graph: a TGraphErrors through the points with the y errors given", g.ClassName() == "TGraphErrors" and g.GetN() == 5 and g.GetPointY(3) == 9 and g.GetErrorY(2) == 0.5 and g.GetErrorX(2) == 0 and g.GetName() == "g", "")
 g = S.graph("g", [1, 2], pd.Series([3.0, 4.0]), xerr=[0.1, 0.2])
 check("graph of a list and a Series with x errors", g.GetN() == 2 and g.GetPointY(1) == 4 and g.GetErrorX(1) == 0.2 and g.GetErrorY(1) == 0, "")
+g = S.graph("g", [1.0, 2.0], np.ma.masked_array([3.0, 4.0], [False, True]))
+check("graph: a masked value is no number", g.GetPointY(0) == 3 and math.isnan(g.GetPointY(1)), f"{g.GetPointY(1)}")
 raises("graph: x and y of other lengths", lambda: S.graph("e", [1, 2], [3]), ValueError, "same length")
 raises("graph: errors of another length", lambda: S.graph("e", [1, 2], [3, 4], xerr=[1]), ValueError, "as many entries as the points")
 
@@ -213,6 +220,13 @@ sums = {c: frameRDF.Sum(c).GetValue() for c in ("pt", "charge", "id", "u64", "i1
 check("table: the values of the columns", tree.GetEntries() == n and all(abs(sums[c] - frame[c].astype(float).sum()) < 1e-6 * max(1, abs(frame[c].astype(float).sum())) for c in sums), str(sums))
 check("table: strings usable in filters", frameRDF.Filter('det == "TPC"').Count().GetValue() == (frame.det == "TPC").sum(), "")
 check("table: nullable integers with missing values become floating point with nan", np.isnan(ROOT.RDataFrame(tree).AsNumpy(["missing"])["missing"][1]), "")
+masks = {"i": masked, "f": np.ma.masked_array([1.5, 2.5, 3.5], [False, True, False], dtype=np.float32), "all": np.ma.masked_array([1, 2, 3]), "s": np.ma.masked_array(["a", "b", "c"], [False, True, False])}
+tree, printed = captured(lambda: S.table("masked", masks))
+got = {str(k): v.tolist() for k, v in ROOT.RDataFrame(tree).AsNumpy().items()}
+check("table: masked numbers become nan, integers without masked values stay integers", str(sorted(got.items())) == str([("all", [1, 2, 3]), ("f", [1.5, math.nan, 3.5]), ("i", [1.0, math.nan, 1.0])]), f"{got}")
+check("table: a column of masked strings is skipped, with the reason", "column 's' is skipped (its values are neither numbers of one type nor all strings (missing values" in printed, printed)
+got = ROOT.RDataFrame(S.table("masked", np.ma.masked_equal([[1, 2], [3, 9]], 9), columns=["a", "b"])).AsNumpy()["b"].tolist()
+check("table of a masked 2d array: masked numbers become nan", got[0] == 2 and math.isnan(got[1]), f"{got}")
 check("table of a dict of lists", S.table("d", {"a": [1.0, 2.0], "b": [True, False]}).GetEntries() == 2, "")
 structured = np.zeros(4, dtype=[("x", "f8"), ("n", "i4")])
 structured["x"] = [1, 2, 3, 4]
