@@ -4,12 +4,13 @@ a row of data or a pad that does not exist is warned about and left out, data of
 keeps both rows, with a warning. A legend in a cell without frame (an empty cell of a layout)
 takes such rows as well. A histogram without entries drawn as a graph (nothing is painted) keeps its row, also with an error bar symbol
 set for the legend where the alias ends the bars in caps or arrows.
+A title that is the name of a placement is kept, with a warning naming the call meant.
 Cases: every data kind in the panel of a two-panel layout, its row in a legend of the other panel and in an empty strip above both.
 Reference: the legend of the data's own pad.
 Covers: the legend rows for data of other pads of the multi-panel features, and the named cases.
 """
 
-from srptest import DATA_KINDS, Project, S, add_data, cases, check, data_name, describe, finish, source_of
+from srptest import DATA_KINDS, Project, S, add_data, captured, cases, check, data_name, describe, finish, source_of
 
 todo = cases({"kind": [k for k, (dim, _, props) in DATA_KINDS.items() if dim < 3 and "polar" not in props], "host": ["panel", "strip"]}, always=lambda c: True)
 
@@ -142,4 +143,7 @@ check("line breaks in a legend stack its lines", sorted(labels["broken"]) == sor
 check("line breaks in a legend with columns stack its lines", sorted(labels["columns"]) == ["#splitline{first}{second}", "third"], f"{labels['columns']}")
 sizes = {name: (legend.GetX2NDC() - legend.GetX1NDC(), legend.GetY2NDC() - legend.GetY1NDC()) for name, legend in found.items()}
 check("a legend with line breaks is higher and narrower than one without", sizes["broken"][1] > 1.8 * sizes["plain"][1] and sizes["broken"][0] < sizes["plain"][0], f"width, height {sizes['broken']}, without {sizes['plain']}")
+said = {title: captured(lambda title=title: S.Plot("titles", "named", "1d")[1].AddLegend(title))[1] for title in ("top_right", "best_corner", "top right", "header")}
+warned = {title: f"write AddLegend({title}), without quotes" in text for title, text in said.items()}
+check("a legend title that is the name of a placement: a warning naming the call", warned == {"top_right": True, "best_corner": True, "top right": False, "header": False}, said)
 finish()

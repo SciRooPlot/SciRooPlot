@@ -64,6 +64,7 @@ using std::vector;
 
 namespace SciRooPlot
 {
+using util::edit_distance;
 using util::expand_path;
 using util::get_from_tree;
 using util::is_blank;
@@ -2406,6 +2407,9 @@ Plot::Pad::LegendBox& Plot::Pad::AddLegend(double_t xPos, double_t yPos, const o
 //**************************************************************************************************
 Plot::Pad::LegendBox& Plot::Pad::AddLegend(const optional<string>& title)
 {
+  if (title && enum_from_name<box_placement_t>(*title)) {
+    logger::warning("The legend title '{}' is the name of a placement: write AddLegend({}), without quotes, for a legend placed there.", *title, *title);
+  }
   mLegendBoxes.push_back(std::make_shared<LegendBox>(title));
   return *mLegendBoxes.back();
 }
@@ -2833,6 +2837,14 @@ auto Plot::Pad::Data::SetDrawOption(const string& drawOption) -> decltype(*this)
   const string name = (first == string::npos) ? "" : drawOption.substr(first, drawOption.find_last_not_of(" \t") - first + 1);
   if (enum_from_name<draw_option_t>(name) && !rootOptions.count(name)) {
     logger::warning("Drawing option '{}' of {} is the name of an alias, but is passed to ROOT as it is: write SetDrawOption({}) for the alias.", name, mName, name);
+  } else if (name.size() >= 5 && name.find_first_not_of("abcdefghijklmnopqrstuvwxyz_") == string::npos && !rootOptions.count(name)) {
+    // a misspelt alias (ponts), which ROOT takes apart into letters; not beside the short aliases and candlex, violiny, which ROOT knows (contz)
+    const bool isCandle = str_starts_with(name, "candle") || str_starts_with(name, "violin");
+    for (const string alias : enum_names<draw_option_t>::names) {
+      if (isCandle || alias.size() < 5 || edit_distance(name, alias) != 1) continue;
+      logger::warning("Drawing option '{}' of {} is no alias and is passed to ROOT as it is: write SetDrawOption({}), without quotes, if that alias is meant.", name, mName, alias);
+      break;
+    }
   }
   mDrawOption = drawOption;
   mDrawOptionAlias = {};

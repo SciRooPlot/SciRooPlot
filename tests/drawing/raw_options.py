@@ -103,7 +103,7 @@ for name, second in ((name, second) for name in FAST for second in (False, True)
 TEXTS = {"inserted": ("TEXT", 45, "TEXT45", 0), "kept": ("TEXT30", 45, "TEXT30", 0), "clamped": ("TEXT", 120, "TEXT90", 1), "no_text": ("HIST", 45, "HIST", 0)}  # an angle without text option: a hint
 for name, (opt, angle, *_) in TEXTS.items():
     add_plot(f"text_{name}", "hist", opt, False, lambda data, angle=angle: data.SetTextAngle(angle))
-# the name of an alias given as raw option: passed as it is, warned when it is set unless ROOT knows the word as an option too
+# the name of an alias given as raw option: passed as it is, warned when it is set unless ROOT knows the word as an option too; so is one misspelt by a letter
 ALIAS_NAMES = {
     "col_clamped": ("hist2d", 1),
     "points": ("hist", 1),
@@ -113,6 +113,10 @@ ALIAS_NAMES = {
     "cont": ("hist2d", 0),
     "hist": ("hist2d", 0),
     "colz": ("hist", 0),
+    "ponts": ("hist", 1),  # misspelt: the alias meant is named
+    "col_clampd": ("hist2d", 1),
+    "contz": ("hist2d", 0),  # an option ROOT knows, beside the alias cont
+    "candlex": ("hist2d", 0),
 }
 aliasSaid = {name: captured(lambda name=name, kind=kind: add_plot(f"alias_name_{name}", kind, name, False))[1] for name, (kind, _) in ALIAS_NAMES.items()}
 run = p.plot("raw")
@@ -191,10 +195,10 @@ for name, (opt, angle, want, _) in TEXTS.items():
     opts = [o for _, o in drawn]
     check(f"text angle {angle} with '{opt}': drawn with '{want}'", opts == [want], opts)
 expect_warnings("hist", "text angle", sum(n for *_, n in TEXTS.values()))
-for name, (kind, n) in ALIAS_NAMES.items():
+for name, (kind, n) in ALIAS_NAMES.items():  # (the colour scale Z of a map is drawn by the frame)
     drawn = run.drawn(f"alias_name_{name}", "raw")
     said = [line for line in aliasSaid[name].splitlines() if f"Drawing option '{name}' of" in line]
-    check(f"raw option '{name}' of a {kind}: passed as it is, {'warned as name of an alias' if n else 'no warning'}", all(opt.lower() == name for _, opt in drawn) and len(said) == n, f"drawn with {[o for _, o in drawn]}; {' | '.join(said)}")
+    check(f"raw option '{name}' of a {kind}: passed as it is, {'warned as (nearly) the name of an alias' if n else 'no warning'}", all(opt.lower() in (name, name.removesuffix("z")) for _, opt in drawn) and len(said) == n, f"drawn with {[o for _, o in drawn]}; {' | '.join(said)}")
 for (kind, text), n in sorted(counted.items()):
     found = warnings_of(kind, text)
     if n or found:
