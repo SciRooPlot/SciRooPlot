@@ -577,7 +577,7 @@ vector<string> Config::ProjectNames() const
 
 //**************************************************************************************************
 /**
- * Srp rename: renames a project and its directory in the config path.
+ * srp rename: renames a project and its directory in the config path.
  */
 //**************************************************************************************************
 bool Config::Rename(const string& projectName, const string& newProjectName)
@@ -709,7 +709,7 @@ bool Config::Reset()
 
 //**************************************************************************************************
 /**
- * Srp clean: removes the projects whose program is gone (false if one could not be removed).
+ * srp clean: removes the projects whose program is gone (false if one could not be removed).
  */
 //**************************************************************************************************
 bool Config::Clean()
@@ -769,7 +769,7 @@ std::map<string, string> Config::Properties(const string& projectName) const
 
 //**************************************************************************************************
 /**
- * Srp remove: removes a project from the configuration (its code is kept).
+ * srp remove: removes a project from the configuration (its code is kept).
  */
 //**************************************************************************************************
 bool Config::Remove(const string& projectName)
@@ -923,7 +923,7 @@ bool Config::DeleteProjectDir(const string& projectName) const
 
 //**************************************************************************************************
 /**
- * Srp select: makes a project the current one.
+ * srp select: makes a project the current one.
  */
 //**************************************************************************************************
 bool Config::Select(const string& projectName)
@@ -1038,8 +1038,8 @@ optional<ptree> Config::DeclaredSetting(const string& projectName, const string&
   }
   if (report) {
     vector<string> names;
-    for (const auto& [declared, ignored] : settings)
-      names.push_back(declared);
+    for (const auto& [setting, declaration] : settings)
+      names.push_back(setting);
     logger::error("Project {} has no setting {}{}.", projectName, name,
                   names.empty() ? ": its program declares none, or has not run yet (plot runs it)" : " (settings: " + util::join_strings(names, ", ") + ")");
   }
@@ -1155,7 +1155,7 @@ bool Config::CheckProgram(const string& program)
 
 //**************************************************************************************************
 /**
- * Srp add: registers a project with its program and output directory.
+ * srp add: registers a project with its program and output directory.
  */
 //**************************************************************************************************
 bool Config::Add(const string& projectName, const string& program, const string& outputDir)

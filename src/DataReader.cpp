@@ -2913,7 +2913,7 @@ vector<std::pair<string, string>> joined_values(ROOT::RDF::RNode& base, ROOT::RD
 // the bare names of joined columns, renamed to alias.column of the first joined tree that has the column, unless the tree itself has a
 // column of that name or the name is that of a tree (a column of the same name as an alias would turn alias.column into another name)
 template <typename Join>
-void renames_joined_columns(vector<std::pair<string, string>>& renames, ROOT::RDataFrame& df, const vector<Join>& joins, TTree* tree, const string& treeAlias)
+void rename_joined_columns(vector<std::pair<string, string>>& renames, ROOT::RDataFrame& df, const vector<Join>& joins, TTree* tree, const string& treeAlias)
 {
   set<string> taken{treeAlias};
   for (const auto& join : joins) {
@@ -2957,8 +2957,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
   // ROOT keeps the profiles it fills in its current directory, and warns of each that it replaces the one before
   auto directoryGuard = make_scope_guard([registers = TH1::AddDirectoryStatus()]() { TH1::AddDirectory(registers); });
   TH1::AddDirectory(false);
-
-  const auto getCompilerError = [](const string& rootOutput) { return first_error(rootOutput, false); };
+  const string what = fmt::format("{} {}", type, DataLocation(dataSource, name));  // the tree or table in messages
 
   vector<const data_info_t*> parallelInfos;
   vector<const data_info_t*> sequentialInfos;
@@ -2969,13 +2968,13 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
       continue;
     }
     // requests with other joins are processed on another data frame
-    if (joins && dataInfo.joins.value_or(vector<Plot::Pad::Data::data_info_t::join_t>{}) != *joins) continue;
+    if (joins && dataInfo.joins.value_or(vector<data_info_t::join_t>{}) != *joins) continue;
     if (dataInfo.dataDims.empty()) {
-      logger::error("Cannot plot {} {} directly, specify what to extract from it (Project, Profile, Scatter or Efficiency).", type, DataLocation(dataSource, name));
+      logger::error("Cannot plot {} directly, specify what to extract from it (Project, Profile, Scatter or Efficiency).", what);
       continue;
     }
     if (dataInfo.joins && !joins) {
-      logger::error("Cannot join trees to {} {} ({}): only trees stored in files can be joined.", type, DataLocation(dataSource, name), dataInfo.GetDescription());
+      logger::error("Cannot join trees to {} ({}): only trees stored in files can be joined.", what, dataInfo.GetDescription());
       continue;
     }
     (dataInfo.singleProc() ? sequentialInfos : parallelInfos).push_back(&dataInfo);
@@ -2999,7 +2998,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
     for (const auto& list : {info.filters, info.definitions.values}) {
       if (list) expressions.insert(expressions.end(), list->begin(), list->end());
     }
-    return define_aliases(node, expressions, aliases, fmt::format("{} {}", type, DataLocation(dataSource, name)));
+    return define_aliases(node, expressions, aliases, what);
   };
 
   // errors that only show up while reading may come from inputs of a chained tree with a different structure
@@ -3056,7 +3055,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
       // a joined column is read as alias.column only, also where it is named by its bare name: ROOT's reader writes into freed memory when
       // it is done with a chain of several files whose joined column it read by both names, which with several threads can
       // corrupt the memory of another one
-      if (joins && !joins->empty()) renames_joined_columns(renames, *df, *joins, tree, split_path(name).second);
+      if (joins && !joins->empty()) rename_joined_columns(renames, *df, *joins, tree, split_path(name).second);
       for (const auto& column : cStringColumns) {
         if (!df->HasColumn(column) || df->GetColumnType(column) != "ROOT::VecOps::RVec<Char_t>") continue;
         base = base.Redefine(column, [](const ROOT::RVec<Char_t>& chars) { return string(chars.data(), strnlen(chars.data(), chars.size())); }, {column});
@@ -3071,7 +3070,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
       }
 
       for (auto info : infos) {
-        DataFrameRequest<data_info_t> request(info, fmt::format("{} {}", type, DataLocation(dataSource, name)), name + info->GetNameSuffix() + objNameSuffix);
+        DataFrameRequest<data_info_t> request(info, what, name + info->GetNameSuffix() + objNameSuffix);
         request.SetRenames(renames);
         auto outputStart = rootOutput.Text().size();  // only consider ROOT output caused by this request
         try {
@@ -3080,7 +3079,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
           const bool hasEntryRange = info->entries.max.has_value();
           ROOT::RDF::RNode node = (hasEntryRange) ? base : matched;
           // only a compiler error is a reason: RDataFrame's own message just points to it
-          auto reasonOf = [&](const std::exception&) { return getCompilerError(rootOutput.Text().substr(outputStart)); };
+          auto reasonOf = [&](const std::exception&) { return first_error(rootOutput.Text().substr(outputStart), false); };
           if (defineAliases(node, *info) && request.Prepare(node, (hasEntryRange) ? matchColumns : vector<string>{}, reasonOf)) {
             requests.push_back(std::move(request));
           } else {
@@ -3089,7 +3088,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
         } catch (const std::exception& e) {
           if (type == "table" && dynamic_cast<const std::invalid_argument*>(&e)) throw;  // the csv reader or an expression: handled below
           rejected.push_back(info);
-          logger::error("Invalid query for {} {} ({}): {}.", type, DataLocation(dataSource, name), info->GetDescription(), error_reason(e, rootOutput.Text().substr(outputStart)));
+          logger::error("Invalid query for {} ({}): {}.", what, info->GetDescription(), error_reason(e, rootOutput.Text().substr(outputStart)));
         }
       }
       // a pass to determine the axis ranges is only required if some request wants them to be auto-detected
@@ -3136,7 +3135,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
             if (std::find(rejected.begin(), rejected.end(), info) == rejected.end()) processGroup({info}, sequential);
           }
         } else {
-          logger::error("Cannot read {} {} ({}): it contains a value that does not match the type of its column, or an expression failed ({}).", type, DataLocation(dataSource, name), infos[0]->GetDescription(), util::without_final_period(e.what()));
+          logger::error("Cannot read {} ({}): it contains a value that does not match the type of its column, or an expression failed ({}).", what, infos[0]->GetDescription(), util::without_final_period(e.what()));
         }
       } else if (requests.size() > 1) {
         // an invalid expression only shows up when the event loop starts and then spoils all requests of this data frame: process them one by one
@@ -3144,9 +3143,9 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
           if (std::find(rejected.begin(), rejected.end(), request.GetInfo()) == rejected.end()) processGroup({request.GetInfo()}, sequential);
         }
       } else if (requests.size() == 1) {
-        logger::error("Invalid query for {} {} ({}): {}{}.", type, DataLocation(dataSource, name), requests[0].GetInfo()->GetDescription(), error_reason(e, rootOutput.Text()), chainHint);
+        logger::error("Invalid query for {} ({}): {}{}.", what, requests[0].GetInfo()->GetDescription(), error_reason(e, rootOutput.Text()), chainHint);
       } else {
-        logger::error("Cannot read {} {}: {}{}.", type, DataLocation(dataSource, name), error_reason(e, rootOutput.Text()), chainHint);
+        logger::error("Cannot read {}: {}{}.", what, error_reason(e, rootOutput.Text()), chainHint);
       }
     }
   };
@@ -3182,7 +3181,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
     static const std::regex singleQuotes(R"('[^'\\]{2,}')");
     std::smatch text;
     const string hint = (std::regex_search(description, text, singleQuotes)) ? fmt::format(": text needs double quotes, {0} in single quotes is a number", text.str()) : "";
-    logger::warning("No entries selected in {} {} ({}){}.", type, DataLocation(dataSource, name), description, hint);
+    logger::warning("No entries selected in {} ({}){}.", what, description, hint);
   }
 }
 
