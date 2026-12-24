@@ -1043,7 +1043,7 @@ def DefineHeavyIonPlots(pm: PlotManager):
     plot = Plot("strangenessEnhancement", "heavyion", "1d_wide")
     species = [
         ("proton", "p + #bar{p} (#times6)", 6.0, 0.28, "#cf3d96"),
-        ("K0S", "2K^{0}_{S}", 2.0, 0.134, kBlack),
+        ("K0S", "2K^{0}_{S}", 2.0, 0.15, kBlack),
         ("phi", "2#phi (#times2)", 4.0, 0.074, "#f28e2b"),
         ("Lambda", "#Lambda + #bar{#Lambda}", 1.0, 0.026, "#2f5fbf"),
         ("Xi", "#Xi^{#minus} + #bar{#Xi}^{+} (#times2)", 2.0, 0.009, "#3f9b45"),

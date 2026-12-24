@@ -1267,7 +1267,7 @@ void DefineHeavyIonPlots(PlotManager& pm)
     Plot plot("strangenessEnhancement", "heavyion", "1d_wide");
     // name, label, factor, scaled ratio at high multiplicity, colour
     const vector<std::tuple<string, string, double, double, color_t>> species = {
-      {"proton", "p + #bar{p} (#times6)", 6.0, 0.28, "#cf3d96"}, {"K0S", "2K^{0}_{S}", 2.0, 0.134, kBlack}, {"phi", "2#phi (#times2)", 4.0, 0.074, "#f28e2b"}, {"Lambda", "#Lambda + #bar{#Lambda}", 1.0, 0.026, "#2f5fbf"}, {"Xi", "#Xi^{#minus} + #bar{#Xi}^{+} (#times2)", 2.0, 0.009, "#3f9b45"}, {"Omega", "#Omega^{#minus} + #bar{#Omega}^{+} (#times4)", 4.0, 0.0028, "#d6403a"}};
+      {"proton", "p + #bar{p} (#times6)", 6.0, 0.28, "#cf3d96"}, {"K0S", "2K^{0}_{S}", 2.0, 0.15, kBlack}, {"phi", "2#phi (#times2)", 4.0, 0.074, "#f28e2b"}, {"Lambda", "#Lambda + #bar{#Lambda}", 1.0, 0.026, "#2f5fbf"}, {"Xi", "#Xi^{#minus} + #bar{#Xi}^{+} (#times2)", 2.0, 0.009, "#3f9b45"}, {"Omega", "#Omega^{#minus} + #bar{#Omega}^{+} (#times4)", 4.0, 0.0028, "#d6403a"}};
     // name, label, marker and its size: ROOT draws diamonds and stars smaller than circles and squares of the same size
     const vector<std::tuple<string, string, int16_t, double>> systems = {{"pp7", "pp, 7 TeV", kOpenCircle, 1.5}, {"pp13", "pp, 13 TeV", kFullCircle, 1.5}, {"pPb5", "p-Pb, 5.02 TeV", kOpenDiamond, 2.2}, {"pPb8", "p-Pb, 8.16 TeV", kFullDiamond, 2.2}, {"XeXe", "Xe-Xe, 5.44 TeV", kFullStar, 2.4}, {"PbPb", "Pb-Pb, 5.02 TeV", kFullSquare, 1.3}};
     for (const auto& [name, label, factor, value, color] : species) {
