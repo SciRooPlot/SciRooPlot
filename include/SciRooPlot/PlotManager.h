@@ -118,6 +118,10 @@ class PlotManager
   std::string Setting(const std::string& name, const std::string& defaultValue, const std::string& description = "", const std::vector<std::string>& choices = {});
   std::string Setting(const std::string& name, const char* defaultValue, const std::string& description = "", const std::vector<std::string>& choices = {});
 
+  // two choices in the place of the description would be taken as the begin and end of a text: Setting(name, defaultValue, description, choices)
+  std::string Setting(const std::string& name, const std::string& defaultValue, std::initializer_list<const char*> choices) = delete;
+  std::string Setting(const std::string& name, const char* defaultValue, std::initializer_list<const char*> choices) = delete;
+
   void SetOutputDirectory(const std::string& path);
   // name of the ROOT file written to the output directory in mode data (the input data)
   void SetDataRootFile(const std::string& fileName);

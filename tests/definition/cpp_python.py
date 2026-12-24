@@ -8,7 +8,8 @@ type each call returns): a C++ program saves them as Python does. Reference: the
 Cases written only in Python (a list for a Data) are left out. The invalid values of definition/setter_checks.py are reported alike in
 both languages (but values Python's conversion of the argument refuses, which C++ converts itself).
 Covers: braced lists of projections, of contour levels and of hex colours, a ratio reached again after selecting a side, invalid values
-reported alike in both languages, an axis assigned from another one, plots saved by a program with a decimal-comma locale.
+reported alike in both languages, an axis assigned from another one, plots saved by a program with a decimal-comma locale, choices of a
+setting without its description.
 """
 
 import os
@@ -153,6 +154,7 @@ source = f"""#include "SciRooPlot/PlotManager.h"
 #include <limits>
 #include <locale>
 #include <string>
+#include <type_traits>
 
 using namespace SciRooPlot;
 using Data = Plot::Pad::Data;
@@ -161,6 +163,12 @@ using LegendEntry = Plot::Pad::LegendEntry;
 using StatsBox = Plot::Pad::StatsBox;
 
 {chr(10).join(functions)}
+// two choices of a setting without its description do not compile (they would be taken as the begin and end of the description)
+template <typename T>
+auto twoChoices(T* pm) -> decltype(pm->Setting("system", "pp", {{"pp", "PbPb"}}), std::true_type{{}});
+std::false_type twoChoices(...);
+static_assert(!decltype(twoChoices(static_cast<PlotManager*>(nullptr)))::value);
+
 // the numbers of a locale with a decimal comma and grouped thousands
 struct comma_t : std::numpunct<char> {{
   char do_decimal_point() const override {{ return ','; }}
