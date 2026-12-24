@@ -484,6 +484,10 @@ def printed(out):
     return [line.split("| ", 1)[1] if "| " in line else line for line in out.stdout.splitlines()]
 
 
+one = p.srp("print", "hepdata:ins12345:Table 1/y1")
+check("srp print hepdata:<record>:<data name of the listing> shows that object", one.returncode == 0 and any("[TH1D]" in line and "y1" in line for line in printed(one)) and any("bins" in line for line in printed(one)), one.stdout + one.stderr)
+one = p.srp("print", "hepdata:ins12345:Table 1/y99")
+check("srp print hepdata:<record>:<data name that is not there>: one error", one.returncode == 1 and (one.stdout + one.stderr).count("ERR") == 1, one.stdout + one.stderr)
 listing = p.srp("print", "hepdata:ins12345")
 lines = printed(listing)
 

@@ -1114,7 +1114,15 @@ int command_setting(const string& setting, const vector<string>& words)
 int command_print(const vector<string>& words)
 {
   const string& input = words[0];
-  if (util::is_hepdata_input(input)) return util::print_hepdata(input, Config::Get().CacheFolder()) ? 0 : 1;
+  if (util::is_hepdata_input(input)) {
+    // a data name as the listing gives it (Table 1/y1): its details, as those of an object of a ROOT file
+    static const std::regex dataName(R"(.+/(y\d+|(Graph|Hist)[123]D_y\d+)[^/]*)");
+    const auto [record, name] = util::split_hepdata_input(input);
+    if (std::regex_match(name, dataName)) {
+      if (const auto copy = util::hepdata_copy(record, Config::Get().CacheFolder())) return print_root_file_contents(*copy + ":" + util::hepdata_table_name(name)) ? 0 : 1;
+    }
+    return util::print_hepdata(input, Config::Get().CacheFolder()) ? 0 : 1;
+  }
   const auto fileName = util::expand_path(input);  // as in the inputs of data sources
   if (util::has_table_ending(input)) return (fileName && print_table_contents(*fileName)) ? 0 : 1;
   const string sourceName = input.substr(0, input.find(':'));
