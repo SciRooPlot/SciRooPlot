@@ -50,6 +50,7 @@
 #include <utility>
 #include <vector>
 
+#include "util/ScopeGuard.h"
 #include "util/Strings.h"
 
 namespace SciRooPlot::transforms
@@ -647,6 +648,8 @@ bool Divide(TH1* numerator, TH1* denominator, bool binomialErrors, bool verbose,
     for (TH1* operand : {numerator, denominator}) {
       if (!operand->GetSumw2N()) operand->Sumw2();
     }
+    // ROOT warns of different bin limits where the same bins are given by their number on one side and by their edges on the other
+    auto quiet = util::ignore_root_messages_below(kError);
     return numerator->Divide(numerator, denominator, 1., 1., (binomialErrors) ? "B" : "");
   }
   for (TAxis* axis : {numerator->GetXaxis(), numerator->GetYaxis(), numerator->GetZaxis(), denominator->GetXaxis(), denominator->GetYaxis(), denominator->GetZaxis()}) {

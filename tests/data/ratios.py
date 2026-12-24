@@ -17,11 +17,12 @@ formulas without a range reported once; points beyond the denominator that a ran
 reported as such; two formulas giving the frame divided over the pad range; graphs at the same
 x values divided point by point whatever their kinds of errors; empty denominator bins (also NaN) no
 knots of the interpolation (the ratio swung around them); an empty denominator of other binning reported once; NaN values of data drawn
-and divided by in one plot said once.
+and divided by in one plot said once; the same bins given by their number and by their edges (a warning of ROOT).
 """
 
 import math
 
+import numpy as np
 from srptest import (
     DATA_KINDS,
     ROOT,
@@ -310,4 +311,22 @@ n.pm.AddPlot(plot)
 nanRun = n.plot("nan")
 said = [w for w in nanRun.warnings() if "withNan:ns has 1 bin with NaN or infinite values" in w]
 check("data drawn and divided by itself: its NaN values said once", len(said) == 1, " | ".join(nanRun.warnings()))
+# the same bins given by their number and by their edges: divided bin by bin without a word
+b = Project("same_bins", bases=("1d_ratio",))
+bins = {"counted": ROOT.TH1D("counted", "", 4, 0.0, 4.0), "edges": ROOT.TH1D("edges", "", 4, np.array([0.0, 1.0, 2.0, 3.0, 4.0]))}
+for value, hist in enumerate(bins.values(), 2):
+    for k in range(1, 5):
+        hist.SetBinContent(k, value * k)
+b.source("bs", bins)
+for name, (num, den) in {"by_edges": ("counted", "edges"), "by_number": ("edges", "counted")}.items():
+    plot = S.Plot(name, "bins", "1d_ratio")
+    plot[1].AddData(num, "bs")
+    plot[2].AddRatio([num, "bs"], [den, "bs"])
+    b.pm.AddPlot(plot)
+binsRun = b.plot("bins")
+for name, expected in (("by_edges", 2 / 3), ("by_number", 3 / 2)):
+    drawn = next((o for o in binsRun.objects(name, "bins", 2) if o.InheritsFrom("TH1")), None)
+    check(f"the same bins given by number and by edges divided bin by bin: {name}", drawn and all(math.isclose(drawn.GetBinContent(k), expected) for k in range(1, 5)), f"{drawn and drawn.GetBinContent(1)}")
+said = [line for line in binsRun.log.splitlines() if "Warning in <" in line or "[ WARN" in line]
+check("the same bins given by number and by edges: no warning", not said, " | ".join(said))
 finish()
