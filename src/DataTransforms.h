@@ -80,16 +80,18 @@ TF3* ScaleFunc(TF3* func, double_t domainFactorX, double_t domainFactorY, double
 // the polygons of a TH2Poly (a TH2Poly without any has no list)
 const TList& PolyBins(TH2Poly* poly);
 
-// warnings about the division are given only with verbose (the frame of a ratio pad is a second copy of the same division), hints for
-// pad hintPad (for Pad::AcceptHint)
-// a histogram denominator (denominatorBins: its graph is the denominator) is interpolated through its filled bins only, and the ratio is
-// undefined in its empty bins
-// shown: the x range of the ratio that is drawn (null: no limit); points outside of it are not counted in the warnings
+// the x range of a ratio that is drawn (a side not set: no limit)
 struct shown_range_t {
   std::optional<double_t> min;
   std::optional<double_t> max;
   bool Contains(double_t x) const { return (!min || x >= *min) && (!max || x <= *max); }
 };
+
+// warnings about the division are given only with verbose (the frame of a ratio pad is a second copy of the same division), hints for
+// pad hintPad (for Pad::AcceptHint)
+// a histogram denominator (denominatorBins: its graph is the denominator) is interpolated through its filled bins only, and the ratio is
+// undefined in its empty bins
+// shown: points outside of it are not counted in the warnings
 bool Divide(TGraph* numerator, TGraph* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0, const shown_range_t& shown = {}, const TH1* denominatorBins = nullptr);
 bool Divide(TH1* numerator, TH1* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0, const shown_range_t& shown = {});
 bool Divide(TH1* numerator, TGraph* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0, const shown_range_t& shown = {}, const TH1* denominatorBins = nullptr);
@@ -104,7 +106,6 @@ double_t ClippedBase(const TGraph* graph, bool logY);
 bool SetBinRange(TAxis* axis, const std::optional<double_t>& min, const std::optional<double_t>& max);
 std::pair<int32_t, int32_t> BinRange(const TAxis* axis, const std::optional<double_t>& min, const std::optional<double_t>& max);
 bool LimitToFrame(TAxis* axis, const TAxis* frameAxis);
-std::string GetAxisStr(int16_t i);
 
 //**************************************************************************************************
 /**
@@ -168,6 +169,7 @@ TAxis* GetAxis(T* histPtr, int16_t i)
       return nullptr;
   }
 }
+std::string GetAxisStr(int16_t i);
 
 }  // end namespace SciRooPlot::transforms
 #endif  // SRC_DATATRANSFORMS_H_

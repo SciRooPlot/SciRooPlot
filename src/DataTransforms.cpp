@@ -915,30 +915,6 @@ void RemoveGraphPoint(TGraph2D* graph, int32_t i)
 
 //**************************************************************************************************
 /**
- * Removes the points of a graph outside of the given x and y limits. The order of the points is kept (it matters for lines). With keepAll,
- * a graph without any point inside keeps all of them (as a histogram keeps its bins): false then.
- */
-//**************************************************************************************************
-bool RemoveGraphPointsOutside(TGraph* graph, optional<double_t> minX, optional<double_t> maxX, optional<double_t> minY, optional<double_t> maxY, bool keepAll)
-{
-  if (!minX && !maxX && !minY && !maxY) return true;
-  auto outside = [&](int32_t i) {
-    const double_t x = graph->GetPointX(i);
-    const double_t y = graph->GetPointY(i);
-    return (minX && x < *minX) || (maxX && x > *maxX) || (minY && y < *minY) || (maxY && y > *maxY);
-  };
-  if (keepAll && graph->GetN() > 0) {
-    int32_t i = 0;
-    while (i < graph->GetN() && outside(i))
-      ++i;
-    if (i == graph->GetN()) return false;
-  }
-  RemoveGraphPoints(graph, outside);
-  return true;
-}
-
-//**************************************************************************************************
-/**
  * Removes the points i of a 2d graph for which remove(i) is true, point by point from the back (the indices before stay valid):
  * TGraph2D::RemovePoint also drops the triangulation and histogram made from the points.
  */
@@ -952,11 +928,12 @@ void RemoveGraphPoints(TGraph2D* graph, const std::function<bool(int32_t)>& remo
 
 //**************************************************************************************************
 /**
- * Removes the points of a 2d graph outside of the given x and y limits. With keepAll, a graph without any point inside keeps all of
- * them: false then.
+ * Removes the points of a graph (1d or 2d) outside of the given x and y limits. The order of the points is kept (it matters for lines). With keepAll,
+ * a graph without any point inside keeps all of them (as a histogram keeps its bins): false then.
  */
 //**************************************************************************************************
-bool RemoveGraphPointsOutside(TGraph2D* graph, optional<double_t> minX, optional<double_t> maxX, optional<double_t> minY, optional<double_t> maxY, bool keepAll)
+template <typename GraphT>
+bool RemovePointsOutside(GraphT* graph, optional<double_t> minX, optional<double_t> maxX, optional<double_t> minY, optional<double_t> maxY, bool keepAll)
 {
   if (!minX && !maxX && !minY && !maxY) return true;
   auto outside = [&](int32_t i) {
@@ -972,6 +949,14 @@ bool RemoveGraphPointsOutside(TGraph2D* graph, optional<double_t> minX, optional
   }
   RemoveGraphPoints(graph, outside);
   return true;
+}
+bool RemoveGraphPointsOutside(TGraph* graph, optional<double_t> minX, optional<double_t> maxX, optional<double_t> minY, optional<double_t> maxY, bool keepAll)
+{
+  return RemovePointsOutside(graph, minX, maxX, minY, maxY, keepAll);
+}
+bool RemoveGraphPointsOutside(TGraph2D* graph, optional<double_t> minX, optional<double_t> maxX, optional<double_t> minY, optional<double_t> maxY, bool keepAll)
+{
+  return RemovePointsOutside(graph, minX, maxX, minY, maxY, keepAll);
 }
 
 //**************************************************************************************************
