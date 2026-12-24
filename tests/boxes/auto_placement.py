@@ -437,6 +437,25 @@ plot[1].AddData("limit", "clear").SetDrawOption(S.line).SetLine(S.kSolid, 803.0,
 plot[1]["Y"].SetRange(0.0, 10.0)
 plot[1].AddText(0.1, 0.5, "far from the line")
 q.pm.AddPlot(plot)
+# error bars that are not drawn take no room: those of a graph drawn as line, those along x of a histogram drawn as points
+barred = ROOT.TGraphErrors(11)
+barred.SetName("barred")
+for i in range(11):
+    barred.SetPoint(i, i, 1.0 + 0.1 * i)
+    barred.SetPointError(i, 0.0, 8.0)
+wide = ROOT.TH1D("wide", "", 4, 0.0, 8.0)
+for i, value in enumerate((2.0, 6.0, 3.0, 8.0)):
+    wide.SetBinContent(i + 1, value)
+    wide.SetBinError(i + 1, 0.1)
+q.source("barred", {"barred": barred, "wide": wide})
+# name: (data, alias, where the text is put in user coordinates, whether it lies on drawn data)
+UNDRAWN = {"bars_of_line": ("barred", "line", (3.0, 8.0), False), "bars_of_points": ("barred", "points", (3.0, 8.0), True), "no_x_bars": ("wide", "points", (2.1, 6.4), False), "x_bars": ("wide", "points_xerr", (2.1, 6.4), True)}
+for name, (dataName, alias, position, _) in UNDRAWN.items():
+    plot = S.Plot(name, "order", "1d")
+    plot[1].AddData(dataName, "barred").SetDrawOption(getattr(S, alias))
+    plot[1]["Y"].SetRange(0.0, 10.0)
+    plot[1].AddText(*position, "ab").SetUserCoordinates()
+    q.pm.AddPlot(plot)
 q.pm.AddColorOverview("tiles", "order")
 order = q.plot("order")
 with order.held():
@@ -459,6 +478,9 @@ for name, what in (
 ):
     said = [m for m in order.messages(name, "order") if "lies on drawn data" in m]
     check(f"a box placed by hand {what} gets no hint", not said, " | ".join(said))
+for name, (_, alias, _, onData) in UNDRAWN.items():
+    said = [m for m in order.messages(name, "order") if "lies on drawn data" in m]
+    check(f"a box on error bars gets a hint where they are drawn only: {name} ({alias})", len(said) == int(onData), " | ".join(said))
 # a pad without axes has no ticks a box could lie on: the corner beside the disc of a polar map, a pad of boxes only
 for name, what in (("polar_map", "in the corner of a polar map"), ("tiles", "in a pad without data")):
     said = [m for m in order.messages(name, "order") if "ticks" in m]

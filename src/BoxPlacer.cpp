@@ -570,6 +570,10 @@ struct BoxPlacer::occupancy_marker_t {
         if (x > pad->GetUxmin() && x < pad->GetUxmax()) MarkLine(x, FillBaseY(), x, PadY(hist->GetBinContent(bin)), lineWidth);
       }
     }
+    // the error bars along x are left out with X0 (not a symbol: the option as drawn has it)
+    TString drawn = PlotPainter::DrawOption(pad, hist);
+    drawn.ToUpper();
+    const bool hasXErrors = !drawn.Contains("X0");
     // the last bin drawn, for lines and bands through the bin centres
     int32_t previous = 0;
     for (int32_t bin = axis->GetFirst(); bin <= axis->GetLast(); ++bin) {  // only the visible range
@@ -582,8 +586,8 @@ struct BoxPlacer::occupancy_marker_t {
       const double_t low = PadY(content - hist->GetBinErrorLow(bin)), high = PadY(content + hist->GetBinErrorUp(bin));
       if (hasLine) {
         if (previous) MarkLine(PadX(axis->GetBinCenter(previous)), PadY(hist->GetBinContent(previous)), xCenter, y, lineWidth);
-      } else if (hasSteps || hasErrors) {
-        MarkLine(xLow, y, xUp, y, lineWidth);  // the step, or the error bar in x
+      } else if (hasSteps || (hasErrors && hasXErrors)) {
+        MarkLine(xLow, y, xUp, y, lineWidth);  // the step, or the error bar in x (not drawn with X0)
       }
       MarkPoint(xCenter, y, markerSize);
       if (hasErrorBand && previous) {
@@ -606,6 +610,8 @@ struct BoxPlacer::occupancy_marker_t {
   void MarkGraph(TGraph* graph, const TObject* drawn = nullptr)  // drawn: the object in the pad whose drawing option applies, if not the graph
   {
     const TString option = PlotPainter::SymbolOption(PlotPainter::DrawOption(pad, (drawn) ? drawn : graph));
+    // with X only the points are drawn: no bars, boxes or bands; a smooth curve swings beyond its points, the errors are room for it
+    const bool hasErrors = !option.Contains("X") || option.Contains("C");
     const bool hasErrorBoxes = option.Contains("2") || option.Contains("5");
     const bool hasErrorBand = option.Contains("3") || option.Contains("4");
     // lines between consecutive points only with L or C, or without any option (TGraphPainter::PaintGraph): markers alone leave the space between them free
@@ -656,6 +662,7 @@ struct BoxPlacer::occupancy_marker_t {
       if (hasLine && i > 0) MarkLine(PadX(graph->GetPointX(i - 1)), PadY(graph->GetPointY(i - 1)), x, y, lineWidth);
       const double_t exLow = errorXlow(i), exHigh = errorXhigh(i);
       const double_t eyLow = errorYlow(i), eyHigh = errorYhigh(i);
+      if (!hasErrors) continue;
       if (hasErrorBoxes) {
         MarkBar(PadX(xUser - exLow), PadY(yUser - eyLow), PadX(xUser + exHigh), PadY(yUser + eyHigh), graph, lineWidth);
         continue;
