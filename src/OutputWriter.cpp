@@ -665,6 +665,9 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
       }
     };
     copySetups(canvas.get());
+    // a macro sets every colour by its rgb value, for which ROOT makes indices of its own in the session running it: the definitions by the
+    // indices of this session, kept for a canvas read from a file, would change those colours
+    if (auto colors = canvas->GetListOfPrimitives()->FindObject("define_colors")) delete canvas->GetListOfPrimitives()->Remove(colors);
     // the graph a legend row takes the ends of its error bars from is kept with its data (in the list of functions), which a macro
     // adds there by a name it does not declare, and finds for the row by a name all of them share: each is drawn in the pad of its
     // legend, before it, under its own name (its single point lies far outside any frame)

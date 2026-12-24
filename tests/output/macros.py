@@ -77,6 +77,11 @@ plot[1].AddLegend()
 add_data(plot[2], "graph_errors").SetDrawOption(S.points_endcaps).SetLegendLabel("of this pad")
 plot[2].AddLegend().AddDataEntry(1, 3)
 p.pm.AddPlot(plot)
+# colours of the plot definition, which are no colours of a fresh ROOT session
+plot = S.Plot("colours", "macros", "1d")
+add_data(plot[1], "hist").SetDrawOption(S.hist).SetLine(1, 5.0, "#3a78c2")
+add_data(plot[1], "hist_counts").SetDrawOption(S.hist).SetLine(1, 5.0, "#d6403a")
+p.pm.AddPlot(plot)
 plot = S.Plot("image", "macros", "1d")
 add_data(plot[1], "hist")
 plot[1].AddImage(0.3, 0.8, logo)
@@ -208,6 +213,7 @@ check("mode macro: no errors", not run.errors(), " | ".join(run.errors()[:3]))
 jobs = [(f"macro runs in ROOT and makes the canvas: {describe(case)}", p.path("out", "macros", f"m{i}.C"), f"m{i}", "macros") for i, case in enumerate(todo)]
 jobs += [(f"macro runs in ROOT and makes the canvas: {describe(case)}", p.path("out", "macros", f"l{i}.C"), f"l{i}", "macros") for i, case in enumerate(multi)]
 jobs.append(("macro runs in ROOT and makes the canvas: plot with an image", p.path("out", "macros", "image.C"), "image", "macros"))
+jobs.append(("macro runs in ROOT and makes the canvas: colours given as hex codes", p.path("out", "macros", "colours.C"), "colours", "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: legend rows with end caps and arrows", p.path("out", "macros", "ends.C"), "ends", "macros"))
 for name, file in NAMES.items():
     jobs.append((f"plot {name!r}: macro {file}.C runs in ROOT and makes the canvas", p.path("out", "names", "a-b", f"{file}.C"), name, "names/a-b"))
