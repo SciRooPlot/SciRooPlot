@@ -1339,7 +1339,7 @@ void PlotHints::HintUnreadable(TCanvas* canvas) const
   vector<string> untitled;
   string firstUntitled;  // the call that titles the first of them
   for (const auto& [padID, frame] : mPainter.mResult.frameHists) {
-    auto* pad = dynamic_cast<TPad*>(canvas->GetPrimitive(fmt::format("Pad_{}", padID).data()));
+    auto* pad = PlotPainter::FindPad(canvas, padID);
     if (!pad || pad->GetView()) continue;
     const bool hbars = PlotPainter::IsHBarFrame(pad, frame);
     for (char axisLabel : {'X', 'Y'}) {
@@ -1371,7 +1371,7 @@ vector<vector<TPad*>> PlotHints::PadsByRange(TCanvas* canvas, char axisLabel) co
 {
   vector<vector<TPad*>> groups;
   for (const auto& [padID, frame] : mPainter.mResult.frameHists) {
-    auto* pad = dynamic_cast<TPad*>(canvas->GetPrimitive(fmt::format("Pad_{}", padID).data()));
+    auto* pad = PlotPainter::FindPad(canvas, padID);
     if (!pad || pad->GetView() || PlotPainter::IsHBarFrame(pad, frame)) continue;
     bool flat{true};
     for (const TObject* obj : *pad->GetListOfPrimitives()) {

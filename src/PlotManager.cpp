@@ -1467,7 +1467,7 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
     for (const auto& group : sharedAxes.at(axisLabel)) {
       if (std::find(group.pads.begin(), group.pads.end(), padID) == group.pads.end()) continue;
       for (uint8_t other : group.pads) {
-        auto* pad = dynamic_cast<TPad*>(firstCanvas->GetPrimitive(("Pad_" + std::to_string(other)).data()));
+        auto* pad = PlotPainter::FindPad(firstCanvas.get(), other);
         if (pad && ranges.count({other, axisLabel}) && !painter.GetContentScales().count(other) && ((axisLabel == 'X') ? pad->GetLogx() : ((axisLabel == 'Y') ? pad->GetLogy() : pad->GetLogz()))) kept = true;
       }
     }
@@ -1695,7 +1695,7 @@ void PlotManager::Impl::LogReport(const Plot& plot, TCanvas* canvas, const PlotP
   vector<string> jsonPads;
   for (auto* padObj : *canvas->GetListOfPrimitives()) {
     auto* pad = dynamic_cast<TPad*>(padObj);
-    if (!pad || !str_starts_with(pad->GetName(), "Pad_")) continue;
+    if (!pad || !str_starts_with(pad->GetName(), PlotPainter::kPadPrefix)) continue;
     vector<string> lines;  // a shape drawn as two objects (a region and its outline) is reported once
     auto add = [&](const string& what, const string& text) {
       lines.push_back(fmt::format("{}Pad {}, {}{}: {}", logger::begin_color(logger::Color::Yellow), pad->GetNumber(), what, logger::end_color(), text));
@@ -1833,7 +1833,7 @@ optional<string> PlotManager::Impl::PositionReport(TObject* selected, TVirtualPa
   const bool isPython = str_ends_with(Config::Get().Program(mProjectName), ".py");
   // always with the pad, so that the line reads the same in every plot
   const string padName = pad->GetName();
-  const string padLabel = (str_starts_with(padName, "Pad_")) ? "Pad " + padName.substr(4) + ", " : "";
+  const string padLabel = (str_starts_with(padName, PlotPainter::kPadPrefix)) ? "Pad " + padName.substr(PlotPainter::kPadPrefix.size()) + ", " : "";
   // axis values from pad coordinates (log10 on a log axis), fractions of the pad from axis values
   auto axisValue = [&](double_t fraction, bool isX) {
     const double_t lo = (isX) ? pad->GetX1() : pad->GetY1(), hi = (isX) ? pad->GetX2() : pad->GetY2();

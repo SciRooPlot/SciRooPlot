@@ -250,6 +250,7 @@ class PlotPainter
   static std::function<void()> StyleSetter();
   // the frame of a pad as fractions of the pad (x1, y1, x2, y2); a 3d view: the pad within its margins; an empty layout cell: the pad
   static std::array<double_t, 4> FrameInPad(const TVirtualPad* pad);
+  static TPad* FindPad(TCanvas* canvas, uint8_t padID);  // null: the canvas has no pad of this number
   // the values of a 1d histogram (bins not empty) or graph within the x range of the frame (x1, y1, x2, y2 in axis values; a log y axis
   // shows none at or below zero), and how many of them lie above or below it
   struct frame_count_t {
@@ -276,7 +277,9 @@ class PlotPainter
   // whether the definition of the data settles which x values it has: made from a tree or a projection, or with a range of its own
   static bool SetsXValues(const Plot::Pad::Data& data) { return data.GetProjInfo() || data.GetMinRangeX() || data.GetMaxRangeX(); }
   // the objects of a pad are named <number>:<name> for the drawn data (0: the reference function), <prefix><label> for boxes and images,
-  // <prefix><pad number> for the frame histogram and the colour scales
+  // <prefix><pad number> for the pad itself, the commands setting it up, the frame histogram and the colour scales
+  static constexpr std::string_view kPadPrefix{"Pad_"};
+  static constexpr std::string_view kPadSetupPrefix{"setup_pad_"};
   static constexpr std::string_view kLegendBoxPrefix{"LegendBox_"};
   static constexpr std::string_view kTextBoxPrefix{"TextBox_"};
   static constexpr std::string_view kImageBoxPrefix{"ImageBox_"};

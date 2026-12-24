@@ -465,7 +465,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   // painted, since each run of a setup goes through the interpreter, which keeps about 30 kB of memory per run; the pads
   // paint with their final setups at the last update
   for (auto& [setupPad, setup] : padSetups) {
-    TExec* padSetupExec = new util::PaintCommand(fmt::format("setup_pad_{}", setupPad->GetNumber()), setup);
+    TExec* padSetupExec = new util::PaintCommand(fmt::format("{}{}", kPadSetupPrefix, setupPad->GetNumber()), setup);
     padSetupExec->SetBit(kCanDelete);
     setupPad->GetListOfPrimitives()->AddFirst(padSetupExec);
     setupPad->Modified();
@@ -572,7 +572,7 @@ void PlotPainter::DrawLegendsAndTexts(TCanvas* canvas, Plot& plot)
   auto& padDefaults = plot[0];
   for (auto& [padID, pad] : plot.GetPads()) {
     if (padID == 0 || pad.GetColorScaleOf()) continue;  // the boxes of a colour scale cell are not drawn
-    auto* pad_ptr = dynamic_cast<TPad*>(canvas->GetPrimitive(("Pad_" + std::to_string(padID)).data()));
+    auto* pad_ptr = FindPad(canvas, padID);
     if (!pad_ptr) continue;
     std::set<const void*> placedLast;  // asked before the rows below are resolved
     for (const auto& box : pad.GetLegendBoxes()) {
@@ -685,7 +685,7 @@ void PlotPainter::MakePad(pad_state_t& padState, TCanvas* canvas, const Plot& pl
   padState.textAlpha = get_first(pad.GetDefaultTextAlpha(), padDefaults.GetDefaultTextAlpha());
 
   canvas->cd();
-  string padName = "Pad_" + std::to_string(padID);
+  string padName = fmt::format("{}{}", kPadPrefix, padID);
 
   pad_ptr = new TPad(padName.data(), "", padPos[0], padPos[1], padPos[2], padPos[3]);
 
@@ -6035,7 +6035,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
 double_t PlotPainter::BinEnd(TCanvas& canvas, uint8_t padID, char axisLabel, double_t end, bool upper) const
 {
   auto frame = mResult.frameHists.find(padID);
-  auto* pad = dynamic_cast<TPad*>(canvas.GetPrimitive(("Pad_" + std::to_string(padID)).data()));
+  auto* pad = FindPad(&canvas, padID);
   if (frame == mResult.frameHists.end() || !pad || axisLabel == 'Z') return end;
   const bool alongX = (axisLabel == 'X') != IsHBarFrame(pad, frame->second);
   if (!alongX && frame->second->GetDimension() == 1) return end;
@@ -7392,7 +7392,7 @@ void PlotPainter::DrawBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared_ptr<P
 //**************************************************************************************************
 std::pair<TObject*, string> PlotPainter::FindDrawn(TPad* pad, uint16_t dataID, const optional<uint8_t>& padID) const
 {
-  TPad* source = (padID) ? dynamic_cast<TPad*>(pad->GetCanvas()->GetPrimitive(("Pad_" + std::to_string(*padID)).data())) : pad;
+  TPad* source = (padID) ? FindPad(pad->GetCanvas(), *padID) : pad;
   if (!source) return {nullptr, ""};
   const string prefix = std::to_string(dataID) + ":";
   for (TObjLink* link = source->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
@@ -9200,7 +9200,7 @@ void PlotPainter::DrawColorScaleCell(TCanvas* canvas, Plot& plot, uint8_t padID)
   // the first panel with a scale, one of a 2d map before one of a 3d histogram (whose log z is its binned axis, not its colours)
   for (uint8_t member : *group) {
     auto frame = mPaint.scaleHists.find(member);
-    auto* pad = (frame != mPaint.scaleHists.end()) ? dynamic_cast<TPad*>(canvas->GetPrimitive(("Pad_" + std::to_string(member)).data())) : nullptr;
+    auto* pad = (frame != mPaint.scaleHists.end()) ? FindPad(canvas, member) : nullptr;
     if (!pad) continue;
     const bool isContent = mResult.contentScales.count(member) > 0;
     if (!memberPad || !isContent) {
@@ -9215,7 +9215,7 @@ void PlotPainter::DrawColorScaleCell(TCanvas* canvas, Plot& plot, uint8_t padID)
   }
   const Plot::Pad& defaults = plot[0];
   canvas->cd();
-  auto* cellPad = new TPad(("Pad_" + std::to_string(padID)).data(), "", cell.GetXLow().value_or(0.), cell.GetYLow().value_or(0.), cell.GetXUp().value_or(1.), cell.GetYUp().value_or(1.));
+  auto* cellPad = new TPad(fmt::format("{}{}", kPadPrefix, padID).data(), "", cell.GetXLow().value_or(0.), cell.GetYLow().value_or(0.), cell.GetXUp().value_or(1.), cell.GetYUp().value_or(1.));
   cellPad->SetNumber(padID);
   cellPad->SetFillStyle(0);
   cellPad->SetFrameFillStyle(0);
@@ -9233,8 +9233,8 @@ void PlotPainter::DrawColorScaleCell(TCanvas* canvas, Plot& plot, uint8_t padID)
   cellPad->cd();
   // the setup of the panel (its palette): put in front of the scale once it is drawn, since drawing it without SAME clears the pad
   TExec* cellSetup{nullptr};
-  if (auto* setup = dynamic_cast<TExec*>(memberPad->GetListOfPrimitives()->FindObject(("setup_pad_" + std::to_string(memberPad->GetNumber())).data()))) {
-    cellSetup = new util::PaintCommand("setup_pad_" + std::to_string(padID), setup->GetTitle());
+  if (auto* setup = dynamic_cast<TExec*>(memberPad->GetListOfPrimitives()->FindObject(fmt::format("{}{}", kPadSetupPrefix, memberPad->GetNumber()).data()))) {
+    cellSetup = new util::PaintCommand(fmt::format("{}{}", kPadSetupPrefix, padID), setup->GetTitle());
     cellSetup->SetBit(kCanDelete);
     cellSetup->Exec();
   }
@@ -9347,7 +9347,7 @@ void PlotPainter::DrawCommonTitle(TCanvas* canvas, char axisLabel, const vector<
   vector<std::pair<TPad*, TAxis*>> members;
   for (uint8_t padID : pads) {
     auto frame = mResult.frameHists.find(padID);
-    auto* pad = dynamic_cast<TPad*>(canvas->GetPrimitive(("Pad_" + std::to_string(padID)).data()));
+    auto* pad = FindPad(canvas, padID);
     if (frame == mResult.frameHists.end() || !pad) return;  // a panel without flat frame: every panel keeps its title
     members.emplace_back(pad, (isX != IsHBarFrame(pad, frame->second)) ? frame->second->GetXaxis() : frame->second->GetYaxis());
   }
@@ -9467,6 +9467,16 @@ void PlotPainter::SetLogAxis(TVirtualPad* pad, char axisLabel, bool log)
   } else if (axisLabel == 'Z') {
     pad->SetLogz(log);
   }
+}
+
+//**************************************************************************************************
+/**
+ * The pad of a canvas with the given number (null: it has none).
+ */
+//**************************************************************************************************
+TPad* PlotPainter::FindPad(TCanvas* canvas, uint8_t padID)
+{
+  return dynamic_cast<TPad*>(canvas->GetPrimitive(fmt::format("{}{}", kPadPrefix, padID).data()));
 }
 
 //**************************************************************************************************

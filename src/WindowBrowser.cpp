@@ -502,7 +502,7 @@ optional<string> PlotManager::WindowBrowser::ClickReport(TCanvas* canvas)
   const auto* axis = dynamic_cast<TAxis*>(selected);
   const string axisName = (axis) ? axis->GetName() : "";
   const bool isScale = selected && selected->InheritsFrom("TPaletteAxis");
-  if ((axisName != "xaxis" && axisName != "yaxis" && !isScale) || !pad || pad->GetView() || !str_starts_with(pad->GetName(), "Pad_")) return nullopt;
+  if ((axisName != "xaxis" && axisName != "yaxis" && !isScale) || !pad || pad->GetView() || !str_starts_with(pad->GetName(), PlotPainter::kPadPrefix)) return nullopt;
   Plot* plot = PlotOf(canvas);
   auto fullPlot = (plot) ? mManager.FullPlot(*plot) : nullopt;
   if (!fullPlot) return nullopt;
@@ -622,7 +622,7 @@ shared_ptr<TCanvas> PlotManager::WindowBrowser::SwitchLog(TCanvas* canvas)
   }
   Plot* plot = PlotOf(canvas);
   logger::plot_scope aboutPlot(LabelOf(canvas));
-  auto fullPlot = (axisLabel && str_starts_with(padName, "Pad_") && plot) ? mManager.FullPlot(*plot) : nullopt;
+  auto fullPlot = (axisLabel && str_starts_with(padName, PlotPainter::kPadPrefix) && plot) ? mManager.FullPlot(*plot) : nullopt;
   if (!fullPlot) {
     // asked for: shown at any verbosity (not in a 3d view, which ROOT turns with this key)
     if (!selectedPad || !selectedPad->GetView()) logger::detail::answer("Key l switches the log scale of the axis under the pointer: move the pointer onto an axis.");

@@ -657,7 +657,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
         // not always the first primitive: a colour-scale cell gets it once its scale is drawn, and painting on a display puts the frame in front
         TExec* setup{nullptr};
         for (auto* primitive : *subPad->GetListOfPrimitives()) {
-          if (primitive->InheritsFrom(TExec::Class()) && str_starts_with(primitive->GetName(), "setup_pad_")) {
+          if (primitive->InheritsFrom(TExec::Class()) && str_starts_with(primitive->GetName(), PlotPainter::kPadSetupPrefix)) {
             setup = static_cast<TExec*>(primitive);
             break;
           }
