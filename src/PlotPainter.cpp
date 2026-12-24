@@ -2942,6 +2942,7 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
     if constexpr (is_func_1d<data_type>()) AvoidPoles(data_ptr);
     if constexpr (is_func_2d<data_type>() || is_func_3d<data_type>()) {
       if (data->GetNpy()) data_ptr->SetNpy(*data->GetNpy());
+      if constexpr (is_func_2d<data_type>()) WarnOfUndefinedValues(state, data_ptr);
     } else if (data->GetNpy()) {
       Warn(state, "The number of points along y of SetNpx applies only to 2d and 3d functions, not to {}.", DataName(*data));
     }
@@ -4580,6 +4581,28 @@ void PlotPainter::AvoidPoles(TF1* func)
   for (int32_t n = npx; n < npx + 10; ++n) {
     if (hitsPole(n)) continue;
     if (n != npx) func->SetNpx(n);
+    return;
+  }
+}
+
+//**************************************************************************************************
+/**
+ * ROOT leaves the 3D view of a 2D function empty if one of the values it samples is NaN or infinite, and paints it on a map in the
+ * lowest colour.
+ */
+//**************************************************************************************************
+void PlotPainter::WarnOfUndefinedValues(const item_state_t& state, TF2* func)
+{
+  const int32_t nX = func->GetNpx();
+  const int32_t nY = func->GetNpy();
+  const double_t stepX = (func->GetXmax() - func->GetXmin()) / nX;
+  const double_t stepY = (func->GetYmax() - func->GetYmin()) / nY;
+  for (int32_t i = 0; i < nX * nY; ++i) {
+    const double_t x = func->GetXmin() + (i % nX + 0.5) * stepX;
+    const double_t y = func->GetYmin() + (i / nX + 0.5) * stepY;
+    if (std::isfinite(func->Eval(x, y))) continue;
+    Warn(state, "Function {} is NaN or infinite in parts of its range, e.g. at ({:g}, {:g}): a 3D view of it stays empty, a map shows its lowest colour there. Give it a range where it is a number (SetRangeX, SetRangeY).",
+         DataName(*state.data), x, y);
     return;
   }
 }

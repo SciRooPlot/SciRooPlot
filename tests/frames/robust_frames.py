@@ -84,6 +84,13 @@ for name, (text, high) in INFINITE.items():
     plot[1].AddFunction(text).SetRangeX(0.0, high).SetNpx(100)
     p.pm.AddPlot(plot)
 
+# a 2d function that is NaN or infinite somewhere: ROOT leaves its 3d view empty (one that is a number everywhere is not reported)
+UNDEFINED_2D = {"nan": "sqrt(x*y)", "infinite": "1/(x-0.5)+y", "none": "sqrt(x*x+y*y)"}
+for name, text in UNDEFINED_2D.items():
+    plot = S.Plot(f"a_undefined_2d_{name}", "robust", "2d")
+    plot[1].AddFunction(text).SetRangeX(-10.0, 10.0).SetRangeY(-10.0, 10.0).SetNpx(20, 20).SetDrawOption(S.surf)
+    p.pm.AddPlot(plot)
+
 # a function that is NaN everywhere in its range, and an efficiency of three dimensions: not drawn, each with the reason
 plot = S.Plot("a_nowhere", "robust", "1d")
 plot[1].AddFunction("sqrt(-1-x*x)").SetRangeX(0.0, 2.0)
@@ -229,6 +236,10 @@ for name, (text, high) in INFINITE.items():
     )
     reported = len(said) == 1 and "is infinite in parts of [0, 100]: drawn over [0, 26.2" in said[0]
     check(f"a function is reported as infinite only if a part of its range is lost: {name}", reported if name == "overflow" else not said, " | ".join(said))
+for name, text in UNDEFINED_2D.items():
+    said = [line for line in run.warnings() if text in line]
+    reported = len(said) == 1 and "is NaN or infinite in parts of its range, e.g. at (" in said[0]
+    check(f"a 2d function is reported if it is not a number everywhere: {name}", not said if name == "none" else reported, " | ".join(said))
 named = {message_name(case["kind"], case["variant"], source_of(case["variant"], case["storage"])) for case in todo if holds_nonfinite(case["kind"], case["variant"], case["storage"])}
 unreported = sorted(name for name in named if not any(message_text(line).startswith(f"{name} ") and "NaN" in line for line in run.warnings()))
 check("data with a NaN or infinite value is reported by name", not unreported, ", ".join(unreported))

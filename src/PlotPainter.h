@@ -486,6 +486,7 @@ class PlotPainter
                                                  const std::optional<double_t>& userMin, const std::optional<double_t>& userMax);
   static std::pair<double_t, double_t> FiniteRange(const item_state_t& state, TF1* func, double_t min, double_t max, bool forFrame);
   static void AvoidPoles(TF1* func);
+  static void WarnOfUndefinedValues(const item_state_t& state, TF2* func);
   struct warn_at_t {
     bool frame{};  // a warning about data giving the frame, given when the frame is made (index 0)
   };
