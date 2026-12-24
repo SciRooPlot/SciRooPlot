@@ -106,6 +106,7 @@ FAILING = {  # file: (content, the error, it is a warning)
     "tabs_space_last.tsv": ("b\ta\n1\t2\n3\t \n5\t6\n", "has spaces after the tab ending line 3, which are not read as an empty cell", True),
     "tabs_space_cell.tsv": ("b\ta\tc\n1\t2\t3\n3\t \t4\n5\t6\t5\n", "has a cell of spaces in column a (line 3), which is not read as an empty cell", True),
     "space_cell_late.csv": ("b,a,c\n" + "".join(f"{i},{i},{i}\n" for i in range(200)) + "1.5,,2\n2.5,  ,2\n", "has a cell of spaces in column a (line 203), which is not read as an empty cell", True),
+    "no_header.txt": ("# a b\n1 2.5\n3 4\n", "has no header: its first row (line 2) is taken for the names of the columns", True),
     "decimal_comma.csv": ("a;b\n1,5;2,5\n", "seems to use decimal commas (e.g. '1,5')", True),  # the values are text, the plot of them lost
 }
 for file_name, (text, _, _) in FAILING.items():
@@ -186,7 +187,7 @@ for file_name, (_, text, isWarning) in FAILING.items():
     lines = [line for line in (failed.warnings() if isWarning else failed.errors()) if text in line and p.path(file_name) in line or (name == "bad_value" and text in line and "bad_value:" in line)]
     made = bool(failed.canvas(name, "failing"))
     if isWarning:
-        # the values are read as text, the column names with their spaces: the plot of a lost as by the warning
+        # the values are read as text, the column names with their spaces or taken from the values: the plot of a lost as by the warning
         check(f"{file_name}: warned about", not made and len(lines) == 1, f"plot {'made' if made else 'lost'}, {len(lines)} warnings: {failed.warnings()[:3]}")
     else:
         count = 2 if name == "bad_value" else 1

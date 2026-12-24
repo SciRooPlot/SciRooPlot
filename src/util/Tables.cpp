@@ -342,6 +342,12 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
     }
   }
 
+  // ROOT always takes the first row for the header
+  const bool allNumbers = std::all_of(columnNames.begin(), columnNames.end(), [&](const string& field) { return !trim(field).empty() && isNumber(trim(field)); });
+  if (allNumbers) {
+    logger::warning("Table {} has no header: its first row (line {}) is taken for the names of the columns; write a line with their names above it (without '#').", inputFileName, lines[0].first);
+  }
+
   // ROOT cuts every line at its first comment character: comment lines before the header are skipped by number instead, which keeps a '#'
   // within a value; with comment lines among the rows that cannot be read
   if (commentAmongRows && hashInLine) {

@@ -64,6 +64,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | Old | New | Kind | Action |
 |---|---|---|---|
 | Python: a value of `draw_option_t`, `box_placement_t`, `coordinates_t` or `ratio_errors_t` was taken where a number is expected (`Pad::AddText(top_left, 0.5, "x")` put the text at x = 1; `int(top_left)`), and was equal to its number (`top_left == 1`) | `TypeError`; a value is equal only to the same value of its enum | input validation | Give the number meant; write `top_left.value` for the number of a value. |
+| A table file without a header lost its first row without a word: ROOT takes it for the names of the columns | A warning names the file and the line when all names of the columns are numbers | input validation | Write a line with the names of the columns above the values. |
 | `PlotManager::Setting("system", "pp", {"pp", "PbPb"})` in C++, two choices without a description, compiled and took the choices as begin and end of a text (a crash, or a setting without choices) | It does not compile | signature | Give the description before the choices: `Setting("system", "pp", "", {"pp", "PbPb"})`. |
 | Values of a saved plot changed by hand that the setters refuse (an alpha of -1, a marker style of 9999, a width of 100000 pixels) were taken as they are, up to a crash of ROOT | They are left out with a warning naming the key | input validation | Correct the value. |
 
