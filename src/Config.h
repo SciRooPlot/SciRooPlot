@@ -64,6 +64,7 @@ class Config
   // srp cache: whether remote input files are read from local copies, and the folder of all local copies (remote files, HEPData records),
   // also with the cache off: <config folder>/cache, or <folder>/SciRooPlot for srp cache on <folder>
   bool CacheOn() const { return mCacheOn; }
+  bool KeepsResults() const { return mKeepResults; }  // srp cache results: the results of trees kept from one run to the next instead
   std::string CacheFolder() const;
   std::string CacheSettingValue() const;
   const std::filesystem::path& Path() const { return mPath; }
@@ -167,6 +168,7 @@ class Config
   double mScreenScale{1.};     // size factor for plots shown on screen
   double mBitmapScale{1.};     // resolution factor for bitmap files (png, jpg, gif)
   bool mCacheOn{false};        // remote input files read from local copies
+  bool mKeepResults{false};    // the results of trees kept in the cache folder
   std::string mCacheLocation;  // the folder of srp cache on <folder>, which holds the folder SciRooPlot of the copies (empty: the config folder)
   std::filesystem::path mPath;
   std::string mProjectsFile;

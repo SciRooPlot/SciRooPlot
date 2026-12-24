@@ -152,6 +152,7 @@ class DataFrameRequest
 
   const DataInfo* GetInfo() const { return mInfo; }
   const std::vector<ROOT::RDF::RResultHandle>& GetHandles() const { return mHandles; }
+  bool HasWarned() const { return mHasWarned; }  // a message about the values that belongs to the result
   bool IsBooked() const { return static_cast<bool>(mGetResult); }
   TObject* GetResult() const { return mGetResult(); }  // the caller takes ownership
   std::optional<ULong64_t> GetEntriesPreFilter() { return (mEntriesPreFilter) ? std::optional<ULong64_t>(**mEntriesPreFilter) : std::nullopt; }
@@ -203,6 +204,7 @@ class DataFrameRequest
   std::vector<std::function<auto_range_t()>> mAutoRanges;  // per axis: gives the result of the range pass (empty if the axis has its own range)
   std::vector<bool> mIsIntegerAxis;                        // the values of the axis are integers
   std::function<TObject*()> mGetResult;
+  bool mHasWarned{};
   std::vector<ROOT::RDF::RResultHandle> mHandles;
 };
 
@@ -628,6 +630,7 @@ bool DataFrameRequest<DataInfo>::Book(bool reportRanges)
   for (size_t i = 0; i < dataDims.size(); ++i) {
     if (mAutoRanges[i]) {
       const auto [min, max, nNonFinite] = mAutoRanges[i]();
+      mHasWarned = mHasWarned || nNonFinite;
       if (nNonFinite && reportRanges) {
         logger::warning("{} of {} in {} {} not finite (inf or nan): the axis range is determined without {}.", util::plural(static_cast<size_t>(nNonFinite), "value"), dataDims[i].var, mContext, (nNonFinite > 1) ? "are" : "is", (nNonFinite > 1) ? "them" : "it");
       }

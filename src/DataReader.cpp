@@ -37,6 +37,7 @@
 #include <TFile.h>
 #include <TFolder.h>
 #include <TFriendElement.h>
+#include <TGraph2D.h>
 #include <TGraphMultiErrors.h>
 #include <TH1.h>
 #include <THStack.h>
@@ -44,11 +45,13 @@
 #include <TKey.h>
 #include <TLeaf.h>
 #include <TLeafC.h>
+#include <TMD5.h>
 #include <TMap.h>
 #include <TMultiGraph.h>
 #include <TNamed.h>
 #include <TProfile.h>
 #include <TProfile2D.h>
+#include <TROOT.h>
 #include <TRefArray.h>
 #include <TSystem.h>
 #include <TTree.h>
@@ -65,6 +68,7 @@
 #include <csignal>
 #include <cstdint>
 #include <cstring>
+#include <dlfcn.h>
 #include <filesystem>
 #include <fnmatch.h>
 #include <functional>
@@ -1709,7 +1713,7 @@ void PlotManager::DataReader::ChainTrees(required_data_t& requiredData)
             logger::error("Cannot join {} to RNTuple {}: ROOT cannot join RNTuples.", joins.front().GetDescription(), DataLocation(dataSource, treeName));
             continue;
           }
-          ProcessDataRequests("tree", dataSource, treeName, ":" + dataSource, [ntuplePath, files]() { return std::make_unique<ROOT::RDataFrame>(ntuplePath, files); }, nullptr, describeInputs(treeInputs), joins);
+          ProcessDataRequests("tree", dataSource, treeName, ":" + dataSource, [ntuplePath, files]() { return std::make_unique<ROOT::RDataFrame>(ntuplePath, files); }, nullptr, describeInputs(treeInputs), joins, {}, InputsState(treeInputs));
         }
         continue;
       }
@@ -1744,7 +1748,7 @@ void PlotManager::DataReader::ChainTrees(required_data_t& requiredData)
         auto noEmptyTreeWarning = filter_root_messages([](Int_t, Bool_t, const char* location, const char* msg) {
           return TString(location) == "TChain::AddFile" && str_starts_with(msg, "Adding tree with no entries");
         });
-        ProcessDataRequests("tree", dataSource, treeName, ":" + dataSource, [chain, joinedChains]() { return std::make_unique<ROOT::RDataFrame>(*chain); /* joinedChains: keeps the joined trees alive */ }, chain.get(), describeInputs(treeInputs), joins, joinMatches);
+        ProcessDataRequests("tree", dataSource, treeName, ":" + dataSource, [chain, joinedChains]() { return std::make_unique<ROOT::RDataFrame>(*chain); /* joinedChains: keeps the joined trees alive */ }, chain.get(), describeInputs(treeInputs), joins, joinMatches, (joins.empty() && !HasFriends(*chain)) ? InputsState(treeInputs) : "");
       }
     }
   }
@@ -3228,6 +3232,150 @@ void rename_joined_columns(vector<std::pair<string, string>>& renames, ROOT::RDa
 
 //**************************************************************************************************
 /**
+ * The state of the inputs of a tree (its files with their size and time of the last change, and its path in them) and of the library that
+ * reads them, empty if results of trees are not kept (srp cache results) or one of them is not known.
+ */
+//**************************************************************************************************
+string PlotManager::DataReader::InputsState(const vector<tree_input_t>& treeInputs)
+{
+  if (!Config::Get().KeepsResults()) return "";
+  Dl_info library;
+  if (dladdr(reinterpret_cast<const void*>(&KeptResult), &library) == 0 || !library.dli_fname) return "";
+  std::error_code libraryError;
+  const auto libraryTime = std::filesystem::last_write_time(library.dli_fname, libraryError);
+  if (libraryError) return "";
+  string state = fmt::format("SciRooPlot {}, ROOT {}\n", libraryTime.time_since_epoch().count(), gROOT->GetVersion());
+  for (const auto& treeInput : treeInputs) {
+    std::error_code sizeError;
+    std::error_code timeError;
+    const auto size = std::filesystem::file_size(treeInput.file, sizeError);
+    const auto time = std::filesystem::last_write_time(treeInput.file, timeError);
+    if (!sizeError && !timeError) {
+      state += fmt::format("{}|{}|{}|{}\n", treeInput.file, treeInput.treePath, size, time.time_since_epoch().count());
+      continue;
+    }
+    FileStat_t remote;  // whole seconds
+    if (gSystem->GetPathInfo(treeInput.file.data(), remote) != 0 || remote.fMtime <= 0) return "";
+    state += fmt::format("{}|{}|{}|{}\n", treeInput.file, treeInput.treePath, remote.fSize, remote.fMtime);
+  }
+  return state;
+}
+
+//**************************************************************************************************
+/**
+ * Whether a tree was stored with friends: their files are not among its inputs, so a change of them would not be noticed.
+ */
+//**************************************************************************************************
+bool PlotManager::DataReader::HasFriends(TChain& chain)
+{
+  if (!Config::Get().KeepsResults() || chain.LoadTree(0) < 0) return false;
+  const auto* friends = chain.GetTree()->GetListOfFriends();
+  return friends && !friends->IsEmpty();
+}
+
+//**************************************************************************************************
+/**
+ * Whether the expressions of a request call only functions of C++ and ROOT: the code of any other function (declared to the interpreter
+ * by the program) may be another one in the next run, without a change of the request.
+ */
+//**************************************************************************************************
+bool PlotManager::DataReader::CallsOnlyKnownFunctions(const Plot::Pad::Data::data_info_t& dataInfo)
+{
+  static const std::set<string> known{"abs", "fabs", "sqrt", "cbrt", "exp", "exp2", "expm1", "log", "log2", "log10", "log1p", "pow", "hypot", "sin", "cos", "tan", "asin", "acos", "atan", "atan2",
+                                      "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "floor", "ceil", "round", "trunc", "fmod", "min", "max", "erf", "erfc", "tgamma", "lgamma", "isnan", "isinf", "isfinite",
+                                      "Sum", "Mean", "Var", "StdDev", "Min", "Max", "ArgMin", "ArgMax", "Any", "All", "Nonzero", "Take", "Sort", "Reverse", "Argsort", "Where", "Dot", "DeltaPhi", "DeltaR", "InvariantMass",
+                                      "int", "float", "double", "bool", "unsigned", "long", "char", "string", "Double_t", "Float_t", "Int_t", "and", "or", "not", "if", "while", "for", "return", "sizeof", "size"};
+  static const std::regex call("(\\.\\s*|->\\s*)?((?:::)?[A-Za-z_]\\w*(?:::[A-Za-z_]\\w*)*)\\s*\\(");
+  auto isKnown = [](const string& code) {
+    for (std::sregex_iterator it(code.begin(), code.end(), call), end; it != end; ++it) {
+      if ((*it)[1].matched) continue;  // of an object
+      const string name = (*it)[2].str();
+      if (!known.count(name) && !str_starts_with(name, "TMath::") && !str_starts_with(name, "std::") && !str_starts_with(name, "ROOT::")) return false;
+    }
+    return true;
+  };
+  auto areKnown = [&isKnown](const optional<vector<string>>& codes) { return !codes || std::all_of(codes->begin(), codes->end(), isKnown); };
+  return std::all_of(dataInfo.dataDims.begin(), dataInfo.dataDims.end(), [&isKnown](const auto& dim) { return isKnown(dim.var); }) &&
+         isKnown(dataInfo.weight.value_or("")) && areKnown(dataInfo.definitions.values) && areKnown(dataInfo.filters);
+}
+
+//**************************************************************************************************
+/**
+ * The file a result is kept in and the text it is kept under.
+ */
+//**************************************************************************************************
+std::pair<string, string> PlotManager::DataReader::KeptResult(const string& inputsState, const string& request)
+{
+  const string key = inputsState + request;
+  TMD5 hash;
+  hash.Update(reinterpret_cast<const UChar_t*>(key.data()), static_cast<UInt_t>(key.size()));
+  hash.Final();
+  return {Config::Get().CacheFolder() + "/results/" + hash.AsString() + ".root", key};
+}
+
+//**************************************************************************************************
+/**
+ * The result of a request from an earlier run, null if there is none of these inputs.
+ */
+//**************************************************************************************************
+TObject* PlotManager::DataReader::ReadKeptResult(const string& inputsState, const string& request)
+{
+  if (inputsState.empty()) return nullptr;
+  const auto [fileName, key] = KeptResult(inputsState, request);
+  std::error_code ec;
+  if (!std::filesystem::exists(fileName, ec)) return nullptr;
+  auto quiet = ignore_root_messages_below(kFatal);
+  TDirectory::TContext keepDirectory;
+  std::unique_ptr<TFile> file(TFile::Open(fileName.data(), "READ"));
+  if (!file || file->IsZombie()) return nullptr;
+  std::unique_ptr<TNamed> keptKey(file->Get<TNamed>("key"));
+  if (!keptKey || key != keptKey->GetTitle()) return nullptr;
+  auto* result = file->Get("result");
+  if (!result) return nullptr;
+  if (auto* hist = dynamic_cast<TH1*>(result)) hist->SetDirectory(nullptr);
+  if (auto* efficiency = dynamic_cast<TEfficiency*>(result)) efficiency->SetDirectory(nullptr);
+  if (auto* graph = dynamic_cast<TGraph2D*>(result)) graph->SetDirectory(nullptr);
+  std::filesystem::last_write_time(fileName, std::filesystem::file_time_type::clock::now(), ec);  // used last
+  return result;
+}
+
+//**************************************************************************************************
+/**
+ * Keeps the result of a request for later runs; results not used for a month are removed.
+ */
+//**************************************************************************************************
+void PlotManager::DataReader::KeepResult(const string& inputsState, const string& request, const TObject& result)
+{
+  if (inputsState.empty()) return;
+  const auto [fileName, key] = KeptResult(inputsState, request);
+  const auto folder = std::filesystem::path(fileName).parent_path();
+  std::error_code ec;
+  std::filesystem::create_directories(folder, ec);
+  static bool isTidied = false;
+  if (!isTidied) {
+    isTidied = true;
+    const auto now = std::filesystem::file_time_type::clock::now();
+    for (const auto& entry : std::filesystem::directory_iterator(folder, ec)) {
+      std::error_code entryError;
+      const auto lastUsed = entry.last_write_time(entryError);
+      if (!entryError && now - lastUsed > std::chrono::hours(24 * 30)) std::filesystem::remove(entry.path(), entryError);
+    }
+  }
+  auto quiet = ignore_root_messages_below(kFatal);
+  const string tmpFile = util::temporary_file(fileName);
+  {
+    TDirectory::TContext keepDirectory;
+    TFile file(tmpFile.data(), "RECREATE");
+    if (file.IsZombie()) return;
+    file.WriteTObject(&result, "result");
+    TNamed keptKey("key", key.data());
+    file.WriteTObject(&keptKey, "key");
+  }
+  util::replace_file(tmpFile, fileName, ec);
+}
+
+//**************************************************************************************************
+/**
  * Process all requests (projections, profiles, scatter plots) of one tree or table.
  * The requests are booked together, so the data is read in one go (plus one pass for requests that auto-detect their axis ranges).
  * Requests that must be processed sequentially (scatter plots, entry ranges) share a separate single-threaded pass.
@@ -3235,7 +3383,7 @@ void rename_joined_columns(vector<std::pair<string, string>>& renames, ROOT::RDa
 //**************************************************************************************************
 void PlotManager::DataReader::ProcessDataRequests(const string& type, const string& dataSource, const string& name, const string& objNameSuffix,
                                                   const std::function<std::unique_ptr<ROOT::RDataFrame>()>& makeDataFrame, TTree* tree, const string& inputsDescription,
-                                                  const optional<vector<Plot::Pad::Data::data_info_t::join_t>>& joins, const vector<shared_ptr<join_match_t>>& joinMatches)
+                                                  const optional<vector<Plot::Pad::Data::data_info_t::join_t>>& joins, const vector<shared_ptr<join_match_t>>& joinMatches, const string& inputsState)
 {
   using data_info_t = Plot::Pad::Data::data_info_t;
   auto start = std::chrono::steady_clock::now();
@@ -3248,6 +3396,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
   vector<const data_info_t*> parallelInfos;
   vector<const data_info_t*> sequentialInfos;
   const auto& buffer = mDataBuffer[dataSource];
+  size_t nKept{};
   for (auto& dataInfo : mDataInfoBuffer[dataSource][name]) {
     // results of an earlier GeneratePlots() call are kept until ClearDataBuffer(), like all other data
     if (auto result = buffer.find(name + dataInfo.GetNameSuffix()); result != buffer.end() && result->second) {
@@ -3263,8 +3412,14 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
       logger::error("Cannot join trees to {} ({}): only trees stored in files can be joined.", what, dataInfo.GetDescription());
       continue;
     }
+    if (TObject* result = (CallsOnlyKnownFunctions(dataInfo)) ? ReadKeptResult(inputsState, name + dataInfo.GetNameSuffix() + objNameSuffix) : nullptr) {
+      mDataBuffer[dataSource][name + dataInfo.GetNameSuffix()].reset(result);
+      ++nKept;
+      continue;
+    }
     (dataInfo.IsSingleProc() ? sequentialInfos : parallelInfos).push_back(&dataInfo);
   }
+  if (nKept) logger::log("{} {} of data source {}: {} kept from an earlier run", type, name, dataSource, plural(nKept, "data item"));
   if (parallelInfos.empty() && sequentialInfos.empty()) return;
 
   // C strings (leaves of type C, e.g. Branch("name", buffer, "name/C") or uproot's mktree) are read by RDataFrame as RVec<Char_t>
@@ -3426,6 +3581,8 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
         TObject* result = request.GetResult();
         if (!result) continue;  // reported by the request
         mDataBuffer[dataSource][name + request.GetInfo()->GetNameSuffix()].reset(result);
+        // what comes with a message is not kept: the message is given again
+        if (!request.HasWarned() && request.GetEntriesPostFilter() > 0 && CallsOnlyKnownFunctions(*request.GetInfo())) KeepResult(inputsState, result->GetName(), *result);
         entryCounts.push_back({request.GetInfo(), {request.GetEntriesPreFilter(), request.GetEntriesPostFilter()}});
         ++nRequests;
       }

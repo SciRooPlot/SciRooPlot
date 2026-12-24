@@ -259,10 +259,10 @@ for setting, documented in values.items():
             notShown.append(f"{v}: {shown.stdout.strip() or shown.stderr.strip()}")
     check(f"srp {setting} accepts every documented value", not refused, f"refused {refused}")
     check(f"srp {setting} without a value prints the value set", not notShown, f"{notShown}")
-# srp cache (on [<folder>] | off): on and off (srp settings.py checks what is stored and shown)
+# srp cache (on [<folder>] | results [<folder>] | off): on, results and off (srp settings.py checks what is stored and shown)
 cacheValues = {re.sub(r"\s*\[.*\]", "", v) for v in re.search(r"srp cache \((.*?)\)\s{2,}", helpText).group(1).split(" | ")}
 got, out = bash_complete("srp", "cache", "")
-check("srp cache offers the values of srp help", set(got) == cacheValues == {"on", "off"}, f"offers {sorted(got)}, documented {sorted(cacheValues)}")
+check("srp cache offers the values of srp help", set(got) == cacheValues == {"on", "results", "off"}, f"offers {sorted(got)}, documented {sorted(cacheValues)}")
 for sh in SHELLS[1:]:  # the lists zsh offers come from the same helper
     out = shell('_scirooplot_helper load_srp_lists; printf "%s\\n" "${general_commands[@]}" "${project_commands[@]}" "${file_commands[@]}"', sh, config=config, interactive=True)
     check(f"{sh}: srp offers the commands of srp help", set(out.stdout.split()) == commands, f"{sorted(set(out.stdout.split()) ^ commands)}")

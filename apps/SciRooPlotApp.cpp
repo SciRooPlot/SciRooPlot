@@ -169,7 +169,7 @@ const vector<command_t>& commands()
     setting("matchcase", 1, "[sensitive | insensitive]"),
     setting("screenscale", 1, "[<factor>]"),
     setting("bitmapscale", 1, "[<factor>]"),
-    setting("cache", 2, "[on [<folder>] | off]"),
+    setting("cache", 2, "[on [<folder>] | results [<folder>] | off]"),
     {"print", Kind::Program, 1, 1, "<file>[:<path>]", command_print},
     {"plot", Kind::Program, 1, -1, "(<file>[:<path>] <pattern> | <file>:<object> ...)", command_plot},
     {"compare", Kind::Program, 2, 3, "<file>[:<path>] <file>[:<path>] [<pattern>]", command_compare},
@@ -351,7 +351,7 @@ int command_help(const vector<string>&)
   row("srp matchcase (sensitive | insensitive)", "case sensitivity of the patterns");
   row("srp screenscale <factor>", "size of plots on screen (default 1)");
   row("srp bitmapscale <factor>", "resolution of png/jpg/gif (default 1)");
-  row("srp cache (on [<folder>] | off)", "local copies of remote inputs (default off)");
+  row("srp cache (on [<folder>] | results [<folder>] | off)", "local copies of remote inputs, or kept results of trees (default off)");
   heading("Maintenance");
   row("srp info", "installation and build details");
   row("srp update", "update SciRooPlot");

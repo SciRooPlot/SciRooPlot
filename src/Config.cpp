@@ -391,9 +391,10 @@ optional<bool> Config::ApplySetting(const string& key, const string& value)
       dir = value.substr(space + 1);
     }
     dir = expand_home(dir);
-    const bool valid = (state == "off" && dir.empty() && value.find(' ') == string::npos) || (state == "on" && (dir.empty() || std::filesystem::path(dir).is_absolute()));
+    const bool valid = (state == "off" && dir.empty() && value.find(' ') == string::npos) || ((state == "on" || state == "results") && (dir.empty() || std::filesystem::path(dir).is_absolute()));
     if (valid) {
       mCacheOn = (state == "on");
+      mKeepResults = (state == "results");
       mCacheLocation = (dir.empty()) ? "" : std::filesystem::path(dir).lexically_normal().string();
     }
     return valid;
@@ -510,7 +511,7 @@ bool Config::Save()
     tree.add("screenscale", mScreenScale);
     tree.add("bitmapscale", mBitmapScale);
     string cache = "off";
-    if (mCacheOn) cache = (mCacheLocation.empty()) ? "on" : "on " + mCacheLocation;
+    if (mCacheOn || mKeepResults) cache = string((mCacheOn) ? "on" : "results") + ((mCacheLocation.empty()) ? "" : " " + mCacheLocation);
     tree.add("cache", cache);
     // a failed write is reported once and not repeated at exit
     mChangedSettings.clear();
@@ -1420,7 +1421,7 @@ bool Config::SetSetting(const string& key, const string& value)
                                               {"matchcase", "sensitive | insensitive"},
                                               {"screenscale", "factor above 0, at most 20, e.g. 1.5"},
                                               {"bitmapscale", "factor above 0, at most 20, e.g. 1.5"},
-                                              {"cache", "on | on <folder> | off"}};
+                                              {"cache", "on | on <folder> | results | results <folder> | off"}};
   if (!ApplySetting(key, value).value_or(false)) {
     if (key == "plotmode" && value.find(',') != string::npos) {
       logger::error("{}", invalid_plot_mode_message(value));  // which modes can be given together
@@ -1450,7 +1451,7 @@ string Config::CacheFolder() const
 //**************************************************************************************************
 string Config::CacheSettingValue() const
 {
-  return (mCacheOn) ? "on (" + CacheFolder() + ")" : "off";
+  return (mCacheOn || mKeepResults) ? string((mCacheOn) ? "on" : "results") + " (" + CacheFolder() + ")" : "off";
 }
 
 //**************************************************************************************************

@@ -20,7 +20,7 @@ VALID = {
     "matchcase": ["sensitive", "insensitive"],
     "screenscale": ["1", "1.5", "2", "0.25"],
     "bitmapscale": ["1", "1.5", "2", "0.25"],
-    "cache": ["off", "on"],
+    "cache": ["off", "on", "results"],
 }
 INVALID = {
     "verbosity": ["loud"],
@@ -34,7 +34,7 @@ INVALID = {
 }
 DEFAULTS = {"verbosity": "info", "plotmode": "show", "matchmode": "exact", "matchcase": "sensitive", "screenscale": "1", "bitmapscale": "1", "cache": "off", "current project": "none"}
 # the value srp settings shows for a stored value (the cache: on with the folder of the copies)
-SHOWN = {("cache", "on"): lambda config: f"on ({os.path.join(config, 'cache')})"}
+SHOWN = {("cache", "on"): lambda config: f"on ({os.path.join(config, 'cache')})", ("cache", "results"): lambda config: f"results ({os.path.join(config, 'cache')})"}
 
 
 def read_text(path):

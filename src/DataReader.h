@@ -29,6 +29,7 @@
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 class TChain;
@@ -189,7 +190,14 @@ class PlotManager::DataReader
   void ProcessDataRequests(const std::string& type, const std::string& dataSource, const std::string& name, const std::string& objNameSuffix,
                            const std::function<std::unique_ptr<ROOT::RDataFrame>()>& makeDataFrame, TTree* tree, const std::string& inputsDescription = "",
                            const std::optional<std::vector<Plot::Pad::Data::data_info_t::join_t>>& joins = std::nullopt,
-                           const std::vector<std::shared_ptr<join_match_t>>& joinMatches = {});
+                           const std::vector<std::shared_ptr<join_match_t>>& joinMatches = {}, const std::string& inputsState = "");
+  // results of trees kept from one run to the next (srp cache results): the state of the inputs is part of what a result is kept under
+  static std::string InputsState(const std::vector<tree_input_t>& treeInputs);
+  static bool HasFriends(TChain& chain);
+  static bool CallsOnlyKnownFunctions(const Plot::Pad::Data::data_info_t& dataInfo);
+  static std::pair<std::string, std::string> KeptResult(const std::string& inputsState, const std::string& request);
+  static TObject* ReadKeptResult(const std::string& inputsState, const std::string& request);
+  static void KeepResult(const std::string& inputsState, const std::string& request, const TObject& result);
   void WarnTreeInOtherFolders(const std::string& dataSource, const std::string& fileName, const std::string& treeName, const std::string& inFolder, const std::vector<std::string>& folders);
   std::vector<tree_input_t> FindTreeInputs(const std::string& dataSource, const std::string& treeName);
   // an input file opened for reading; a remote one is opened once per reading of the data (each open costs a round trip, on the grid
