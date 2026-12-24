@@ -11,8 +11,9 @@ SCIROOPLOT_PROJECT naming another project: that variable, not srp select), and p
 and zsh.
 The program plot called directly (a script, xvfb-run) runs nothing and warns that the definitions may be outdated exactly when the
 program is newer than them (a changed program or setting); never when nothing changed or only other files did.
+A C++ program built with the headers of another version of SciRooPlot is built from scratch, whatever the dates of the headers.
 Covers: a changed imported module, a changed setting, C++ program in a build folder other than build/, program of another
-project, failing program."""
+project, failing program, C++ program after an update of the package."""
 
 import os
 import shutil
@@ -282,6 +283,20 @@ else:
             out = shell("plot '.+' '.+' list", sh, config=config)
             check(f"{sh}: the build folder of a C++ project {how} is set up again, its own sources are run", out.rc == 0 and f" - {how}Plot" in out.stdout and len(out.warnings()) == 1 and "is set up again" in out.warnings()[0], out.tail())
     run(SRP, "select", "cpp", config=config)
+    # an updated package: its headers are others than those the program was built with, but older than it (the date of the release)
+    noted = os.path.join(build, ".scirooplot-headers")
+    for sh in SHELLS:
+        objects = {path: os.stat(path).st_mtime for root, _, names in os.walk(build) for path in (os.path.join(root, n) for n in names) if path.endswith(".o")}
+        with open(noted, "w") as f:
+            f.write("the headers of another version\n")
+        updated = shell("plot '.+' '.+' list", sh, config=config)
+        rebuilt = {path: os.stat(path).st_mtime for path in objects}
+        again = shell("plot '.+' '.+' list", sh, config=config)
+        check(
+            f"{sh}: a C++ program built with the headers of another version is built again, once",
+            updated.rc == 0 and again.rc == 0 and len(objects) > 0 and all(rebuilt[path] > objects[path] and os.stat(path).st_mtime == rebuilt[path] for path in objects) and not updated.warnings(),
+            f"{objects} {rebuilt} {updated.tail()}",
+        )
     # the build folder deleted, the sources still there: the warning names the commands that build the program again (they do), the
     # stored definitions are used meanwhile; srp cd goes to the sources
     for sh in SHELLS:
