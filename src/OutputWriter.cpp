@@ -107,37 +107,31 @@ bool PlotManager::OutputWriter::CanWrite(const string& path)
 //**************************************************************************************************
 bool PlotManager::OutputWriter::CloseJoinedFile()
 {
-  bool closed = true;
+  auto finish = [this](const string& file, size_t nPlots) {
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(file, error)) {
+      logger::error("Could not write {}.", file);
+      return false;
+    }
+    if (!util::is_complete_file(file)) {
+      logger::error("Could not write all of {} (is the disk or quota full?).", file);
+      return false;
+    }
+    NoteWritten(file);
+    logger::info("Saved {} to {}.", plural(nPlots, "plot"), InOutputFolder(file));
+    return true;
+  };
   if (mGifPendingFrame) {
     mGifPendingFrame->SaveAs((mGifName + mGifLastFrameSuffix).data());
     mGifPendingFrame.reset();
-    std::error_code gifError;
-    closed = std::filesystem::is_regular_file(mGifName, gifError);
-    if (closed && !util::is_complete_file(mGifName)) {
-      logger::error("Could not write all of {} (is the disk or quota full?).", mGifName);
-      closed = false;
-    } else if (closed) {
-      NoteWritten(mGifName);
-      logger::info("Saved {} to {}.", plural(mGifFrames, "plot"), InOutputFolder(mGifName));
-    } else {
-      logger::error("Could not write {}.", mGifName);
-    }
-  } else if (mPdfLastPage) {
+    return finish(mGifName, mGifFrames);
+  }
+  if (mPdfLastPage) {
     mPdfLastPage->Print((mPdfName + "]").data());  // closes the file without another page
     mPdfLastPage.reset();
-    std::error_code pdfError;
-    closed = std::filesystem::is_regular_file(mPdfName, pdfError);
-    if (closed && !util::is_complete_file(mPdfName)) {
-      logger::error("Could not write all of {} (is the disk or quota full?).", mPdfName);
-      closed = false;
-    } else if (closed) {
-      NoteWritten(mPdfName);
-      logger::info("Saved {} to {}.", plural(mPdfPages, "plot"), InOutputFolder(mPdfName));
-    } else {
-      logger::error("Could not write {}.", mPdfName);
-    }
+    return finish(mPdfName, mPdfPages);
   }
-  return closed;
+  return true;
 }
 
 //**************************************************************************************************
