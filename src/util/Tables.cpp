@@ -27,6 +27,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <set>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -346,6 +347,17 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
   const bool allNumbers = std::all_of(columnNames.begin(), columnNames.end(), [&](const string& field) { return !trim(field).empty() && isNumber(trim(field)); });
   if (allNumbers) {
     logger::warning("Table {} has no header: its first row (line {}) is taken for the names of the columns; write a line with their names above it (without '#').", inputFileName, lines[0].first);
+  }
+
+  // a column is found by its name: ROOT reads the first of that name
+  std::set<string> knownNames, repeatedNames;
+  for (const auto& field : columnNames) {
+    const string name = trim(field);
+    if (!name.empty() && !knownNames.insert(name).second) repeatedNames.insert(name);
+  }
+  if (!allNumbers && !repeatedNames.empty()) {
+    logger::warning("Table {} has more than one column named {}: the first of them is read; give the others another name.", inputFileName,
+                    join_strings(vector<string>(repeatedNames.begin(), repeatedNames.end()), ", "));
   }
 
   // ROOT cuts every line at its first comment character: comment lines before the header are skipped by number instead, which keeps a '#'

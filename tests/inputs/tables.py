@@ -107,6 +107,7 @@ FAILING = {  # file: (content, the error, it is a warning)
     "tabs_space_cell.tsv": ("b\ta\tc\n1\t2\t3\n3\t \t4\n5\t6\t5\n", "has a cell of spaces in column a (line 3), which is not read as an empty cell", True),
     "space_cell_late.csv": ("b,a,c\n" + "".join(f"{i},{i},{i}\n" for i in range(200)) + "1.5,,2\n2.5,  ,2\n", "has a cell of spaces in column a (line 203), which is not read as an empty cell", True),
     "no_header.txt": ("# a b\n1 2.5\n3 4\n", "has no header: its first row (line 2) is taken for the names of the columns", True),
+    "same_names.csv": ("b,a,c,a\n1,2,3,4\n5,6,7,8\n", "has more than one column named a: the first of them is read; give the others another name", True),
     "decimal_comma.csv": ("a;b\n1,5;2,5\n", "seems to use decimal commas (e.g. '1,5')", True),  # the values are text, the plot of them lost
 }
 for file_name, (text, _, _) in FAILING.items():
@@ -193,7 +194,8 @@ for file_name, (_, text, isWarning) in FAILING.items():
     made = bool(failed.canvas(name, "failing"))
     if isWarning:
         # the values are read as text, the column names with their spaces or taken from the values: the plot of a lost as by the warning
-        check(f"{file_name}: warned about", not made and len(lines) == 1, f"plot {'made' if made else 'lost'}, {len(lines)} warnings: {failed.warnings()[:3]}")
+        # (the first of two columns of the same name is drawn)
+        check(f"{file_name}: warned about", made == (name == "same_names") and len(lines) == 1, f"plot {'made' if made else 'lost'}, {len(lines)} warnings: {failed.warnings()[:3]}")
     else:
         count = 2 if name == "bad_value" else 1
         check(f"{file_name}: reported{' for each request' if count > 1 else ''}, the plot is lost", not made and len(lines) == count, f"plot {'made' if made else 'lost'}, {len(lines)} errors: {failed.errors()[:3]}")
