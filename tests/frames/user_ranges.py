@@ -180,6 +180,18 @@ for name, (dataName, alias, _) in UNDRAWN_ERRORS.items():
     plot[1].AddData(dataName, "steps").SetDrawOption(getattr(S, alias))
     plot[1]["Y"].SetRange(-50, 50)
     p.pm.AddPlot(plot)
+# bars without a fill are outlines drawn from zero: a fifth of the frame high, they are not flat as the line through their tops is
+low = own(ROOT.TGraph(11))
+low.SetName("low_graph")
+for i in range(11):
+    low.SetPoint(i, i, 1.0 + 0.1 * i)
+p.pm.AddDataSource("steps", low)
+HOLLOW = {"hollow_bars": ("bars", False), "line_of_tops": ("line", True)}  # name: (alias, whether it looks flat)
+for name, (alias, _) in HOLLOW.items():
+    plot = S.Plot(name, "ranges", "1d")
+    plot[1].AddData("low_graph", "steps").SetDrawOption(getattr(S, alias))
+    plot[1]["Y"].SetRange(0, 10)
+    p.pm.AddPlot(plot)
 # an x range hiding bins at one end and reaching beyond the axis at the other: the automatic y range is the one of the bins shown,
 # as for the same range ending inside the axis
 tail = own(ROOT.TH1D("tail", "", 10, 0, 10))
@@ -351,6 +363,9 @@ for name, (_, _, _, flat, beyond) in FILLS.items():
 for name, (_, alias, beyond) in UNDRAWN_ERRORS.items():
     said = [m for m in run.messages(name, "ranges") if "lies entirely above the frame" in m]
     check(f"data above the frame is beyond it unless error bars that are drawn reach into it: {name} ({alias})", len(said) == int(beyond), " | ".join(run.messages(name, "ranges")))
+for name, (alias, flat) in HOLLOW.items():
+    said = [m for m in run.messages(name, "ranges") if "look flat" in m]
+    check(f"bars without a fill count down to zero: {name}", len(said) == int(flat), " | ".join(said))
 for name, (_, yRange, warned) in EMPTY_INSIDE.items():
     said = [m for m in run.messages(name, "ranges") if "far:steps" in m and "nothing of it is visible" in m]
     nothing = [m for m in said if "has no bin with content within the x range of the frame" in m]

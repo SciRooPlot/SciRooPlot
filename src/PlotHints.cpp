@@ -374,12 +374,12 @@ void PlotHints::ReportOutsideFrame(TPad* pad, bool chosenRange) const
 //**************************************************************************************************
 optional<double_t> PlotHints::FillBase(const TVirtualPad* pad, const TObject* obj, TString option)
 {
+  const auto* graph = dynamic_cast<const TGraph*>(obj);
+  option.ToUpper();
+  if (graph && option.Contains("B")) return 0.;  // bars are drawn from zero also without a fill, as outlines
   const auto* fill = dynamic_cast<const TAttFill*>(obj);
   if (!fill || fill->GetFillStyle() == 0 || fill->GetFillColor() == 0) return nullopt;
-  const auto* graph = dynamic_cast<const TGraph*>(obj);
   if (!graph) return 0.;  // a filled histogram
-  option.ToUpper();
-  if (option.Contains("B")) return 0.;
   const auto* area = dynamic_cast<TGraph*>(pad->GetListOfPrimitives()->FindObject((string("fill_") + graph->GetName()).data()));
   return (area && area->GetN() == graph->GetN() + 2) ? optional<double_t>{area->GetPointY(0)} : nullopt;
 }
