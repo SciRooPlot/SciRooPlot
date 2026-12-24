@@ -124,6 +124,7 @@ void PlotManager::WindowBrowser::Browse(const vector<Plot*>& selectedPlots, cons
   mShownIndex.reset();
   mBrowseHistory.clear();
   mBrowsePosition.reset();
+  if (selectedPlots.size() > 1) logger::info("{} plots, one at a time: s next, a previous, q quit, h all keys.", selectedPlots.size());
   while (!mExitInteractiveBrowsing) {
     // a plot made before, which browsing comes back to past a plot that failed, is shown as it is: it gave its messages when it was made
     if (mBrowseCanvases[mBrowseIndex]) {

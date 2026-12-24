@@ -296,6 +296,7 @@ key("p2:g", "q")
 step("q in the last window", set())
 check("show ends normally once every window is closed", ended(proc) == 0, f"exit status {proc.returncode}")
 text = log_text(log)
+check("show says how many plots there are and the keys to browse them, once", text.count("5 plots, one at a time: s next, a previous, q quit") == 1, text[:400])
 check("show waits for the windows of their own after browsing ends, and says so once", text.count("Waiting until all windows are closed") == 1, text[-400:])
 
 proc, log = start("show")

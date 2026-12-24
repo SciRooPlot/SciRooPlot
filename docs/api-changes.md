@@ -104,6 +104,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A program that writes its plots itself took a relative `SCIROOPLOT_OUTDIR` from its own folder, `plot` from the folder it was called in | Both take it from the folder `plot` is called in | CLI | Look for the plots there. |
 | `srp update` of an installation from source printed errors of `brew` and could update the formula instead of the sources when Homebrew was installed too | It updates the sources | CLI | Nothing. |
 | `srp` and `plot` did not start (`libSciRooPlot.so` not found) where the libraries are installed in `lib64` (Fedora, AlmaLinux, openSUSE) | They find the library in the folder it was installed to | build | Nothing. |
+| A plot window of mode `show` did not say that there are more plots | A run of several plots says how many there are, and the keys to browse them (`srp verbosity warning` leaves it out) | CLI | Nothing. |
 
 ## 4.1.0 → 4.2.0
 
