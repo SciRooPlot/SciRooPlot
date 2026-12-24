@@ -311,9 +311,8 @@ struct layout_t {
   std::optional<float_t> scale;        // marker size, line width, text size, border width (a fill has none)
   void Update(const layout_t& other);  // takes over the values set in other
   // the checked setters of all style setters (what names the attribute in messages: "marker", "default line", "frame border" ..., of its
-  // owner where it has a name: " of h"): a
-  // value that is not valid is warned about and ignored, the value set before stays; the setters of all values together set nothing if
-  // one of them is not valid (each such value warned about)
+  // owner where it has a name: " of h"): a value that is not valid is warned about and ignored, the value set before stays; the setters
+  // of all values together set nothing if one of them is not valid (each such value warned about)
   void SetMarker(int16_t newStyle, float_t size, color_t newColor, float_t newAlpha, const std::string& what, const std::string& of = {});
   void SetLine(int16_t newStyle, float_t width, color_t newColor, float_t newAlpha, const std::string& what, const std::string& of = {});  // also borders
   void SetFill(int16_t newStyle, color_t newColor, float_t newAlpha, const std::string& what, const std::string& of = {});
@@ -464,7 +463,7 @@ class PositionSetters
 
 //**************************************************************************************************
 /**
- * Class for internal representation of a plot.
+ * A plot: its size, its pads and what is drawn in them.
  */
 //**************************************************************************************************
 class Plot : public FillSetters<Plot>
@@ -565,13 +564,6 @@ class Plot : public FillSetters<Plot>
   static bool CheckAlpha(float_t alpha, const std::string& what);
   static std::string Shown(double value);  // for messages: a float_t as it was given
   static bool CheckFinite(double value, const std::string& what);
-  static std::string DataPath(const std::string& name, const std::string& dataSource);  // the path of data in its source: no leading '/'
-  // placeholders naming data (<mean:1>, <mean:1@2>) in texts, legend titles and rows without data
-  static bool NamesOtherPads(const std::string& text);
-  static void ShiftPlaceholders(std::string& text, uint16_t offset);
-  static void ShiftPlaceholdersOfPads(std::string& text, const std::map<uint8_t, uint16_t>& offsets);
-  // adds offsetOf(pad) to the data numbers of the placeholders naming data of the pad (ofPads false, pad 0) or of a pad (true, up to 999)
-  static void ShiftDataNumbers(std::string& text, bool ofPads, const std::function<uint16_t(uint16_t)>& offsetOf);
   static bool CheckNotNegative(double value, const std::string& what);
   static bool CheckPositive(double value, const std::string& what);
   static bool CheckFraction(double value, const std::string& what);                     // 0 to 1
@@ -579,8 +571,15 @@ class Plot : public FillSetters<Plot>
   static bool CheckEdges(const std::vector<double_t>& edges, const std::string& what);  // at least two, finite and increasing
   static bool CheckPixels(int64_t size, const std::string& what);                       // a side of a canvas: 1 to 32767 pixels
   static bool CheckFont(int16_t font, const std::string& what = "text font");
-  static bool CheckMarkerStyle(int16_t style, const std::string& what);  // ROOT's markers and their thicker versions up to line width 10
-  static void Quietly(bool quiet, const std::function<void()>& call);    // without messages if quiet
+  static bool CheckMarkerStyle(int16_t style, const std::string& what);                 // ROOT's markers and their thicker versions up to line width 10
+  static std::string DataPath(const std::string& name, const std::string& dataSource);  // the path of data in its source: no leading '/'
+  // placeholders naming data (<mean:1>, <mean:1@2>) in texts, legend titles and rows without data
+  static bool NamesOtherPads(const std::string& text);
+  static void ShiftPlaceholders(std::string& text, uint16_t offset);
+  static void ShiftPlaceholdersOfPads(std::string& text, const std::map<uint8_t, uint16_t>& offsets);
+  // adds offsetOf(pad) to the data numbers of the placeholders naming data of the pad (ofPads false, pad 0) or of a pad (true, up to 999)
+  static void ShiftDataNumbers(std::string& text, bool ofPads, const std::function<uint16_t(uint16_t)>& offsetOf);
+  static void Quietly(bool quiet, const std::function<void()>& call);  // without messages if quiet
   static std::optional<float_t> RoundWidth(const std::optional<float_t>& width, const char* what);
   // the value of a key, left unset (with a warning naming the key) if the check of its setter refuses it
   template <typename T, typename Value>
@@ -1729,7 +1728,7 @@ class Plot::Pad::Box : public PositionSetters<BoxType>, public BorderSetters<Box
   auto& GetLineSpacing() const { return mLineSpacing; }
 
  private:
-  // allow construction of Box base class only in context actually useful boxes
+  // only the boxes made from it can construct a Box
   friend BoxType;
   Box() = default;
   Box(double_t xPos, double_t yPos);
@@ -1887,7 +1886,7 @@ class Plot::Pad::Shape : public LineSetters<Shape>, public FillSetters<Shape>
   };
   Shape(kind_t kind, const std::vector<double_t>& coordinates);
   boost::property_tree::ptree GetPropertyTree() const;
-  static std::string KindLabel(kind_t kind);  // for messages: "vertical line", "region X"
+  static std::string KindLabel(kind_t kind);                                                      // for messages: "vertical line", "region X"
   void WarnUnless(kind_t kind, const char* setter, const char* shapes, const char* adder) const;  // for a setter of one kind of shapes
   // the drawn object of a shape carries it as TObject::SetUniqueID, so that a double-click in show mode names it like the user added it:
   // its kind, its number among the shapes of this kind in the pad (the nth AddArrow), and the coordinate system it was given in

@@ -288,6 +288,41 @@ void Plot::Quietly(bool quiet, const std::function<void()>& call)
   logger::mute_scope muted;
   call();
 }
+bool Plot::NamesOtherPads(const string& text)
+{
+  static const std::regex otherPadRegex(placeholder_pattern("[a-z]+", "\\d+", "\\d+"));
+  return text.find('@') != string::npos && std::regex_search(text, otherPadRegex);
+}
+void Plot::ShiftPlaceholders(string& text, uint16_t offset)
+{
+  // the data of the pad the text is added to come first: <mean:1> becomes <mean:(1 + offset)>, references to other pads are kept
+  if (offset == 0 || text.find('<') == string::npos) return;
+  ShiftDataNumbers(text, false, [offset](uint16_t) { return offset; });
+}
+void Plot::ShiftPlaceholdersOfPads(string& text, const std::map<uint8_t, uint16_t>& offsets)
+{
+  // <mean:1@2> names the first data of pad 2: when plots are added, the data of pad 2 move up by the data pad 2 had before
+  if (text.find('@') == string::npos) return;
+  ShiftDataNumbers(text, true, [&offsets](uint16_t padID) -> uint16_t {
+    return (padID <= std::numeric_limits<uint8_t>::max() && offsets.count(static_cast<uint8_t>(padID))) ? offsets.at(static_cast<uint8_t>(padID)) : 0;
+  });
+}
+void Plot::ShiftDataNumbers(string& text, bool ofPads, const std::function<uint16_t(uint16_t)>& offsetOf)
+{
+  // the placeholders naming data of the pad (<mean:1>) or of a pad (<mean:1@2>): the number of the data gets the offset of the pad
+  static const std::regex ofPadRegex(placeholder_pattern("[a-z]+", "\\d{1,5}", "\\d{1,3}"));
+  static const std::regex inPadRegex(placeholder_pattern("[a-z]+", "\\d{1,5}", ""));
+  string shifted;
+  auto last = text.cbegin();
+  for (auto match = std::sregex_iterator(text.begin(), text.end(), (ofPads) ? ofPadRegex : inPadRegex); match != std::sregex_iterator(); ++match) {
+    const auto& dataID = (*match)[4];
+    shifted.append(last, dataID.first);
+    shifted += std::to_string(std::stoul(dataID.str()) + offsetOf((ofPads) ? static_cast<uint16_t>(std::stoul((*match)[5].str())) : 0));
+    last = dataID.second;
+  }
+  shifted.append(last, text.cend());
+  text = std::move(shifted);
+}
 optional<float_t> Plot::RoundWidth(const optional<float_t>& width, const char* what)
 {
   if (!width) return nullopt;
@@ -735,14 +770,14 @@ Plot::Plot(const ptree& plotTree)
   read_from_tree(plotTree, mPlotDimensions.fixAspectRatio, "fix_aspect_ratio");
   ReadFill(plotTree);
 
-  // loop over all pads defined in property tree
-  // the pads of a shared axis or common title
+  // the pads and the axis of a shared axis or common title
   auto readPads = [](const ptree& tree) { return get_from_tree<vector<uint8_t>>(tree, "pads").value_or(vector<uint8_t>{}); };
   auto readAxis = [](const ptree& tree, const string& key) {
     const auto axis = get_from_tree<char>(tree, "axis");
     if (!axis) logger::throw_invalid_argument("{} has no axis", key);
     return *axis;
   };
+  // all pads, shared axes and common titles in the property tree
   for (const auto& [key, child] : plotTree) {
     if (str_starts_with(key, "PAD_")) {
       int32_t padID{};
@@ -1136,7 +1171,7 @@ auto Plot::Pad::AcceptHint(const string& id) -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Set text size
+ * Set text size.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetDefaultTextSize(float_t size) -> decltype(*this)
@@ -1147,7 +1182,7 @@ auto Plot::Pad::SetDefaultTextSize(float_t size) -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Set text color
+ * Set text colour.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetDefaultTextColor(color_t color) -> decltype(*this)
@@ -1961,8 +1996,7 @@ void Plot::Pad::operator+=(const Pad& pad)
   if (pad.mRefFunc) ReplaceData(mRefFunc, *pad.mRefFunc);
   if (pad.mFrame) ReplaceData(mFrame, *pad.mFrame);
   for (auto& [axisLabel, axis] : pad.mAxes) {
-    mAxes[axisLabel];  // default initialize in case this axis was not yet defined
-    mAxes[axisLabel] += axis;
+    mAxes[axisLabel] += axis;  // default initialized in case this axis was not yet defined
   }
   size_t legendOffset = mLegendBoxes.size();
   const auto dataOffset = static_cast<uint16_t>(mData.size());  // the data of this pad come first: the added pad's rows refer to its own data
@@ -2032,17 +2066,18 @@ Plot::Pad::Axis& Plot::Pad::GetAxis(const char axis)
   return padAxis;
 }
 
-//**************************************************************************************************
-/**
- * Access function for pad data.
- */
-//**************************************************************************************************
 void Plot::Pad::CheckChildID(size_t childID, size_t nChildren, const char* kind, const char* kindPlural)
 {
   if (childID < 1 || childID > nChildren) {
     logger::throw_out_of_range("{} with ID {} is not defined: only {} already added to the pad can be accessed.", kind, childID, kindPlural);
   }
 }
+
+//**************************************************************************************************
+/**
+ * Access function for pad data.
+ */
+//**************************************************************************************************
 Plot::Pad::Data& Plot::Pad::GetData(uint16_t dataID)
 {
   CheckChildID(dataID, mData.size(), "Data", "data");
@@ -2295,7 +2330,7 @@ Plot::Pad::TextBox& Plot::Pad::AddText(double_t xPos, double_t yPos, std::initia
 
 //**************************************************************************************************
 /**
- * Add text box to this pad automatically find a position for it.
+ * Add text box to this pad and automatically find a position for it.
  */
 //**************************************************************************************************
 Plot::Pad::TextBox& Plot::Pad::AddText(const string& text)
@@ -4367,7 +4402,7 @@ void PositionSetters<Derived>::PutPosition(ptree& tree) const
 
 //**************************************************************************************************
 /**
- * Constructor of Box
+ * Constructor of Box.
  */
 //**************************************************************************************************
 template <typename BoxType>
@@ -4625,41 +4660,6 @@ void Plot::Pad::TextBox::ShiftDataIDs(uint16_t offset)
 void Plot::Pad::TextBox::ShiftDataIDsOfPads(const std::map<uint8_t, uint16_t>& offsets)
 {
   ShiftPlaceholdersOfPads(mText, offsets);
-}
-bool Plot::NamesOtherPads(const string& text)
-{
-  static const std::regex otherPadRegex(placeholder_pattern("[a-z]+", "\\d+", "\\d+"));
-  return text.find('@') != string::npos && std::regex_search(text, otherPadRegex);
-}
-void Plot::ShiftPlaceholders(string& text, uint16_t offset)
-{
-  // the data of the pad the text is added to come first: <mean:1> becomes <mean:(1 + offset)>, references to other pads are kept
-  if (offset == 0 || text.find('<') == string::npos) return;
-  ShiftDataNumbers(text, false, [offset](uint16_t) { return offset; });
-}
-void Plot::ShiftPlaceholdersOfPads(string& text, const std::map<uint8_t, uint16_t>& offsets)
-{
-  // <mean:1@2> names the first data of pad 2: when plots are added, the data of pad 2 move up by the data pad 2 had before
-  if (text.find('@') == string::npos) return;
-  ShiftDataNumbers(text, true, [&offsets](uint16_t padID) -> uint16_t {
-    return (padID <= std::numeric_limits<uint8_t>::max() && offsets.count(static_cast<uint8_t>(padID))) ? offsets.at(static_cast<uint8_t>(padID)) : 0;
-  });
-}
-void Plot::ShiftDataNumbers(string& text, bool ofPads, const std::function<uint16_t(uint16_t)>& offsetOf)
-{
-  // the placeholders naming data of the pad (<mean:1>) or of a pad (<mean:1@2>): the number of the data gets the offset of the pad
-  static const std::regex ofPadRegex(placeholder_pattern("[a-z]+", "\\d{1,5}", "\\d{1,3}"));
-  static const std::regex inPadRegex(placeholder_pattern("[a-z]+", "\\d{1,5}", ""));
-  string shifted;
-  auto last = text.cbegin();
-  for (auto match = std::sregex_iterator(text.begin(), text.end(), (ofPads) ? ofPadRegex : inPadRegex); match != std::sregex_iterator(); ++match) {
-    const auto& dataID = (*match)[4];
-    shifted.append(last, dataID.first);
-    shifted += std::to_string(std::stoul(dataID.str()) + offsetOf((ofPads) ? static_cast<uint16_t>(std::stoul((*match)[5].str())) : 0));
-    last = dataID.second;
-  }
-  shifted.append(last, text.cend());
-  text = std::move(shifted);
 }
 auto Plot::Pad::TextBox::SetTextAlign(int16_t align) -> decltype(*this)
 {
@@ -5075,7 +5075,7 @@ ptree Plot::Pad::LegendEntry::GetPropertyTree() const
 
 //**************************************************************************************************
 /**
- * Apply user defined properties to existing LegendEntry
+ * Apply user defined properties to existing LegendEntry.
  */
 //**************************************************************************************************
 void Plot::Pad::LegendEntry::operator+=(
