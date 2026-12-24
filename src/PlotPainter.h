@@ -488,10 +488,11 @@ class PlotPainter
   static bool IsView3d(const std::string& option);
   static std::pair<double_t, double_t> FuncRange(const item_state_t& state, char axisLabel, double_t frameMin, double_t frameMax, double_t funcMin, double_t funcMax,
                                                  const std::optional<double_t>& userMin, const std::optional<double_t>& userMax);
+  static std::vector<double_t> StepEdges(const item_state_t& state, double_t min, double_t max, int32_t nSteps);
   static std::pair<double_t, double_t> FiniteRange(const item_state_t& state, TF1* func, double_t min, double_t max, bool forFrame);
   static constexpr double_t kLargestFunctionValue = 1e300;  // beyond it the margins of an axis range become infinite
-  static void AvoidPoles(TF1* func);
-  static void LeaveOutUndefinedValues(TF1* func);
+  static void AvoidPoles(const item_state_t& state, TF1* func);
+  static void LeaveOutUndefinedValues(const item_state_t& state, TF1* func);
   static void WarnOfUndefinedValues(const item_state_t& state, TF2* func);
   struct warn_at_t {
     bool frame{};  // a warning about data giving the frame, given when the frame is made (index 0)

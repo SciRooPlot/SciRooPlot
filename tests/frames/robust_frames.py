@@ -83,6 +83,11 @@ for name, (text, high) in INFINITE.items():
     plot = S.Plot(f"a_infinite_{name}", "robust", "1d")
     plot[1].AddFunction(text).SetRangeX(0.0, high).SetNpx(100)
     p.pm.AddPlot(plot)
+# infinite over the first tenth of a decade only, where ROOT samples it on a log axis
+plot = S.Plot("a_infinite_log", "robust", "1d")
+plot[1].AddFunction("exp(2/x)").SetRangeX(1e-3, 100.0)
+plot[1]["X"].SetLog()
+p.pm.AddPlot(plot)
 
 # functions ROOT cannot draw (reported): the frame spans the values they have, with axes instead of an empty page
 UNDRAWABLE = {"gaps": ("3*sqrt(sin(x))", 2.0, 3.2), "infinite": ("1e308+x", 0.5, 1.2), "nowhere": ("sqrt(-2-x*x)", 0.5, 1.2)}
@@ -232,6 +237,13 @@ for name, (text, low, high) in REMOVABLE_ENDS.items():
             ranges == [(low, high)] and bool(frame) and frame["X"] == (low, high) and not said,
             f"drawn over {ranges}, frame {frame and frame['X']} | " + " | ".join(said),
         )
+frame = run.frame("a_infinite_log", "robust")
+said = [line for line in run.warnings() if "exp(2/x)" in line]
+check(
+    "a function infinite at the start of a log axis is drawn from its first finite value, with a warning",
+    bool(frame) and all(map(math.isfinite, frame["Y"])) and math.isclose(frame["X"][0], 2 / 690.78, rel_tol=1e-3) and len(said) == 1 and "is infinite in parts of [0.001, 100]" in said[0],
+    f"frame {frame} | " + " | ".join(said),
+)
 for name, (text, high) in INFINITE.items():
     frame = run.frame(f"a_infinite_{name}", "robust")
     said = [line for line in run.warnings() if text in line]

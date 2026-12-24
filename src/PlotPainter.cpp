@@ -2988,7 +2988,7 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
   }
   if constexpr (is_func<data_type>()) {
     if (data->GetNpx()) data_ptr->SetNpx(*data->GetNpx());
-    if constexpr (is_func_1d<data_type>()) AvoidPoles(data_ptr);
+    if constexpr (is_func_1d<data_type>()) AvoidPoles(state, data_ptr);
     if constexpr (is_func_2d<data_type>() || is_func_3d<data_type>()) {
       if (data->GetNpy()) data_ptr->SetNpy(*data->GetNpy());
       if constexpr (is_func_2d<data_type>()) WarnOfUndefinedValues(state, data_ptr);
@@ -3427,8 +3427,8 @@ void PlotPainter::FrameOfFunction(item_state_t& state, T data_ptr)
     } else {
       std::tie(rangeMinX, rangeMaxX) = FiniteRange(state, data_ptr, rangeMinX, rangeMaxX, true);
       data_ptr->SetRange(rangeMinX, rangeMaxX);
-      AvoidPoles(data_ptr);
-      LeaveOutUndefinedValues(data_ptr);
+      AvoidPoles(state, data_ptr);
+      LeaveOutUndefinedValues(state, data_ptr);
       frameFuncRange = {rangeMinX, rangeMaxX, 0., 0.};
     }
   }
@@ -4549,6 +4549,23 @@ std::pair<double_t, double_t> PlotPainter::FuncRange(const item_state_t& state, 
 
 //**************************************************************************************************
 /**
+ * The edges of the steps in which ROOT samples a function between min and max: equal ones along the x axis of its pad, also on a log scale.
+ */
+//**************************************************************************************************
+vector<double_t> PlotPainter::StepEdges(const item_state_t& state, double_t min, double_t max, int32_t nSteps)
+{
+  const bool isLog = min > 0. && IsLog(state.padState.pad, state.padState.padDefaults, 'X').value_or(false);
+  const double_t padMin = ToPad(min, isLog);
+  const double_t padMax = ToPad(max, isLog);
+  vector<double_t> edges(nSteps + 1, min);
+  for (int32_t i = 1; i < nSteps; ++i)
+    edges[i] = FromPad(padMin + (padMax - padMin) * i / nSteps, isLog);
+  edges.back() = max;
+  return edges;
+}
+
+//**************************************************************************************************
+/**
  * A function that is NaN (sqrt(x) over negative x) or infinite (exp(x*x) from x = 27) over part of [min, max] cannot be painted by
  * ROOT: the pad range becomes NaN, or the curve runs along the frame edge. It is drawn over the part where it is a number (its ends
  * found by bisection), if that is one piece; a single infinite point (log(x) at 0) is kept (see AvoidPoles). Reported once: for a
@@ -4559,7 +4576,7 @@ std::pair<double_t, double_t> PlotPainter::FiniteRange(const item_state_t& state
 {
   const warn_at_t at{forFrame};
   const int32_t nSamples = std::max(func->GetNpx(), 2) + 1;
-  const double_t step = (max - min) / (nSamples - 1);
+  const vector<double_t> samples = StepEdges(state, min, max, nSamples - 1);
   bool nan{}, infinite{};
   auto isUndefined = [&](double_t x) {
     const double_t value = func->Eval(x);
@@ -4571,7 +4588,7 @@ std::pair<double_t, double_t> PlotPainter::FiniteRange(const item_state_t& state
   int32_t first{-1}, last{-1};
   bool gap{};
   for (int32_t i = 0; i < nSamples; ++i) {
-    if (isUndefined(min + i * step)) continue;
+    if (isUndefined(samples[i])) continue;
     if (last >= 0 && last < i - 2) gap = true;
     if (first < 0) first = i;
     last = i;
@@ -4581,8 +4598,8 @@ std::pair<double_t, double_t> PlotPainter::FiniteRange(const item_state_t& state
   auto isPoint = [&](double_t end, double_t inside) {
     return !isUndefined((std::isnan(func->Eval(end))) ? std::nextafter(end, inside) : 0.5 * (end + inside));
   };
-  if (first == 1 && isPoint(min, min + step)) first = 0;
-  if (last == nSamples - 2 && isPoint(max, max - step)) last = nSamples - 1;
+  if (first == 1 && isPoint(min, samples[1])) first = 0;
+  if (last == nSamples - 2 && isPoint(max, samples[nSamples - 2])) last = nSamples - 1;
   if (first == 0 && last == nSamples - 1 && !gap) return {min, max};
   const char* what = (infinite) ? "infinite" : "NaN";
   if (infinite && nan) what = "NaN or infinite";
@@ -4604,8 +4621,8 @@ std::pair<double_t, double_t> PlotPainter::FiniteRange(const item_state_t& state
     }
     return inside;
   };
-  const double_t newMin = (first > 0) ? bisect(min + (first - 1) * step, min + first * step) : min;
-  const double_t newMax = (last < nSamples - 1) ? bisect(min + (last + 1) * step, min + last * step) : max;
+  const double_t newMin = (first > 0) ? bisect(samples[first - 1], samples[first]) : min;
+  const double_t newMax = (last < nSamples - 1) ? bisect(samples[last + 1], samples[last]) : max;
   Warn(at, state, "Function {} is {} in parts of [{:g}, {:g}]: drawn over [{:g}, {:g}], where it is a number.", DataName(*state.data), what, min, max, newMin, newMax);
   return {newMin, newMax};
 }
@@ -4616,14 +4633,13 @@ std::pair<double_t, double_t> PlotPainter::FiniteRange(const item_state_t& state
  * with 101 steps) makes the axis range NaN, and nothing is drawn. A few steps more pass beside it.
  */
 //**************************************************************************************************
-void PlotPainter::AvoidPoles(TF1* func)
+void PlotPainter::AvoidPoles(const item_state_t& state, TF1* func)
 {
   const int32_t npx = func->GetNpx();
-  const double_t min = func->GetXmin();
-  const double_t max = func->GetXmax();
   auto hitsPole = [&](int32_t n) {
+    const vector<double_t> edges = StepEdges(state, func->GetXmin(), func->GetXmax(), n);
     for (int32_t i = 0; i < n; ++i) {
-      if (std::isinf(func->Eval(min + (i + 0.5) * (max - min) / n))) return true;
+      if (std::isinf(func->Eval(0.5 * (edges[i] + edges[i + 1])))) return true;
     }
     return false;
   };
@@ -4640,15 +4656,15 @@ void PlotPainter::AvoidPoles(TF1* func)
  * never end (some numbers of divisions). For the copy of the function giving the frame only.
  */
 //**************************************************************************************************
-void PlotPainter::LeaveOutUndefinedValues(TF1* func)
+void PlotPainter::LeaveOutUndefinedValues(const item_state_t& state, TF1* func)
 {
   const int32_t npx = func->GetNpx();
-  const double_t step = (func->GetXmax() - func->GetXmin()) / npx;
+  const vector<double_t> edges = StepEdges(state, func->GetXmin(), func->GetXmax(), npx);
   int32_t nUndefined{};  // in a row: ROOT draws over a single NaN
   bool drawable = true;
   optional<double_t> defined;
   for (int32_t i = 0; i < npx; ++i) {
-    const double_t value = func->Eval(func->GetXmin() + (i + 0.5) * step);
+    const double_t value = func->Eval(0.5 * (edges[i] + edges[i + 1]));
     const bool isDefined = std::abs(value) <= kLargestFunctionValue;
     nUndefined = (isDefined) ? 0 : nUndefined + 1;
     if (nUndefined > 1 || std::abs(value) > kLargestFunctionValue) drawable = false;
