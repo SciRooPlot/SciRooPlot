@@ -614,4 +614,34 @@ for name in MAPS:
     got = (cell.GetLogz(), scale.GetMinimum(), scale.GetMaximum()) if scale else None
     wantScale = wantScale or got
     check(f"the colour scale of maps with a log scale, one of them empty: that of the filled map ({name})", got and got[0] and same(got[1:], wantScale[1:]), f"{got}, both filled {wantScale}")
+
+# one end of the range set for pads sharing an axis, beyond the data of some of them: it applies, without a word; beyond the data of all
+# pads the common automatic range is drawn and each pad says so
+beyond = Project("shared_beyond", bases=("1d_2x1", "1d_1x2"))
+heights = {}
+for name, height, first in (("low", 1.0, 0.0), ("high", 100.0, 0.0), ("higher", 200.0, 0.0), ("right", 1.0, 20.0)):
+    heights[name] = ROOT.TH1D(name, "", 10, first, first + 10.0)
+    for b in range(1, 11):
+        heights[name].SetBinContent(b, height + 0.1 * b)
+        heights[name].SetBinError(b, 0.01)
+beyond.source("s", heights)
+ENDS = {  # plot: (base plot, data, axis, upper end, applies)
+    "one_pad": ("1d_2x1", ("low", "high"), "Y", 50.0, True),
+    "all_pads": ("1d_2x1", ("high", "higher"), "Y", 50.0, False),
+    "one_pad_x": ("1d_1x2", ("low", "right"), "X", 15.0, True),
+}
+for name, (base, row, axis, high, _) in ENDS.items():
+    plot = S.Plot(name, "beyond", base)
+    for padID, data in enumerate(row, 1):
+        plot[padID].AddData(data, "s")
+    plot[0][axis].SetMaxRange(high)
+    beyond.pm.AddPlot(plot)
+beyondRun = beyond.plot("beyond")
+for name, (_, row, axis, high, applies) in ENDS.items():
+    ranges = [beyondRun.frame(name, "beyond", padID)[axis] for padID in (1, 2)]
+    said = [m for m in beyondRun.messages(name, "beyond") if "is empty" in m or "contains no bins" in m]
+    if applies:
+        check(f"an end beyond the data of one of the pads sharing the axis applies, without a warning ({name})", same(*ranges) and close(ranges[0][1], high, 1e-6) and not said, f"{ranges}, {said}")
+    else:
+        check(f"an end beyond the data of all pads sharing the axis: their common range and a warning for each ({name})", same(*ranges) and ranges[0][0] < 100.2 and ranges[0][1] > 200.9 and len(said) == 2, f"{ranges}, {said}")
 finish()

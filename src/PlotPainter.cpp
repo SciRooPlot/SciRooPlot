@@ -3976,12 +3976,24 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
   // inverted range
   // (the frame of a graph stores its automatic range, which comes back; that of a histogram has none stored)
   const double_t automaticMin = axisHist_ptr->GetMinimumStored(), automaticMax = axisHist_ptr->GetMaximumStored();
+  auto isShared = [&]() {
+    const auto shared = mSharedAxes.find(axisLabel);
+    return !(axisLabel == 'Z' && frameDim == 3) && shared != mSharedAxes.end() && std::any_of(shared->second.begin(), shared->second.end(), [&](const auto& members) { return members.size() > 1 && std::find(members.begin(), members.end(), padID) != members.end(); });
+  };
+  // an end set beyond the data of one of several pads sharing the axis may still apply (see GetEmptyRanges)
+  auto warnEmptyRange = [&](const string& message, bool oneEnd) {
+    if (oneEnd && isShared()) {
+      mResult.emptyRanges[{padID, axisLabel}] = message;
+    } else {
+      logger::warning("{}", message);
+    }
+  };
   auto checkEmptyRange = [&](optional<double_t> rangeMin, optional<double_t> rangeMax) {
     if (rangeMin.has_value() == rangeMax.has_value()) return;
     const double_t min = rangeMin.value_or(axisHist_ptr->GetMinimum());
     const double_t max = rangeMax.value_or(axisHist_ptr->GetMaximum());
     if (min >= max) {
-      logger::warning("The range {} to {} of the {} axis in pad {} is empty: the automatic range is used.", min, max, axisLabel, padID);
+      warnEmptyRange(fmt::format("The range {} to {} of the {} axis in pad {} is empty: the automatic range is used.", min, max, axisLabel, padID), true);
       (rangeMin) ? axisHist_ptr->SetMinimum(automaticMin) : axisHist_ptr->SetMaximum(automaticMax);
     }
   };
@@ -4005,15 +4017,16 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
         axis_ptr->SetRange();
       } else {
         // one side set beyond the other end of the data (SetMinRange(20) for points up to 10)
-        logger::warning("The range {} to {} of the {} axis in pad {} is empty: the whole axis is shown.", min, max, axisLabel, padID);
+        warnEmptyRange(fmt::format("The range {} to {} of the {} axis in pad {} is empty: the whole axis is shown.", min, max, axisLabel, padID), !rangeMin || !rangeMax);
       }
     } else if (isBinnedAxis) {
       // bin selection as in TAxis::SetRangeUser, but a side the user did not set keeps its current bin
       const auto [first, last] = BinRange(axis_ptr, rangeMin, rangeMax);
       if (std::max(first, 1) > std::min(last, axis_ptr->GetNbins())) {
         // ROOT shows the whole axis for an empty bin range (one side set beyond the other end of the data, SetMinRange(20) for bins up to 10)
-        logger::warning("The range {} to {} of the {} axis in pad {} contains no bins of the data ({} to {}): the whole axis is shown.",
-                        rangeMin ? fmt::format("{}", *rangeMin) : "its start", rangeMax ? fmt::format("{}", *rangeMax) : "its end", axisLabel, padID, axis_ptr->GetXmin(), axis_ptr->GetXmax());
+        warnEmptyRange(fmt::format("The range {} to {} of the {} axis in pad {} contains no bins of the data ({} to {}): the whole axis is shown.",
+                                   rangeMin ? fmt::format("{}", *rangeMin) : "its start", rangeMax ? fmt::format("{}", *rangeMax) : "its end", axisLabel, padID, axis_ptr->GetXmin(), axis_ptr->GetXmax()),
+                       !rangeMin || !rangeMax);
       }
       // never the underflow or overflow bin: a range ending at the edge of the axis (e.g. one extended above) gives the overflow bin,
       // whose low edge ROOT computes as for equal bins, which for variable bins can lie just below the edge (14.999999999999998 for 15)
@@ -4033,9 +4046,7 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
   if (!pad_ptr->GetView() || !isDependentAxis) {
     const bool isLog = IsLogAxis(pad_ptr, axisLabel);
     auto ignoreLog = [&](const string& reason) {
-      const auto shared = mSharedAxes.find(axisLabel);
-      const bool isShared = !(axisLabel == 'Z' && frameDim == 3) && shared != mSharedAxes.end() && std::any_of(shared->second.begin(), shared->second.end(), [&](const auto& members) { return members.size() > 1 && std::find(members.begin(), members.end(), padID) != members.end(); });
-      if (isShared) {
+      if (isShared()) {
         mResult.droppedLogs[{padID, axisLabel}] = reason;
       } else {
         ReportIgnored(fmt::format("The log scale of the {} axis of pad {}", axisLabel, padID), reason);

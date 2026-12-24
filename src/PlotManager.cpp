@@ -1457,6 +1457,7 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
   set<std::pair<uint8_t, char>> unsharedAxes;  // axes with bin labels left out of their groups
   bool paintAgain{};
   vector<std::pair<char, vector<uint8_t>>> sharing;  // the pads of each group that share its axis
+  set<std::pair<uint8_t, char>> filledRanges;        // the axes whose range end lies beyond the data of their pad, but not beyond those of all pads sharing it
   // a pad whose data have no positive values (an empty histogram beside a filled one) lost the log scale of its group: with the range of the
   // pads that kept it the pad has one as well; its own range (from zero) does not count
   set<std::pair<uint8_t, char>> takesLog;
@@ -1552,22 +1553,29 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
         const bool isLog = setting([](const Plot::Pad::Axis& from) { return from.GetLog(); }).value_or(false);
         const auto givenMin = setting([](const Plot::Pad::Axis& from) { return from.GetMinRange(); });
         const auto givenMax = setting([](const Plot::Pad::Axis& from) { return from.GetMaxRange(); });
+        // one end beyond the data of all pads is not used (said below)
+        const bool beyondMin = givenMin && !givenMax && *givenMin >= max;
+        const bool beyondMax = givenMax && !givenMin && *givenMax <= min;
+        if (!beyondMin && !beyondMax) filledRanges.insert({padID, axisLabel});
         // a panel whose own range is a small part of the common one shows its data squeezed
         if (axisLabel != 'Z' && !isLog && !givenMin && !givenMax && (padMax - padMin) < 0.1 * (max - min)) {
           logger::hint({"squeezed-panel", padID}, "Pad {} shares its {} axis with other pads, and its own range ({:.4g} to {:.4g}) is {:.2g}% of the common one ({:.4g} to {:.4g}): its data are squeezed; a Gap() between the panels gives each its own axis.",
                        padID, static_cast<char>(std::tolower(axisLabel)), padMin, padMax, 100. * (padMax - padMin) / (max - min), min, max);
         }
-        if (!givenMin || (isLog && *givenMin <= 0.))
+        if (!givenMin || beyondMin || (isLog && *givenMin <= 0.))
           axis.SetMinRange(min);
         else if (binMin)
           axis.SetMinRange(*binMin);
-        if (!givenMax || (isLog && *givenMax <= 0.))
+        if (!givenMax || beyondMax || (isLog && *givenMax <= 0.))
           axis.SetMaxRange(max);
         else if (binMax)
           axis.SetMaxRange(*binMax);
         commonRanges.insert({padID, padAxis});
       }
     }
+  }
+  for (const auto& [axis, message] : painter.GetEmptyRanges()) {
+    if (!filledRanges.count(axis)) logger::warning("{}", message);
   }
   // a 3D view or polar drawing shows the labels and title the layout hides (painted again); a flat panel beside one keeps them hidden,
   // though the axis is not shared: it has no room for them

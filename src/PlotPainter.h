@@ -331,6 +331,9 @@ class PlotPainter
   // the axes shared with other pads whose log scale the data of the pad cannot have, with the reason: pads with positive data in the group keep
   // it and give the common range, so whether it is ignored is known (and said) only by the caller
   const std::map<std::pair<uint8_t, char>, std::string>& GetDroppedLogs() const { return mResult.droppedLogs; }
+  // the shared axes with one range end set beyond the data of their pad, with the warning that it is not used: true if it lies beyond the
+  // data of the other pads too
+  const std::map<std::pair<uint8_t, char>, std::string>& GetEmptyRanges() const { return mResult.emptyRanges; }
   // the pads whose colour axis is the contents of a 3d histogram (C, a range under Z in GetFrameRanges), not z
   const std::set<uint8_t>& GetContentScales() const { return mResult.contentScales; }
   // the ranges of the frames as drawn (x and y of flat frames, the colour axis of 2d frames and 3d histograms under Z), keyed by pad and axis
@@ -702,6 +705,7 @@ class PlotPainter
     std::map<uint8_t, std::string> mapPalettes;       // the pads drawing a map: the command setting their palette
     // the shared axes whose log scale found no positive data, and why it is ignored
     std::map<std::pair<uint8_t, char>, std::string> droppedLogs;
+    std::map<std::pair<uint8_t, char>, std::string> emptyRanges;  // the shared axes with one range end beyond the data, and the warning
     std::unordered_map<const TObject*, std::string> dataLabels;
     std::vector<input_look_t> inputLooks;
   };
