@@ -546,12 +546,10 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   }
   // last primitive of the canvas: restores the global settings after the pads were painted (the web canvas gets those of the whole canvas)
   const string webGlobals = WebGlobalsCommand(webTitles, webTextFormat, webCandleRanges);
-  TExec* resetExec = new util::PaintCommand(
+  DrawExec(
     "reset_globals",
     fmt::format("if (gPad->GetCanvas()->IsWeb()) {{{} }} else {{ gStyle->SetOptTitle(1); gStyle->SetPalette({}); gStyle->SetPaintTextFormat(\"g\"); TCandle::SetBoxRange(0.5); TCandle::SetWhiskerRange(1.); }}",
                 webGlobals, static_cast<int32_t>(kBird)));
-  resetExec->SetBit(kCanDelete);
-  resetExec->Draw();
   canvas_ptr->Modified();
   canvas_ptr->Update();
   return canvas_ptr;
@@ -2234,21 +2232,12 @@ void PlotPainter::SetColorLevels(item_state_t& state, T data_ptr)
     mapDrawn = true;
     const auto& contours = data->GetContours();
     const int32_t nLevels = contours ? static_cast<int32_t>(contours->size()) : data->GetNContours().value_or(0);
+    const double_t* levels = (contours) ? contours->data() : nullptr;  // null: spread evenly by ROOT
     if (nLevels > 0) {
       if constexpr (!is_graph_2d<data_type>()) {  // a 2d graph gets them when painted (KeepAtEveryPaint)
-        if (contours) {
-          data_ptr->SetContour(nLevels, contours->data());
-        } else {
-          data_ptr->SetContour(nLevels);
-        }
+        data_ptr->SetContour(nLevels, levels);
       }
-      if (firstMap || axisHist_ptr->GetContour() < nLevels) {
-        if (contours) {
-          axisHist_ptr->SetContour(nLevels, contours->data());
-        } else {
-          axisHist_ptr->SetContour(nLevels);
-        }
-      }
+      if (firstMap || axisHist_ptr->GetContour() < nLevels) axisHist_ptr->SetContour(nLevels, levels);
       if constexpr (is_hist_3d<data_type>()) {
         if (firstMap) {
           // ROOT colours the boxes of a 3d histogram from the whole palette, linearly in the content (THistPainter::PaintH3Box), and only
@@ -3796,10 +3785,7 @@ bool PlotPainter::ReadContentAxis(item_state_t& state, double_t& min, double_t& 
   // ROOT makes the colour scale of a 3d histogram once, with the look of the z axis at that time (ApplyAxisSettings came
   // later): it is made again at the next paint
   TList* functions = axisHist_ptr->GetListOfFunctions();
-  if (TObject* palette = functions->FindObject("palette")) {
-    functions->Remove(palette);
-    delete palette;
-  }
+  delete functions->Remove(functions->FindObject("palette"));
   return contentRange;
 }
 
@@ -7757,7 +7743,7 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
     const double_t borderX = mScale * box->GetBorderWidth().value_or(0.) / padWidthPixel;
     const double_t borderY = mScale * box->GetBorderWidth().value_or(0.) / padHeightPixel;
     // named in messages as in show mode, with its pad
-    const string boxName = fmt::format("{} {} of pad {}", (isLegend) ? "legend" : "text", name.substr(name.find('_') + 1), pad->GetNumber());
+    const string boxName = fmt::format("{} {} of pad {}", (isLegend) ? "legend" : "text", BoxLabel(name), pad->GetNumber());
     auto [upperLeftX, upperLeftY] = PlaceBox(*box, coordinates, pad, totalWidthNDC, totalHeightNDC, borderX, borderY, boxName);
     bool alignedAtPosition{};
     if constexpr (!isLegend) {
@@ -7862,10 +7848,10 @@ void PlotPainter::DrawImage(pad_state_t& padState, const Plot::Pad::ImageBox& bo
   if (box.GetHeight() && !box.GetWidth()) widthNDC = heightNDC / aspect;
 
   // named in messages as in show mode, with its pad
-  const string boxName = fmt::format("image {} of pad {}", name.substr(name.find('_') + 1), pad_ptr->GetNumber());
+  const string boxName = fmt::format("image {} of pad {}", BoxLabel(name), pad_ptr->GetNumber());
   const auto [upperLeftX, upperLeftY] = PlaceBox(box, coordinates, pad_ptr, widthNDC, heightNDC, 0., 0., boxName);
   if (widthNDC <= 0. || heightNDC <= 0. || BoxPlacer::BeyondPad(upperLeftX, upperLeftY, widthNDC, heightNDC)) {
-    logger::warning("Image {} of pad {} is not drawn: it does not fit into its pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}).", name.substr(name.find('_') + 1), pad_ptr->GetNumber(), upperLeftX, upperLeftY, widthNDC, heightNDC);
+    logger::warning("Image {} of pad {} is not drawn: it does not fit into its pad (upper left corner ({:.3g}, {:.3g}), size {:.3g} x {:.3g}).", BoxLabel(name), pad_ptr->GetNumber(), upperLeftX, upperLeftY, widthNDC, heightNDC);
     delete image;
     return;
   }
