@@ -1619,11 +1619,11 @@ function labRender() {
     ${xs.map((x, i) => `<path d="M${x} ${ys[i] - 9}V${ys[i] + 9}" stroke="${col}" stroke-width="1.2"/>` + markerSVG(lab.marker, x, ys[i], 3.6 * ms, col, 1)).join("")}</g>
     <text x="318" y="242" text-anchor="end" font-family="Arial, sans-serif" font-size="13" fill="#000">x</text>`;
   const M = MARKERS.find(m => m[0] === lab.marker), Ln = L[1] || String(L[0]);
-  const num = v => Number.isInteger(v) ? v.toFixed(1) : String(v), end = lang === "py" ? "" : ";";
+  const num = v => Number.isInteger(v) ? v.toFixed(1) : String(v), end = lang === "py" ? ")" : ";";
   // a ROOT colour by its name, any other as "#rrggbb" or as the (r, g, b) the user typed
   const cn = lc.root ? cname(lc.root) : lc.rgb ? (lang === "py" ? `(${lc.rgb.join(", ")})` : `{${lc.rgb.join(", ")}}`) : `"${lc.hex}"`;
   document.getElementById("cpick").value = col;
-  fill(document.getElementById("labcode"), `plot[1].AddData("hist", "src", "label")
+  fill(document.getElementById("labcode"), `${lang === "py" ? "(" : ""}plot[1].AddData("hist", "src", "label")
     .SetLine(${Ln}, ${num(lw)}, ${cn})
     .SetMarker(${M[1] || M[0]}, ${num(ms)}, ${cn})
     .SetFill(${fillCode(lab.fill)}, ${cn})${ca < 1 ? `
