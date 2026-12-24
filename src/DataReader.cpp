@@ -1850,6 +1850,9 @@ void PlotManager::DataReader::ReadData(TObject* folder, set<string>& dataNames, 
 //**************************************************************************************************
 bool PlotManager::DataReader::PrepareInput(TObject*& obj, const string& location)
 {
+  // entries a histogram still holds in its buffer (automatic range, SetBuffer) are filled now: ROOT fills them when the contents are first
+  // read, which may be after its axes were read or scaled
+  if (auto* hist = dynamic_cast<TH1*>(obj)) hist->BufferEmpty(1);
   // ROOT crashes making the histogram of a TGraphMultiErrors without y error sets (ROOT bug): its points are drawn as a TGraph
   if (auto* multi = dynamic_cast<TGraphMultiErrors*>(obj); multi && !multi->GetNYErrors()) {
     logger::warning("{} is a TGraphMultiErrors without y errors, which ROOT cannot draw: it is drawn as a TGraph.", location);

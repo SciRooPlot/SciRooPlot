@@ -223,6 +223,11 @@ edgeInputs["ewp"].SetBinErrorOption(ROOT.TH1.kPoisson)
 for b, count in enumerate((0, 1, 4, 10, 25), 1):
     for _ in range(count):
         edgeInputs["ewp"].Fill(2 * b - 1)
+edgeInputs["eb1"] = ROOT.TH1D("eb1", "", 10, 0.0, 0.0)  # an automatic range: the entries are in the buffer of the histogram
+edgeInputs["eb2"] = ROOT.TH2D("eb2", "", 10, 0.0, 0.0, 10, 0.0, 0.0)
+for i in range(30):
+    edgeInputs["eb1"].Fill(5.0 + (i % 7))
+    edgeInputs["eb2"].Fill(5.0 + (i % 7), i)
 for i in range(10):
     edgeInputs["ep1"].Fill(i + 0.5, 2.0 + i)
     edgeInputs["ep1"].Fill(i + 0.5, 3.0 + 2 * i)
@@ -277,6 +282,10 @@ for name, modify in {"poisson": lambda d: d, "poisson_width": lambda d: d.Divide
 ratioPlot = S.Plot("ratio", "edges", "1d")  # both inputs rebinned to the same edges: divided bin by bin
 ratioPlot[1].AddRatio(S.Data("e1", "ed"), S.Data("e1", "ed")).Both().RebinX([0.0, 3.0, 10.0])
 v.pm.AddPlot(ratioPlot)
+for name, modify in {"buffer": lambda pad: pad.AddData("eb1", "ed").ScaleX(3.0), "buffer_projected": lambda pad: pad.AddData("eb2", "ed").ProjectX()}.items():
+    bufferPlot = S.Plot(name, "edges", "1d")
+    modify(bufferPlot[1])
+    v.pm.AddPlot(bufferPlot)
 edgeRun = v.plot("edges")
 
 
@@ -335,6 +344,13 @@ for name, (data, base, _, newEdges, warnings) in edgeCases.items():
 ratioObs = edgeRun.objects("ratio", "edges")
 ratioContents = [ratioObs[0].GetBinContent(b) for b in range(1, ratioObs[0].GetNbinsX() + 1)] if ratioObs else None
 check("rebinning to edges, both ratio inputs: divided bin by bin", ratioContents == [1.0, 1.0], str(ratioContents))
+for name, factor in (("buffer", 3.0), ("buffer_projected", 1.0)):
+    ref = edgeInputs["eb1"].Clone("ref")
+    ref.BufferEmpty(1)
+    ref.GetXaxis().SetLimits(factor * ref.GetXaxis().GetXmin(), factor * ref.GetXaxis().GetXmax())
+    ref.ClearUnderflowAndOverflow()
+    diff = hist_diff(ref, (edgeRun.objects(name, "edges") or [None])[0])
+    check(f"a histogram with an automatic range whose entries are still in its buffer: as after filling them, {name}", not diff, diff)
 polys = [o for o in edgeRun.objects("poly_width", "edges") if o.InheritsFrom("TH2Poly")]
 density = [(polys[0].GetBinContent(b), polys[0].GetBinError(b)) for b in range(1, 5)] if polys else None
 check("DivideBinWidth of a TH2Poly whose polygons have another area than 1: contents and errors (the root of the counts) by the area", density == [(4.0, 1.0)] * 4, str(density))
@@ -457,4 +473,38 @@ print("SUM", len(list(drawn[0].GetBins())), sum(b.GetContent() for b in drawn[0]
 """)
 found = re.search(r"^SUM (\d+) (\S+)$", out.stdout, re.M)
 check("a TH2Poly normalized and drawn within a range in x: the polygons drawn sum up to 1", bool(found) and found.group(1) == "2" and abs(float(found.group(2)) - 1.0) < 1e-9, found.group(0) if found else out.tail())
+
+# a histogram filled without a range of its axis (ROOT keeps its first entries in a buffer until it finds one): its modifiers and ratios give
+# those of the same histogram with the buffer emptied
+b = Project("buffered")
+sources = {"buffered": ROOT.TH1D("buffered", "", 20, 0.0, 0.0), "buffered2": ROOT.TH2D("buffered2", "", 8, 0.0, 0.0, 8, 0.0, 0.0)}
+for i in range(400):
+    x, y = 0.025 * (37 * i % 400), 0.025 * (91 * i % 400)
+    sources["buffered"].Fill(x)
+    sources["buffered2"].Fill(x, y)
+for name in ("buffered", "buffered2"):
+    sources[f"{name}_ref"] = sources[name].Clone(f"{name}_ref")
+    sources[f"{name}_ref"].BufferEmpty(1)
+b.pm.AddDataSource("s", list(sources.values()))
+BUFFERED = {  # plot: (data, how it is added)
+    "scale_x": ("buffered", lambda pad, d: pad.AddData(d, "s").ScaleX(2.0)),
+    "rebin": ("buffered", lambda pad, d: pad.AddData(d, "s").RebinX(2)),
+    "width": ("buffered", lambda pad, d: pad.AddData(d, "s").DivideBinWidth()),
+    "smooth": ("buffered", lambda pad, d: pad.AddData(d, "s").Smooth()),
+    "normalize": ("buffered", lambda pad, d: pad.AddData(d, "s").Normalize()),
+    "cumulative": ("buffered", lambda pad, d: pad.AddData(d, "s").Cumulative()),
+    "ratio": ("buffered", lambda pad, d: pad.AddRatio(S.Data(d, "s"), S.Function("2"))),
+    "scale_x_2d": ("buffered2", lambda pad, d: pad.AddData(d, "s").ScaleX(2.0)),
+    "columns_2d": ("buffered2", lambda pad, d: pad.AddData(d, "s").NormalizeColumns()),
+}
+for name, (data, add) in BUFFERED.items():
+    for plotName, dataName in ((name, data), (f"{name}_ref", f"{data}_ref")):
+        plot = S.Plot(plotName, "buffered", "2d" if data == "buffered2" else "1d")
+        add(plot[1], dataName)
+        b.pm.AddPlot(plot)
+bufferedRun = b.plot("buffered")
+for name in BUFFERED:
+    got, ref = (next((o for o in bufferedRun.objects(n, "buffered") if o.InheritsFrom("TH1") and str(o.GetName()).startswith("1:")), None) for n in (name, f"{name}_ref"))
+    diff = hist_diff(ref, got, 1e-9) if got and ref else "not drawn"
+    check(f"a histogram with a fill buffer is modified as with the buffer emptied: {name}", not diff, diff)
 finish()
