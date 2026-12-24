@@ -11,7 +11,7 @@ the frame (01, with which it paints the empty bins of the data in the lowest col
 with levels of its own drawn SAME0, x errors left out with X0 right after E, the x divisions of a pad as ROOT scales them by its width,
 the divisions of a colour scale those of the z axis, the max digits of the axes (one more where a negative label has as many digits),
 no titles where a polar graph switches them off, sampled values for functions, drawn for those without a formula (also after the
-browser reported its options), the fill colour ROOT draws legos without one with, the shapes behind the data in the layer of the data
+browser reported its options), the fill colour ROOT draws legos without one with, the line width in a legend without the hatched side of a graph, the shapes behind the data in the layer of the data
 (before it; a polygon as graph), but not an ellipse or a shape in fractions of the pad, and a white canvas. Skipped where ROOT is built
 without its web canvas.
 Covers: palettes per pad and for the whole canvas, text formats and candle ranges set in a later pad, by pad 0 or not at all, the
@@ -205,6 +205,11 @@ plot[1].AddEllipse((0.5, 0.5), 0.1, 0.1).SetFrameCoordinates().SetLineColor(ROOT
 plot[1].AddRegion((0.01, 0.01), (0.05, 0.05)).SetPadCoordinates().SetLineColor(ROOT.kBlue).SetBehindData()
 plot[1].AddRegion((0.6, 0.6), (0.8, 0.8)).SetFrameCoordinates().SetLineColor(ROOT.kBlue)
 p.pm.AddPlot(plot)
+plot = S.Plot("hatched", "browser", "1d")
+for width in (5, 803, -1204):
+    add_data(plot[1], "graph").SetLegendLabel(f"width {width}").SetDrawOption(S.line).SetLineWidth(width)
+plot[1].AddLegend()
+p.pm.AddPlot(plot)
 plot = S.Plot("legos", "browser", "2d_2x1_gap")
 add_data(plot[1], "hist2d").SetDrawOption(S.lego)
 add_data(plot[2], "hist2d").SetDrawOption(S.lego_noborders).SetFillColor(ROOT.kRed)
@@ -287,7 +292,7 @@ def ndivisions(n):
     return lambda w: (n % 1000000 - n % 100 + int(max(1, n % 100) * w)) if n > 1000 else n
 
 
-for name in ("map", "below_zero", "panels", "narrow", "positive", "polar", "shapes", "legos", "functions"):
+for name in ("map", "below_zero", "panels", "narrow", "positive", "polar", "shapes", "hatched", "legos", "functions"):
     canvas = run.canvas(name, "browser")
     canvas.Draw()
     pads = {f"Pad_{i}": canvas.GetPad(i) for i in range(1, 4) if canvas.GetPad(i)}
@@ -350,6 +355,9 @@ for name in ("map", "below_zero", "panels", "narrow", "positive", "polar", "shap
                     check(f"points leave out x errors with X0 after E ({which})", "EX0" in option.replace(" ", "") and " X0" not in f" {option}", option)
                 if obj["_typename"] == "TH2D" and obj.get("fContour") and len(obj["fContour"]) == 2:
                     check(f"data with levels of its own are drawn SAME0 ({which})", "SAME0" in option, option)
+                if name == "hatched" and obj["_typename"] == "TLegend":
+                    widths = [row["fLineWidth"] for row in obj["fPrimitives"]["arr"]]
+                    check(f"the lines of a legend leave out the hatched side of their graph ({which})", widths == [5, 3, 4], f"{widths}")
                 if obj["_typename"] == "TF1":
                     check(f"a function has its sampled values ({which})", len(obj.get("fSave", [])) > 0, f"{len(obj.get('fSave', []))} values")
                     if name == "functions":

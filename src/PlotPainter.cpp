@@ -921,6 +921,8 @@ string PlotPainter::WebOnceCommand() const
   // - it leaves out the x errors of a histogram only for X0 written right after the E option (ROOT: anywhere)
   // - it colours 2d data drawn SAME with the levels of the first histogram of the pad (the frame), also data with levels of its own
   //   (ROOT: each its own), unless drawn SAME0
+  // - it takes the hatched side of a graph in its line width (803: 100 x width of the zone + width) for a part of the width of the line
+  //   in the legend: a bar over the plot
   // - it finds another range of the value axis than ROOT for a 1d frame without a range of its own: the one painted is set
   // - it paints the empty bins of the data in the lowest colour when the frame leaves out its own (COL01, see FrameOption): only needed
   //   where the z range begins below zero (elsewhere the frame, with contents 0, paints nothing)
@@ -935,6 +937,7 @@ string PlotPainter::WebOnceCommand() const
     " auto save = [](TObject* obj) { if (auto* func = dynamic_cast<TF1*>(obj); func && func->GetNdim() == 1 && !func->HasSave()) func->Save(func->GetXmin(), func->GetXmax(), 0, 0, 0, 0); };"
     " for (auto* padLink = gPad->GetListOfPrimitives()->FirstLink(); padLink; padLink = padLink->Next()) { auto* pad = dynamic_cast<TPad*>(padLink->GetObject());"
     " if (!pad) continue; for (auto* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) { auto* hist = dynamic_cast<TH1*>(link->GetObject());"
+    " if (auto* legend = dynamic_cast<TLegend*>(link->GetObject())) for (auto* row : *legend->GetListOfPrimitives()) if (auto* line = dynamic_cast<TAttLine*>(row)) line->SetLineWidth(std::abs(line->GetLineWidth()) % 100);"
     " save(link->GetObject()); auto* graph = dynamic_cast<TGraph*>(link->GetObject()); if (TList* funcs = hist ? hist->GetListOfFunctions() : graph ? graph->GetListOfFunctions() : nullptr) for (auto* func : *funcs) save(func);"
     " if (!hist) continue; TString option = link->GetOption(); option.ToUpper();"
     " if (hist->GetDimension() == 2 && hist->GetFillColor() <= 1 && (option.Contains(\"LEGO1\") || option.Contains(\"LEGO3\"))) hist->SetFillColor(hist->GetFillColor() ? 17 : 10);"
