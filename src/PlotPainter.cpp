@@ -3552,7 +3552,7 @@ string PlotPainter::FrameOption(item_state_t& state, T data_ptr)
     } else {
       // drawn flat with COL, ROOT paints the cells of content 0 in the colour of zero where the minimum is negative: the empty frame
       // would show in that colour around the data and below cells the z range leaves out. COL1 leaves out the empty cells of a
-      // histogram, COL0 the empty polygons of a TH2Poly (widened by a range of the pad, its frame is a histogram)
+      // histogram, COL0 the empty polygons of a TH2Poly
       static const std::regex colors("COLZ?", std::regex::icase);
       drawOption = std::regex_replace(drawOption, colors, "$&01", std::regex_constants::format_first_only);
     }
@@ -3571,6 +3571,7 @@ string PlotPainter::FrameOption(item_state_t& state, T data_ptr)
 //**************************************************************************************************
 /**
  * Replaces the frame by one with extended axes where a user range reaches beyond them (ROOT shows at most the axis of a histogram).
+ * Not that of a TH2Poly: its axes take any range (see applyUserRange in ApplyAxisSettings).
  */
 //**************************************************************************************************
 void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
@@ -3582,6 +3583,7 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
   auto& axisHist_ptr = padState.axisHist_ptr;
   auto& hbarFrame = padState.hbarFrame;
   auto& drawOption = padState.drawOption;
+  if (axisHist_ptr->InheritsFrom(TH2Poly::Class())) return;
   const int32_t frameDim = axisHist_ptr->GetDimension();
   for (auto axisLabel : {'X', 'Y'}) {  // the axis of the frame histogram
     if (axisLabel == 'Y' && frameDim == 1) continue;
@@ -3643,7 +3645,7 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
     const bool hidesBins = (automaticMin || automaticMax) && firstShown <= lastShown && (firstShown > firstBin || lastShown < lastBin);
     if (hidesBins) widenedAxis->SetRange(firstShown, lastShown);
     // the colours of a map span the bins shown: those the range or log scale of its other axis leaves out do not count either
-    TAxis* otherAxis = (frameDim != 2 || axisHist_ptr->InheritsFrom(TH2Poly::Class())) ? nullptr : ((axisLabel == 'X') ? axisHist_ptr->GetYaxis() : axisHist_ptr->GetXaxis());
+    TAxis* otherAxis = (frameDim != 2) ? nullptr : ((axisLabel == 'X') ? axisHist_ptr->GetYaxis() : axisHist_ptr->GetXaxis());
     std::pair<int32_t, int32_t> otherRange{};  // as it was (0, 0: none)
     if (otherAxis) {
       const char otherLabel = (axisLabel == 'X') ? 'Y' : 'X';

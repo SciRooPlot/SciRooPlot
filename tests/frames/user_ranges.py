@@ -436,4 +436,29 @@ cutRun = cut.plot("cut")
 for axis in "XY":
     z = [(h.GetMinimum(), h.GetMaximum()) for h in (cutRun.frame_hist(f"cut{axis}_{widened}", "cut") for widened in (False, True))]
     check(f"a map widened along one axis is coloured over the bins shown along {axis}", close(z[0][0], z[1][0], 1e-9) and close(z[0][1], z[1][1], 1e-9), f"z {z[1]}, not widened {z[0]}")
+
+# a map of polygons has no bins along its axes: a range is shown as given at both ends, also where one lies beyond the polygons
+honeycomb = Project("polygon_ranges")
+cells = ROOT.TH2Poly()
+cells.SetName("cells")
+cells.Honeycomb(0.0, 0.0, 0.5, 8, 8)
+for i in range(8):
+    for j in range(8):
+        cells.Fill(0.5 + 0.8 * i, 0.5 + 0.7 * j, 1.0 + i + j)
+honeycomb.source("s", {"cells": cells})
+WINDOWS = {"inside": (1.23, 5.55), "below": (-2.0, 5.55), "above": (1.23, 20.0), "around": (-2.0, 20.0)}
+for name, (low, high) in WINDOWS.items():
+    plot = S.Plot(name, "polygons", "2d")
+    plot[1].AddData("cells", "s")
+    plot[1]["X"].SetRange(low, high)
+    plot[1]["Y"].SetRange(low, high)
+    honeycomb.pm.AddPlot(plot)
+polygonRun = honeycomb.plot("polygons")
+colours = None
+for name, want in WINDOWS.items():
+    got = polygonRun.frame(name, "polygons")
+    check(f"the range of a map of polygons as given at both ends: {name}", all(close(g, w, 1e-6) for axis in "XY" for g, w in zip(got[axis], want)), f"{got}, set {want}")
+    hist = polygonRun.frame_hist(name, "polygons")
+    colours = colours or (hist.GetMinimum(), hist.GetMaximum())
+    check(f"its colours over all polygons, whatever the range: {name}", close(hist.GetMinimum(), colours[0], 1e-9) and close(hist.GetMaximum(), colours[1], 1e-9), f"{hist.GetMinimum(), hist.GetMaximum()}, expected {colours}")
 finish()
