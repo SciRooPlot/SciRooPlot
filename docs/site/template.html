@@ -3571,12 +3571,13 @@ function openData(file, path) { dataSel = [EXDATA.files.findIndex(f => f.f === f
 function dataCode(f, n) { // the lines that get the object into a plot
   const py = lang === "py", end = py ? "" : ";", folder = 'inputFolder + "/';
   const uses = n ? n.use : f.use;
+  const pick = !n ? `.Scatter("${f.head[0]}", "${f.head[1]}")` : n.k === "tree" ? `.Project1D("${n.br[0][0]}")` : /^THn/.test(n.c) ? (py ? ".Project([0])" : ".Project({0})") : "";  // what to draw of a table, tree or n-dimensional histogram
   const lines = [py ? 'inputFolder = "${SCIROOPLOT_DATA_DIR}/ExampleData"   # where SciRooPlot installed the example data' : 'const std::string inputFolder = "${SCIROOPLOT_DATA_DIR}/ExampleData";   // where SciRooPlot installed the example data'];
   if (uses && uses.length) uses.forEach(u => { const src = EXDATA.sources[u.s] || [];
     src.forEach(([file, entry]) => lines.push(`pm.AddDataSource("${u.s}", ${folder}${file}${entry ? ":" + entry : ""}")${end}`));
-    lines.push(`plot[1].AddData("${u.name}", "${u.s}")${n && n.k === "tree" ? `.Project1D("${n.br[0][0]}")` : ""}${!n ? `.Scatter("${f.head[0]}", "${f.head[1]}")` : ""}${end}`) });
+    lines.push(`plot[1].AddData("${u.name}", "${u.s}")${pick}${end}`) });
   else { const name = n ? (dFind(f.ch, n.n) === n ? n.n : n.p) : f.f.replace(/^.*\//, "").replace(/\.\w+$/, "");
-    lines.push(`pm.AddDataSource("src", ${folder}${f.f}")${end}`, `plot[1].AddData("${name}", "src")${n && n.k === "tree" ? `.Project1D("${n.br[0][0]}")` : ""}${!n ? `.Scatter("${f.head[0]}", "${f.head[1]}")` : ""}${end}`) }
+    lines.push(`pm.AddDataSource("src", ${folder}${f.f}")${end}`, `plot[1].AddData("${name}", "src")${pick}${end}`) }
   return [...new Set(lines)].join("\n") }
 async function showData(fi, path) {
   dataSel = [fi, path]; const f = EXDATA.files[fi], view = document.getElementById("dview");
