@@ -1090,10 +1090,12 @@ auto Plot::SetTransparent() -> decltype(*this)
 void Plot::operator+=(const Plot& plot)
 {
   if (this == &plot) logger::throw_invalid_argument("Cannot add plot {} to itself.", GetUniqueName());
-  mName = plot.mName;
-  mGroup = plot.mGroup;
-  mBasePlot = plot.mBasePlot;
-  mDescription = plot.mDescription;
+  // a plot without a name (Plot() in C++) holds settings only
+  const bool isNamed = !plot.mName.empty();
+  if (isNamed) mName = plot.mName;
+  if (isNamed || !plot.mGroup.empty()) mGroup = plot.mGroup;
+  if (isNamed || plot.mBasePlot) mBasePlot = plot.mBasePlot;
+  if (isNamed || plot.mDescription) mDescription = plot.mDescription;
 
   if (plot.mPlotDimensions.width) mPlotDimensions.width = plot.mPlotDimensions.width;
   if (plot.mPlotDimensions.height) mPlotDimensions.height = plot.mPlotDimensions.height;

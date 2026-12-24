@@ -477,7 +477,7 @@ class Plot : public FillSetters<Plot>
   Plot(const std::string& name, const PanelLayout& layout);  // a base plot with the panels and lengths of the layout and the look of the shipped plots (see PanelLayout.h)
   Pad& operator[](uint8_t padID) { return mPads[padID]; }
   Pad& GetPad(uint8_t padID) { return mPads[padID]; }
-  void operator+=(const Plot& plot);
+  void operator+=(const Plot& plot);  // its name, group, base plot and description win if it has a name, otherwise those it sets
   friend Plot operator+(const Plot& basePlot, const Plot& plot);
   Plot(const Plot& other, const std::string& name, const std::optional<std::string>& group = {});
   void Print() const { Plot::Print(GetPropertyTree(), "Plot"); }

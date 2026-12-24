@@ -91,7 +91,7 @@ for side in ("Numer()", "Denom()", "Both()"):
         }
     )
 
-# assignments by references to data in C++ (Python assigns whole pads)
+# assignments by references to data and an added plot that holds only settings, in C++ (Python assigns whole pads, its plots have names)
 for method, py, cpp in (
     (
         "p[1](1) = p[2](1) of ratios",
@@ -99,6 +99,11 @@ for method, py, cpp in (
         'p[1].AddRatio("a", "s", "b", "s").Numer().Scale(2.);\n  p[2].AddRatio("h2", "s2", "h", "s").SetCorrelated().Denom().Scale(3.);\n  p[1](1) = p[2](1);',
     ),
     ("p[1](1) = p[2](1) of data", 'p[1].AddData("h2", "s2").Scale(2.0)\np[2].AddData("h2", "s2").Scale(2.0)', 'p[1].AddData("h", "s");\n  p[2].AddData("h2", "s2").Scale(2.);\n  p[1](1) = p[2](1);'),
+    (
+        "p += Plot() with settings",
+        'p.SetBasePlot("1d").SetDescription("what it shows")\np[1].AddData("h", "s")\np[1]["X"].SetLog()\np.SetWidth(500)',
+        'p.SetDescription("what it shows");\n  p[1].AddData("h", "s");\n  Plot settings;\n  settings[1][\'X\'].SetLog();\n  settings.SetWidth(500);\n  p += settings;',
+    ),
 ):
     cases.append(
         {
@@ -107,7 +112,7 @@ for method, py, cpp in (
             "params": (),
             "host": "plot",
             "variant": "assigned",
-            "why": "data put in place of others",
+            "why": "data and plots put in place of others",
             "py": f'p = Plot("{{name}}", "g", "1d")\n{py}\npm.AddPlot(p)',
             "cpp": f'{{\n  Plot p("{{name}}", "g", "1d");\n  {cpp}\n  pm.AddPlot(p);\n}}',
         }
