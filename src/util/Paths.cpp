@@ -20,10 +20,13 @@
 
 #include "SciRooPlot/Logger.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -135,4 +138,19 @@ string written_file(const string& file, bool warn)
   }
   return path.string();
 }
+bool is_complete_file(const string& file)
+{
+  static const std::map<string, string> ends{{".pdf", "%%EOF"}, {".eps", "%%EOF"}, {".ps", "%%EOF"}, {".svg", "</svg>"}, {".png", "IEND\xAE\x42\x60\x82"}, {".gif", ";"}, {".html", "</html>"}, {".xml", "</root>"}, {".json", "\n}"}};
+  const auto end = ends.find(std::filesystem::path(file).extension().string());
+  if (end == ends.end()) return true;
+  std::ifstream stream(file, std::ios::binary | std::ios::ate);
+  constexpr std::streamoff kTail{64};  // the end with line ends after it
+  const std::streamoff size = stream.tellg();
+  if (size <= 0) return false;
+  stream.seekg(std::max<std::streamoff>(size - kTail, 0));
+  string tail{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+  tail.erase(tail.find_last_not_of(" \r\n") + 1);
+  return str_ends_with(tail, end->second);
+}
+
 }  // end namespace SciRooPlot::util

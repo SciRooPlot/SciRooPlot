@@ -23,6 +23,8 @@ palette or a gradient); maps of other pads with another palette are named in one
 Several of these modes given at once, separated by commas (pdf,png), write the files of each mode alone (png and gif byte for byte; the vector formats
 hold the time they were written), and report everything once (also plots that cannot be made); a list naming a mode twice or one that writes no file per plot is refused with an
 error before anything is written.
+A file cut short (here by a limit of the file size, as by a full disk or quota, which ROOT does not report) is an error, not a created plot, in every
+mode writing pictures or web files, in pdf+ and gif+ too, and the run fails.
 Covers: multi-panel plots (maps, legend strip, grid, 3d views), texts beyond ASCII in bitmaps, mode html with an older ROOT."""
 
 import collections
@@ -33,7 +35,7 @@ import shutil
 import xml.etree.ElementTree as ElementTree
 import zlib
 
-from srptest import BITMAP_MODES, DATA_KINDS, FILE_MODES, LAYOUT_BASES, LAYOUTS, VARIANTS, Project, ROOT, S, add_data, base_of, bitmap, canvas_tree, cases, check, describe, finish, gif_info, has_layout, has_variant, layout_plot, np, read_canvas, rgb, source_of, write_tree
+from srptest import BITMAP_MODES, DATA_KINDS, FILE_MODES, LAYOUT_BASES, LAYOUTS, VARIANTS, Project, ROOT, S, add_data, base_of, bitmap, canvas_tree, cases, check, describe, finish, gif_info, has_layout, has_variant, layout_plot, np, python, read_canvas, rgb, source_of, write_tree
 
 ROOT_642 = ROOT.gROOT.GetVersionInt() >= 64200
 MODES = tuple(mode for mode in FILE_MODES if ROOT_642 or mode != "html")
@@ -460,4 +462,31 @@ def strokes(path):
 
 hollow, filled = (strokes(c.path("out", "candles", f"{name}.pdf")) for name in ("hollow", "filled"))
 check("pdf: candles without a fill are drawn with their line width, as filled ones", hollow == filled and len(filled) > 1, f"strokes by line width {dict(hollow)}, filled {dict(filled)}")
+# files cut short at 2 kB
+out = python(
+    """
+import os
+import resource
+import ROOT
+import SciRooPlot as S
+hist = ROOT.TH2D("hist", "", 20, 0.0, 1.0, 20, 0.0, 1.0)
+hist.FillRandom("gaus", 1000)
+pm = S.PlotManager()
+pm.SetOutputDirectory(os.path.join(os.getcwd(), "cut"))
+pm.AddBasePlot(S.PlotManager.MakeBasePlot("2d"))
+pm.AddDataSource("inputs", [hist])
+plot = S.Plot("cut", "g", "2d")
+plot[1].AddData("hist", "inputs")
+pm.AddPlot(plot)
+resource.setrlimit(resource.RLIMIT_FSIZE, (2048, resource.RLIM_INFINITY))
+for mode in ("png", "gif", "pdf", "eps", "ps", "svg", "json", "xml", "pdf+", "gif+"):
+    print("MODE", mode, flush=True)
+    print("RESULT", pm.GeneratePlots(mode), flush=True)
+""",
+    cwd=p.dir,
+)
+for part in out.stdout.split("MODE ")[1:]:
+    mode = part.split()[0]
+    check(f"mode {mode}: a file cut short is not a plot created", "RESULT False" in part, part[-300:])
+check("files cut short: an error for each", out.text.count("(is the disk or quota full?)") == 10, out.tail())
 finish()

@@ -113,7 +113,10 @@ bool PlotManager::OutputWriter::CloseJoinedFile()
     mGifPendingFrame.reset();
     std::error_code gifError;
     closed = std::filesystem::is_regular_file(mGifName, gifError);
-    if (closed) {
+    if (closed && !util::is_complete_file(mGifName)) {
+      logger::error("Could not write all of {} (is the disk or quota full?).", mGifName);
+      closed = false;
+    } else if (closed) {
       NoteWritten(mGifName);
       logger::info("Saved {} to {}.", plural(mGifFrames, "plot"), InOutputFolder(mGifName));
     } else {
@@ -124,7 +127,10 @@ bool PlotManager::OutputWriter::CloseJoinedFile()
     mPdfLastPage.reset();
     std::error_code pdfError;
     closed = std::filesystem::is_regular_file(mPdfName, pdfError);
-    if (closed) {
+    if (closed && !util::is_complete_file(mPdfName)) {
+      logger::error("Could not write all of {} (is the disk or quota full?).", mPdfName);
+      closed = false;
+    } else if (closed) {
       NoteWritten(mPdfName);
       logger::info("Saved {} to {}.", plural(mPdfPages, "plot"), InOutputFolder(mPdfName));
     } else {
@@ -885,6 +891,10 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
   std::error_code writtenError;
   if (!std::filesystem::is_regular_file(fullName, writtenError)) {
     logger::error("Could not write {}.", fullName);
+    return false;
+  }
+  if (!util::is_complete_file(fullName)) {
+    logger::error("Could not write all of {} (is the disk or quota full?).", fullName);
     return false;
   }
   mLastWrittenFile = fullName;
