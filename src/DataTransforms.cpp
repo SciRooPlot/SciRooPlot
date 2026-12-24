@@ -78,14 +78,15 @@ std::pair<int32_t, int32_t> BinRange(const TAxis* axis, const optional<double_t>
 {
   int32_t first = axis->GetFirst();
   int32_t last = axis->GetLast();
+  constexpr double_t tolerance = 1e-9;  // of a bin: an end read back from a log axis lies a rounding error beside the edge it stands for
   if (min) {
     first = axis->FindFixBin(*min);
-    if (axis->GetBinUpEdge(first) <= *min) ++first;
+    if (axis->GetBinUpEdge(first) - *min <= tolerance * axis->GetBinWidth(first)) ++first;
     first = std::max(first, 1);
   }
   if (max) {
     last = axis->FindFixBin(*max);
-    if (axis->GetBinLowEdge(last) >= *max) --last;
+    if (*max - axis->GetBinLowEdge(last) <= tolerance * axis->GetBinWidth(last)) --last;
     last = std::min(last, axis->GetNbins());
   }
   return {first, last};

@@ -18,6 +18,8 @@ beside 3d views keeping their labels hidden; a plot painted again for the union 
 leaves a second mode of the run quiet for the plots after it; the hints for a pad touching panels of another size on two sides.
 """
 
+import math
+
 from srptest import ROOT, Chunks, DATA_1D, DATA_KINDS, DATA_2D, DATA_3D, DATA_POLAR, Project, S, add_data, cases, check, close, data_objects, describe, finish, has_variant, hist_diff, python, source_of
 
 FLAT_2D = tuple(k for k in DATA_2D)  # drawn as flat maps (colz) by default
@@ -541,4 +543,33 @@ pm.GeneratePlots("png")
 )
 check("a plot painted again with a common range: no hint at data cut off by the range of the first paint", not out.lines("cut off"), " | ".join(out.lines("cut off")) or out.tail())
 check("a plot painted again with a common range: its looks are compared across the plots of the run", len(out.lines("Input flat:src is drawn with another colour")) == 1, out.tail())
+
+# a range ending inside a bin: the same range in both pads, in a histogram above a graph, on linear and log axes
+inside = Project("shared_inside", bases=("1d_ratio",))
+spectrum = ROOT.TH1D("spectrum", "", 19, 0.5, 10.0)
+for b in range(1, 20):
+    spectrum.SetBinContent(b, 1e4 * math.exp(-0.3 * b))
+points = ROOT.TGraph(5)
+points.SetName("points")
+for b in range(5):
+    points.SetPoint(b, 0.7 + 2.5 * b, 1.0 + 0.1 * b)
+inside.source("s", {"spectrum": spectrum, "points": points})
+for log in (False, True):
+    for low, high in ((None, 7.3), (1.2, 7.3), (1.0, 7.5)):
+        plot = S.Plot(f"log{log}_{low}_{high}".replace(".", "p"), "inside", "1d_ratio")
+        plot[1].AddData("spectrum", "s")
+        plot[2].AddData("points", "s")
+        plot[0]["X"].SetLog(log)
+        if low is None:
+            plot[0]["X"].SetMaxRange(high)
+        else:
+            plot[0]["X"].SetRange(low, high)
+        inside.pm.AddPlot(plot)
+insideRun = inside.plot("inside")
+for log in (False, True):
+    for low, high in ((None, 7.3), (1.2, 7.3), (1.0, 7.5)):
+        name = f"log{log}_{low}_{high}".replace(".", "p")
+        upper, lower = (insideRun.frame(name, "inside", pad)["X"] for pad in (1, 2))
+        check(f"a shared x range {low} to {high} ending inside a bin is the same in both pads{' (log x)' * log}", same(upper, lower) and close(upper[1], 7.5, 1e-6), f"{upper}, {lower}")
+        check(f"no message about different ranges: {low} to {high}{' (log x)' * log}", not [m for m in insideRun.messages(name, "inside") if "show different ranges" in m], str(insideRun.messages(name, "inside")))
 finish()
