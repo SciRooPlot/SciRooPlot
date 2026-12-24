@@ -161,6 +161,25 @@ for name, (dataName, filled, yRange, _, _) in FILLS.items():
     if yRange:
         plot[1]["Y"].SetRange(*yRange)
     p.pm.AddPlot(plot)
+# error bars the drawing option does not draw (a graph as line, a histogram as steps) reach into no frame: the line above a range
+# is beyond it, though its errors reach down into it
+barred = own(ROOT.TGraphErrors(6))
+barred.SetName("barred_graph")
+barredHist = own(ROOT.TH1D("barred_hist", "", 6, 0, 6))
+for i in range(6):
+    barred.SetPoint(i, i + 0.5, 100.0 + i)
+    barred.SetPointError(i, 0.0, 80.0)
+    barredHist.SetBinContent(i + 1, 100.0 + i)
+    barredHist.SetBinError(i + 1, 80.0)
+p.pm.AddDataSource("steps", barred)
+p.pm.AddDataSource("steps", barredHist)
+# name: (data, alias, whether it lies entirely beyond a y range from -50 to 50)
+UNDRAWN_ERRORS = {"bars_drawn": ("barred_graph", "points", False), "bars_of_line": ("barred_graph", "line", True), "bars_of_curve": ("barred_graph", "curve", True), "bars_of_steps": ("barred_hist", "hist", True), "bars_of_bins": ("barred_hist", "points", False)}
+for name, (dataName, alias, _) in UNDRAWN_ERRORS.items():
+    plot = S.Plot(name, "ranges", "1d")
+    plot[1].AddData(dataName, "steps").SetDrawOption(getattr(S, alias))
+    plot[1]["Y"].SetRange(-50, 50)
+    p.pm.AddPlot(plot)
 # an x range hiding bins at one end and reaching beyond the axis at the other: the automatic y range is the one of the bins shown,
 # as for the same range ending inside the axis
 tail = own(ROOT.TH1D("tail", "", 10, 0, 10))
@@ -329,6 +348,9 @@ for name, want in SQUEEZED.items():
 for name, (_, _, _, flat, beyond) in FILLS.items():
     said = run.messages(name, "ranges")
     check(f"the fill below a graph counts down to zero, a fill style without colour does not: {name}", [any("look flat" in m for m in said), any("lies entirely" in m for m in said)] == [flat, beyond], " | ".join(said))
+for name, (_, alias, beyond) in UNDRAWN_ERRORS.items():
+    said = [m for m in run.messages(name, "ranges") if "lies entirely above the frame" in m]
+    check(f"data above the frame is beyond it unless error bars that are drawn reach into it: {name} ({alias})", len(said) == int(beyond), " | ".join(run.messages(name, "ranges")))
 for name, (_, yRange, warned) in EMPTY_INSIDE.items():
     said = [m for m in run.messages(name, "ranges") if "far:steps" in m and "nothing of it is visible" in m]
     nothing = [m for m in said if "has no bin with content within the x range of the frame" in m]

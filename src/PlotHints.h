@@ -69,7 +69,8 @@ class PlotHints
   // the polygon below a filled graph (DrawFillBelow); option: what the object is drawn with
   static std::optional<double_t> FillBase(const TVirtualPad* pad, const TObject* obj, TString option);
   // how far bin or point i of a 1d histogram or graph reaches along y: its error bars, and to the base of its fill
-  static std::pair<double_t, double_t> VerticalExtent(const TObject* obj, int32_t i, const std::optional<double_t>& fillBase);
+  static bool DrawsErrors(const TObject* obj, const std::string& drawOption);
+  static std::pair<double_t, double_t> VerticalExtent(const TObject* obj, int32_t i, const std::optional<double_t>& fillBase, bool withErrors);
   struct attributes_t {
     const TAttLine* line;
     const TAttMarker* marker;
