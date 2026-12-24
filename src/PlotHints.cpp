@@ -1625,7 +1625,8 @@ void PlotHints::HintTextSyntax(TCanvas* canvas) const
     "Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta", "Iota", "Kappa", "Lambda", "Mu", "Nu", "Xi", "Omicron", "Pi", "Rho", "Sigma", "Tau", "Upsilon", "Phi", "Chi", "Psi", "Omega",
     "frac", "sqrt", "times", "pm", "mp", "leq", "geq", "neq", "approx", "equiv", "propto", "infty", "rightarrow", "leftarrow", "leftrightarrow", "Rightarrow", "Leftarrow", "uparrow", "downarrow",
     "bullet", "circ", "hbar", "partial", "nabla", "int", "sum", "prod", "in", "notin", "subset", "supset", "cup", "cap", "wedge", "vee", "forall", "exists", "angle", "perp", "parallel",
-    "oplus", "otimes", "odot", "oslash", "aleph", "bar", "vec", "hat", "tilde", "dot", "ddot", "left", "right"};
+    "oplus", "otimes", "odot", "oslash", "aleph", "bar", "vec", "hat", "tilde", "dot", "ddot", "left", "right",
+    "subseteq", "supseteq", "surd", "Uparrow", "Downarrow", "Leftrightarrow", "copyright", "AA", "aa", "Box", "diamond", "backslash", "check", "acute", "grave"};
   auto check = [&](int32_t padID, const string& what, const string& text, bool title) {
     if (text.empty()) return;
     if (text.find('$') != string::npos) {

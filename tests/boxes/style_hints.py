@@ -289,6 +289,7 @@ PAIRS = {
     "dollar": ("contains $: ROOT draws it as it is", "1d", lambda p: unframed(p, "rising")["X"].SetTitle("$p_T$ (GeV)"), lambda p: unframed(p, "rising")["X"].SetTitle("p_{T} (GeV)")),
     "backslash": ("contains \\alpha: with a backslash ROOT draws it as TMathText", "1d", lambda p: unframed(p, "rising").AddText("\\alpha = 0.5"), lambda p: unframed(p, "rising").AddText("#alpha = 0.5")),
     "backslash_unknown": ("contains \\mathrm: with a backslash ROOT draws it as TMathText, in another font and without its spaces. TLatex has no #mathrm", "1d", lambda p: unframed(p, "rising").AddText("\\mathrm{GeV}"), lambda p: unframed(p, "rising").AddText("GeV")),
+    "backslash_known": ("contains \\subseteq: with a backslash ROOT draws it as TMathText, in another font and without its spaces. TLatex writes #subseteq", "1d", lambda p: unframed(p, "rising").AddText("A \\subseteq B"), lambda p: unframed(p, "rising").AddText("A #subseteq B")),
     "code_title": ("('pt_reco') reads as a name in code", "1d", lambda p: unframed(p, "rising")["Y"].SetTitle("pt_reco"), lambda p: unframed(p, "rising")["Y"].SetTitle("p_{T}")),
     "code_text": ("('nTracks') reads as a name in code", "1d", lambda p: unframed(p, "rising").AddText("nTracks"), lambda p: unframed(p, "rising").AddText("PbPb")),
     "reference_line_black": ("The reference line of pad 2 is not in the colour", "1d_ratio", lambda p: ratio_with_copy(p, S.kGreen + 2, S.kGray + 2), lambda p: ratio_with_copy(p, S.kBlack, S.kBlack)),
