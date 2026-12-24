@@ -1992,13 +1992,8 @@ srp set myProject syst off                # pm.Setting("syst", True, "draw syste
 <p class="small muted">Pads are numbered in reading order, row by row; <code>Empty()</code> and <code>ColorScale()</code> cells get a number too (a pad without a frame, e.g. for a legend), gaps and holes get none. <code>PlotManager::MakeBasePlot</code> in the sources builds every shipped layout this way.</p>
 <h3>Panels that read as one figure</h3>
 <p>Touching panels share their axes: the panels of a column the x axis, the panels of a row the y axis (panels of the same width or height; a wide panel touching narrow ones shares nothing, and the layout gives a hint: put a <code>Gap()</code> between them). Shared means the same scale: the same range, log scale and time format. A range, log scale or time format set in one of them, or in pad 0, holds for all of them; without a range they get the union of the ranges each would get on its own. The inner labels are hidden, and the outer title of a row (x) or column (y) is drawn once for all its panels, at the end of their common axis (centred with <code>SetTitleCenter()</code>), when they all show the same one; <code>PanelLayout().SetCommonTitles(false)</code> keeps a title per panel. A <code>Gap()</code> makes both sides independent.</p>
-<p>Any other pads can share an axis too, across a gap or not neighbours at all: <code>plot.ShareAxis('Y', {1, 2})</code>. A pad listed again leaves its earlier group (<code>ShareAxis('Y', {2})</code> takes pad 2 out), an empty list undoes all groups of the axis, also those of the layout. Shared z with a <code>ColorScale()</code> cell gives one colour scale for several maps; the grids <code>2d_&lt;columns&gt;x&lt;rows&gt;</code> are built that way (the cell is the pad after the panels of the first row), <code>2d_&lt;columns&gt;x&lt;rows&gt;_gap</code> keeps a scale per panel. Maps in 3D views (lego, surfaces) share the z axis too (range and colours), x and y only flat frames. A plot with shared automatic ranges is painted twice when the panels would get different ranges on their own.</p>
-<div class="code"><pre>// one colour scale for each row of maps
-PanelLayout layout({{Panel(), Panel(), ColorScale()},
-                    {Panel(), Panel(), ColorScale()}});
-Plot plot("perRow", layout);     // pads 1, 2, 3 (scale), 4, 5, 6 (scale)
-plot.ShareAxis('Z', {1, 2});
-plot.ShareAxis('Z', {4, 5});</pre></div>` },
+<p>Any other pads can share an axis too, across a gap or not neighbours at all: <code data-py="plot.ShareAxis('Y', [1, 2])" data-cpp="plot.ShareAxis('Y', {1, 2})">plot.ShareAxis('Y', [1, 2])</code>. A pad listed again leaves its earlier group (<code data-py="ShareAxis('Y', [2])" data-cpp="ShareAxis('Y', {2})">ShareAxis('Y', [2])</code> takes pad 2 out), an empty list undoes all groups of the axis, also those of the layout. Shared z with a <code>ColorScale()</code> cell gives one colour scale for several maps; the grids <code>2d_&lt;columns&gt;x&lt;rows&gt;</code> are built that way (the cell is the pad after the panels of the first row), <code>2d_&lt;columns&gt;x&lt;rows&gt;_gap</code> keeps a scale per panel. Maps in 3D views (lego, surfaces) share the z axis too (range and colours), x and y only flat frames. A plot with shared automatic ranges is painted twice when the panels would get different ranges on their own.</p>
+<div class="code"><pre data-snip="sharedscales"></pre></div>` },
   { id: "text", g: "layout", t: "Text sizes and insets", body: `<p>Three levels: for a class of plots, the <code>PanelLayout</code> of the base plot (the only way that keeps all panels equal); for one plot, the pad or the axis; for one box, the box itself. With the default font 42 a size is a fraction of the pad, so the same number is smaller in a smaller pad; font 43 takes pixels.</p>
 <div class="code"><pre data-snip="text"></pre></div>
 <p>An inset is an extra pad placed inside the frame; pads are drawn in the order of their numbers, so it covers what is below it.</p>` },
@@ -2052,6 +2047,17 @@ plot.ShareAxis('Z', {4, 5});</pre></div>` },
 </tbody></table></div>` },
 ];
 const REFSNIP = {
+  sharedscales: { py: `# one colour scale for each row of maps
+layout = PanelLayout([[Panel(), Panel(), ColorScale()],
+                      [Panel(), Panel(), ColorScale()]])
+plot = Plot("perRow", layout)     # pads 1, 2, 3 (scale), 4, 5, 6 (scale)
+plot.ShareAxis('Z', [1, 2])
+plot.ShareAxis('Z', [4, 5])`, cpp: `// one colour scale for each row of maps
+PanelLayout layout({{Panel(), Panel(), ColorScale()},
+                    {Panel(), Panel(), ColorScale()}});
+Plot plot("perRow", layout);     // pads 1, 2, 3 (scale), 4, 5, 6 (scale)
+plot.ShareAxis('Z', {1, 2});
+plot.ShareAxis('Z', {4, 5});` },
   memory: { py: `import numpy as np
 
 # numbers from a calculation, as a graph
