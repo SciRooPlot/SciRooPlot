@@ -887,8 +887,9 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
         <tr><td><code>plt.subplots(2, 2)</code>, a residual panel</td><td>the base plots <code>"1d_2x2"</code>, <code>"1d_ratio"</code>; pads are <code>plot[1]</code>, <code>plot[2]</code>…, <code>plot[0]</code> sets all of them</td></tr>
         <tr><td><code>ax.set_yscale("log")</code>, <code>ax.set_xlim(a, b)</code>, <code>ax.set_xlabel</code></td><td><code>plot[1]['Y'].SetLog()</code>, <code>['X'].SetRange(a, b)</code>, <code>['X'].SetTitle("…")</code></td></tr>
         <tr><td><code>color="#d62728"</code>, <code>ls="--"</code>, <code>lw=2</code></td><td><code>.SetColor("#d62728")</code> or ROOT's <code>kRed + 1</code>; <code>.SetLine(kDashed, 2.0, kRed + 1)</code></td></tr>
+        <tr><td>limits that fit all curves</td><td>the first data added decides the axis range: add the highest curve first, mark it with <code>.SetDefinesFrame()</code>, or set the range</td></tr>
         <tr><td><code>ax.legend()</code></td><td><code>plot[1].AddLegend()</code>; the labels are the third argument of <code>AddData</code></td></tr>
-        <tr><td><code>fig.savefig("roc.pdf")</code></td><td><code>plot ml roc pdf</code> in the terminal (or <code>png</code>, <code>svg</code>, <code>eps</code>…)</td></tr>
+        <tr><td><code>fig.savefig("roc.pdf")</code></td><td><code>plot ml roc pdf</code> in the terminal (or <code>png</code>, <code>svg</code>, <code>eps</code>…); in a script or notebook <code>pm.SetOutputDirectory("plots")</code> and <code>pm.GeneratePlots("png", "roc", "ml")</code> (mode, name, group)</td></tr>
       </tbody>
     </table></div>
   </div>
