@@ -1017,7 +1017,7 @@ optional<Plot> PlotManager::Impl::FullPlot(const Plot& plot)
         // MakeBasePlot is the way out only for a name it knows (2d ratio panels it refuses itself)
         static const std::regex shipped(R"(^(1d|2d)(?:_(wide|tall))?(?:_[1-9]\d*x[1-9]\d*)?(?:_ratio)?(?:_gap)?$)");
         if (std::regex_match(basePlotName, shipped)) {
-          logger::error("Could not find base plot {}: add it with AddBasePlot(PlotManager::MakeBasePlot(\"{}\")) or define it yourself.", basePlotName, basePlotName);
+          logger::error("Could not find base plot {}: add it with pm.AddBasePlot(pm.MakeBasePlot(\"{}\")) or define it yourself.", basePlotName, basePlotName);
         } else {
           logger::error("Could not find base plot {}: add a plot of that name with AddBasePlot (MakeBasePlot makes the layouts 1d, 1d_ratio, 2d, 1d_2x1, ...).", basePlotName);
         }

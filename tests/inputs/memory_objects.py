@@ -326,6 +326,18 @@ for call in range(3):
     print("CALL", call, pm.GeneratePlots("png"))
 """)
 check("a missing base plot is reported by every GeneratePlots call of a program", out.text.count("Could not find base plot nosuch") == 3 and out.stdout.count("CALL") == 3, out.tail())
+out = python(
+    f"""
+import SciRooPlot as S
+pm = S.PlotManager("")
+pm.SetOutputDirectory({p.path("no_base")!r})
+plot = S.Plot("p", "g", "1d_wide")
+plot[1].AddFunction("x")
+pm.AddPlot(plot)
+pm.GeneratePlots("png")
+"""
+)
+check("a missing base plot SciRooPlot can make: a call valid in Python and C++", 'pm.AddBasePlot(pm.MakeBasePlot("1d_wide"))' in out.text and callable(S.PlotManager("").MakeBasePlot), out.tail())
 # a manager without project keeps the objects in a file of its own, gone with it: they are not saved with its data sources (said), and the
 # file is removed when the process ends, also where Python does not destroy the manager (kept by a module)
 out = python(f"""
