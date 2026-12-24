@@ -3726,6 +3726,12 @@ MESSAGES.forEach(m => { m.re = msgRe(m.t); m.h = MSG_HELP.find(([key]) => m.t.in
 function msgHTML(m) {
   return `<div class="msg ${m.k.startsWith("error") ? "err" : "warn"}"><div class="mt"><span class="mk">${m.k}</span><code>${esc(m.t)}${m.i ? ` [${m.i}]` : ""}</code></div>` +
     (m.h ? `<div class="mh"><p><b>Why</b> ${m.h[1]}</p><p><b>Fix</b> ${m.h[2]}</p></div>` : "") + `</div>` }
+// part of a message, or one with names in it: the messages sharing the most words with it, at least two thirds of its longer ones
+function partHits(raw) {
+  const words = [...new Set(raw.toLowerCase().split(/\W+/).filter(x => x.length > 2))], need = Math.max(1, Math.ceil(words.length * 2 / 3));
+  const rated = MESSAGES.map(m => { const own = new Set(m.t.toLowerCase().split(/\W+/)); return [words.filter(w => own.has(w)).length, m] }).filter(([n]) => words.length && n >= need);
+  const best = Math.max(0, ...rated.map(([n]) => n));
+  return rated.filter(([n]) => n === best).map(([, m]) => m) }
 function initMessages() {
   const q = document.getElementById("msgq"); if (!q || q.dataset.init) return; q.dataset.init = 1;
   const usual = MESSAGES.filter(m => m.h);
@@ -3733,7 +3739,7 @@ function initMessages() {
     const raw = q.value.replace(/\x1b\[[0-9;]*m/g, "").replace(/\[\s*(ERR|WARN|HINT|INFO|LOG)\s*\]/g, "").trim();
     let hits;
     if (!raw) hits = usual;
-    else { hits = MESSAGES.filter(m => m.re.test(raw)); if (!hits.length) { const w = raw.toLowerCase().split(/\W+/).filter(x => x.length > 3); hits = MESSAGES.filter(m => w.length && w.every(x => m.t.toLowerCase().includes(x))) } }
+    else { hits = MESSAGES.filter(m => m.re.test(raw)); if (!hits.length) hits = partHits(raw) }
     hits.sort((a, b) => !!b.h - !!a.h);
     document.getElementById("msgres").innerHTML = (raw ? "" : `<h3>The usual ones</h3>`) + (hits.length ? hits.slice(0, raw ? 8 : 99).map(msgHTML).join("") : `<p class="muted">No message of SciRooPlot looks like this. ROOT's own messages (e.g. <code>Error in &lt;TFile::TFile&gt;</code>) come from ROOT; they usually name the file or object concerned.</p>`) };
   q.oninput = show; show();
