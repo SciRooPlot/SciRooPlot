@@ -27,6 +27,7 @@
 #include <TCanvas.h>
 #include <TColor.h>
 #include <TExec.h>
+#include <TF1.h>
 #include <TFile.h>
 #include <TGaxis.h>
 #include <TGraph.h>
@@ -668,6 +669,18 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     // a macro sets every colour by its rgb value, for which ROOT makes indices of its own in the session running it: the definitions by the
     // indices of this session, kept for a canvas read from a file, would change those colours
     if (auto colors = canvas->GetListOfPrimitives()->FindObject("define_colors")) delete canvas->GetListOfPrimitives()->Remove(colors);
+    // ROOT writes the title of a function as its formula: the function gets the formula as title
+    std::function<void(TPad*)> restoreFormulas;
+    restoreFormulas = [&](TPad* pad) {
+      for (TObject* object : *pad->GetListOfPrimitives()) {
+        if (auto subPad = dynamic_cast<TPad*>(object)) {
+          restoreFormulas(subPad);
+        } else if (auto func = dynamic_cast<TF1*>(object); func && func->GetFormula() && string(func->GetTitle()) != func->GetFormula()->GetTitle()) {
+          func->SetTitle(func->GetFormula()->GetTitle());
+        }
+      }
+    };
+    restoreFormulas(canvas.get());
     // the graph a legend row takes the ends of its error bars from is kept with its data (in the list of functions), which a macro
     // adds there by a name it does not declare, and finds for the row by a name all of them share: each is drawn in the pad of its
     // legend, before it, under its own name (its single point lies far outside any frame)
