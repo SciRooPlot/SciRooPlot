@@ -2470,6 +2470,7 @@ function searchIndex() {
    ["Draw", "plots are drawn by the plot command", "#ref-cli"], ["SaveAs", "plot <group> <name> pdf saves the files", "#ref-cli"], ["Print", "plot <group> <name> pdf saves the files", "#ref-cli"],
    ["SetLogy", "Axis: SetLog()", "#api-axis", "SetLog"], ["SetLogx", "Axis: SetLog()", "#api-axis", "SetLog"], ["SetRangeUser", "Axis: SetRange(min, max)", "#api-axis", "SetRange"],
    ["gStyle", "the look is set by the base plot and by pad defaults", "#ref-baseplots"], ["TLegend", "AddLegend: entries are made for you", "#ref-legends"], ["TLatex", "AddText", "#ref-legends"], ["TPaveText", "AddText", "#ref-legends"],
+   ["THStack", "not available: add up the histograms, draw the largest sum first", "#from-root"], ["Second y axis", "not available: a panel of its own for the second scale", "#from-root"], ["Fit", "fit in the program, add the function as data", "#from-root"], ["SetOptFit", "write the results with AddText", "#from-root"], ["SetOptStat", "no statistics box unless you ask for it: SetShowStats()", "#ref-legends"], ["TLine", "AddHorizontalLine, AddVerticalLine, AddLine", "#ref-adding"],
    ["TRatioPlot", "AddRatio in the ratio pad of a _ratio base plot", "#ref-ratios"], ["Divide", "AddRatio", "#ref-ratios"], ["TTree::Draw", "Project1D and friends on tree data", "#ref-trees"],
    ["rootls", "srp print <file> lists what is in a file", "#ref-cli"], ["TBrowser", "srp open <file> opens a file in ROOT's browser", "#ref-cli"], ["SetPalette", "pad SetPalette(), or your own gradient", "#styles"]
   ].forEach(([k, sub, go, method]) => items.push({ kind: "From ROOT", label: k, sub, text: k.toLowerCase(), go, method }));
@@ -2483,11 +2484,18 @@ function searchIndex() {
   Object.keys(PETROFF_NAMES).forEach(c => items.push({ kind: "Colour", label: c, sub: "colour set for several curves", text: c.toLowerCase() + " petroff colour set colour blind", color: c }));
   STEPS.forEach((s, i) => items.push({ kind: "Tour", label: `${i + 1}. ${s.title}`, text: (s.title + " " + s.text.replace(/<[^>]+>/g, " ")).toLowerCase(), step: i }));
   return items }
+// words people type for what the site calls otherwise
+const SEARCH_WORDS = [[/^(normali[sz](ation|ing|ed)|normalise|unit area)$/, "normalize"], [/^(colou?r ?maps?|cmap|colou?r ?bar)$/, "palette"], [/^(opacity|transparent|transparency|translucent)$/, "alpha"],
+  [/^(theme|house style|reuse( style)?|share style|template)s?$/, "templates"], [/^(preliminary|watermark|annotation|annotate)$/, "addtext"], [/^(categories|category|categorical|tick labels|bin labels)$/, "setlabels"],
+  [/^(scientific notation|exponent|power of ten)$/, "setmaxdigits"], [/^(precedence|priority|override|autoscale|cut off)$/, "setting wins"], [/^(stacked|stack)$/, "thstack"], [/^(twin axis|twinx|(second|secondary|right) y?[ -]?axis)$/, "second y axis"],
+  [/^(fit|fitting|fit results?|curve_fit)$/, "fit"], [/^(dates?|time axis|timestamps?|unix time)$/, "settimeformat"], [/^(why .*\bempty.*|empty( plot)?|blank|nothing drawn|no data)$/, "plot is empty"], [/^(figsize|figure size|pdf size|column width)$/, "wrong size for a paper"],
+  [/^(remove|delete) (a )?project$/, "srp remove"], [/^setncolumns$/, "setnumcolumns"], [/^setndivisions$/, "setnumdivisions"], [/^setticksize$/, "setticklength"], [/^setheader$/, "settitle"], [/^getxaxis|getyaxis|getzaxis$/, "axis"], [/^legned$/, "legend"]];
 let IDX = null;
 function runSearch(q) {
   const out = document.getElementById("sres"); q = q.trim().toLowerCase();
   if (!q) { out.hidden = true; return }
   IDX = IDX || searchIndex();
+  q = (SEARCH_WORDS.find(([words]) => words.test(q)) || [null, q])[1];
   const words = q.split(/\s+/);
   const score = it => { const l = it.label.toLowerCase(); return l === q || l === q + "()" ? 0 : l.startsWith(q) ? 1 : l.includes(q) ? 2 : it.text.includes(q) ? 3
     : words.length > 1 && words.every(w => l.includes(w) || it.text.includes(w)) ? 4 : 9 };  // several words: each anywhere in the entry
