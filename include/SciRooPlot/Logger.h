@@ -134,6 +134,13 @@ inline void announce_plot(std::FILE* stream, std::string_view tag)
 }
 // after the tag of a line about a plot (below the header naming it): a dash, so that the line reads as belonging to it
 inline std::string_view under_plot() { return (plot_context().empty()) ? "" : " - "; }
+// prints a line after its tag, below the header naming its plot
+inline void print_line(std::FILE* stream, std::string_view tag, std::string_view text)
+{
+  announce_plot(stream, tag);
+  fmt::print(stream, "{}{}{}\n", tag, under_plot(), text);
+}
+inline std::string colored_tag(Color color, std::string_view tag) { return fmt::format("{}{}{} ", begin_color(color), tag, end_color()); }
 }  // end namespace detail
 
 // while it exists, the lines printed belong to this plot (an empty label: to none)
@@ -153,10 +160,7 @@ class plot_scope
 template <typename... Args>
 inline void print(std::string_view fmt_str, Args&&... args)
 {
-  detail::announce_plot(stdout, "       | ");
-  fmt::print("       | {}", detail::under_plot());
-  fmt::print(fmt::runtime(fmt_str), std::forward<Args>(args)...);
-  fmt::print("\n");
+  detail::print_line(stdout, "       | ", fmt::format(fmt::runtime(fmt_str), std::forward<Args>(args)...));
 }
 
 template <typename... Args>
@@ -216,32 +220,21 @@ namespace detail
 template <typename... Args>
 inline void answer(std::string_view fmt_str, Args&&... args)
 {
-  detail::announce_plot(stdout, "[ INFO ] ");
-  fmt::print("[ INFO ] {}", detail::under_plot());
-  fmt::print(fmt::runtime(fmt_str), std::forward<Args>(args)...);
-  fmt::print("\n");
+  print_line(stdout, "[ INFO ] ", fmt::format(fmt::runtime(fmt_str), std::forward<Args>(args)...));
 }
 }  // end namespace detail
 
 template <typename... Args>
 inline void info(std::string_view fmt_str, Args&&... args)
 {
-  if (!muted() && detail::verbosity() >= detail::level::info) {
-    detail::announce_plot(stdout, "[ INFO ] ");
-    fmt::print("[ INFO ] {}", detail::under_plot());
-    fmt::print(fmt::runtime(fmt_str), std::forward<Args>(args)...);
-    fmt::print("\n");
-  }
+  if (!muted() && detail::verbosity() >= detail::level::info) detail::answer(fmt_str, std::forward<Args>(args)...);
 }
 
 template <typename... Args>
 inline void log(std::string_view fmt_str, Args&&... args)
 {
   if (detail::verbosity() >= detail::level::log) {
-    detail::announce_plot(stdout, fmt::format("{}[ LOG  ]{} ", begin_color(Color::Green), end_color()));
-    fmt::print("{}[ LOG  ]{} {}", begin_color(Color::Green), end_color(), detail::under_plot());
-    fmt::print(fmt::runtime(fmt_str), std::forward<Args>(args)...);
-    fmt::print("\n");
+    detail::print_line(stdout, detail::colored_tag(Color::Green, "[ LOG  ]"), fmt::format(fmt::runtime(fmt_str), std::forward<Args>(args)...));
   }
 }
 
@@ -249,10 +242,7 @@ template <typename... Args>
 inline void debug(std::string_view fmt_str, Args&&... args)
 {
   if (detail::verbosity() >= detail::level::debug) {
-    detail::announce_plot(stderr, fmt::format("{}[ DEBU ]{} ", begin_color(Color::Cyan), end_color()));
-    fmt::print(stderr, "{}[ DEBU ]{} {}", begin_color(Color::Cyan), end_color(), detail::under_plot());
-    fmt::print(stderr, fmt::runtime(fmt_str), std::forward<Args>(args)...);
-    fmt::print(stderr, "\n");
+    detail::print_line(stderr, detail::colored_tag(Color::Cyan, "[ DEBU ]"), fmt::format(fmt::runtime(fmt_str), std::forward<Args>(args)...));
   }
 }
 
@@ -312,10 +302,7 @@ inline void give_hint(const hint_id_t& about, std::string text)
 {
   const bool printed = verbosity() >= level::hint;
   if (printed) {
-    announce_plot(stderr, fmt::format("{}[ HINT ]{} ", begin_color(Color::Blue), end_color()));
-    fmt::print(stderr, "{}[ HINT ]{} {}{}", begin_color(Color::Blue), end_color(), under_plot(), text);
-    if (!about.id.empty()) fmt::print(stderr, " [{}]", about.id);
-    fmt::print(stderr, "\n");
+    print_line(stderr, colored_tag(Color::Blue, "[ HINT ]"), (about.id.empty()) ? text : fmt::format("{} [{}]", text, about.id));
     ++hint_count().hints;
     hint_count().plots.insert(plot_context());
   }
@@ -366,11 +353,8 @@ namespace detail
 template <typename... Args>
 inline void hint_summary(std::string_view fmt_str, Args&&... args)
 {
-  if (detail::verbosity() < detail::level::hint) return;
-  detail::announce_plot(stderr, fmt::format("{}[ HINT ]{} ", begin_color(Color::Blue), end_color()));
-  fmt::print(stderr, "{}[ HINT ]{} {}", begin_color(Color::Blue), end_color(), detail::under_plot());
-  fmt::print(stderr, fmt::runtime(fmt_str), std::forward<Args>(args)...);
-  fmt::print(stderr, "\n");
+  if (verbosity() < level::hint) return;
+  print_line(stderr, colored_tag(Color::Blue, "[ HINT ]"), fmt::format(fmt::runtime(fmt_str), std::forward<Args>(args)...));
 }
 }  // end namespace detail
 
@@ -384,10 +368,7 @@ inline void warning(std::string_view fmt_str, Args&&... args)
   if (!printed && !detail::reported_messages()) return;
   std::string text = fmt::format(fmt::runtime(fmt_str), std::forward<Args>(args)...);
   if (given && !given->texts.insert(text).second && onlyNew) return;
-  if (printed) {
-    detail::announce_plot(stderr, fmt::format("{}[ WARN ]{} ", begin_color(Color::Yellow), end_color()));
-    fmt::print(stderr, "{}[ WARN ]{} {}{}\n", begin_color(Color::Yellow), end_color(), detail::under_plot(), text);
-  }
+  if (printed) detail::print_line(stderr, detail::colored_tag(Color::Yellow, "[ WARN ]"), text);
   // a new warning of a plot painted again belongs to no plot of the run: printed, not counted
   if (!onlyNew) detail::report("warning", {}, std::move(text));
 }
@@ -399,11 +380,7 @@ inline void error(std::string_view fmt_str, Args&&... args)
   if (!printed && !detail::reported_messages()) return;
   std::string text = fmt::format(fmt::runtime(fmt_str), std::forward<Args>(args)...);
   if (error_memory() && !error_memory()->Pass(text)) return;
-  if (printed) {
-    const std::string tag = fmt::format("{}[ ERR  ]{} ", begin_color(Color::Red), end_color());
-    detail::announce_plot(stderr, tag);
-    fmt::print(stderr, "{}{}{}\n", tag, detail::under_plot(), text);
-  }
+  if (printed) detail::print_line(stderr, detail::colored_tag(Color::Red, "[ ERR  ]"), text);
   detail::report("error", {}, std::move(text));
 }
 
