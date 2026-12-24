@@ -1,6 +1,6 @@
 """Mode macro writes for every plot a ROOT macro that runs in ROOT and makes its canvas again: the macro compiles and runs without errors,
 and the canvas it makes has the primitives of the canvas of mode root+, with the same drawing options, in every sub-pad, and
-the same legend rows (label and symbol, with the graph giving its error bar end caps or arrows), and the setup of every pad (palette, text format, kept axis ranges) runs before the pad is
+the same legend rows (label and symbol, with the graph giving its error bar end caps or arrows) in as many columns, and the setup of every pad (palette, text format, kept axis ranges) runs before the pad is
 painted, and every histogram (frames included) has the line colour and the divisions of its axes (with their max digits, which
 scale the divisions by the pad width) of mode root+; for every data kind of srptest in every variant (every value at least once in the fast run, the normal variant of every kind
 always), for multi-panel plots of every kind (srptest's LAYOUTS: a grid with a colour-scale cell, ratio panels, a gap, a legend strip
@@ -96,6 +96,12 @@ add_data(plot[1], "hist2d").SetDrawOption(S.colz)
 plot[1]["X"].SetLog()
 plot[1]["Y"].SetLog()
 p.pm.AddPlot(plot)
+# a legend with columns
+plot = S.Plot("columns", "macros", "1d")
+for kind, label in (("hist", "first"), ("hist_counts", "second"), ("graph_errors", "third"), ("graph", "fourth")):
+    add_data(plot[1], kind).SetLegendLabel(label)
+plot[1].AddLegend().SetNumColumns(2)
+p.pm.AddPlot(plot)
 plot = S.Plot("image", "macros", "1d")
 add_data(plot[1], "hist")
 plot[1].AddImage(0.3, 0.8, logo)
@@ -138,6 +144,7 @@ void tree(TPad* pad, int depth) {
     }
     if (obj->InheritsFrom(TPad::Class())) tree(static_cast<TPad*>(obj), depth + 1);
     if (obj->InheritsFrom(TLegend::Class())) {
+      printf("ROW|%s|columns|%d|%.3f %.3f\\n", obj->GetName(), static_cast<TLegend*>(obj)->GetNColumns(), static_cast<TLegend*>(obj)->GetMargin(), static_cast<TLegend*>(obj)->GetColumnSeparation());
       for (auto* entry : *static_cast<TLegend*>(obj)->GetListOfPrimitives())
         printf("ROW|%s|%s|%s|%s\\n", obj->GetName(), static_cast<TLegendEntry*>(entry)->GetObject() ? static_cast<TLegendEntry*>(entry)->GetObject()->ClassName() : "", static_cast<TLegendEntry*>(entry)->GetLabel(), static_cast<TLegendEntry*>(entry)->GetOption());
     }
@@ -184,6 +191,7 @@ def legend_rows(pad):
         if obj.InheritsFrom("TPad"):
             found += legend_rows(obj)
         elif obj.InheritsFrom("TLegend"):
+            found.append((obj.GetName(), "columns", str(obj.GetNColumns()), f"{obj.GetMargin():.3f} {obj.GetColumnSeparation():.3f}"))
             found += [(obj.GetName(), entry.GetObject().ClassName() if entry.GetObject() else "", str(entry.GetLabel()), str(entry.GetOption())) for entry in obj.GetListOfPrimitives()]
     return found
 
@@ -242,6 +250,7 @@ jobs.append(("macro runs in ROOT and makes the canvas: plot with an image", p.pa
 jobs.append(("macro runs in ROOT and makes the canvas: colours given as hex codes", p.path("out", "macros", "colours.C"), "colours", "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: a function with a title of its own", p.path("out", "macros", "titled.C"), "titled", "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: a colour scale beside log axes", p.path("out", "macros", "logscale.C"), "logscale", "macros"))
+jobs.append(("macro runs in ROOT and makes the canvas: a legend with columns", p.path("out", "macros", "columns.C"), "columns", "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: legend rows with end caps and arrows", p.path("out", "macros", "ends.C"), "ends", "macros"))
 for name, file in NAMES.items():
     jobs.append((f"plot {name!r}: macro {file}.C runs in ROOT and makes the canvas", p.path("out", "names", "a-b", f"{file}.C"), name, "names/a-b"))

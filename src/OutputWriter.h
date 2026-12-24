@@ -33,6 +33,7 @@
 #include "Validation.h"
 
 class TCanvas;
+class TLegend;
 class TVirtualPad;
 
 namespace SciRooPlot
@@ -108,7 +109,7 @@ class PlotManager::OutputWriter
   std::vector<std::string> mFilesOfRun;
   void NoteWritten(const std::string& path);
   static void ReserveColorIndices(TCanvas* canvas);
-  static void RepairMacro(const std::string& path);
+  static void RepairMacro(const std::string& path, const std::vector<const TLegend*>& legends);
   std::string mOutputDirectory;
 };
 

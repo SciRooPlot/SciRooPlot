@@ -884,7 +884,18 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
   }
   mLastWrittenFile = fullName;
   NoteWritten(fullName);
-  if (isMacroMode) RepairMacro(fullName);
+  if (isMacroMode) {
+    vector<const TLegend*> legends;  // in the order they are written
+    std::function<void(TPad*)> findLegends;
+    findLegends = [&](TPad* pad) {
+      for (TObject* object : *pad->GetListOfPrimitives()) {
+        if (auto subPad = dynamic_cast<TPad*>(object)) findLegends(subPad);
+        if (auto legend = dynamic_cast<TLegend*>(object)) legends.push_back(legend);
+      }
+    };
+    findLegends(canvas.get());
+    RepairMacro(fullName, legends);
+  }
   mManager.LogCreated(fullPlot);
   return true;
 }
@@ -893,11 +904,11 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
 /**
  * Adds to a macro written by ROOT what its SavePrimitive leaves out: the max digits of an axis, which ROOT writes into SetNdivisions
  * (n / 1000000) but drops when the macro calls it, so the divisions are no longer scaled by the pad width (crowded labels in narrow
- * panels), and line colour 1 of histograms, which ROOT leaves out as default while a histogram made by the macro takes the colour of the
+ * panels), the columns of a legend and the width of its symbols, and line colour 1 of histograms, which ROOT leaves out as default while a histogram made by the macro takes the colour of the
  * style (black histograms came back blue). The added lines change nothing where ROOT restores both itself.
  */
 //**************************************************************************************************
-void PlotManager::OutputWriter::RepairMacro(const string& path)
+void PlotManager::OutputWriter::RepairMacro(const string& path, const vector<const TLegend*>& legends)
 {
   vector<string> lines;
   {
@@ -921,8 +932,16 @@ void PlotManager::OutputWriter::RepairMacro(const string& path)
   std::ofstream out(tmpPath);
   string made;  // a histogram without line colour, whose constructor statement has not ended yet
   string madeIndent;
+  static const std::regex newLegend(R"(^\s*(?:TLegend\s*\*\s*)?(\w+)\s*=\s*new\s+TLegend\(.*;\s*$)");
+  size_t nLegends{};
   for (const auto& line : lines) {
     out << line << '\n';
+    if (str_contains(line, "new TLegend(") && nLegends < legends.size() && std::regex_match(line, match, newLegend)) {
+      const TLegend* legend = legends[nLegends++];
+      out << indent(line) << match[1] << "->SetNColumns(" << legend->GetNColumns() << ");\n"
+          << indent(line) << match[1] << "->SetMargin(" << legend->GetMargin() << ");\n"
+          << indent(line) << match[1] << "->SetColumnSeparation(" << legend->GetColumnSeparation() << ");\n";
+    }
     if (str_contains(line, " = new ") && std::regex_search(line, match, newHist) && withoutColor.count(match[2])) {
       made = match[2];
       madeIndent = indent(line);
