@@ -67,6 +67,10 @@ source ./install/share/scirooplot/env.sh
 In your shell startup file you have to use the absolute path to the env script, which the installer will print at the end.
 You can also choose a custom install location via `--prefix <my/install/directory>`.
 
+### Removing SciRooPlot
+Take the `source` line out of your shell startup file, then run `brew uninstall scirooplot` or `conda remove scirooplot`, or delete the folder the installer installed into (by default `install` in the cloned folder).
+Your plotting programs and plots are not touched; the list of your projects and their settings are in `~/.SciRooPlot`, which can be deleted too.
+
 ### AI agents
 If you work with a coding agent, import [scirooplot.skill](https://scirooplot.github.io/SciRooPlot/skill/scirooplot.skill) into it.
 The agent then writes a few lines of plot definition instead of a long ROOT macro: plots that look good from the start and stay in your project, for you to show with `plot` and keep editing.
