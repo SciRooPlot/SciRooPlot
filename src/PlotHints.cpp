@@ -654,6 +654,28 @@ void PlotHints::HintInvisibleData(TPad* pad) const
 
 //**************************************************************************************************
 /**
+ * Hints at bands and error boxes with a fill colour or an alpha of their own but no fill style, for which the pad gives none either (the
+ * default of the shipped base plots): ROOT draws only their outline. Boxes in a colour without alpha may be meant as open boxes.
+ */
+//**************************************************************************************************
+void PlotHints::HintHollowFill(TPad* pad) const
+{
+  if (!logger::detail::hints_shown()) return;
+  for (const TObject* obj : *pad->GetListOfPrimitives()) {
+    const auto number = PlotPainter::DataNumber(obj);
+    const auto definition = mPainter.mPaint.dataDefinitions.find(obj);
+    const auto* fill = dynamic_cast<const TAttFill*>(obj);
+    if (!number || number == 0u || definition == mPainter.mPaint.dataDefinitions.end() || !fill || !IsHollow(fill->GetFillStyle())) continue;
+    const auto kind = PlotPainter::ColouredWithoutFill(*definition->second);
+    if (!kind) continue;
+    const bool isBand = *kind == band;
+    logger::hint({"hollow-fill", pad->GetNumber()}, "Only the outline of the {} of data {} of pad {} is drawn, a colour without fill style fills nothing: SetFillStyle(1001) fills {} (SetFillStyle(0) where the outline is meant).", (isBand) ? "band" : "boxes", *number, pad->GetNumber(),
+                 (isBand) ? "it" : "them");
+  }
+}
+
+//**************************************************************************************************
+/**
  * Hints at legends and texts of a pad whose left or upper edges nearly meet: a few pixels apart, which looks like a slip where the
  * same position was meant. Only at verbosity hint.
  */

@@ -1215,6 +1215,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   }
   hints.HintAlikeData(pad_ptr);
   hints.HintInvisibleData(pad_ptr);
+  hints.HintHollowFill(pad_ptr);
 }
 
 //**************************************************************************************************
@@ -2270,6 +2271,21 @@ bool PlotPainter::FitsFrame(item_state_t& state, T data_ptr, const string& optio
     }
   }
   return true;
+}
+
+//**************************************************************************************************
+/**
+ * Band or boxes for data drawn as them that has a colour to fill them but no fill style of its own (boxes only with an alpha for the
+ * fill: in a colour alone they may be meant open); none for other data.
+ */
+//**************************************************************************************************
+optional<draw_option_t> PlotPainter::ColouredWithoutFill(const Plot::Pad::Data& data)
+{
+  const auto& alias = data.GetDrawOptionAlias();
+  if (data.GetFillStyle()) return nullopt;
+  if ((alias == band || alias == band_smooth) && (data.GetFillColor() || data.GetFillAlpha())) return band;
+  if ((alias == boxes || alias == boxes_nomarkers) && data.GetFillAlpha()) return boxes;
+  return nullopt;
 }
 
 //**************************************************************************************************

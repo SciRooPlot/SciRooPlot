@@ -10,6 +10,7 @@ the ratio pad (not in two looks the plot chose), and a reference line not in the
 data of several inputs in several colours without a legend (not one input drawn twice), axes without title, data in a narrow part of the x axis (bars drawn with HBAR: cut off at the side, in a narrow part of the height), a map in colours without colour scale;
 the last points beyond the end of the x axis (not a zoom, nor data with a range of its own); data that leaves much of the frame empty above it (not where a box
 needs that room, nor beside a reference line); a reference line along the edge of the frame; a linear axis with one or two labels; a y title cut off at the side of the pad;
+a band or boxes with a colour but no fill style (not where the style 0 is set, nor boxes in a colour without alpha);
 LaTeX of other programs ($, a backslash; the TLatex command named only where it has one of that name) in a title or text, an axis title or a line of text that reads as a name in code.
 Across the plots of a run: an input beside the same inputs with other colours or markers set (a line colour not compared with a fill colour), and an input giving the frame with other
 x titles. Each hint ends with its id, listed with it on the site; a hint accepted for its pad or for all pads (AcceptHint) is not given, also
@@ -126,6 +127,7 @@ OWN = {
     "near_one": graph([(0.5 + 0.45 * i, 1.0 + 0.01 * ((i * 7) % 5 - 2)) for i in range(20)]),
     "mid_errors": errors([(1.0 + i, 5.0) for i in range(9)], 0.3, 0.3),
     "mid_band": errors([(0.5 + 0.5 * i, 5.0) for i in range(19)], 0.0, 1.5),
+    "wide_band": errors([(0.5 + 0.5 * i, 5.0) for i in range(19)], 0.0, 2.5),
     "sparse_errors": errors([(0.5 + 0.45 * i, 5.0) for i in range(20)], 0.0, 1.0),
     "to_one": graph([(0.5 + 0.45 * i, min(1.0, 0.1 * i)) for i in range(20)]),
     "far_out": graph([(0.5 + 0.45 * i, 3.0 if i == 7 else 1.0 + 0.01 * ((i * 7) % 5 - 2)) for i in range(20)]),
@@ -259,6 +261,18 @@ PAIRS = {
     "line_on_frame": ("The reference line of pad 1 at 0.02 runs along the lower edge of the frame", "1d", lambda p: (unframed(p, "to_one").SetRefFunc("0.02"), p[1]["Y"].SetRange(0, 1.1)), lambda p: (unframed(p, "to_one").SetRefFunc("0.5"), p[1]["Y"].SetRange(0, 1.1))),
     "few_labels": ("The Y axis of pad 1 shows 2 labels, too few to read values off", "1d", lambda p: unframed(p, "rising")["Y"].SetRange(0, 11).SetNumDivisions(1), lambda p: unframed(p, "rising")["Y"].SetRange(0, 11).SetNumDivisions(505)),
     "title_beyond": ("The title of the Y axis of pad 1 reaches beyond the left edge of the pad", "1d", lambda p: unframed(p, "rising")["Y"].SetTitle("values").SetTitleOffset(3.0), lambda p: unframed(p, "rising")["Y"].SetTitle("values")),
+    "hollow_band": (
+        "Only the outline of the band of data 1 of pad 1 is drawn",
+        "1d",
+        lambda p: framed(p).AddData("wide_band", "own").SetDrawOption(S.band).SetColor(S.kBlue + 1).SetAlpha(0.3),
+        lambda p: framed(p).AddData("wide_band", "own").SetDrawOption(S.band).SetColor(S.kBlue + 1).SetAlpha(0.3).SetFillStyle(0),
+    ),
+    "hollow_boxes": (
+        "Only the outline of the boxes of data 1 of pad 1 is drawn",
+        "1d",
+        lambda p: framed(p).AddData("mid_errors", "own").SetDrawOption(S.boxes_nomarkers).SetFillColor(S.kBlue + 1).SetFillAlpha(0.3),
+        lambda p: framed(p).AddData("mid_errors", "own").SetDrawOption(S.boxes_nomarkers).SetColor(S.kBlue + 1),
+    ),
     "map_scale": ("and the plot has no colour scale", "2d", lambda p: add_data(p[1], "hist2d").SetDrawOption("col"), lambda p: add_data(p[1], "hist2d").SetDrawOption("colz")),
     "dollar": ("contains $: ROOT draws it as it is", "1d", lambda p: unframed(p, "rising")["X"].SetTitle("$p_T$ (GeV)"), lambda p: unframed(p, "rising")["X"].SetTitle("p_{T} (GeV)")),
     "backslash": ("contains \\alpha: with a backslash ROOT draws it as TMathText", "1d", lambda p: unframed(p, "rising").AddText("\\alpha = 0.5"), lambda p: unframed(p, "rising").AddText("#alpha = 0.5")),
@@ -315,6 +329,7 @@ REMEDIES = {
     "few_labels": ("1d", lambda p: unframed(p, "rising")["Y"].SetRange(0, 11).SetNumDivisions(1), "few-labels", "plot[1]['Y'].SetNumDivisions(503)", lambda p: unframed(p, "rising")["Y"].SetRange(0, 11).SetNumDivisions(503)),
     "title_offset": ("1d", lambda p: unframed(p, "rising")["Y"].SetTitle("values").SetTitleOffset(3.0), "title-beyond-pad", "plot[1]['Y'].SetTitleOffset(1.53)", lambda p: unframed(p, "rising")["Y"].SetTitle("values").SetTitleOffset(1.53)),
     "title_margin": ("1d", lambda p: unframed(p, "rising")["Y"].SetTitle("values").SetNoExponent().SetRange(0, 1e10), "title-beyond-pad", "plot[1].SetLeftMargin(0.18)", lambda p: (unframed(p, "rising")["Y"].SetTitle("values").SetNoExponent().SetRange(0, 1e10), p[1].SetLeftMargin(0.18))),
+    "hollow_band": ("1d", lambda p: framed(p).AddData("wide_band", "own").SetDrawOption(S.band).SetColor(S.kBlue + 1).SetAlpha(0.3), "hollow-fill", "SetFillStyle(1001)", lambda p: framed(p).AddData("wide_band", "own").SetDrawOption(S.band).SetColor(S.kBlue + 1).SetAlpha(0.3).SetFillStyle(1001)),
     "beside_peak": ("1d", lambda p: framed(p, "peak").AddText("a text beside it"), "no-free-space", "SetRoomAboveMax(0.10)", lambda p: (unframed(p, "peak").AddText("a text beside it"), p[1]["Y"].SetRoomAboveMax(0.10))),
 }
 for name, (base, flawed, _, _, applied) in REMEDIES.items():

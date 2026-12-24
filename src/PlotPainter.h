@@ -276,6 +276,8 @@ class PlotPainter
   }
   // whether the definition of the data settles which x values it has: made from a tree or a projection, or with a range of its own
   static bool SetsXValues(const Plot::Pad::Data& data) { return data.GetProjInfo() || data.GetMinRangeX() || data.GetMaxRangeX(); }
+  // band or boxes for data drawn that way with a fill colour (boxes: an alpha) of its own but without fill style
+  static std::optional<draw_option_t> ColouredWithoutFill(const Plot::Pad::Data& data);
   // the objects of a pad are named <number>:<name> for the drawn data (0: the reference function), <prefix><label> for boxes and images,
   // <prefix><pad number> for the pad itself, the commands setting it up, the frame histogram and the colour scales
   static constexpr std::string_view kPadPrefix{"Pad_"};

@@ -48,6 +48,7 @@ class PlotHints
   void HintSqueezedData(TPad* pad) const;
   void HintHBars(TPad* pad) const;
   void HintInvisibleData(TPad* pad) const;
+  void HintHollowFill(TPad* pad) const;
   void HintBoxAlignment(TPad* pad) const;
   void HintBoxTexts(TPad* pad) const;
   void HintMarkers(TPad* pad) const;
