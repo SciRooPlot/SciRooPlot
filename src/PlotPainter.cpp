@@ -3982,7 +3982,8 @@ void PlotPainter::EmptyMapFrame(item_state_t& state, const std::pair<double_t, d
     if (!userMaxZ) max = (storedRangeZ.second) ? graphStoredZ.second : std::max(max, graphRangeZ.second);
   }
   const bool contentRange = (frameDim == 3) && ReadContentAxis(state, min, max);
-  if (pad_ptr->GetLogz() && min <= 0. && max > 0.) min = std::min(1., 0.001 * max);
+  // (the log z of a 3d frame is the scale of its binned z axis: the contents are coloured linearly)
+  if (frameDim == 2 && pad_ptr->GetLogz() && min <= 0. && max > 0.) min = std::min(1., 0.001 * max);
   // contents of one value (a flat map, a ratio of a map by itself): ROOT widens the range by 10 % of the value for the colour scale,
   // but data drawn on a frame with equal ends gets the lowest colour; the ends not set by the user are widened the same way here
   // (contents of zero only stay as they are: COL leaves such cells empty)

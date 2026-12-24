@@ -1,7 +1,7 @@
 """The 'C' axis of a pad is the content of a 3d histogram (its z axis is binned): a range on it (both ends, or one) is the minimum and maximum
 of the frame and of the data, with the colour levels spread over it; its title is the title of the colour scale; a log scale on it is
 warned about (ROOT colours the boxes linearly) and not applied; with a log scale on the binned z axis the colour scale stays linear, with
-its colours; the settings of 'Z' (also its divisions) stay on the binned z axis and do not reach the colour scale, the divisions of 'C'
+its colours and its range (also from contents below zero); the settings of 'Z' (also its divisions) stay on the binned z axis and do not reach the colour scale, the divisions of 'C'
 are those of the colour scale; the colour scale takes the text colour and alpha of the pad; a 'C' axis in a pad without a 3d histogram
 is warned about. The look set on 'C' (colours, alphas, ticks) and colour levels given for the data are also those of the scale in a
 ColorScale() cell. A 3d histogram of one value in every bin gets the range widened by 10 % of it, with the colour levels spread over it.
@@ -9,7 +9,7 @@ Cases: every 3d histogram kind × a range on 'C' (both ends, minimum, maximum), 
 divisions on 'C' and 'Z', and the named cases.
 Reference: the frame, data and colour scale read back (minimum, maximum, colour levels, the colour scale's axis title and divisions, the
 z axis: the bins holding the range and its divisions).
-Covers: the content axis of 3d histograms.
+Covers: the content axis of 3d histograms, the range of contents below zero cut at a thousandth of the maximum by a log binned z axis.
 """
 
 from srptest import DATA_3D, DATA_KINDS, ROOT, Project, S, add_data, cases, check, close, data_objects, describe, finish, rgba
@@ -80,7 +80,17 @@ for x in range(1, 4):
     for y in range(1, 4):
         for z in range(1, 4):
             flat.SetBinContent(x, y, z, 5.0)
-p.source("flat", {"flat3": flat})
+# contents from -5 to 4 over a z axis starting above zero: a log scale of the binned z axis leaves the range of the contents alone
+signed = ROOT.TH3D("signed3", "", 4, 0.0, 4.0, 4, 0.0, 4.0, 4, 1.0, 100.0)
+for x in range(1, 5):
+    for y in range(1, 5):
+        for z in range(1, 5):
+            signed.SetBinContent(x, y, z, x + y + z - 8.0)
+p.source("flat", {"flat3": flat, "signed3": signed})
+plot = S.Plot("signed_log_z", "named", "2d")
+plot[1].AddData("signed3", "flat").SetDrawOption(S.colz)
+plot[1]["Z"].SetLog()
+p.pm.AddPlot(plot)
 plot = S.Plot("flat", "named", "2d")
 plot[1].AddData("flat3", "flat")
 p.pm.AddPlot(plot)
@@ -170,5 +180,9 @@ flatFrame = run.frame_hist("flat", "named")
 flatLevels = [flatFrame.GetContourLevel(k) for k in range(flatFrame.GetContour())] if flatFrame else []
 ok = len(flatLevels) > 1 and close(flatFrame.GetMinimum(), 4.5, 1e-9) and close(flatFrame.GetMaximum(), 5.5, 1e-9) and close(flatLevels[0], 4.5, 1e-9) and close(flatLevels[-1] + (flatLevels[1] - flatLevels[0]), 5.5, 1e-9)
 check("a 3d histogram of one value: range widened by 10 % of it, the colour levels spread over the widened range", ok, f"frame {flatFrame and (flatFrame.GetMinimum(), flatFrame.GetMaximum())}, levels {flatLevels[:1]} … {flatLevels[-1:]}")
+signedFrame = run.frame_hist("signed_log_z", "named")
+signedPad = run.pad("signed_log_z", "named")
+ok = bool(signedFrame) and signedPad.GetLogz() and close(signedFrame.GetMinimum(), -5.0, 1e-9) and close(signedFrame.GetMaximum(), 4.0, 1e-9)
+check("contents below zero keep their range with a log binned z axis", ok, f"frame {signedFrame and (signedFrame.GetMinimum(), signedFrame.GetMaximum())}")
 check("a 'C' axis in a pad without a 3d histogram is warned about", any("The C axis of pad 1 is ignored" in m for m in run.messages("no_th3", "named")), " | ".join(run.messages("no_th3", "named")))
 finish()
