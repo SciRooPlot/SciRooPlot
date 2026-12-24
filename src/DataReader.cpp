@@ -2716,9 +2716,7 @@ string first_error(const string& rootOutput, bool withReader)
     const auto compilerError = line.find("error: ");
     const auto readerError = (withReader && str_starts_with(line, "Error in <TTreeReader")) ? line.find(">: ") : string::npos;
     if (compilerError != string::npos || readerError != string::npos) {
-      string reason = line.substr((compilerError != string::npos) ? compilerError + 7 : readerError + 3);
-      if (str_ends_with(reason, ".")) reason.pop_back();
-      return reason;
+      return util::without_final_period(line.substr((compilerError != string::npos) ? compilerError + 7 : readerError + 3));
     }
   }
   return "";
@@ -2730,9 +2728,7 @@ string error_reason(const std::exception& exception, const string& rootOutput)
   if (!reason.empty()) return reason;
   reason = exception.what();
   reason.erase(0, reason.find_first_not_of(" \n"));
-  reason = reason.substr(0, reason.find('\n'));
-  if (str_ends_with(reason, ".")) reason.pop_back();
-  return reason;
+  return util::without_final_period(reason.substr(0, reason.find('\n')));
 }
 
 // the columns of C strings of a tree and its friends (by their RDataFrame names)

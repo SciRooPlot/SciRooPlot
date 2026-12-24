@@ -251,7 +251,7 @@ void Config::LoadConfig()
     try {
       read_info(mSettingsFile, settingsTree);
     } catch (const std::exception& e) {
-      std::cerr << "Cannot load settings file " << mSettingsFile << ": " << e.what() << ". Using default settings." << std::endl;
+      std::cerr << "Cannot load settings file " << mSettingsFile << ": " << util::without_final_period(e.what()) << ". Using default settings." << std::endl;
     }
     for (const auto& [key, node] : settingsTree) {
       const auto valid = ApplySetting(key, node.data());
@@ -269,7 +269,7 @@ void Config::LoadConfig()
     try {
       ReadProjects(mProjects, mCurrentProject, true);
     } catch (const std::exception& e) {
-      std::cerr << "Cannot load projects file " << mProjectsFile << ": " << e.what() << ". No projects loaded." << std::endl;
+      std::cerr << "Cannot load projects file " << mProjectsFile << ": " << util::without_final_period(e.what()) << ". No projects loaded." << std::endl;
       mProjectsUnreadable = true;
     }
   }
@@ -513,7 +513,7 @@ bool Config::SaveProjects()
     try {
       ReadProjects(projects, current, false);
     } catch (const std::exception& e) {
-      logger::error("Cannot save the configuration: {} could not be read ({}). Fix or remove it.", mProjectsFile, e.what());
+      logger::error("Cannot save the configuration: {} could not be read ({}). Fix or remove it.", mProjectsFile, util::without_final_period(e.what()));
       mProjectsUnreadable = true;  // reported once: not repeated at exit, later changes fail (ProjectsReadable)
       return false;
     }
@@ -659,7 +659,7 @@ bool Config::Rename(const string& projectName, const string& newProjectName)
     try {
       read_info(dataSources, tree);
     } catch (const std::exception& e) {
-      logger::warning("Could not update the in-memory data sources in {} ({}): run the program of {} again.", dataSources, e.what(), newProjectName);
+      logger::warning("Could not update the in-memory data sources in {} ({}): run the program of {} again.", dataSources, util::without_final_period(e.what()), newProjectName);
       tree.clear();
     }
     std::error_code ec;

@@ -875,7 +875,7 @@ int command_projects(const vector<string>& words)
         for (const auto& [sourceName, dataSource] : dataSources)
           nInputs += dataSource.count("INPUT");
       } catch (const boost::property_tree::ptree_error& e) {
-        logger::error("Cannot read {} ({}).", Config::Get().DataSourcesFile(name), e.what());
+        logger::error("Cannot read {} ({}).", Config::Get().DataSourcesFile(name), util::without_final_period(e.what()));
         readable = false;
       }
     }
@@ -1370,8 +1370,8 @@ bool print_root_file_contents(const string& inputPath, const string& shownPath)
       if (withEntries) logger::print("  entries {}", *ntuple.Count());
       for (const auto& column : ntuple.GetColumnNames())
         logger::print("  -> {} ({})", column, ntuple.GetColumnType(column));
-    } catch (const std::exception& error) {
-      logger::warning("Cannot read the columns of RNTuple {}: {}", path, error.what());
+    } catch (const std::exception& e) {
+      logger::warning("Cannot read the columns of RNTuple {}: {}.", path, util::without_final_period(e.what()));
     }
   };
 
