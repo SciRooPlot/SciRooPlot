@@ -1245,7 +1245,7 @@ bool is_ntuple_in_file(TObject* root, const string& path)
   const auto [folder, name] = util::split_path(path);
   auto* directory = dynamic_cast<TDirectory*>(find_in_file(root, folder));
   TKey* key = (directory) ? directory->GetKey(name.data()) : nullptr;
-  return key && std::string_view(key->GetClassName()) == "ROOT::RNTuple";
+  return key && util::is_ntuple(key);
 }
 
 //**************************************************************************************************
@@ -1382,7 +1382,7 @@ bool print_data_source(const string& dataSource, const string& path)
     logger::error("Path not found in data source {}: {}.", dataSource, path);
     return false;
   }
-  auto isChained = [](const string& className) { return className == "TTree" || className == "TNtuple" || className == "TNtupleD" || className == "ROOT::RNTuple" || className == "ROOT::Experimental::RNTuple"; };
+  auto isChained = [](const string& className) { return className == "TTree" || className == "TNtuple" || className == "TNtupleD" || className == "ROOT::RNTuple"; };
   logger::print("data source {}: {}", dataSource, util::plural(inputs.size(), "input"));
   auto note = [&](const found_t& object) -> string {
     const size_t n = object.inputs.size();

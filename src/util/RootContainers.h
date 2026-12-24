@@ -34,6 +34,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <system_error>
 
 #include "util/Grid.h"
@@ -103,6 +104,12 @@ inline bool key_inherits(TKey* key, const TClass* base)
 {
   const TClass* cl = TClass::GetClass(key->GetClassName());
   return cl && cl->InheritsFrom(base);
+}
+
+// whether the object behind a key is an RNTuple: no TObject, so it has no readable class, but RDataFrame reads it like a tree
+inline bool is_ntuple(const TKey* key)
+{
+  return std::string_view(key->GetClassName()) == "ROOT::RNTuple";
 }
 
 // the latest key of a name in a directory that holds a directory, folder or collection: a newer key of the same name holding data

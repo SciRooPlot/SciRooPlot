@@ -153,4 +153,16 @@ bool is_complete_file(const string& file)
   return str_ends_with(tail, end->second);
 }
 
+bool write_file(const string& file, const string& text)
+{
+  const string tmpFile = temporary_file(file);
+  std::ofstream out(tmpFile);
+  out << text;
+  out.close();
+  std::error_code ec;
+  if (out && replace_file(tmpFile, file, ec)) return true;
+  std::filesystem::remove(tmpFile, ec);
+  return false;
+}
+
 }  // end namespace SciRooPlot::util

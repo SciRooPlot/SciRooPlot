@@ -54,7 +54,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <functional>
 #include <iterator>
 #include <limits>
@@ -1303,17 +1302,12 @@ bool PlotManager::Impl::WriteReport(bool ok) const
   const string& file = Config::Get().ReportFile();
   std::error_code ec;
   std::filesystem::create_directories(std::filesystem::path(file).parent_path(), ec);
-  const string tmpPath = util::temporary_file(file);
-  std::ofstream out(tmpPath);
   vector<string> files;  // every file the run wrote: also those of later modes (pdf,png), of several plots (pdf+, root+) and of mode data
   for (const auto& written : mWriter.FilesOfRun())
     files.push_back(json_string(written));
-  out << fmt::format(R"({{"ok": {}, "hints": {}, "warnings": {}, "errors": {}, "files": [{}], "plots": [{}], "messages": [{}]}})", ok, counts["hint"], counts["warning"], counts["error"], join_strings(files, ", "),
-                     join_strings(plots, ",\n "), join_strings(others, ",\n "))
-      << "\n";
-  out.close();
-  if (!out || !util::replace_file(tmpPath, file, ec)) {
-    std::filesystem::remove(tmpPath, ec);
+  const string report = fmt::format(R"({{"ok": {}, "hints": {}, "warnings": {}, "errors": {}, "files": [{}], "plots": [{}], "messages": [{}]}})", ok, counts["hint"], counts["warning"], counts["error"], join_strings(files, ", "),
+                                    join_strings(plots, ",\n "), join_strings(others, ",\n "));
+  if (!util::write_file(file, report + "\n")) {
     logger::error("Could not write the run report {} (SCIROOPLOT_REPORT).", file);
     return false;
   }
@@ -2174,15 +2168,11 @@ bool PlotManager::Impl::SaveProject() const
 
   // the plot names for the tab completion of plot
   const auto tabCompPath = Config::Get().ProjectPath(mProjectName) / "tabcomp.csv";
-  const string tabCompTmp = util::temporary_file(tabCompPath.string());
-  std::ofstream tabCompFile(tabCompTmp);
+  string plotNames;
   for (const auto& plot : mPlots) {
-    tabCompFile << plot.GetName() << "," << plot.GetGroup() << "\n";
+    plotNames += plot.GetName() + "," + plot.GetGroup() + "\n";
   }
-  tabCompFile.close();
-  std::error_code tabCompError;
-  if (!tabCompFile || !util::replace_file(tabCompTmp, tabCompPath.string(), tabCompError)) {
-    std::filesystem::remove(tabCompTmp, tabCompError);
+  if (!util::write_file(tabCompPath.string(), plotNames)) {
     logger::warning("Cannot write {}: the tab completion of plot misses the plots of project {}.", tabCompPath.string(), mProjectName);
   }
 

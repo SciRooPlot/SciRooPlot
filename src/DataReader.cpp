@@ -120,6 +120,7 @@ using util::has_table_ending;
 using util::ignore_root_messages_below;
 using util::input_file_name;
 using util::is_container;
+using util::is_ntuple;
 using util::is_missing_local_file;
 using util::is_remote;
 using util::is_root_input;
@@ -437,7 +438,7 @@ void PlotManager::DataReader::AddDataSource(const string& dataSource, const vect
         } else if (!readable_class(key)) {
           // ReadObj would return an object that is no TObject (e.g. an RNTuple, whose data stays in its file anyway)
           logger::warning("Cannot add {} of class {} from {} (data source {}): {}.", key->GetName(), key->GetClassName(), directory->GetPath(), dataSource,
-                          (std::string_view(key->GetClassName()) == "ROOT::RNTuple") ? "give the file by its path to read an RNTuple" : "only TObjects whose class is known can be added");
+                          (is_ntuple(key)) ? "give the file by its path to read an RNTuple" : "only TObjects whose class is known can be added");
         } else if (std::unique_ptr<TObject, container_deleter_t> item{key->ReadObj()}) {
           // read from the file: deleted after writing it (a list with all its items)
           add(item.get(), subDir, subFolder);
@@ -1377,7 +1378,7 @@ void PlotManager::DataReader::FindSimilarNames(const string& baseSource, const v
           TClass* keyClass = readable_class(key);
           const string path = prefix + key->GetName();
           if (!keyClass) {
-            if (std::string_view(key->GetClassName()) == "ROOT::RNTuple") names.push_back(path);  // read without a class of its own
+            if (is_ntuple(key)) names.push_back(path);
             continue;
           }
           if (keyClass->InheritsFrom(TDirectory::Class())) {
@@ -1848,8 +1849,7 @@ void PlotManager::DataReader::ReadData(TObject* folder, set<string>& dataNames, 
           continue;
         }
         if (is_container(keyClass)) continue;
-        // an RNTuple is no TObject: it has no readable class, but RDataFrame reads it like a tree
-        const bool isRNTuple = !keyClass && std::string_view(key->GetClassName()) == "ROOT::RNTuple";
+        const bool isRNTuple = is_ntuple(key);
         if (!keyClass && !isRNTuple) {
           logger::warning("Skipping {} (data source {}): unknown or unsupported class {}.", name, dataSource, key->GetClassName());
           continue;

@@ -50,6 +50,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <functional>
 #include <map>
 #include <memory>
@@ -939,9 +940,10 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
 /**
  * Adds to a macro written by ROOT what its SavePrimitive leaves out: the max digits of an axis, which ROOT writes into SetNdivisions
  * (n / 1000000) but drops when the macro calls it, so the divisions are no longer scaled by the pad width (crowded labels in narrow
- * panels), the columns of a legend and the width of its symbols, and line colour 1 of histograms, which ROOT leaves out as default while a histogram made by the macro takes the colour of the
- * style (black histograms came back blue). The added lines change nothing where ROOT restores both itself.
- * The canvas gets its size (width x height): ROOT writes the size of its window, which is a dummy as the canvas is never shown.
+ * panels), the columns of a legend and the width of its symbols, and line colour 1 of histograms, which ROOT leaves out as default while
+ * a histogram made by the macro takes the colour of the style (black histograms came back blue). The added lines change nothing where
+ * ROOT restores both itself. The canvas gets its size (width x height): ROOT writes the size of its window, which is a dummy as the
+ * canvas is never shown.
  * The grid of polar graphs is drawn (polarGrids: its option by the name of its pad): ROOT writes it as the grid of each graph but draws none
  * of them, so that the first graph painted made a grid of its own, with ROOT's ranges, divisions and fonts instead of those of the plot.
  */
@@ -957,7 +959,12 @@ void PlotManager::OutputWriter::RepairMacro(const string& path, const vector<con
   static const std::regex newHist(R"(^\s*(TH[123][A-Z]\w*|TProfile\w*)\s*\*\s*(\w+)\s*=\s*new\s)");
   static const std::regex divisions(R"(^(\s*)(\S+->Get[XYZ]axis\(\))->SetNdivisions\((\d+)\);\s*$)");
   static const std::regex newCanvas(R"(^(\s*TCanvas\s*\*\s*\w+\s*=\s*new TCanvas\(.*,)\s*\d+,\s*\d+\);\s*$)");
-  bool hasCanvas = false;
+  static const std::regex newLegend(R"(^\s*(?:TLegend\s*\*\s*)?(\w+)\s*=\s*new\s+TLegend\(.*;\s*$)");
+  // a map drawn with a projection is in its pad without SAME (ROOT projects its range only then): drawn so, it would clear the pad of its
+  // frame and colour scale
+  static const std::regex projected(R"(^(\s*)(?!axis_hist_pad_)(\w+)->Draw\((?!.*SAME)(".*(?:AITOFF|MERCATOR|SINUSOIDAL|PARABOLIC|MOLLWEIDE).*")\);\s*$)", std::regex::icase);
+  static const std::regex newPad(R"rx(^\s*TPad\s*\*\s*\w+\s*=\s*new TPad\("([^"]*)".*$)rx");
+  static const std::regex gridOfGraph(R"(^(\s*)\w+->SetPolargram\((\w+)\);\s*$)");
   auto indent = [](const string& line) { return line.substr(0, line.find_first_not_of(' ')); };
   set<string> withoutColor;
   std::smatch match;
@@ -968,17 +975,11 @@ void PlotManager::OutputWriter::RepairMacro(const string& path, const vector<con
     const size_t call = line.find("->SetLineColor(");
     if (call != string::npos) withoutColor.erase(line.substr(indent(line).size(), call - indent(line).size()));
   }
-  const string tmpPath = util::temporary_file(path);
-  std::ofstream out(tmpPath);
+  std::ostringstream out;
   string made;  // a histogram without line colour, whose constructor statement has not ended yet
   string madeIndent;
-  static const std::regex newLegend(R"(^\s*(?:TLegend\s*\*\s*)?(\w+)\s*=\s*new\s+TLegend\(.*;\s*$)");
+  bool hasCanvas{};
   size_t nLegends{};
-  // a map drawn with a projection is in its pad without SAME (ROOT projects its range only then): drawn so, it would clear the pad of its
-  // frame and colour scale
-  static const std::regex projected(R"(^(\s*)(?!axis_hist_pad_)(\w+)->Draw\((?!.*SAME)(".*(?:AITOFF|MERCATOR|SINUSOIDAL|PARABOLIC|MOLLWEIDE).*")\);\s*$)", std::regex::icase);
-  static const std::regex newPad(R"rx(^\s*TPad\s*\*\s*\w+\s*=\s*new TPad\("([^"]*)".*$)rx");
-  static const std::regex gridOfGraph(R"(^(\s*)\w+->SetPolargram\((\w+)\);\s*$)");
   string polarGrid;  // the option of the grid of the pad being written, if it has one
   bool hasGrid{};    // none of its graphs has drawn it yet
   for (const auto& line : lines) {
@@ -1022,12 +1023,7 @@ void PlotManager::OutputWriter::RepairMacro(const string& path, const vector<con
       out << match[1] << match[2] << "->SetMaxDigits(" << std::stoll(match[3]) / 1000000 << ");\n";
     }
   }
-  out.close();
-  std::error_code ec;
-  if (!out || !util::replace_file(tmpPath, path, ec)) {
-    std::filesystem::remove(tmpPath, ec);
-    logger::warning("Could not complete the macro {}.", path);
-  }
+  if (!util::write_file(path, out.str())) logger::warning("Could not complete the macro {}.", path);
 }
 
 //**************************************************************************************************

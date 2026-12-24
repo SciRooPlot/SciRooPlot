@@ -128,5 +128,7 @@ inline bool replace_file(const std::string& tmpFile, const std::string& file, st
   std::filesystem::remove(tmpFile, removeError);
   return false;
 }
+// a text file, written this way; false if it could not be
+bool write_file(const std::string& file, const std::string& text);
 }  // end namespace SciRooPlot::util
 #endif  // SRC_UTIL_PATHS_H_
