@@ -330,4 +330,35 @@ check("a text angle on data that writes no values: one warning", sum("has no eff
 check("a text format on data that writes no values: one warning", sum("text format" in w and "has no effect" in w for w in run.messages("no_text_format", "texts")) == 1, " | ".join(run.messages("no_text_format", "texts")))
 said = [w for w in run.messages("wide_two_pads", "wide") if "run into each other" in w]
 check("labels running into each other in two pads: said once for each pad", len(said) == 2 and any("in pad 1 " in w for w in said) and any("in pad 2 " in w for w in said), " | ".join(said))
+
+# the dates of a time axis, at the edges shared by touching panels: left out where they would be cut, as numbers are; with the flag off ROOT
+# draws them cut (the reference). Exact divisions put one on the edge, the optimised ones fall on whole days or months of the calendar
+DAY = 86400.0
+START = 1735689600.0  # 2025-01-01 00:00 UTC
+times = Project("time_labels", bases=("1d_3x1",))
+days = ROOT.TH1D("days", "", 40, START, START + 40 * DAY)
+months = ROOT.TH1D("months", "", 24, 0.0, 730 * DAY)  # counted from the start given by the format
+for hist in (days, months):
+    for b in range(1, hist.GetNbinsX() + 1):
+        hist.SetBinContent(b, 5.0 + b % 3)
+times.source("s", {"days": days, "months": months})
+UTC = "%d %b%F1970-01-01 00:00:00s0 GMT"
+DATES = {"exact": ("days", UTC, -404, None), "optimised": ("days", UTC, None, (START - 1 * DAY, START + 30 * DAY)), "offset": ("months", "%b %Y%F2025-01-01 00:00:00s0 GMT", -402, None)}
+for name, (data, form, divisions, limits) in DATES.items():
+    for flag in (True, False):
+        plot = S.Plot(f"{name}_{flag}", "times", "1d_3x1")
+        for padID in (1, 2, 3):
+            plot[padID].AddData(data, "s")
+        plot[0]["X"].SetTimeFormat(form).SetHideClippedLabels(flag)
+        if divisions:
+            plot[0]["X"].SetNumDivisions(divisions)
+        if limits:
+            plot[0]["X"].SetRange(*limits)
+        times.pm.AddPlot(plot)
+run = times.plot("times")
+for name in DATES:
+    cut = {(padID, side): [edge_pixels(f"{name}_{flag}", "times", padID, side) for flag in (True, False)] for padID in (2, 3) for side in ("left", "right")}
+    check(f"dates at the edges of touching panels are not drawn cut ({name})", all(hidden == 0 for hidden, _ in cut.values()), f"{cut}")
+    if name != "optimised":
+        check(f"the reference sees the dates cut at the edges ({name}, ROOT without the flag)", any(drawn > 0 for _, drawn in cut.values()), f"{cut}")
 finish()

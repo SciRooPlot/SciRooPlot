@@ -75,6 +75,7 @@
 #include <TRootCanvas.h>
 #include <TStyle.h>
 #include <TText.h>
+#include <TTimeStamp.h>
 #include <TView.h>
 #include <TVirtualPad.h>
 
@@ -82,6 +83,9 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <functional>
 #include <iterator>
@@ -8417,7 +8421,8 @@ std::pair<double_t, double_t> PlotPainter::GetTextExtentPixel(TLatex& text, TPad
 //**************************************************************************************************
 void PlotPainter::HideClippedLabels(TPad* pad, TAxis* axis, char axisLabel)
 {
-  if (axis->GetLabelSize() <= 0.f || axis->GetTimeDisplay() || axis->GetLabels()) return;
+  if (axis->GetLabelSize() <= 0.f || axis->GetLabels()) return;
+  if (axis->GetTimeDisplay() && !*axis->GetTimeFormatOnly()) return;  // ROOT chooses a format when it paints
   const bool isX = (axisLabel == 'X');
   const bool isLog = IsLogAxis(pad, axisLabel);
   const auto [padMin, padMax] = FrameRange(pad, axisLabel);
@@ -8602,7 +8607,7 @@ void PlotPainter::DrawAxisLabels(pad_state_t& padState)
 //**************************************************************************************************
 /**
  * The values TGaxis writes labels at along the x or y axis of a pad (the decades of a log axis), as far as they can be told
- * without painting: the primary divisions optimised as by TGaxis.
+ * without painting: the primary divisions optimised as by TGaxis (those of a time axis at whole minutes, hours, days, ...).
  */
 //**************************************************************************************************
 vector<double_t> PlotPainter::LabelValues(TPad* pad, const TAxis* axis, char axisLabel)
@@ -8621,8 +8626,9 @@ vector<double_t> PlotPainter::LabelValues(TPad* pad, const TAxis* axis, char axi
 //**************************************************************************************************
 vector<double_t> PlotPainter::LabelValues(const TAxis* axis, double_t padMin, double_t padMax, bool isLog, double_t divisionScale)
 {
-  const double_t wmin = FromPad(padMin, isLog);
-  const double_t wmax = FromPad(padMax, isLog);
+  double_t wmin = FromPad(padMin, isLog);
+  double_t wmax = FromPad(padMax, isLog);
+  double_t timeShift{};
   vector<double_t> labelValues;
   if (!(wmax > wmin)) return labelValues;
   const int32_t nDiv = axis->GetNdivisions();
@@ -8648,10 +8654,33 @@ vector<double_t> PlotPainter::LabelValues(const TAxis* axis, double_t padMin, do
     return labelValues;
   }
   if (nPrimary == 0) return labelValues;
+  if (axis->GetTimeDisplay()) {
+    // TGaxis moves the axis by the offset of its times within the next longer unit (the year for more than one), so that the labels fall on whole ones
+    const double_t offset = TimeOffset(axis);
+    const auto offsetSeconds = static_cast<time_t>(offset);
+    const double_t range = wmax - wmin;
+    Long_t base = 60;
+    if (range > 60.) base = 60 * 20;
+    if (range > 3600.) base = 3600 * 20;
+    if (range > 86400.) base = 86400 * 20;
+    if (range > 2419200.) base = 31556736;
+    auto baseOffset = static_cast<double_t>(offsetSeconds % base);
+    if (range > 31536000.) {
+      std::tm yearStart = *std::gmtime(&offsetSeconds);
+      yearStart.tm_mon = 0;
+      yearStart.tm_mday = 1;
+      yearStart.tm_hour = yearStart.tm_min = yearStart.tm_sec = 0;
+      yearStart.tm_isdst = 1;
+      baseOffset = static_cast<double_t>(offsetSeconds - std::mktime(&yearStart));
+    }
+    timeShift = offset - static_cast<double_t>(offsetSeconds) + baseOffset;
+    wmin += timeShift;
+    wmax += timeShift;
+  }
   double_t binLow{wmin}, binHigh{wmax}, binWidth{(wmax - wmin) / nPrimary};
   int32_t nBins{nPrimary};
   if (nDiv > 0 && nPrimary > 1) {  // TGaxis: no optimisation for a single division
-    THLimitsFinder::Optimize(wmin, wmax, nPrimary, binLow, binHigh, nBins, binWidth, "");
+    THLimitsFinder::Optimize(wmin, wmax, nPrimary, binLow, binHigh, nBins, binWidth, (axis->GetTimeDisplay()) ? "t" : "");
     // the labels lie within the axis; if at most one is left, TGaxis divides the axis as it is (from its minimum, without optimisation)
     const double_t epsilon = 1e-9 * (wmax - wmin);
     if (wmin - binLow > epsilon) {
@@ -8670,7 +8699,7 @@ vector<double_t> PlotPainter::LabelValues(const TAxis* axis, double_t padMin, do
   }
   if (!(binWidth > 0.)) return labelValues;
   for (int32_t i = 0; i <= nBins; ++i) {
-    const double_t value = binLow + i * binWidth;
+    const double_t value = binLow - timeShift + i * binWidth;
     labelValues.push_back((std::abs(value) < 1e-9 * binWidth) ? 0. : value);  // TGaxis writes 0 where the steps miss it by rounding (-1 + 5 * 0.2)
   }
   return labelValues;
@@ -8719,13 +8748,43 @@ double_t PlotPainter::LabelWidth(TPad* pad, const TAxis* axis, const string& tex
 
 //**************************************************************************************************
 /**
+ * The time in seconds since 1970 (UTC) that the value 0 of a time axis stands for, as TGaxis reads it from the time format.
+ */
+//**************************************************************************************************
+double_t PlotPainter::TimeOffset(const TAxis* axis)
+{
+  const string format = axis->GetTimeFormat();
+  const size_t start = format.find("%F");
+  if (start == string::npos) return gStyle->GetTimeOffset();
+  std::tm time{};
+  if (std::sscanf(format.data() + start + 2, "%d-%d-%d %d:%d:%d", &time.tm_year, &time.tm_mon, &time.tm_mday, &time.tm_hour, &time.tm_min, &time.tm_sec) != 6) return 0.;
+  time.tm_year -= 1900;
+  time.tm_mon -= 1;
+  const size_t fraction = format.find('s', start);
+  return static_cast<double_t>(TTimeStamp::MktimeFromUTC(&time)) + ((fraction != string::npos) ? std::strtod(format.data() + fraction + 1, nullptr) : 0.);
+}
+
+//**************************************************************************************************
+/**
  * The texts of the labels at the given values as TGaxis writes them in the usual cases: decades of a log axis as 1, 10 and
  * 10^{n} (without exponent as numbers), the labels between them (MoreLogLabels) as 2, 20 and 2#times10^{n}, values beyond the maximum
- * number of digits with the common power of ten taken out, a minus sign as #minus.
+ * number of digits with the common power of ten taken out, a minus sign as #minus, times by the format of the axis.
  */
 //**************************************************************************************************
 vector<string> PlotPainter::LabelTexts(const TAxis* axis, const vector<double_t>& values, bool isLog)
 {
+  if (axis->GetTimeDisplay() && !isLog) {
+    const string format = axis->GetTimeFormatOnly();
+    const bool isGmt = str_contains(axis->GetTimeFormat(), "GMT");
+    vector<string> times;
+    for (double_t value : values) {
+      const auto time = static_cast<time_t>(value + TimeOffset(axis));
+      array<char, 256> text{};
+      if (const std::tm* parts = (isGmt) ? std::gmtime(&time) : std::localtime(&time)) std::strftime(text.data(), text.size(), format.data(), parts);
+      times.emplace_back(text.data());
+    }
+    return times;
+  }
   double_t largest{};
   for (double_t value : values) {
     largest = std::max(largest, std::abs(value));
