@@ -1223,7 +1223,7 @@
 
       - Trees stored in folders: all inputs containing the tree are chained and processed together (e.g. one file per run, one folder per time frame). A tree stored in a list cannot be chained: the first one found is used. RNTuples are chained only if their path is the same in every input.
 
-      - `"src:folder"` in `AddData` restricts the search to that folder in each input (wildcards allowed, e.g. `"ao2d:DF_1*"`); inputs without it are skipped.
+      - `"src:folder"` in `AddData` restricts the search to that folder in each input (wildcards allowed, e.g. `"results:cent_*"`); inputs without it are skipped.
 
       - Data that must not be merged (e.g. train and test samples) belongs into separate data sources.
     ],
@@ -1597,10 +1597,10 @@
           plot[1].AddData("f1", "input", "Fit");
           plot[1].AddData("g1", "input", "Graph").SetLegend(2);
 
-          // legend 1 ("Data", "Fit") at rel. (x, y) pos. in frame
+          // legend 1 ("Data", "Fit"): upper left corner in the frame
           plot[1].AddLegend(0.68, 0.8);
           // legend 2 ("Graph")
-          plot[1].AddLegend(0.06, 0.06);
+          plot[1].AddLegend(0.06, 0.2);
 
           plot[1].GetLegend(2)
                  .AddEntry("Best fit")
@@ -1620,10 +1620,10 @@
           plot[1].AddData("f1", "input", "Fit")
           plot[1].AddData("g1", "input", "Graph").SetLegend(2)
 
-          # legend 1 ("Data", "Fit") at rel. (x, y) pos. in frame
+          # legend 1 ("Data", "Fit"): upper left corner in the frame
           plot[1].AddLegend(0.68, 0.8)
           # legend 2 ("Graph")
-          plot[1].AddLegend(0.06, 0.06)
+          plot[1].AddLegend(0.06, 0.2)
 
           plot[1].GetLegend(2).AddEntry("Best fit").SetSymbolElements("L").SetLine(kSolid, 2.0, kRed)
 
@@ -2195,7 +2195,7 @@
 
 #slide[
   #slide-title("Appendix: Ratio")
-  - Every `Data` accessor from the next two slides is also available on `Ratio`. Styling and ranges always act on the ratio; data modifiers and data selection follow the active mode.
+  - Every `Data` accessor from the next two slides is also available on `Ratio`, except `Scatter(x, y, z)`. Styling and ranges always act on the ratio; data modifiers and data selection follow the active mode.
   #v(0.6em)
   #api-section("Ratio-specific", (
     [`SetCorrelated(correlated = true)`], [Treat numerator/denominator as correlated (e.g. one is a sub-sample of the other) -- applies binomial error propagation.],
