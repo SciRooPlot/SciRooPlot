@@ -191,8 +191,8 @@ void PlotHints::HintAtPlacedBox(TPad* pad, const string& boxType, coordinates_t 
  * so that its ranges are final): every bin or point with its error bars, a filled histogram, the area filled below a graph and its bars down to zero. Data beyond two edges is
  * not warned about, since its lines may cross the frame. A histogram drawn with markers or error bars whose bins within the x range of
  * the frame are all empty shows nothing either: warned about. At verbosity hint, for data partly in the frame: a hint at the bins (not
- * empty) or points within the x range of the frame whose values lie above or below it, cut off. One pass over the bins or points of each
- * item.
+ * empty) or points within the x range of the frame whose values lie above or below it, cut off, else at the error bars
+ * ending a little beyond it. One pass over the bins or points of each item.
  */
 //**************************************************************************************************
 void PlotHints::ReportOutsideFrame(TPad* pad) const
@@ -230,6 +230,22 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
     // the values within the x range of the frame, and those cut off at its top or bottom
     PlotPainter::frame_count_t counted;
     double_t lowestCut{std::numeric_limits<double_t>::max()}, highestCut{std::numeric_limits<double_t>::lowest()};  // of the values cut off
+    // the error bars of values in the frame that end a little beyond it (one ending far out belongs to a value that says little)
+    constexpr double_t kLittleBeyond{0.25};  // of the height of the frame
+    const bool errorBars = countCut && str_contains(str_upper(PlotPainter::GetLegendSymbol(obj, link->GetOption()).elements), "E");
+    const bool fromZero = std::abs(yMin) < 1e-6 * (yMax - yMin);  // (the counted frame is a rounding error larger)
+    size_t barsCut{};
+    double_t lowestBar{yMin}, highestBar{yMax};
+    const auto countBar = [&](double_t x, double_t y, const std::pair<double_t, double_t>& bar) {
+      if (!errorBars || x < xMin || x > xMax || !(y >= yMin && y <= yMax)) return;
+      const auto height = [&](double_t value) { return (pad->GetLogy()) ? std::log10(value) : value; };
+      const double_t little = kLittleBeyond * (height(yMax) - height(yMin));
+      const bool above = bar.second > yMax && height(bar.second) <= height(yMax) + little;
+      const bool below = !pad->GetLogy() && !fromZero && bar.first < yMin && bar.first >= yMin - little;  // (an axis starting at zero is meant to)
+      if (above) highestBar = std::max(highestBar, bar.second);
+      if (below) lowestBar = std::min(lowestBar, bar.first);
+      if (above || below) ++barsCut;
+    };
     const auto count = [&](double_t x, double_t y) {
       counted.Add(x, y, countFrame, pad->GetLogy());
       if (x < xMin || x > xMax || !std::isfinite(y)) return;
@@ -258,6 +274,7 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
         if (countCut && content != 0.) count(hist->GetXaxis()->GetBinCenter(bin), content);
         const auto [low, high] = VerticalExtent(hist, bin, base);
         add(hist->GetXaxis()->GetBinLowEdge(bin), hist->GetXaxis()->GetBinUpEdge(bin), low, high);
+        countBar(hist->GetXaxis()->GetBinCenter(bin), content, VerticalExtent(hist, bin, nullopt));
       }
     } else if (auto* graph = dynamic_cast<TGraph*>(obj)) {
       // a band or boxes lie within the error bars of the points, a filled area or bars reach from the points to their base
@@ -269,6 +286,7 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
         if (countCut) count(x, y);
         const auto [low, high] = VerticalExtent(graph, i, base);
         add(x - std::max(graph->GetErrorXlow(i), 0.), x + std::max(graph->GetErrorXhigh(i), 0.), low, high);
+        countBar(x, y, VerticalExtent(graph, i, nullopt));
       }
     } else {
       continue;
@@ -288,6 +306,8 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
       if (lowestCut < yMin) reach += fmt::format("{}down to {:.3g}", (reach.empty()) ? "" : ", ", lowestCut);
       logger::hint({"data-cut-off", pad->GetNumber()}, "{} of the {} {} of data {} ({}) within the x range of the frame of pad {} lie {}: cut off{}.", counted.above + counted.below, counted.values, unit, *number, dataName, pad->GetNumber(), where,
                    (reach.empty()) ? "" : fmt::format(" (they reach {}; the first data, or the data set with SetDefinesFrame, decides the frame: a Y range holding that shows them: {})", reach, RangeCall(pad->GetNumber(), 'Y', std::min(yMin, lowestCut), std::max(yMax, highestCut), pad->GetLogy())));
+    } else if (barsCut) {
+      logger::hint({"error-bars-cut", pad->GetNumber()}, "Error bars of data {} ({}) end beyond the frame of pad {}, cut off at {} {}: {} shows them.", *number, dataName, pad->GetNumber(), barsCut, (barsCut == 1) ? unit.substr(0, unit.size() - 1) : unit, RangeCall(pad->GetNumber(), 'Y', lowestBar, highestBar, pad->GetLogy()));
     }
     if (skipsEmpty && !inside && (left + right + below + above) == 0) {
       // (a histogram without any content is as empty in every range: nothing to point at)

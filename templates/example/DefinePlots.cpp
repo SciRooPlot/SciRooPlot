@@ -291,7 +291,7 @@ void DefineSpectraPlots(PlotManager& pm)
     ratioPlot.SetBasePlot("1d_ratio");
     ratioPlot[2].AddRatio({"ptSpec", "data"}, {"ptSpec", "mc"}).SetRangeX(0.15, 6.0);  // where the data still have statistics
     ratioPlot[2].SetRefFunc("1").SetLine(kSolid, 2.0, "#d6403a");                      // the line at unity is the simulation: in its look
-    ratioPlot[2]['Y'].SetTitle("data / sim.").SetRange(0.8, 1.6);
+    ratioPlot[2]['Y'].SetTitle("data / sim.").SetRange(0.8, 1.7);
     ratioPlot[0]['X'].SetLog().SetRange(0.15, 10.0);  // pad 0 holds settings shared by all pads
     pm.AddPlot(ratioPlot);
   }  // -----------------------------------------------------------------------------------
@@ -337,7 +337,7 @@ void DefineSpectraPlots(PlotManager& pm)
     plot[2].SetRefFunc("1").SetLine(kSolid, 2.0, kBlue + 2);
     plot[0]['X'].SetRange(0.0, 2.6);
     plot[1]['Y'].SetLog().SetRange(2e-5, 0.4).SetTitle("normalised counts");  // the first data would set the range: the lowest class reaches further down
-    plot[2]['Y'].SetLog().SetTitle("ratio to lowest").SetRange(0.2, 100.0);   // the ratios grow over two orders of magnitude
+    plot[2]['Y'].SetLog().SetTitle("ratio to lowest").SetRange(0.2, 150.0);   // the ratios grow over two orders of magnitude
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // Normalize().Cumulative() sums the normalised distribution from the left: the probability to find at most N_ch particles,
@@ -454,7 +454,7 @@ void DefineDetectorPlots(PlotManager& pm)
     plot[1]['Y'].SetTitle("normalised counts").SetMaxRange(0.036);
     plot[2].AddRatio({"hVtxZ", "EventQA"}, {"hVtxZ", "EventQA_MC"}).Both().Normalize().Result().SetRangeX(-20.0, 20.0);
     plot[2].SetRefFunc("1").SetLine(kSolid, 2.0, "#d6403a");  // the line at unity is the simulation: in its colour
-    plot[2]['Y'].SetTitle("data / sim.").SetRange(0.5, 3.5);
+    plot[2]['Y'].SetTitle("data / sim.").SetRange(0.5, 3.9);
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // labelled bins, with the bin contents printed on top -------------------------------
@@ -1439,7 +1439,7 @@ void DefineAtomicPlots(PlotManager& pm)
     plot[1]['Y'].SetRange(0.0, 69000.0);  // room for the texts above the lines
     plot[2].AddRatio({"hScan", "atomic"}, {"fitScan"}).SetMarkerSize(0.8);
     plot[2].SetRefFunc("1").SetLine(kSolid, 2.0, "#d6403a");  // the line at unity is the fit: in its colour
-    plot[2]['Y'].SetTitle("data / fit").SetRange(0.95, 1.05);
+    plot[2]['Y'].SetTitle("data / fit").SetRange(0.94, 1.07);
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // Doppler-free spectroscopy: the pump burns narrow dips into the Doppler profile, the ratio shows them alone

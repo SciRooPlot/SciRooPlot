@@ -11,7 +11,7 @@ data of several inputs in several colours without a legend (not one input drawn 
 the last points beyond the end of the x axis (not a zoom, nor data with a range of its own); data that leaves much of the frame empty above it (not where a box
 needs that room, nor beside a reference line); a reference line along the edge of the frame; a linear axis with one or two labels; a y title cut off at the side of the pad;
 a band or boxes with a colour but no fill style (not where the style 0 is set, nor boxes in a colour without alpha);
-markers and error bars in two colours of which one is a default of the pad;
+error bars ending a little beyond the frame (not below an axis starting at zero, nor those ending far out); markers and error bars in two colours of which one is a default of the pad;
 LaTeX of other programs ($, a backslash; the TLatex command named only where it has one of that name) in a title or text, an axis title or a line of text that reads as a name in code.
 Across the plots of a run: an input beside the same inputs with other colours or markers set (a line colour not compared with a fill colour), and an input giving the frame with other
 x titles. Each hint ends with its id, listed with it on the site; a hint accepted for its pad or for all pads (AcceptHint) is not given, also
@@ -127,6 +127,7 @@ OWN = {
     "decades_y": graph([(1.0 + i, 10.0 ** (0.2 * i)) for i in range(30)]),
     "near_one": graph([(0.5 + 0.45 * i, 1.0 + 0.01 * ((i * 7) % 5 - 2)) for i in range(20)]),
     "mid_errors": errors([(1.0 + i, 5.0) for i in range(9)], 0.3, 0.3),
+    "low_errors": errors([(1.0 + i, 0.3) for i in range(9)], 0.0, 0.35),
     "mid_band": errors([(0.5 + 0.5 * i, 5.0) for i in range(19)], 0.0, 1.5),
     "wide_band": errors([(0.5 + 0.5 * i, 5.0) for i in range(19)], 0.0, 2.5),
     "sparse_errors": errors([(0.5 + 0.45 * i, 5.0) for i in range(20)], 0.0, 1.0),
@@ -274,6 +275,9 @@ PAIRS = {
         lambda p: framed(p).AddData("mid_errors", "own").SetDrawOption(S.boxes_nomarkers).SetFillColor(S.kBlue + 1).SetFillAlpha(0.3),
         lambda p: framed(p).AddData("mid_errors", "own").SetDrawOption(S.boxes_nomarkers).SetColor(S.kBlue + 1),
     ),
+    "bars_cut": ("Error bars of data 1 (mid_errors:own) end beyond the frame of pad 1, cut off at 9 points: plot[1]['Y'].SetRange(", "1d", lambda p: framed(p, "mid_errors")["Y"].SetRange(4.0, 5.2), lambda p: framed(p, "mid_errors")["Y"].SetRange(4.0, 5.4)),
+    "bars_to_zero": ("Error bars of data 1 (low_errors:own) end beyond the frame of pad 1, cut off at 9 points", "1d", lambda p: framed(p, "low_errors")["Y"].SetRange(0.1, 1.0), lambda p: framed(p, "low_errors")["Y"].SetRange(0.0, 1.0)),
+    "bars_far_out": ("Error bars of data 1 (mid_errors:own) end beyond the frame of pad 1", "1d", lambda p: framed(p, "mid_errors")["Y"].SetRange(4.6, 5.2), lambda p: framed(p, "mid_errors")["Y"].SetRange(4.9, 5.1)),
     "two_colours": (
         "The error bars of data 1 of pad 1 have another colour than its markers: only the colour of the markers is set",
         "1d",
@@ -338,6 +342,7 @@ REMEDIES = {
     "title_offset": ("1d", lambda p: unframed(p, "rising")["Y"].SetTitle("values").SetTitleOffset(3.0), "title-beyond-pad", "plot[1]['Y'].SetTitleOffset(1.53)", lambda p: unframed(p, "rising")["Y"].SetTitle("values").SetTitleOffset(1.53)),
     "title_margin": ("1d", lambda p: unframed(p, "rising")["Y"].SetTitle("values").SetNoExponent().SetRange(0, 1e10), "title-beyond-pad", "plot[1].SetLeftMargin(0.18)", lambda p: (unframed(p, "rising")["Y"].SetTitle("values").SetNoExponent().SetRange(0, 1e10), p[1].SetLeftMargin(0.18))),
     "hollow_band": ("1d", lambda p: framed(p).AddData("wide_band", "own").SetDrawOption(S.band).SetColor(S.kBlue + 1).SetAlpha(0.3), "hollow-fill", "SetFillStyle(1001)", lambda p: framed(p).AddData("wide_band", "own").SetDrawOption(S.band).SetColor(S.kBlue + 1).SetAlpha(0.3).SetFillStyle(1001)),
+    "bars_cut": ("1d", lambda p: framed(p, "mid_errors")["Y"].SetRange(4.0, 5.2), "error-bars-cut", "plot[1]['Y'].SetRange(", lambda p: framed(p, "mid_errors")["Y"].SetRange(4.0, 5.4)),
     "two_colours": ("1d", lambda p: framed(p).AddData("mid_errors", "own").SetMarkerColor(S.kRed + 1), "marker-line-colours", "SetColor sets both", lambda p: framed(p).AddData("mid_errors", "own").SetColor(S.kRed + 1)),
     "beside_peak": ("1d", lambda p: framed(p, "peak").AddText("a text beside it"), "no-free-space", "SetRoomAboveMax(0.10)", lambda p: (unframed(p, "peak").AddText("a text beside it"), p[1]["Y"].SetRoomAboveMax(0.10))),
 }
