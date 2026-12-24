@@ -551,7 +551,9 @@ def reference_hist(base, mods, exp):
                 for b in range(1, h.GetNbinsX() + 1):
                     h.SetBinContent(b, h.GetBinContent(b) * h.GetBinWidth(b))
                     h.SetBinError(b, h.GetBinError(b) * h.GetBinWidth(b))
+            entries = h.GetEntries()
             h = h.GetCumulative("cumulative" in mods, "reference_cumulative")
+            h.SetEntries(entries)  # ROOT before 6.42 gives it none, and Scale then stores errors of zero
     factor = None
     if "norm_max" in mods or "norm_max_range" in mods:
         cells = bins_in_range_x(h) if "norm_max_range" in mods else inner_cells(h)

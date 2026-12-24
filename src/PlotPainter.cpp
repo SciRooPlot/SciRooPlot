@@ -4999,7 +4999,6 @@ void PlotPainter::SmoothHist(item_state_t& state, PtrT ptr, const Plot::Pad::Dat
 template <typename PtrT>
 void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad::Data::modify_t& m, bool isDensity)
 {
-  optional<double_t> cumulativeEntries;  // of the input of Cumulative
   using ptr_type = std::decay_t<decltype(ptr)>;
   [[maybe_unused]] TH2Poly* poly = (is_hist_2d<ptr_type>()) ? dynamic_cast<TH2Poly*>(ptr) : nullptr;
   // Normalize and NormalizeToMaximum within a range in x: the bins reaching into it, as for the drawn range
@@ -5133,7 +5132,7 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
       if constexpr (is_one_of_v<ptr_type, TProfile*>()) {
         IgnoreModifier(state, ptr, "Cumulative", "it is not supported for a profile, whose contents are means");
       } else {
-        cumulativeEntries = ptr->GetEntries();  // before SetBinContent counts more
+        const double_t entries = ptr->GetEntries();  // before SetBinContent counts more
         if (isDensity) {
           // the running sum of a density has to be weighted with the bin widths to yield its integral
           for (int32_t i = 1; i <= ptr->GetNbinsX(); ++i) {
@@ -5150,6 +5149,7 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
         summedAxis->SetRange();
         TH1* cumulativeHist = ptr->GetCumulative(*m.cumulative, "");  // under the name of the data (ROOT appends _cumulative)
         if (hadRange) cumulativeHist->GetXaxis()->SetRange(storedFirst, storedLast);
+        cumulativeHist->SetEntries(entries);  // ROOT may give it none, and a later TH1::Scale then stores errors of zero
         cumulativeHist->SetDirectory(nullptr);
         cumulativeHist->SetBit(kCanDelete);
         ReplaceData(ptr, cumulativeHist);
@@ -5178,8 +5178,6 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
     MultiplyFactor(scaleFactor, m.scaleAxisZ);
   }
   if (scaleFactor) scale(*scaleFactor);
-  // ROOT gives a summed histogram no entries, and TH1::Scale then stores no errors for it: the entries of the input are set after the scaling
-  if (cumulativeEntries) ptr->SetEntries(*cumulativeEntries);
 }
 
 //**************************************************************************************************
