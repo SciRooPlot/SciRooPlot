@@ -8,7 +8,7 @@ type each call returns): a C++ program saves them as Python does. Reference: the
 Cases written only in Python (a list for a Data) are left out. The invalid values of definition/setter_checks.py are reported alike in
 both languages (but values Python's conversion of the argument refuses, which C++ converts itself).
 Covers: braced lists of projections, of contour levels and of hex colours, a ratio reached again after selecting a side, invalid values
-reported alike in both languages.
+reported alike in both languages, plots saved by a program with a decimal-comma locale.
 """
 
 import os
@@ -135,6 +135,7 @@ source = f"""#include "SciRooPlot/PlotManager.h"
 
 #include <iostream>
 #include <limits>
+#include <locale>
 #include <string>
 
 using namespace SciRooPlot;
@@ -144,10 +145,18 @@ using LegendEntry = Plot::Pad::LegendEntry;
 using StatsBox = Plot::Pad::StatsBox;
 
 {chr(10).join(functions)}
+// the numbers of a locale with a decimal comma and grouped thousands
+struct comma_t : std::numpunct<char> {{
+  char do_decimal_point() const override {{ return ','; }}
+  char do_thousands_sep() const override {{ return '.'; }}
+  std::string do_grouping() const override {{ return "\\3"; }}
+}};
+
 int main()
 {{
   PlotManager pm("cpp");
 {chr(10).join(f"  define{n}(pm);" for n in range(len(chunks)))}
+  std::locale::global(std::locale(std::locale::classic(), new comma_t));  // the file is the same in every locale
   pm.SavePlots(".+", ".+", "{cppFile}");
   return 0;
 }}

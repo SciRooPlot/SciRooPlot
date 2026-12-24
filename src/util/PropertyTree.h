@@ -21,8 +21,11 @@
 
 #include <boost/property_tree/info_parser.hpp>
 #include <boost/property_tree/ptree.hpp>
+#include <boost/property_tree/stream_translator.hpp>
 
 #include <filesystem>
+#include <locale>
+#include <memory>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -34,6 +37,17 @@
 
 namespace SciRooPlot::util
 {
+// numbers are written independent of the locale (a program may set one with a decimal comma or digits grouped in thousands), as they are read
+template <typename T>
+void put_value(boost::property_tree::ptree& tree, const std::string& label, const T& value)
+{
+  if constexpr (std::is_arithmetic_v<T>) {
+    tree.put(label, value, boost::property_tree::stream_translator<char, std::char_traits<char>, std::allocator<char>, T>(std::locale::classic()));
+  } else {
+    tree.put(label, value);
+  }
+}
+
 template <typename T>
 void put_in_tree(boost::property_tree::ptree& tree, const std::optional<T>& var, const std::string& label)
 {
@@ -41,9 +55,9 @@ void put_in_tree(boost::property_tree::ptree& tree, const std::optional<T>& var,
   {
     if (var) tree.put(label, vector_to_string(*var));
   } else if constexpr (std::is_enum<T>::value) {  // in case using enum types of the framework
-    if (var) tree.put(label, static_cast<typename std::underlying_type<T>::type>(*var));
+    if (var) put_value(tree, label, static_cast<typename std::underlying_type<T>::type>(*var));
   } else {
-    if (var) tree.put(label, *var);
+    if (var) put_value(tree, label, *var);
   }
 }
 

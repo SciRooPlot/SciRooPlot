@@ -71,6 +71,7 @@ using util::is_identifier;
 using util::join_strings;
 using util::number_to_string;
 using util::put_in_tree;
+using util::put_value;
 using util::read_from_tree;
 using util::split_path;
 using util::str_contains;
@@ -5048,7 +5049,7 @@ ptree Plot::Pad::LegendEntry::GetPropertyTree() const
   if (!mSymbolOf.empty()) put_in_tree(legendEntryTree, optional(mSymbolOf), "symbol_of");
   if (mPosition) {
     PutNamed(legendEntryTree, mPosition, "position");
-    if (mPosition != position_t::top) legendEntryTree.put("position_data", mPositionDataID);
+    if (mPosition != position_t::top) put_value(legendEntryTree, "position_data", mPositionDataID);
   }
   PutFill(legendEntryTree);
   PutLine(legendEntryTree);
@@ -5258,8 +5259,8 @@ ptree Plot::Pad::Shape::GetPropertyTree() const
   put_in_tree(shapeTree, mArrowHead, "arrow_head");
   put_in_tree(shapeTree, mArrowSize, "arrow_size");
   if (mArc) {
-    shapeTree.put("arc_min", mArc->first);
-    shapeTree.put("arc_max", mArc->second);
+    put_value(shapeTree, "arc_min", mArc->first);
+    put_value(shapeTree, "arc_max", mArc->second);
   }
   put_in_tree(shapeTree, mRotation, "rotation");
   PutLine(shapeTree);
