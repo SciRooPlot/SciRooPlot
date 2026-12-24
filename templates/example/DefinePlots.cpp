@@ -226,8 +226,7 @@ void DefineHiggsPlots(PlotManager& pm)
     plot[1].AddText(0.52, 0.95, {kExperiment, kCollisions, "140 fb^{-1}, H #rightarrow #gamma#gamma"});  // clear of the signal window
     plot[1].AddLegend(0.52, 0.65);                                                                       // upper left corner of the box, as fractions of the frame
     plot[2].AddRatio({"diphoton/mgg_data", "higgs"}, {"diphoton/mgg_bkgFit"});                           // histogram / function
-    // the line at unity is the background fit: in its look
-    plot[2].SetRefFunc("1").SetLine(kDashed, 3.0, "#2f4fb0");
+    plot[2].SetRefFunc("1").SetLine(kDashed, 3.0, "#2f4fb0");                                            // the line at unity is the background fit: in its look
     plot[2]['Y'].SetTitle("data / bkg.").SetRange(0.87, 1.15);
     for (uint8_t pad : {1, 2}) {  // the signal window as a shape behind the data: not data, so no legend row and not in the axis ranges
       plot[pad].AddRegionX(120.0, 130.0).SetBehindData();
@@ -291,8 +290,7 @@ void DefineSpectraPlots(PlotManager& pm)
     Plot ratioPlot(plot, "ptSpectrumRatio", "spectra");
     ratioPlot.SetBasePlot("1d_ratio");
     ratioPlot[2].AddRatio({"ptSpec", "data"}, {"ptSpec", "mc"}).SetRangeX(0.15, 6.0);  // where the data still have statistics
-    // the line at unity is the simulation: in its look
-    ratioPlot[2].SetRefFunc("1").SetLine(kSolid, 2.0, "#d6403a");
+    ratioPlot[2].SetRefFunc("1").SetLine(kSolid, 2.0, "#d6403a");                      // the line at unity is the simulation: in its look
     ratioPlot[2]['Y'].SetTitle("data / sim.").SetRange(0.8, 1.6);
     ratioPlot[0]['X'].SetLog().SetRange(0.15, 10.0);  // pad 0 holds settings shared by all pads
     pm.AddPlot(ratioPlot);
@@ -420,9 +418,9 @@ void DefineSpectraPlots(PlotManager& pm)
   {  // the same 2d histogram shown in 3d, as contours and as candles --------------------
     Plot plot3d("ptVsMultLego", "spectra/2dViews", "1d_3dview");
     plot3d[1].AddData("ptVsMult", "data").RebinXY(4, 2).Scale(1e-3).SetDrawOption(lego);
-    plot3d[1].SetView(35.0, 240.0);  // viewing angles theta and phi in degrees
     plot3d[1]['Y'].SetNumDivisions(505);
     plot3d[1]['Z'].SetTitle("tracks (10^{3})");
+    plot3d[1].SetView(35.0, 240.0);  // viewing angles theta and phi in degrees
     pm.AddPlot(plot3d);
 
     Plot plotContours("ptVsMultContours", "spectra/2dViews", "2d_logz");
@@ -445,7 +443,7 @@ void DefineSpectraPlots(PlotManager& pm)
 void DefineDetectorPlots(PlotManager& pm)
 {
   // --------------------------------------------------------------------------------------
-  // events
+  // ---- events -----------------------------------------------------------------------------------
   // --------------------------------------------------------------------------------------
   {  // data vs. simulation; Both() normalises numerator and denominator before dividing
     Plot plot("vertexZ", "detector/events", "1d_ratio");
@@ -466,7 +464,7 @@ void DefineDetectorPlots(PlotManager& pm)
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   // --------------------------------------------------------------------------------------
-  // tracking
+  // ---- tracking ---------------------------------------------------------------------------------
   // --------------------------------------------------------------------------------------
   {  // acceptance map: the hole is a TPC sector that was switched off ---------------------
     Plot plot("etaPhi", "detector/tracking", "2d");
@@ -566,7 +564,7 @@ void DefineDetectorPlots(PlotManager& pm)
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   // --------------------------------------------------------------------------------------
-  // particle identification
+  // ---- particle identification ------------------------------------------------------------------
   // --------------------------------------------------------------------------------------
   {  // ---------------------------------------------------------------------------------------
     Plot plot("tpcdEdx", "detector/pid", "2d_logz");
@@ -604,7 +602,7 @@ void DefineDetectorPlots(PlotManager& pm)
   }  // -----------------------------------------------------------------------------------
 
   // --------------------------------------------------------------------------------------
-  // calorimetry
+  // ---- calorimetry ------------------------------------------------------------------------------
   // --------------------------------------------------------------------------------------
   {  // measured points from a table and a user-defined function ---------------------------
     Plot plot("energyResolution", "detector/calorimeter", "1d");
@@ -664,7 +662,7 @@ void DefineDetectorPlots(PlotManager& pm)
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   // --------------------------------------------------------------------------------------
-  // trigger and pile-up
+  // ---- trigger and pile-up ----------------------------------------------------------------------
   // --------------------------------------------------------------------------------------
   {  // turn-on curve; Result() switches to settings acting on the ratio itself (here: in %)
     Plot plot("turnOn", "detector/trigger", "1d");
@@ -701,7 +699,7 @@ void DefineDetectorPlots(PlotManager& pm)
   }  // -----------------------------------------------------------------------------------
 
   // --------------------------------------------------------------------------------------
-  // run-by-run quality assurance
+  // ---- run-by-run quality assurance -------------------------------------------------------------
   // --------------------------------------------------------------------------------------
   {  // wide custom base plot; a line with a legend row is data (points drawn as a line), one without would be a shape (AddHorizontalLine)
     Plot plot("meanMultiplicityVsRun", "detector/qa", "1d_wide");
@@ -714,7 +712,7 @@ void DefineDetectorPlots(PlotManager& pm)
   }  // -----------------------------------------------------------------------------------
 
   // --------------------------------------------------------------------------------------
-  // more from the track tree
+  // ---- more from the track tree -----------------------------------------------------------------
   // --------------------------------------------------------------------------------------
   {  // 2d histogram from a tree; Entries() uses only part of the tree (quick checks)
     Plot plot("dcaVsPt", "detector/tracking", "2d_logz");
@@ -758,7 +756,7 @@ void DefineDetectorPlots(PlotManager& pm)
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   // --------------------------------------------------------------------------------------
-  // systematic uncertainties
+  // ---- systematic uncertainties -----------------------------------------------------------------
   // --------------------------------------------------------------------------------------
   {  // several columns of one table; line styles cycle through the pad's default styles
     Plot plot("systematicsBreakdown", "detector/systematics", "1d");
@@ -790,7 +788,7 @@ void DefineDetectorPlots(PlotManager& pm)
   }  // -----------------------------------------------------------------------------------
 
   // --------------------------------------------------------------------------------------
-  // operation
+  // ---- operation --------------------------------------------------------------------------------
   // --------------------------------------------------------------------------------------
   {  // time axis: unix time stamps shown as dates ------------------------------------------
     Plot plot("integratedLuminosity", "detector/operation", "1d");
@@ -903,9 +901,8 @@ void DefineQCDPlots(PlotManager& pm)
     addResultRatio(plot[4], "dp_lowPt", "dp", blue, kFullCross);
     addResultRatio(plot[4], "dp_highPt", "dp", red, kFullSquare);
     plot[0]['X'].SetRange(-0.5 * TMath::Pi(), 1.5 * TMath::Pi()).SetTitle("#Delta#it{#varphi} (rad)");
-    // room for the legends above the peaks
-    plot[1]['Y'].SetRange(0.6, 1.9).SetTitle("#it{C}(#Delta#it{#varphi})");
-    plot[0]['Y'].SetRange(0.8, 1.2);  // the panels of the lower row share their y axis and title
+    plot[1]['Y'].SetRange(0.6, 1.9).SetTitle("#it{C}(#Delta#it{#varphi})");  // room for the legends above the peaks
+    plot[0]['Y'].SetRange(0.8, 1.2);                                         // the panels of the lower row share their y axis and title
     plot[3]['Y'].SetTitle("ratio to #bar{d}p+dp");
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
@@ -1767,8 +1764,7 @@ void DefineSearchPlots(PlotManager& pm)
     }
     plot[1].AddPoints({200.0, 973.0}, {27.0, 800.0}, "#it{m}(#tilde{t}) = #it{m}(t) + #it{m}(#tilde{#chi}^{0}_{1})").SetDrawOption(line).SetLine(kDotted, 3.0, kGray + 2);
     plot[1].AddText(0.6, 0.95, "#tilde{t} #tilde{t}*, #tilde{t} #rightarrow t #tilde{#chi}^{0}_{1}");
-    // in the corner above the diagonal, where no decay is possible
-    plot[1].AddLegend(0.04, 0.95);
+    plot[1].AddLegend(0.04, 0.95);                                           // in the corner above the diagonal, where no decay is possible
     plot[1]['Y'].SetRoomAboveMax(0.25).SetNoExponent().SetTitleOffset(1.2);  // a quarter of the frame free above the data; labels with four digits
     plot[1]['Z'].SetTitle("95% CL upper limit on #sigma (pb)").SetRange(3.e-3, 0.1);
     plot[1].SetLeftMargin(0.13);  // room for the axis title

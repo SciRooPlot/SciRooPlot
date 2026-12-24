@@ -453,7 +453,7 @@ def DefineDetectorPlots(pm: PlotManager):
         plot[1].AddRegion((x1, y - 0.035), (x2, y + 0.035)).SetFill(1001, color)
         plot[1].AddText(math.sqrt(x1 * x2), y, name).SetUserCoordinates().SetTextAlign(22).SetText(42, 0.03, kWhite)
     for name, color, marker, size, label in [("tracked", "#262626", kFullCircle, 1.3, "reconstructed"), ("matched", "#3a78c2", kFullSquare, 1.2, "matched to TOF"), ("identified", "#d9574e", kFullDiamond, 1.9, "identified (#pi/K, 3#it{#sigma})")]:
-        plot[1].AddData("pid/" + name, "detector", label).SetColor(color).SetMarker(marker, size, color)
+        plot[1].AddData(f"pid/{name}", "detector", label).SetColor(color).SetMarker(marker, size, color)
     plot[1].AddHorizontalLine(1.0).SetLine(kDashed, 2.0, kGray + 1).SetBehindData()
     plot[1].AddLegend(0.33, 0.49)
     plot[1].AddText(0.33, 0.29, [EXPERIMENT, "simulation", "#pi^{#pm}, |#it{#eta}| < 0.8"])
@@ -651,7 +651,7 @@ def DefineCollisionPlots(pm: PlotManager):
     # ApplyLayout applies only the properties set in the layout; SetLayout would replace all of them
     jetStyle = Data().SetMarkerStyle(kFullSquare).SetMarkerSize(1.2)
     for tag, label in [("R02", "#it{R} = 0.2"), ("R04", "#it{R} = 0.4"), ("R06", "#it{R} = 0.6")]:
-        plot[1].AddData("hJetPt_" + tag, "jets", label).ApplyLayout(jetStyle).RebinX(2)
+        plot[1].AddData(f"hJetPt_{tag}", "jets", label).ApplyLayout(jetStyle).RebinX(2)
     plot[1].AddData("fNLO_R04", "jets", "NLO, #it{R} = 0.4").SetDefinesFrame().SetLine(kDashed, 3.0, kGray + 2)
     plot[1].AddLegend(0.08, 0.38, "anti-#it{k}_{T} jets, |#eta| < 0.5")  # legend with a title
     # the theory curve defining the frame has no axis titles
@@ -695,14 +695,14 @@ def DefineQCDPlots(pm: PlotManager):
     # a measurement: the systematic uncertainties as boxes (raw ROOT option "5": filled pale, outlined in the full colour), the points with
     # their statistical errors on top; one legend row shows both
     def addResult(pad, name, color, marker, label=None, size=1.4):
-        syst = pad.AddData(name + "_syst", "qcd", label).SetDrawOption("5").SetFill(1001, color, 0.3).SetLine(kSolid, 2.0, color)
+        syst = pad.AddData(f"{name}_syst", "qcd", label).SetDrawOption("5").SetFill(1001, color, 0.3).SetLine(kSolid, 2.0, color)
         syst.GetLegendEntry().SetSymbolElements("FPE").SetMarker(marker, size, color)
-        pad.AddData(name + "_stat", "qcd").SetColor(color).SetMarker(marker, size, color)
+        pad.AddData(f"{name}_stat", "qcd").SetColor(color).SetMarker(marker, size, color)
 
     # the same for a ratio of two measurements (statistical and systematic uncertainties each propagated) or to a function
     def addResultRatio(pad, numer, denom, color, marker, denomIsFunction=False):
-        pad.AddRatio([numer + "_syst", "qcd"], [denom if denomIsFunction else denom + "_syst"]).SetDrawOption("5").SetFill(1001, color, 0.3).SetLine(kSolid, 2.0, color)
-        pad.AddRatio([numer + "_stat", "qcd"], [denom if denomIsFunction else denom + "_stat"]).SetColor(color).SetMarkerStyle(marker)
+        pad.AddRatio([f"{numer}_syst", "qcd"], [denom if denomIsFunction else f"{denom}_syst"]).SetDrawOption("5").SetFill(1001, color, 0.3).SetLine(kSolid, 2.0, color)
+        pad.AddRatio([f"{numer}_stat", "qcd"], [denom if denomIsFunction else f"{denom}_stat"]).SetColor(color).SetMarkerStyle(marker)
 
     # correlation functions of deuterons and protons with protons: left the two particle pairs, right three momentum classes of the
     # deuterons; below each the ratio to the black reference ----------------------------------------------------------------------
@@ -737,7 +737,7 @@ def DefineQCDPlots(pm: PlotManager):
     generators = [("generator_A", "#a3201d", kSolid, "generator A"), ("generator_B", "#e377c2", kDashed, "generator B"), ("generator_C", "#f28e2b", kDotted, "generator C")]
     for name, color, style, label in nlo:
         # the band, and its central value as a line; the legend row (in the second legend) shows both
-        plot[1].AddData(name, "qcd", "NLO, " + label).SetDrawOption(band).SetFill(1001, color, 0.35).SetLine(style, 3.0, color).SetLegend(2).GetLegendEntry().SetSymbolElements("LF")
+        plot[1].AddData(name, "qcd", f"NLO, {label}").SetDrawOption(band).SetFill(1001, color, 0.35).SetLine(style, 3.0, color).SetLegend(2).GetLegendEntry().SetSymbolElements("LF")
         plot[1].AddData(name, "qcd").SetDrawOption(line).SetLine(style, 3.0, color)
         plot[2].AddRatio([name, "qcd"], ["pi0_fit"]).SetDrawOption(band).SetFill(1001, color, 0.35)
         plot[2].AddRatio([name, "qcd"], ["pi0_fit"]).SetDrawOption(line).SetLine(style, 3.0, color)
@@ -766,9 +766,9 @@ def DefineQCDPlots(pm: PlotManager):
     plot = Plot("etaToPi0InJets", "qcd/neutralMesons", "1d")
     jetBins = [("10", "10#minus20", "#cf3d96", kFullCircle, 1.6), ("20", "20#minus40", "#8752d4", kFullSquare, 1.5), ("40", "40#minus60", "#2f74d0", kFullTriangleUp, 1.8), ("60", "60#minus80", "#6fae1c", kFullDiamond, 2.3)]
     for tag, label, color, marker, size in jetBins:
-        plot[1].AddData("generator_jetPt" + tag, "qcd").SetDrawOption(line).SetLine(kSolid, 3.0, color, 0.6)
+        plot[1].AddData(f"generator_jetPt{tag}", "qcd").SetDrawOption(line).SetLine(kSolid, 3.0, color, 0.6)
     for tag, label, color, marker, size in jetBins:
-        addResult(plot[1], "etaToPi0_jetPt" + tag, color, marker, label, size)
+        addResult(plot[1], f"etaToPi0_jetPt{tag}", color, marker, label, size)
     legend = plot[1].AddLegend(0.06, 0.85, "#it{p}_{T}^{jet} (GeV/#it{c}), anti-#it{k}_{T}, #it{R} = 0.4").SetNumColumns(2)
     legend.AddEntry("generator A").SetSymbolElements("L").SetLine(kSolid, 3.0, kGray + 2)
     plot[1].AddText(0.06, 0.96, EXPERIMENT + ", " + COLLISIONS)
@@ -786,7 +786,7 @@ def DefineQCDPlots(pm: PlotManager):
     partons = [("g", "g"), ("u", "u + #bar{u}"), ("d", "d + #bar{d}"), ("s", "s + #bar{s}"), ("c", "c + #bar{c}")]
     for (parton, label), (mainPad, toLO, toNLO) in zip(partons, [(1, 4, 7), (2, 5, 8), (3, 6, 9), (10, 13, 15), (11, 14, 16)]):
         for order, color, fill, alpha in orders:
-            name = parton + "_" + order
+            name = f"{parton}_{order}"
             plot[mainPad].AddData(name, "qcd", order).SetDrawOption(band).SetFill(fill, color, alpha).SetLine(kSolid, 3.0, color).GetLegendEntry().SetSymbolElements("LF")
             plot[mainPad].AddData(name, "qcd").SetDrawOption(line).SetLine(kSolid, 3.0, color)
             for pad, denom in [(toLO, "_LO_central"), (toNLO, "_NLO_central")]:
@@ -843,9 +843,9 @@ def DefineHeavyIonPlots(pm: PlotManager):
     for i, cent in enumerate(centralities):
         panel = plot[i + 1]
         label = "Pb-Pb / pp" if i == 0 else None  # one legend entry is enough
-        panel.AddRatio(["cent_" + cent + "/ptSpec", "heavyion"], ["ptSpec", "data"], label).Numer().Scale(1.0 / ncoll[cent]).Result().SetRangeX(0.15, 6.0).SetColor(centColors[cent])
+        panel.AddRatio([f"cent_{cent}/ptSpec", "heavyion"], ["ptSpec", "data"], label).Numer().Scale(1.0 / ncoll[cent]).Result().SetRangeX(0.15, 6.0).SetColor(centColors[cent])
         panel.SetRefFunc("1").SetLine(kDashed, 3.0, kGray + 1)
-        panel.AddText(0.72, 0.95, cent + "%")
+        panel.AddText(0.72, 0.95, f"{cent}%")
     # the published values in the first panel: systematic uncertainties as boxes, statistical as bars,
     # both from the same table; they get their own (second) legend
     plot[1].AddData("raa_published", "heavyion", "published, syst.").Scatter("pt", "raa", "pt_err", "pt_err", "syst_low", "syst_high").SetDrawOption(boxes).SetColor("#f28e2b").SetFill(1001, "#fbd5a5").SetLegend(2).SetLegendEntry(LegendEntry().SetSymbolElements("F"))
@@ -860,11 +860,11 @@ def DefineHeavyIonPlots(pm: PlotManager):
 
     # the same, one plot per centrality in the subgroup heavyion/raaPerCentrality
     for cent in centralities:
-        single = Plot("raa_" + cent, "heavyion", "1d")
+        single = Plot(f"raa_{cent}", "heavyion", "1d")
         single.AppendGroup("raaPerCentrality")
-        single[1].AddRatio(["cent_" + cent + "/ptSpec", "heavyion"], ["ptSpec", "data"]).Numer().Scale(1.0 / ncoll[cent]).Result().SetRangeX(0.15, 6.0).SetColor(centColors[cent])
+        single[1].AddRatio([f"cent_{cent}/ptSpec", "heavyion"], ["ptSpec", "data"]).Numer().Scale(1.0 / ncoll[cent]).Result().SetRangeX(0.15, 6.0).SetColor(centColors[cent])
         single[1].SetRefFunc("1").SetLine(kDashed, 3.0, kGray + 1)
-        single[1].AddText(0.43, 0.93, "Pb-Pb " + cent + "%")
+        single[1].AddText(0.43, 0.93, f"Pb-Pb {cent}%")
         single[1]['X'].SetLog().SetRange(0.15, 10.0)
         single[1]['Y'].SetRange(0.0, 1.4).SetTitle("#it{R}_{AA}")
         pm.AddPlot(single)
@@ -872,7 +872,7 @@ def DefineHeavyIonPlots(pm: PlotManager):
     # graphs in a loop; a legend in several columns ----------------------------------------------
     plot = Plot("ellipticFlow", "heavyion", "1d")
     for cent in centralities:
-        plot[1].AddData("cent_" + cent + "/v2", "heavyion", cent + "%").SetColor(centColors[cent])
+        plot[1].AddData(f"cent_{cent}/v2", "heavyion", f"{cent}%").SetColor(centColors[cent])
     plot[1].AddLegend(0.06, 0.93, "Pb-Pb, #it{v}_{2}{2}").SetNumColumns(3)
     plot[1]['Y'].SetRange(0.0, 0.3)
     pm.AddPlot(plot)
@@ -893,10 +893,10 @@ def DefineHeavyIonPlots(pm: PlotManager):
     # so their ranges are set on plot[0]; pads are numbered row by row (1, 2 above, 3, 4 below)
     plot = Plot("spectraAndRaa", "heavyion", "1d_2x1_ratio")
     for i, cent in enumerate([centralities[0], centralities[2]]):  # 0-10 and 30-50
-        plot[i + 1].AddData("cent_" + cent + "/ptSpec", "heavyion", "Pb-Pb " + cent + "%").SetColor(centColors[cent])
+        plot[i + 1].AddData(f"cent_{cent}/ptSpec", "heavyion", f"Pb-Pb {cent}%").SetColor(centColors[cent])
         plot[i + 1].AddData("ptSpec", "data", "pp #times #LT#it{N}_{coll}#GT").Scale(ncoll[cent]).SetDrawOption(hist).SetLine(kDashed, 3.0, kGray + 2)
         plot[i + 1].AddLegend()
-        plot[i + 3].AddRatio(["cent_" + cent + "/ptSpec", "heavyion"], ["ptSpec", "data"]).Numer().Scale(1.0 / ncoll[cent]).Result().SetRangeX(0.15, 6.0).SetColor(centColors[cent])
+        plot[i + 3].AddRatio([f"cent_{cent}/ptSpec", "heavyion"], ["ptSpec", "data"]).Numer().Scale(1.0 / ncoll[cent]).Result().SetRangeX(0.15, 6.0).SetColor(centColors[cent])
     plot[0]['X'].SetLog().SetRange(0.15, 10.0)
     plot[1]['Y'].SetLog().SetRange(1e-3, 1e6).SetTitle("d#it{N}/d#it{p}_{T} (GeV/#it{c})^{-1}")
     plot[2]['Y'].SetLog().SetRange(1e-3, 1e6)
@@ -916,8 +916,8 @@ def DefineHeavyIonPlots(pm: PlotManager):
     # two panels side by side, sharing the y axis
     plot = Plot("flowCentralVsPeripheral", "heavyion", "1d_2x1")
     for i, cent in enumerate([centralities[0], centralities[2]]):  # 0-10 and 30-50
-        plot[i + 1].AddData("cent_" + cent + "/v2", "heavyion").SetColor(centColors[cent])
-        plot[i + 1].AddText(0.13, 0.86, "Pb-Pb " + cent + "%")
+        plot[i + 1].AddData(f"cent_{cent}/v2", "heavyion").SetColor(centColors[cent])
+        plot[i + 1].AddText(0.13, 0.86, f"Pb-Pb {cent}%")
     plot[1].AddText(0.05, 0.74, [EXPERIMENT, "#it{v}_{2}{2}"])
     plot[0]['Y'].SetRange(0.0, 0.3).SetTitle("#it{v}_{2}")
     pm.AddPlot(plot)
