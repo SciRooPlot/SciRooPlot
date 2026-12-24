@@ -272,6 +272,8 @@ class PlotPainter
     auto label = mResult.dataLabels.find(obj);
     return (label != mResult.dataLabels.end()) ? label->second : "";
   }
+  // whether the definition of the data settles which x values it has: made from a tree or a projection, or with a range of its own
+  static bool SetsXValues(const Plot::Pad::Data& data) { return data.GetProjInfo() || data.GetMinRangeX() || data.GetMaxRangeX(); }
   // the objects of a pad are named <number>:<name> for the drawn data (0: the reference function), <prefix><label> for boxes and images,
   // <prefix><pad number> for the frame histogram and the colour scales
   static constexpr std::string_view kLegendBoxPrefix{"LegendBox_"};

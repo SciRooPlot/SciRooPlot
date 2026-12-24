@@ -1352,6 +1352,105 @@ void PlotHints::HintUnreadable(TCanvas* canvas) const
 
 //**************************************************************************************************
 /**
+ * The pads of a plot whose data stands upright in a flat frame (no 3d view, no maps, no horizontal bars), grouped by the range of an axis:
+ * touching pads showing one range together, every other pad alone.
+ */
+//**************************************************************************************************
+vector<vector<TPad*>> PlotHints::PadsByRange(TCanvas* canvas, char axisLabel) const
+{
+  vector<vector<TPad*>> groups;
+  for (const auto& [padID, frame] : mPainter.mResult.frameHists) {
+    auto* pad = dynamic_cast<TPad*>(canvas->GetPrimitive(fmt::format("Pad_{}", padID).data()));
+    if (!pad || pad->GetView() || PlotPainter::IsHBarFrame(pad, frame)) continue;
+    bool flat{true};
+    for (const TObject* obj : *pad->GetListOfPrimitives()) {
+      const auto* hist = dynamic_cast<const TH1*>(obj);
+      if ((hist && hist->GetDimension() > 1) || obj->InheritsFrom(TGraph2D::Class()) || obj->InheritsFrom(TGraphPolar::Class())) flat = false;
+    }
+    if (!flat) continue;
+    const auto range = PlotPainter::FrameRange(pad, axisLabel);
+    const bool shares = mPainter.mRangeSetters.count({padID, axisLabel}) > 0;
+    auto group = std::find_if(groups.begin(), groups.end(), [&](const auto& pads) {
+      TPad* first = pads.front();
+      return shares && mPainter.mRangeSetters.count({static_cast<uint8_t>(first->GetNumber()), axisLabel}) && PlotPainter::FrameRange(first, axisLabel) == range;
+    });
+    if (group != groups.end()) {
+      group->push_back(pad);
+    } else {
+      groups.push_back({pad});
+    }
+  }
+  return groups;
+}
+
+//**************************************************************************************************
+/**
+ * Hints at stored histograms and graphs whose last few filled bins or points lie beyond the x range of the frame: a range that ends too early
+ * drops measured values without a trace. Not where the data itself sets its range or is made from a tree (its binning is a choice of the plot), nor
+ * where much of the data lies outside, which is a zoom. One hint for pads sharing the axis, about the data reaching furthest.
+ */
+//**************************************************************************************************
+void PlotHints::HintCutTails(TCanvas* canvas) const
+{
+  if (logger::detail::hints_muted() || !logger::detail::hints_wanted()) return;
+  constexpr double_t kZoom{0.1};  // of the filled bins or points of the data
+  for (const auto& pads : PadsByRange(canvas, 'X')) {
+    struct tail_t {
+      size_t cut{}, values{};
+      double_t low{}, high{};  // the x range holding all of them
+      string data;
+      const char* unit{};
+    };
+    optional<tail_t> worst;
+    const auto frame = PlotPainter::CountedFrame(pads.front());
+    const bool log = pads.front()->GetLogx();
+    std::pair<double_t, double_t> shown = PlotPainter::FrameRange(pads.front(), 'X');
+    if (log) shown = {std::pow(10., shown.first), std::pow(10., shown.second)};
+    for (TPad* pad : pads) {
+      for (const TObject* obj : *pad->GetListOfPrimitives()) {
+        const auto number = PlotPainter::DataNumber(obj);
+        const auto definition = mPainter.mPaint.dataDefinitions.find(obj);
+        if (!number || number == 0u || definition == mPainter.mPaint.dataDefinitions.end()) continue;
+        const auto& data = *definition->second;
+        if (PlotPainter::SetsXValues(data)) continue;
+        tail_t tail;
+        std::tie(tail.low, tail.high) = shown;
+        const auto add = [&](double_t x, double_t low, double_t high) {
+          if (log && x <= 0.) return;
+          ++tail.values;
+          if (x >= frame[0] && x <= frame[2]) return;
+          ++tail.cut;
+          tail.low = (log && low <= 0.) ? std::min(tail.low, x) : std::min(tail.low, low);
+          tail.high = std::max(tail.high, high);
+        };
+        if (const auto* hist = dynamic_cast<const TH1*>(obj)) {
+          tail.unit = "filled bins";
+          for (int32_t bin = 1; bin <= hist->GetNbinsX(); ++bin) {
+            if (hist->GetBinContent(bin) != 0.) add(hist->GetXaxis()->GetBinCenter(bin), hist->GetXaxis()->GetBinLowEdge(bin), hist->GetXaxis()->GetBinUpEdge(bin));
+          }
+        } else if (const auto* graph = dynamic_cast<const TGraph*>(obj)) {
+          // (a curve may run on beyond the frame: what is missing of it is seen)
+          const TString option = PlotPainter::SymbolOption(PlotPainter::DrawOption(pad, obj));
+          if (!option.Contains("P")) continue;
+          tail.unit = "points";
+          for (int32_t i = 0; i < graph->GetN(); ++i)
+            add(graph->GetPointX(i), graph->GetPointX(i), graph->GetPointX(i));
+        }
+        if (tail.cut == 0 || tail.cut > kZoom * tail.values) continue;
+        if (worst && tail.cut <= worst->cut) continue;
+        tail.data = fmt::format("{} ({}) of pad {}", *number, PlotPainter::DataName(data), pad->GetNumber());
+        worst = tail;
+      }
+    }
+    if (!worst) continue;
+    const int32_t padID = pads.front()->GetNumber();
+    logger::hint({"cut-tail", padID}, "{} of the {} {} of data {} not shown, beyond the ends of the X axis ({:.4g} to {:.4g}): {} shows all of them (where the range was asked for: plot[{}].AcceptHint(\"cut-tail\")).", worst->cut, worst->values, worst->unit, worst->data, shown.first, shown.second,
+                 RangeCall(padID, 'X', worst->low, worst->high, log, false), padID);
+  }
+}
+
+//**************************************************************************************************
+/**
  * Hints at texts that ROOT draws other than meant: LaTeX of other programs ($ is drawn as it is; a backslash makes it TMathText, drawn
  * in another font and without its spaces; TLatex writes #alpha, p_{T}, and has no #mathrm or #text), and axis titles or lines of a text that read as names in code
  * (pt_reco, nTracks) instead of the quantity. Only at verbosity hint.

@@ -8,6 +8,7 @@ covered by data drawn after it (an opaque band, larger markers), markers in erro
 frame, the one-pixel dot marker, a colour that hardly stands out from the frame, colours close to each other; an input drawn with another look in
 the ratio pad (not in two looks the plot chose), and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour);
 data of several inputs in several colours without a legend (not one input drawn twice), axes without title, data in a narrow part of the x axis (bars drawn with HBAR: cut off at the side, in a narrow part of the height), a map in colours without colour scale;
+the last points beyond the end of the x axis (not a zoom, nor data with a range of its own);
 LaTeX of other programs ($, a backslash; the TLatex command named only where it has one of that name) in a title or text, an axis title or a line of text that reads as a name in code.
 Across the plots of a run: an input beside the same inputs with other colours or markers set (a line colour not compared with a fill colour), and an input giving the frame with other
 x titles. Each hint ends with its id, listed with it on the site; a hint accepted for its pad or for all pads (AcceptHint) is not given, also
@@ -179,6 +180,13 @@ def one_input_twice(plot):
     pad.AddData("low", "own").SetColor(S.kBlue + 1)
 
 
+def ending_at(plot, end):
+    """30 points at x from 1 to 30, over decades of y, in an x range from 0 to this end; returns the data"""
+    plot[1]["X"].SetRange(0, end)
+    plot[1]["Y"].SetLog()
+    return plot[1].AddData("decades_y", "own").SetDrawOption(S.points)
+
+
 def two_sizes(pad):
     """two graphs with markers of the same style in different sizes"""
     add_data(pad, "graph_errors").SetMarkerStyle(S.kFullCircle).SetMarkerSize(1.0).SetColor(S.kBlue + 1)
@@ -239,6 +247,8 @@ PAIRS = {
     "accepted_ignored": ("is ignored: the pad has no z axis", "1d", lambda p: unframed(p, "rising")["Z"].SetRoomAboveMax(0.2), lambda p: (unframed(p, "rising")["Z"].SetRoomAboveMax(0.2), p[1].AcceptHint("ignored-setting"))),
     "untitled": ("labels but no title", "1d", lambda p: unframed(p, "rising"), lambda p: (unframed(p, "rising")["X"].SetTitle("x"), p[1]["Y"].SetTitle("y"))),
     "narrow_x": ("of the width of its x axis, from 1 to 9.1, the rest of the frame is empty: plot[1]['X'].SetRange(0.5, 9.6)", "1d", lambda p: unframed(p, "rising")["X"].SetRange(0, 100), lambda p: unframed(p, "rising")["X"].SetRange(0, 12)),
+    "cut_tail": ("1 of the 30 points of data 1 (decades_y:own) of pad 1 not shown, beyond the ends of the X axis (0 to 29.5)", "1d", lambda p: ending_at(p, 29.5), lambda p: ending_at(p, 20)),
+    "cut_tail_projection": ("not shown, beyond the ends of the X axis", "1d", lambda p: ending_at(p, 29.5), lambda p: ending_at(p, 29.5).SetRangeX(0, 40)),
     "map_scale": ("and the plot has no colour scale", "2d", lambda p: add_data(p[1], "hist2d").SetDrawOption("col"), lambda p: add_data(p[1], "hist2d").SetDrawOption("colz")),
     "dollar": ("contains $: ROOT draws it as it is", "1d", lambda p: unframed(p, "rising")["X"].SetTitle("$p_T$ (GeV)"), lambda p: unframed(p, "rising")["X"].SetTitle("p_{T} (GeV)")),
     "backslash": ("contains \\alpha: with a backslash ROOT draws it as TMathText", "1d", lambda p: unframed(p, "rising").AddText("\\alpha = 0.5"), lambda p: unframed(p, "rising").AddText("#alpha = 0.5")),
@@ -289,6 +299,7 @@ REMEDIES = {
         "plot[1]['Y'].SetRange(0.96, 1.04) shows the differences (the values far out are then cut off on purpose: plot[1].AcceptHint(\"data-cut-off\"))",
         lambda p: (unframed(p, "far_out").SetRefFunc("1"), p[1]["Y"].SetRange(0.96, 1.04), p[1].AcceptHint("data-cut-off")),
     ),
+    "cut_tail": ("1d", lambda p: ending_at(p, 29.5), "cut-tail", "plot[1]['X'].SetRange(0, 30)", lambda p: ending_at(p, 30)),
 }
 for name, (base, flawed, _, _, applied) in REMEDIES.items():
     for variant, define in (("flawed", flawed), ("applied", applied)):

@@ -620,9 +620,9 @@ void DefineDetectorPlots(PlotManager& pm)
     plot[1].AddData("hInvMassGG", "CaloQA", "data").ScaleX(1000.0);
     plot[1].AddData("hInvMassGG", "CaloQA_MC", "simulation (smoothed)").ScaleX(1000.0).Smooth(2).SetDrawOption(hist).SetLine(kSolid, 3.0, "#d6403a");
     plot[1].AddLegend(0.43, 0.93);
-    plot[1].AddText(0.16, 0.96, "#pi^{0}");  // text at a fixed position (fractions of the frame)
-    plot[1].AddText(0.7, 0.21, "#eta");
-    plot[1]['X'].SetRange(20.0, 750.0).SetTitle("#it{m}_{#gamma#gamma} (MeV/#it{c}^{2})");
+    plot[1].AddText(0.17, 0.96, "#pi^{0}");  // text at a fixed position (fractions of the frame)
+    plot[1].AddText(0.665, 0.21, "#eta");
+    plot[1]['X'].SetRange(0.0, 800.0).SetTitle("#it{m}_{#gamma#gamma} (MeV/#it{c}^{2})");
     plot[1]['Y'].SetRange(0.0, 16e3);
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
@@ -2211,7 +2211,7 @@ void DefineOtherSciencePlots(PlotManager& pm)
     plot[1].AddData("cmb/measured", "astronomy", "measured").SetDrawOption(points_xerr).SetMarkerStyle(kFullCircle).SetMarkerSize(0.8).SetColor("#d6403a");
     plot[1].AddData("cmb/model", "astronomy", "#LambdaCDM best fit").SetDrawOption(line).SetLine(kSolid, 3.0, kBlack);
     plot[1].AddLegend(0.69, 0.93);
-    plot[1]['X'].SetRange(0.0, 2500.0).SetTitle("multipole #it{l}");
+    plot[1]['X'].SetRange(0.0, 2520.0).SetTitle("multipole #it{l}");
     plot[1]['Y'].SetRange(0.0, 6900.0).SetNoExponent().SetTitle("#it{l}(#it{l}+1)#it{C}_{#it{l}} / 2#pi (#muK^{2})");
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------

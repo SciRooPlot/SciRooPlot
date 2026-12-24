@@ -43,6 +43,7 @@ inline constexpr std::array kHintIds{
   std::string_view{"colour-scale-edge"},
   std::string_view{"covered-data"},
   std::string_view{"crowded-labels"},
+  std::string_view{"cut-tail"},
   std::string_view{"data-alike"},
   std::string_view{"data-cut-off"},
   std::string_view{"distorted-ellipse"},

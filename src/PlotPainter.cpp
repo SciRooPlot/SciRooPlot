@@ -484,6 +484,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   }
   hints.HintLooksAcrossPads(canvas_ptr.get());
   hints.HintUnreadable(canvas_ptr.get());
+  hints.HintCutTails(canvas_ptr.get());
   hints.HintTextSyntax(canvas_ptr.get());
   if (!logger::detail::hints_muted() && logger::detail::hints_wanted()) mResult.inputLooks = hints.InputLooks(canvas_ptr.get());
 
