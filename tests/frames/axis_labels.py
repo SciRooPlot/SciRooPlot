@@ -336,7 +336,7 @@ check("labels running into each other in two pads: said once for each pad", len(
 # draws them cut (the reference). Exact divisions put one on the edge, the optimised ones fall on whole days or months of the calendar
 DAY = 86400.0
 START = 1735689600.0  # 2025-01-01 00:00 UTC
-times = Project("time_labels", bases=("1d_3x1",))
+times = Project("time_labels", bases=("1d", "1d_3x1"))
 days = ROOT.TH1D("days", "", 40, START, START + 40 * DAY)
 months = ROOT.TH1D("months", "", 24, 0.0, 730 * DAY)  # counted from the start given by the format
 for hist in (days, months):
@@ -356,6 +356,13 @@ for name, (data, form, divisions, limits) in DATES.items():
         if limits:
             plot[0]["X"].SetRange(*limits)
         times.pm.AddPlot(plot)
+for name, divisions in (("hours_crowded", None), ("hours_apart", 505)):
+    plot = S.Plot(name, "times", "1d")
+    plot[1].AddPoints([0.0, 3600.0, 7200.0], [1.0, 2.0, 1.5])
+    plot[1]["X"].SetTimeFormat("%H:%M")
+    if divisions:
+        plot[1]["X"].SetNumDivisions(divisions)
+    times.pm.AddPlot(plot)
 # an offset of the times beyond any date: the labels are of no use, but the plot is made
 plot = S.Plot("no_date", "no_date", "1d_3x1")
 plot[1].AddFunction("x").SetRangeX(0.0, 1e8)
@@ -363,12 +370,20 @@ plot[1]["X"].SetTimeFormat("%Y%F1970-01-01 00:00:00s1e300")
 times.pm.AddPlot(plot)
 run = times.plot("no_date")
 check("a time axis with an offset beyond any date: the plot is made", run.canvas("no_date", "no_date") is not None, " | ".join(run.errors()[:3]))
-run = times.plot("times")
+run = times.plot("times", env={"SCIROOPLOT_VERBOSITY": "hint"})
 for name in DATES:
     cut = {(padID, side): [edge_pixels(f"{name}_{flag}", "times", padID, side) for flag in (True, False)] for padID in (2, 3) for side in ("left", "right")}
     check(f"dates at the edges of touching panels are not drawn cut ({name})", all(hidden == 0 for hidden, _ in cut.values()), f"{cut}")
     if name != "optimised":
         check(f"the reference sees the dates cut at the edges ({name}, ROOT without the flag)", any(drawn > 0 for _, drawn in cut.values()), f"{cut}")
+# times of day that run into each other get the hint that numbers get, with the remedy for times; fewer divisions leave it out
+for name, divisions in (("hours_crowded", None), ("hours_apart", 505)):
+    crowded = [line for line in run.messages(name, "times") if "run into each other" in line]
+    check(
+        f"times of day over two hours with {divisions or 'default'} divisions: {'a hint that they run into each other, naming fewer divisions' if divisions is None else 'no hint'}",
+        len(crowded) == (1 if divisions is None else 0) and all("SetNumDivisions(505)" in line and "SetNoExponent" not in line for line in crowded),
+        " | ".join(crowded),
+    )
 
 # labelled bins are drawn at their position: labels that are not those of the frame there are said, for bars, turned bars and maps
 order = Project("label_order", bases=("1d", "2d"))

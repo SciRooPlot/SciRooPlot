@@ -1558,23 +1558,27 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
   // scale would be) run into each other for wide or offset ranges: said, with the remedy
   if (padState.FlatFrame() && !pad_ptr->GetLogx()) {
     TAxis* xAxis = (hbarFrame) ? axisHist_ptr->GetYaxis() : axisHist_ptr->GetXaxis();
-    // (a time axis has no power of ten, and its labels are not the numbers measured here)
-    if (xAxis->GetNoExponent() && !xAxis->GetLabels() && !xAxis->GetTimeDisplay() && xAxis->GetLabelSize() > 0.f) {
+    // (the times of a time axis in a format given for it run into each other at any setting of the exponent: they have no power of ten)
+    const bool isTime = xAxis->GetTimeDisplay() && *xAxis->GetTimeFormatOnly();
+    if ((xAxis->GetNoExponent() || isTime) && !xAxis->GetLabels() && (!xAxis->GetTimeDisplay() || isTime) && xAxis->GetLabelSize() > 0.f) {
       const vector<double_t> values = LabelValues(pad_ptr, xAxis, 'X');
       const double_t pixelsPerUnit = PadSizePixel(pad_ptr).first * (1. - pad_ptr->GetLeftMargin() - pad_ptr->GetRightMargin()) / (pad_ptr->GetUxmax() - pad_ptr->GetUxmin());
       // each pair of neighbours by their own widths
+      // times end in digits as they start: without half a digit between them two read as one
+      const double_t gap = (isTime) ? 0.5 * LabelWidth(pad_ptr, xAxis, "0") : 0.;
       bool overlap{};
       double_t previousValue{}, previousWidth{-1.};
       for (size_t index = 0; index < values.size() && !overlap; ++index) {
         if (isHidden(xAxis, values, index)) continue;
         const double_t width = MaxLabelWidth(pad_ptr, xAxis, {values[index]}, false);
-        if (previousWidth >= 0. && 0.5 * (width + previousWidth) > (values[index] - previousValue) * pixelsPerUnit) overlap = true;
+        if (previousWidth >= 0. && 0.5 * (width + previousWidth) + gap > (values[index] - previousValue) * pixelsPerUnit) overlap = true;
         previousValue = values[index];
         previousWidth = width;
       }
       if (overlap) {
         if (mReportedIgnored.insert("overlapping x labels " + std::to_string(padID)).second) {
-          logger::hint({"crowded-labels", padID}, "The labels of the X axis of pad {} run into each other: fewer divisions (plot[{}]['X'].SetNumDivisions(505)), or SetNoExponent(false) for ROOT's power of ten (with room for it at the end of the axis, e.g. a right margin).", padID, padID);
+          logger::hint({"crowded-labels", padID}, "The labels of the X axis of pad {} run into each other: fewer divisions (plot[{}]['X'].SetNumDivisions(505)){}.", padID, padID,
+                       (isTime) ? " or a shorter time format" : ", or SetNoExponent(false) for ROOT's power of ten (with room for it at the end of the axis, e.g. a right margin)");
         }
       }
     }
