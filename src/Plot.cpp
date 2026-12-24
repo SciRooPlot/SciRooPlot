@@ -3216,7 +3216,7 @@ auto Plot::Pad::Data::Profile(uint8_t averagedAxis, std::initializer_list<uint8_
 {
   return Profile(averagedAxis, vector<uint8_t>(dims), ranges, isUserCoord);
 }
-void Plot::Pad::Data::data_info_t::set(const data_info_t& other)
+void Plot::Pad::Data::data_info_t::Set(const data_info_t& other)
 {
   const bool isProfile = other.isProfileNoScatter.value_or(false);
   if (other.dataDims.size() < (isProfile ? 2u : 1u)) {  // a profile: a binned axis and the profiled variable
@@ -3264,64 +3264,64 @@ auto Plot::Pad::Data::Project(std::initializer_list<data_dim_t> dataDims, option
 }
 auto Plot::Pad::Data::Project(const vector<data_dim_t>& dataDims, optional<string> weight) -> decltype(*this)
 {
-  mDataInfo.set({dataDims, weight});
+  mDataInfo.Set({dataDims, weight});
   return *this;
 }
 auto Plot::Pad::Data::Project1D(data_dim_t x, optional<string> weight) -> decltype(*this)
 {
-  mDataInfo.set({{x}, weight});
+  mDataInfo.Set({{x}, weight});
   return *this;
 }
 auto Plot::Pad::Data::Project2D(data_dim_t x, data_dim_t y, optional<string> weight) -> decltype(*this)
 {
-  mDataInfo.set({{x, y}, weight});
+  mDataInfo.Set({{x, y}, weight});
   return *this;
 }
 auto Plot::Pad::Data::Scatter(const string& x, const string& y) -> decltype(*this)
 {
-  mDataInfo.set({{{x}, {y}}, {}, false});
+  mDataInfo.Set({{{x}, {y}}, {}, false});
   return *this;
 }
 auto Plot::Pad::Data::Scatter(const string& x, const string& y, const string& xErr, const string& yErr) -> decltype(*this)
 {
-  mDataInfo.set({{{x}, {y}, {xErr}, {yErr}}, {}, false});
+  mDataInfo.Set({{{x}, {y}, {xErr}, {yErr}}, {}, false});
   return *this;
 }
 auto Plot::Pad::Data::Scatter(const string& x, const string& y, const string& xErrLow, const string& xErrHigh, const string& yErrLow, const string& yErrHigh) -> decltype(*this)
 {
-  mDataInfo.set({{{x}, {y}, {xErrLow}, {xErrHigh}, {yErrLow}, {yErrHigh}}, {}, false});
+  mDataInfo.Set({{{x}, {y}, {xErrLow}, {xErrHigh}, {yErrLow}, {yErrHigh}}, {}, false});
   return *this;
 }
 auto Plot::Pad::Data::Scatter(const string& x, const string& y, const string& z) -> decltype(*this)
 {
-  mDataInfo.set({{{x}, {y}, {z}}, {}, false});
+  mDataInfo.Set({{{x}, {y}, {z}}, {}, false});
   return *this;
 }
 auto Plot::Pad::Data::Profile(const vector<data_dim_t>& dataDims, const string& profile, optional<string> weight) -> decltype(*this)
 {
   vector<data_dim_t> dims = dataDims;  // checked with the profiled variable last, as the other forms
   dims.push_back({profile, {}});
-  mDataInfo.set({dims, weight, true});
+  mDataInfo.Set({dims, weight, true});
   return *this;
 }
 auto Plot::Pad::Data::Profile1D(data_dim_t x, const string& profile, optional<string> weight) -> decltype(*this)
 {
-  mDataInfo.set({{x, {profile, {}}}, weight, true});
+  mDataInfo.Set({{x, {profile, {}}}, weight, true});
   return *this;
 }
 auto Plot::Pad::Data::Profile2D(data_dim_t x, data_dim_t y, const string& profile, optional<string> weight) -> decltype(*this)
 {
-  mDataInfo.set({{x, y, {profile, {}}}, weight, true});
+  mDataInfo.Set({{x, y, {profile, {}}}, weight, true});
   return *this;
 }
 auto Plot::Pad::Data::Efficiency1D(data_dim_t x, const string& passed, optional<string> weight) -> decltype(*this)
 {
-  mDataInfo.set({{x, {passed, {}}}, weight, true, true});
+  mDataInfo.Set({{x, {passed, {}}}, weight, true, true});
   return *this;
 }
 auto Plot::Pad::Data::Efficiency2D(data_dim_t x, data_dim_t y, const string& passed, optional<string> weight) -> decltype(*this)
 {
-  mDataInfo.set({{x, y, {passed, {}}}, weight, true, true});
+  mDataInfo.Set({{x, y, {passed, {}}}, weight, true, true});
   return *this;
 }
 auto Plot::Pad::Data::Define(const string& key, const string& value) -> decltype(*this)

@@ -2977,7 +2977,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
       logger::error("Cannot join trees to {} ({}): only trees stored in files can be joined.", what, dataInfo.GetDescription());
       continue;
     }
-    (dataInfo.singleProc() ? sequentialInfos : parallelInfos).push_back(&dataInfo);
+    (dataInfo.IsSingleProc() ? sequentialInfos : parallelInfos).push_back(&dataInfo);
   }
   if (parallelInfos.empty() && sequentialInfos.empty()) return;
 

@@ -1282,8 +1282,8 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
       void Set(std::optional<uint32_t> entryMin, uint32_t entryMax);  // the rules for Entries(), shared by data and ratio denominator
     };
     entry_range_t entries;
-    void set(const data_info_t& other);  // adopts the request (dims, weight, kind); throws when no dimensions are given
-    bool singleProc() const
+    void Set(const data_info_t& other);  // adopts the request (dims, weight, kind); throws when no dimensions are given
+    bool IsSingleProc() const
     {
       // disable multi processing in case scatter (order might be relevant) or range is requested
       return !isProfileNoScatter.value_or(true) || entries.max.has_value();
