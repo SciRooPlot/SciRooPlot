@@ -730,6 +730,12 @@ int command_colorwheel(const vector<string>& words)
       logger::error("Cannot write the colour wheel to {}: give a file name ending in .png, .pdf, .svg, .eps, .jpg or .gif (in lower case).", fileName);
       return 1;
     }
+    // said here once: ROOT reports it several times
+    const string folder = std::filesystem::path(fileName).parent_path().string();
+    if (std::error_code ec; !folder.empty() && !std::filesystem::is_directory(folder, ec)) {
+      logger::error("Cannot write the colour wheel to {}: there is no folder {}.", fileName, folder);
+      return 1;
+    }
   }
   std::unique_ptr<TApplication> app;
   if (fileName.empty()) {

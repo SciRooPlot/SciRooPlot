@@ -259,6 +259,8 @@ check("srp print expands environment variables in the file name", out.rc == 0 an
 out = run(SRP, "colorwheel", "${SRP_TESTS_PRINT_DIR}/wheel_var.png", env={"SRP_TESTS_PRINT_DIR": folder}, timeout=120)
 check("srp colorwheel expands environment variables in the file name: written, no error", out.rc == 0 and os.path.isfile(os.path.join(folder, "wheel_var.png")) and not out.errors(), out.tail())
 
+out = run(SRP, "colorwheel", os.path.join(folder, "missing", "wheel.png"), timeout=120)
+check("srp colorwheel into a folder that does not exist: one error, none of ROOT", out.rc == 1 and len(out.errors()) == 1 and "there is no folder" in out.errors()[0] and "TCanvas" not in out.text and "TASImage" not in out.text, out.tail())
 # srp colorwheel <file> writes the wheel as an image without ROOT's messages; a name that is no image file (ROOT would write PostScript, also for .PNG)
 # ends with exit status 1 and one error, nothing written
 # ROOT compares endings case-sensitively, writes PostScript for .tif and cannot write .tiff
