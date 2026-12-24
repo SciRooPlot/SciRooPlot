@@ -54,6 +54,7 @@
 
 namespace SciRooPlot
 {
+using std::nullopt;
 using std::optional;
 using std::string;
 using std::vector;
@@ -885,6 +886,37 @@ bool BoxPlacer::CoversData(TPad* pad, double_t lowerLeftX, double_t lowerLeftY, 
     }
   }
   return false;
+}
+
+//**************************************************************************************************
+/**
+ * How high the data of a pad (curves, points, bars and shapes) reaches in its frame, and how far it could be stretched upwards from the
+ * lower edge of the frame: until it meets a box above it, or comes closer to the upper edge than a twentieth of the height. Seen on the grid of the
+ * placement, column by column, so that a box beside a peak does not hold the peak down. None without data in the frame.
+ */
+//**************************************************************************************************
+optional<BoxPlacer::headroom_t> BoxPlacer::Headroom(TPad* pad) const
+{
+  const auto occupancy = OccupiedCells(pad);
+  if (occupancy.nx <= 0 || occupancy.ny <= 0) return nullopt;
+  constexpr double_t kRoomAtTop{0.05};
+  const auto frame = PlotPainter::FrameInPad(pad);
+  const double_t bottom = frame[1] * occupancy.ny, top = frame[3] * occupancy.ny;
+  const auto cell = [&](double_t position, int32_t n) { return std::clamp(static_cast<int32_t>(position), 0, n); };
+  const int32_t firstRow = cell(std::ceil(bottom), occupancy.ny), lastRow = cell(std::floor(top), occupancy.ny);
+  double_t highest{bottom}, stretch{std::numeric_limits<double_t>::max()};
+  for (int32_t i = cell(std::ceil(frame[0] * occupancy.nx), occupancy.nx); i < cell(std::floor(frame[2] * occupancy.nx), occupancy.nx); ++i) {
+    double_t reached{bottom};  // the upper edge of the highest cell with data so far in this column
+    for (int32_t j = firstRow; j < lastRow; ++j) {
+      const uint8_t kinds = occupancy.blocked[i + static_cast<size_t>(j) * occupancy.nx];
+      if (kinds & (occupancy_t::kObject | occupancy_t::kShape)) reached = std::min<double_t>(j + 1, top);
+      if ((kinds & occupancy_t::kBox) && reached > bottom) stretch = std::min(stretch, std::max(1., (j - bottom) / (reached - bottom)));
+    }
+    if (reached > bottom) stretch = std::min(stretch, std::max(1., (1. - kRoomAtTop) * (top - bottom) / (reached - bottom)));
+    highest = std::max(highest, reached);
+  }
+  if (highest <= bottom) return nullopt;
+  return headroom_t{(highest - bottom) / (top - bottom), stretch};
 }
 
 //**************************************************************************************************

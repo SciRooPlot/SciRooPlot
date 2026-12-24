@@ -1451,6 +1451,38 @@ void PlotHints::HintCutTails(TCanvas* canvas) const
 
 //**************************************************************************************************
 /**
+ * Hints at a y range that ends far above the data although the boxes there leave room for a higher picture of it, with the range that uses
+ * it. Pads with a reference line keep their range around it; the
+ * pads sharing the range are looked at together.
+ */
+//**************************************************************************************************
+void PlotHints::HintHeadroom(TCanvas* canvas) const
+{
+  if (logger::detail::hints_muted() || !logger::detail::hints_wanted()) return;
+  constexpr double_t kStretch{1.4};
+  for (const auto& pads : PadsByRange(canvas, 'Y')) {
+    const int32_t padID = pads.front()->GetNumber();
+    const bool log = pads.front()->GetLogy();
+    const auto [low, high] = PlotPainter::FrameRange(pads.front(), 'Y');  // on a log axis the exponents
+    const auto value = [log = log](double_t position) { return (log) ? std::pow(10., position) : position; };
+    bool hasReferenceLine{};
+    double_t height{}, stretch{std::numeric_limits<double_t>::max()};
+    for (TPad* pad : pads) {
+      for (const TObject* obj : *pad->GetListOfPrimitives()) {
+        if (PlotPainter::DataNumber(obj) == 0u) hasReferenceLine = true;
+      }
+      const auto headroom = BoxPlacer(mPainter).Headroom(pad);
+      if (!headroom) continue;
+      height = std::max(height, headroom->height);
+      stretch = std::min(stretch, headroom->stretch);
+    }
+    if (hasReferenceLine || height == 0. || stretch < kStretch) continue;
+    logger::hint({"empty-headroom", padID}, "The data of pad {} reaches only {:.0f}% of the height of the frame, more room than the boxes above it need: {} draws it {:.1f} times as high.", padID, 100. * height, RangeCall(padID, 'Y', value(low), value(low + (high - low) / stretch), log, false), stretch);
+  }
+}
+
+//**************************************************************************************************
+/**
  * Hints at texts that ROOT draws other than meant: LaTeX of other programs ($ is drawn as it is; a backslash makes it TMathText, drawn
  * in another font and without its spaces; TLatex writes #alpha, p_{T}, and has no #mathrm or #text), and axis titles or lines of a text that read as names in code
  * (pt_reco, nTracks) instead of the quantity. Only at verbosity hint.

@@ -48,6 +48,13 @@ class BoxPlacer
   static bool BeyondPad(double_t upperLeftX, double_t upperLeftY, double_t widthNDC, double_t heightNDC);
   bool CoversData(TPad* pad, double_t lowerLeftX, double_t lowerLeftY, double_t width, double_t height, bool touching = false) const;
   std::array<double_t, 4> FreeAreaInFrame(TPad* pad, double_t distanceToFrame = 1.9) const;
+  // how much of the height of the frame the data takes up (from its lower edge to the highest point drawn), and by what factor the data
+  // could be stretched upwards before it meets the boxes above it or the room to be left below the upper edge
+  struct headroom_t {
+    double_t height{};
+    double_t stretch{};
+  };
+  std::optional<headroom_t> Headroom(TPad* pad) const;
   bool FindFreeSpace(TPad* pad, const std::array<double_t, 4>& freeArea, double_t width, double_t height, box_placement_t placement, double_t& lowerLeftX, double_t& lowerLeftY, bool& coversData) const;
 
  private:

@@ -574,7 +574,7 @@ def DefineDetectorPlots(pm: PlotManager):
     plot = Plot("ptFlowVsEta", "detector/tracking", "1d")
     plot[1].AddData("tracks", "tracks").Project1D(("eta", 18, [-0.9, 0.9]), "pt")
     plot[1]['X'].SetTitle("#eta")
-    plot[1]['Y'].SetTitle("#Sigma #it{p}_{T} (GeV/#it{c})").SetRange(1050.0, 1750.0)
+    plot[1]['Y'].SetTitle("#Sigma #it{p}_{T} (GeV/#it{c})").SetRange(1200.0, 1500.0)
     pm.AddPlot(plot)
 
     # hit density on four barrel layers of a tracker (radii invented), from the tracks crossing them (z = r sinh(eta)), in hits per
@@ -603,7 +603,7 @@ def DefineDetectorPlots(pm: PlotManager):
     plot[1].AddData("systematics", "systematics", "total").Scatter("pt", "total").SetDrawOption(line).SetLine(kSolid, 4.0, kBlack)
     plot[1].AddLegend(0.12, 0.93).SetNumColumns(2)
     plot[1]['X'].SetLog().SetTitle("#it{p}_{T} (GeV/#it{c})")
-    plot[1]['Y'].SetTitle("relative uncertainty (%)").SetRange(0.0, 12.0)
+    plot[1]['Y'].SetTitle("relative uncertainty (%)").SetRange(0.0, 6.5)
     pm.AddPlot(plot)
 
     # the same, one source per panel against the total: all four panels share one y range (the rows of a grid only share theirs),
@@ -1293,7 +1293,7 @@ def DefineAtomicPlots(pm: PlotManager):
             plot[n].AddData(f"orbitals/radial_{n}{orbital}", "atomic", f"{n}{orbital}").SetLine(kSolid, 3.0, colors[orbital])
         plot[n].AddLegend(0.56, 0.93, "hydrogen" if n == 1 else None)
         plot[n]['X'].SetRange(0.0, 10.0 * n).SetTitle("#it{r} (#it{a}_{0})")
-        plot[n]['Y'].SetTitle("#it{r}^{2}|#it{R}_{#it{nl}}|^{2} (#it{a}_{0}^{-1})").SetRange(0.0, 0.65 / n)
+        plot[n]['Y'].SetTitle("#it{r}^{2}|#it{R}_{#it{nl}}|^{2} (#it{a}_{0}^{-1})").SetRange(0.0, [0.65, 0.21, 0.115][n - 1])
     pm.AddPlot(plot)
 
     # Millikan's measurement of Planck's constant: the slope of the stopping voltage against the frequency is h/e ------
@@ -1456,7 +1456,7 @@ def DefineSearchPlots(pm: PlotManager):
         plot[1].AddData(f"darkMatter/{name}", "searches", label).SetDrawOption(line).SetLine(kSolid, 3.0, color)
     plot[1].AddLegend(0.28, 0.95, "90% CL upper limits")
     plot[1]['X'].SetLog().SetRange(1.0, 1.0e4).SetTitle("WIMP mass (GeV/#it{c}^{2})")
-    plot[1]['Y'].SetLog().SetRange(3.0e-51, 1.0e-38).SetTitle("#sigma_{SI} (cm^{2})")
+    plot[1]['Y'].SetLog().SetRange(3.0e-51, 1.0e-37).SetTitle("#sigma_{SI} (cm^{2})")
     pm.AddPlot(plot)
 
     # the mass plane of a top-squark search: the upper limit as colour, the excluded region as contours ---------------
@@ -1589,7 +1589,7 @@ def DefineBiophysicsPlots(pm: PlotManager):
         plot[1].AddData(f"fit_{name}", "biophysics", "<title>").SetLine(kSolid, 3.0, color)
     plot[1].AddLegend(0.06, 0.95)
     plot[1]['X'].SetLog().SetRange(0.5, 1000.0).SetTitle("substrate concentration (#muM)")
-    plot[1]['Y'].SetRange(0.0, 15.0).SetTitle("initial rate (#muM/s)")
+    plot[1]['Y'].SetRange(0.0, 10.5).SetTitle("initial rate (#muM/s)")
     pm.AddPlot(plot)
 
     # a single ion channel opening and closing -----------------------------------------------------------------------
@@ -2010,6 +2010,7 @@ def DefineAnimations(pm: PlotManager):
         plot[1].AddLegend(0.37, 0.65)
         plot[1]['X'].SetTitle("#it{m}_{#gamma#gamma} (GeV)")
         plot[1]['Y'].SetRange(-300.0, 6500.0).SetTitle("events / GeV")
+        plot[1].AcceptHint("empty-headroom")  # one range for all frames of the animation
         pm.AddPlot(plot)
 
     # an eye diagram: the waveform of a serial link cut into pieces of two bits, laid on top of each other; the receiver needs the eye
