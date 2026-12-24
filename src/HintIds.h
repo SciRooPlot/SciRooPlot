@@ -52,6 +52,7 @@ inline constexpr std::array kHintIds{
   std::string_view{"empty-box"},
   std::string_view{"empty-headroom"},
   std::string_view{"faint-colour"},
+  std::string_view{"few-labels"},
   std::string_view{"flat-data"},
   std::string_view{"function-not-drawn"},
   std::string_view{"graph-without-errors"},

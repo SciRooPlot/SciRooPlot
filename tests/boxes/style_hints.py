@@ -9,7 +9,7 @@ frame, the one-pixel dot marker, a colour that hardly stands out from the frame,
 the ratio pad (not in two looks the plot chose), and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour);
 data of several inputs in several colours without a legend (not one input drawn twice), axes without title, data in a narrow part of the x axis (bars drawn with HBAR: cut off at the side, in a narrow part of the height), a map in colours without colour scale;
 the last points beyond the end of the x axis (not a zoom, nor data with a range of its own); data that leaves much of the frame empty above it (not where a box
-needs that room, nor beside a reference line); a reference line along the edge of the frame;
+needs that room, nor beside a reference line); a reference line along the edge of the frame; a linear axis with one or two labels;
 LaTeX of other programs ($, a backslash; the TLatex command named only where it has one of that name) in a title or text, an axis title or a line of text that reads as a name in code.
 Across the plots of a run: an input beside the same inputs with other colours or markers set (a line colour not compared with a fill colour), and an input giving the frame with other
 x titles. Each hint ends with its id, listed with it on the site; a hint accepted for its pad or for all pads (AcceptHint) is not given, also
@@ -254,6 +254,7 @@ PAIRS = {
     "headroom_used": ("of the height of the frame, more room than the boxes above it need", "1d", lambda p: unframed(p, "mid")["Y"].SetRange(0, 10), lambda p: (unframed(p, "mid")["Y"].SetRange(0, 10), p[1].AddText(0.1, 0.95, ["one", "two", "three", "four", "five", "six"]))),
     "headroom_reference": ("of the height of the frame, more room than the boxes above it need", "1d", lambda p: unframed(p, "mid")["Y"].SetRange(0, 10), lambda p: (unframed(p, "mid").SetRefFunc("8"), p[1]["Y"].SetRange(0, 10))),
     "line_on_frame": ("The reference line of pad 1 at 0.02 runs along the lower edge of the frame", "1d", lambda p: (unframed(p, "to_one").SetRefFunc("0.02"), p[1]["Y"].SetRange(0, 1.1)), lambda p: (unframed(p, "to_one").SetRefFunc("0.5"), p[1]["Y"].SetRange(0, 1.1))),
+    "few_labels": ("The Y axis of pad 1 shows 2 labels, too few to read values off", "1d", lambda p: unframed(p, "rising")["Y"].SetRange(0, 11).SetNumDivisions(1), lambda p: unframed(p, "rising")["Y"].SetRange(0, 11).SetNumDivisions(505)),
     "map_scale": ("and the plot has no colour scale", "2d", lambda p: add_data(p[1], "hist2d").SetDrawOption("col"), lambda p: add_data(p[1], "hist2d").SetDrawOption("colz")),
     "dollar": ("contains $: ROOT draws it as it is", "1d", lambda p: unframed(p, "rising")["X"].SetTitle("$p_T$ (GeV)"), lambda p: unframed(p, "rising")["X"].SetTitle("p_{T} (GeV)")),
     "backslash": ("contains \\alpha: with a backslash ROOT draws it as TMathText", "1d", lambda p: unframed(p, "rising").AddText("\\alpha = 0.5"), lambda p: unframed(p, "rising").AddText("#alpha = 0.5")),
@@ -307,6 +308,7 @@ REMEDIES = {
     "cut_tail": ("1d", lambda p: ending_at(p, 29.5), "cut-tail", "plot[1]['X'].SetRange(0, 30)", lambda p: ending_at(p, 30)),
     "headroom": ("1d", lambda p: unframed(p, "rising")["Y"].SetRange(0, 30), "empty-headroom", "plot[1]['Y'].SetRange(0, 10.7)", lambda p: unframed(p, "rising")["Y"].SetRange(0, 10.7)),
     "line_on_frame": ("1d", lambda p: (unframed(p, "to_one").SetRefFunc("0.02"), p[1]["Y"].SetRange(0, 1.1)), "reference-line-on-frame", "plot[1]['Y'].SetRange(-0.11, 1.1)", lambda p: (unframed(p, "to_one").SetRefFunc("0.02"), p[1]["Y"].SetRange(-0.11, 1.1))),
+    "few_labels": ("1d", lambda p: unframed(p, "rising")["Y"].SetRange(0, 11).SetNumDivisions(1), "few-labels", "plot[1]['Y'].SetNumDivisions(503)", lambda p: unframed(p, "rising")["Y"].SetRange(0, 11).SetNumDivisions(503)),
 }
 for name, (base, flawed, _, _, applied) in REMEDIES.items():
     for variant, define in (("flawed", flawed), ("applied", applied)):

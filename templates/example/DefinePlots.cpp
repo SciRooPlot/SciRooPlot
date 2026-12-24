@@ -945,7 +945,7 @@ void DefineQCDPlots(PlotManager& pm)
     // a grid on both logarithmic axes of the spectrum (lines at the major ticks: every decade)
     plot[1]['X'].SetGrid();
     plot[1]['Y'].SetLog().SetGrid().SetRange(0.03, 3e12).SetTitle("#it{E} d^{3}#it{#sigma}/d#it{p}^{3} (pb GeV^{#minus2}#it{c}^{3})");
-    plot[2]['Y'].SetRange(0.4, 2.1).SetTitle("NLO / fit");
+    plot[2]['Y'].SetRange(0.4, 2.1).SetNumDivisions(509).SetTitle("NLO / fit");
     plot[3]['Y'].SetRange(0.5, 1.5).SetTitle("MC / fit");
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------

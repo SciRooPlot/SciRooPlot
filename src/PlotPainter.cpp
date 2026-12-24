@@ -1485,6 +1485,17 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
   auto& pad_ptr = padState.pad_ptr;
   auto& axisHist_ptr = padState.axisHist_ptr;
   auto& hbarFrame = padState.hbarFrame;
+  // the labels drawn (HideClippedLabels hides some with size 0, by value or by number)
+  const auto isHidden = [](const TAxis* axis, const vector<double_t>& values, size_t index) {
+    if (!axis->GetModifiedLabels()) return false;
+    for (auto* change : TRangeDynCast<TAxisModLab>(axis->GetModifiedLabels())) {
+      if (!change || change->GetSize() != 0.) continue;
+      const int32_t number = change->GetLabNum();
+      if (number != 0 && static_cast<int64_t>(index) == ((number > 0) ? number - 1 : static_cast<int64_t>(values.size()) + number)) return true;
+      if (number == 0 && std::abs(change->GetLabValue() - values[index]) < 1e-9 * (std::abs(values[index]) + 1.)) return true;
+    }
+    return false;
+  };
   // the numbers of a linear x axis without exponent (the shipped look: no factor at the axis end, where a touching panel or a colour
   // scale would be) run into each other for wide or offset ranges: said, with the remedy
   if (padState.FlatFrame() && !pad_ptr->GetLogx()) {
@@ -1493,21 +1504,11 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
     if (xAxis->GetNoExponent() && !xAxis->GetLabels() && !xAxis->GetTimeDisplay() && xAxis->GetLabelSize() > 0.f) {
       const vector<double_t> values = LabelValues(pad_ptr, xAxis, 'X');
       const double_t pixelsPerUnit = PadSizePixel(pad_ptr).first * (1. - pad_ptr->GetLeftMargin() - pad_ptr->GetRightMargin()) / (pad_ptr->GetUxmax() - pad_ptr->GetUxmin());
-      // the labels drawn (HideClippedLabels hides some with size 0, by value or by number), each pair of neighbours by their own widths
-      const auto isHidden = [&](size_t index) {
-        if (!xAxis->GetModifiedLabels()) return false;
-        for (auto* change : TRangeDynCast<TAxisModLab>(xAxis->GetModifiedLabels())) {
-          if (!change || change->GetSize() != 0.) continue;
-          const int32_t number = change->GetLabNum();
-          if (number != 0 && static_cast<int64_t>(index) == ((number > 0) ? number - 1 : static_cast<int64_t>(values.size()) + number)) return true;
-          if (number == 0 && std::abs(change->GetLabValue() - values[index]) < 1e-9 * (std::abs(values[index]) + 1.)) return true;
-        }
-        return false;
-      };
+      // each pair of neighbours by their own widths
       bool overlap{};
       double_t previousValue{}, previousWidth{-1.};
       for (size_t index = 0; index < values.size() && !overlap; ++index) {
-        if (isHidden(index)) continue;
+        if (isHidden(xAxis, values, index)) continue;
         const double_t width = MaxLabelWidth(pad_ptr, xAxis, {values[index]}, false);
         if (previousWidth >= 0. && 0.5 * (width + previousWidth) > (values[index] - previousValue) * pixelsPerUnit) overlap = true;
         previousValue = values[index];
@@ -1531,6 +1532,32 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
       } else if (axis->GetLabelSize() > 0.f && !axis->GetMoreLogLabels() && std::floor(high + 1e-9) == std::ceil(low - 1e-9)) {
         logger::hint({"log-one-power", padID}, "The log {} axis of pad {} ({:.3g} to {:.3g}) holds one power of ten, so it shows a single label: plot[{}]['{}'].SetMoreLogLabels() labels 2 to 9 times the powers of ten too.", axisLabel, padID, std::pow(10., low), std::pow(10., high), padID, axisLabel);
       }
+    }
+  }
+  // a linear axis with one or two labels: a reader cannot tell the scale, more divisions label it
+  if (padState.FlatFrame() && !logger::detail::hints_muted() && logger::detail::hints_wanted()) {
+    for (const char axisLabel : {'X', 'Y'}) {
+      TAxis* axis = ((axisLabel == 'X') != hbarFrame) ? axisHist_ptr->GetXaxis() : axisHist_ptr->GetYaxis();
+      if (IsLogAxis(pad_ptr, axisLabel) || axis->GetLabelSize() <= 0.f || axis->GetLabels() || axis->GetTimeDisplay()) continue;
+      const auto shown = [&](const TAxis* labelled) {
+        const auto values = LabelValues(pad_ptr, labelled, axisLabel);
+        size_t count{};
+        for (size_t index = 0; index < values.size(); ++index)
+          count += !isHidden(labelled, values, index);
+        return count;
+      };
+      constexpr size_t kReadable{3};
+      const size_t count = shown(axis);
+      if (count >= kReadable) continue;
+      const int32_t divisions = axis->GetNdivisions();
+      int32_t remedy{};
+      for (int32_t primary = std::abs(divisions) % 100 + 1; primary <= 12 && !remedy; ++primary) {
+        axis->SetNdivisions(500 + primary);
+        if (shown(axis) >= kReadable) remedy = 500 + primary;
+      }
+      axis->SetNdivisions(divisions);
+      if (!remedy) continue;
+      logger::hint({"few-labels", padID}, "The {} axis of pad {} shows {} label{}, too few to read values off: plot[{}]['{}'].SetNumDivisions({}) labels more of it.", axisLabel, padID, count, (count == 1) ? "" : "s", padID, axisLabel, remedy);
     }
   }
   // a title longer than the room along its axis is cut off at the edge of the pad: at the end of the axis it runs back from there to the
