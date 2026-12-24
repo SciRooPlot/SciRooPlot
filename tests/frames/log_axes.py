@@ -28,6 +28,8 @@ deleted, the positive TH2Poly bins of a widened frame, a function drawn with the
 
 import math
 
+import numpy as np
+
 from srptest import DATA_KINDS, ROOT, Project, S, add_data, axis_range, base_of, cases, check, close, describe, finish, has_variant, pixels, source_of
 
 KINDS = tuple(k for k, (_, _, props) in DATA_KINDS.items() if "polar" not in props)
@@ -505,4 +507,26 @@ for side in ("below", "both"):
 for alias in ("curve", "area_smooth"):
     options = [option.upper() for obj, option in leavingRun.links(f"{alias}_inside", "leaving") if obj.InheritsFrom("TF1")]
     check(f"a function drawn as {alias} inside a log frame stays smooth", options and all("C" in option for option in options), f"{options}")
+
+# powers of ten that ROOT writes as 0 without exponent (six decimals): a warning with the remedy, none where every label can be read
+small = Project("small_decades")
+for name, low, high in (("tiny", 1e-12, 1e-7), ("some", 1e-8, 1e-1), ("readable", 1e-6, 1.0)):
+    edges = np.logspace(np.log10(low), np.log10(high), 31)
+    hist = ROOT.TH1D(name, "", 30, edges)
+    for b in range(1, 31):
+        hist.SetBinContent(b, b)
+    small.source(name, {name: hist})
+    for exponent in (False, True):
+        plot = S.Plot(f"{name}_{exponent}", "small", "1d")
+        plot[1].AddData(name, name)
+        plot[1]["X"].SetLog()
+        if exponent:
+            plot[1]["X"].SetNoExponent(False)
+        small.pm.AddPlot(plot)
+smallRun = small.plot("small")
+for name, want in (("tiny", "shows all of"), ("some", "shows the smallest of"), ("readable", None)):
+    for exponent in (False, True):
+        said = [m for m in smallRun.messages(f"{name}_{exponent}", "small") if "powers of ten as 0" in m]
+        good = len(said) == 1 and want in said[0] and "SetNoExponent(false)" in said[0] if want and not exponent else not said
+        check(f"labels of a log axis that read 0 are warned about ({name}{', with exponent' * exponent})", good, " | ".join(said))
 finish()

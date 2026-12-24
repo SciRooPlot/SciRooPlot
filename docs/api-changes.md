@@ -64,6 +64,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | One end of a range set for pads sharing an axis (`Axis::SetMaxRange()`) beyond the data of one of them: a warning that it is not used, though it was; beyond the data of all of them the pads could be drawn over an unrelated range | No warning where it applies; beyond the data of all pads their common automatic range is drawn, with the warning | behaviour | Nothing. |
 | Dates at the edge of a panel were drawn cut (`Axis::SetHideClippedLabels()`, on in the base plots, acted on numbers only) | They are left out like numbers | behaviour | `Axis::SetHideClippedLabels(false)` draws them cut. |
 | A function drawn as `curve` or `area_smooth` that leaves a frame with log y axis went on as a line along its edge | It ends at the frame (drawn straight between its samples, as `line`) | behaviour | Nothing. |
+| Powers of ten below 1e-6 on a log axis without exponent (`Axis::SetNoExponent()`, the x axis of the base plots) all read 0, without a word | A warning names `SetNoExponent(false)` | behaviour | Nothing. |
 
 ### Input validation
 

@@ -1528,7 +1528,7 @@ void PlotPainter::PlaceBoxes(pad_state_t& padState)
 
 //**************************************************************************************************
 /**
- * Numbers of a linear x axis running into each other, a log axis without labels: said, with the remedy.
+ * Numbers of a linear x axis running into each other, a log axis without labels or with labels ROOT writes as 0: said, with the remedy.
  */
 //**************************************************************************************************
 void PlotPainter::HintAxisLabels(pad_state_t& padState)
@@ -1579,6 +1579,13 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
       if (!IsLogAxis(pad_ptr, axisLabel)) continue;
       const TAxis* axis = ((axisLabel == 'X') != hbarFrame) ? axisHist_ptr->GetXaxis() : axisHist_ptr->GetYaxis();
       const auto [low, high] = FrameRange(pad_ptr, axisLabel);  // the exponents of the ends
+      if (axis->GetNoExponent() && !axis->GetLabels() && axis->GetLabelSize() > 0.f) {
+        const vector<string> texts = LabelTexts(axis, LabelValues(pad_ptr, axis, axisLabel), true);
+        const auto zeros = std::count(texts.begin(), texts.end(), "0");
+        if (zeros > 0) {
+          logger::warning("The log {} axis of pad {} shows {} of its powers of ten as 0: without exponent ROOT writes six decimals; plot[{}]['{}'].SetNoExponent(false) writes them as 10^n.", axisLabel, padID, (zeros == static_cast<int64_t>(texts.size())) ? "all" : "the smallest", padID, axisLabel);
+        }
+      }
       if (axis->GetLabelSize() > 0.f && !axis->GetMoreLogLabels() && std::floor(high + 1e-9) < std::ceil(low - 1e-9)) {
         logger::hint({"log-no-power", padID}, "The log {} axis of pad {} ({:.3g} to {:.3g}) holds no power of ten, so ROOT draws no labels on it: widen its range to one, label 2 to 9 times the powers of ten (plot[{}]['{}'].SetMoreLogLabels()), or use a linear axis.", axisLabel, padID, std::pow(10., low), std::pow(10., high), padID, axisLabel);
       } else if (axis->GetLabelSize() > 0.f && !axis->GetMoreLogLabels() && std::floor(high + 1e-9) == std::ceil(low - 1e-9)) {
