@@ -946,11 +946,18 @@ void PlotManager::OutputWriter::RepairMacro(const string& path, const vector<con
   string madeIndent;
   static const std::regex newLegend(R"(^\s*(?:TLegend\s*\*\s*)?(\w+)\s*=\s*new\s+TLegend\(.*;\s*$)");
   size_t nLegends{};
+  // a map drawn with a projection is in its pad without SAME (ROOT projects its range only then): drawn so, it would clear the pad of its
+  // frame and colour scale
+  static const std::regex projected(R"(^(\s*)(?!axis_hist_pad_)(\w+)->Draw\((?!.*SAME)(".*(?:AITOFF|MERCATOR|SINUSOIDAL|PARABOLIC|MOLLWEIDE).*")\);\s*$)", std::regex::icase);
   for (const auto& line : lines) {
     if (!hasCanvas && str_contains(line, " = new TCanvas(") && std::regex_match(line, match, newCanvas)) {
       hasCanvas = true;
       // a canvas is 4 x 28 pixels smaller than the size given to its constructor
       out << match[1] << " " << width + 4 << ", " << height + 28 << ");\n";
+      continue;
+    }
+    if (str_contains(line, "->Draw(") && std::regex_match(line, match, projected)) {
+      out << match[1] << "gPad->GetListOfPrimitives()->Add(" << match[2] << ", " << match[3] << ");\n";
       continue;
     }
     out << line << '\n';

@@ -102,6 +102,19 @@ for kind, label in (("hist", "first"), ("hist_counts", "second"), ("graph_errors
     add_data(plot[1], kind).SetLegendLabel(label)
 plot[1].AddLegend().SetNumColumns(2)
 p.pm.AddPlot(plot)
+# a map projection, drawn into its frame without SAME
+globe = ROOT.TH2D("globe", "", 18, -180.0, 180.0, 9, -90.0, 90.0)
+for i in range(1, 19):
+    for j in range(1, 10):
+        globe.SetBinContent(i, j, i + j)
+p.source("globe", {"globe": globe})
+plot = S.Plot("projection", "macros", "2d")
+plot[1].AddData("globe", "globe").SetDrawOption("MOLLWEIDE Z")
+p.pm.AddPlot(plot)
+# rebinned axes
+plot = S.Plot("rebinned", "macros", "2d")
+plot[1].AddData("globe", "globe").RebinX(3).RebinY(3)
+p.pm.AddPlot(plot)
 plot = S.Plot("image", "macros", "1d")
 add_data(plot[1], "hist")
 plot[1].AddImage(0.3, 0.8, logo)
@@ -254,6 +267,7 @@ jobs.append(("macro runs in ROOT and makes the canvas: colours given as hex code
 jobs.append(("macro runs in ROOT and makes the canvas: a function with a title of its own", p.path("out", "macros", "titled.C"), "titled", "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: a colour scale beside log axes", p.path("out", "macros", "logscale.C"), "logscale", "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: a legend with columns", p.path("out", "macros", "columns.C"), "columns", "macros"))
+jobs.append(("macro runs in ROOT and makes the canvas: a map projection", p.path("out", "macros", "projection.C"), "projection", "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: legend rows with end caps and arrows", p.path("out", "macros", "ends.C"), "ends", "macros"))
 for name, file in NAMES.items():
     jobs.append((f"plot {name!r}: macro {file}.C runs in ROOT and makes the canvas", p.path("out", "names", "a-b", f"{file}.C"), name, "names/a-b"))
@@ -297,6 +311,9 @@ for obj in canvas.GetPrimitive("Pad_1").GetListOfPrimitives():
 del canvas
 found = scales.get(p.path("out", "macros", "logscale.C"))
 check("a macro draws the colour scale beside log axes where the plot has it", wantedScales and found == wantedScales, f"{found}, in mode root+ {wantedScales}")
+with open(p.path("out", "macros", "rebinned.C")) as f:
+    ends = set(re.findall(r"Get([XY])axis\(\)->SetRange\((\d+), (\d+)\)", f.read()))
+check("the axes of a rebinned map keep their range in a macro", ends <= {("X", "1", "6"), ("Y", "1", "3")}, f"ranges set {sorted(ends)}, 6 x 3 bins")
 written = sorted(f[:-2] for f in os.listdir(p.path("out", "names", "a-b")) if f.endswith(".C")) if os.path.isdir(p.path("out", "names", "a-b")) else []
 check("macros named after the plots as C++ identifiers", written == sorted(NAMES.values()), f"{written}")
 collision = [line for line in run.warnings() if "eff_pi" in line and "eff_pi_2.C" in line]
