@@ -91,6 +91,28 @@ for side in ("Numer()", "Denom()", "Both()"):
         }
     )
 
+# assignments by references to data in C++ (Python assigns whole pads)
+for method, py, cpp in (
+    (
+        "p[1](1) = p[2](1) of ratios",
+        'p[1].AddRatio("h2", "s2", "h", "s").SetCorrelated().Denom().Scale(3.0)\np[2].AddRatio("h2", "s2", "h", "s").SetCorrelated().Denom().Scale(3.0)',
+        'p[1].AddRatio("a", "s", "b", "s").Numer().Scale(2.);\n  p[2].AddRatio("h2", "s2", "h", "s").SetCorrelated().Denom().Scale(3.);\n  p[1](1) = p[2](1);',
+    ),
+    ("p[1](1) = p[2](1) of data", 'p[1].AddData("h2", "s2").Scale(2.0)\np[2].AddData("h2", "s2").Scale(2.0)', 'p[1].AddData("h", "s");\n  p[2].AddData("h2", "s2").Scale(2.);\n  p[1](1) = p[2](1);'),
+):
+    cases.append(
+        {
+            "cls": "C++",
+            "method": method,
+            "params": (),
+            "host": "plot",
+            "variant": "assigned",
+            "why": "data put in place of others",
+            "py": f'p = Plot("{{name}}", "g", "1d")\n{py}\npm.AddPlot(p)',
+            "cpp": f'{{\n  Plot p("{{name}}", "g", "1d");\n  {cpp}\n  pm.AddPlot(p);\n}}',
+        }
+    )
+
 # an axis assigned in C++ (Python has no assignment of axes) takes the settings of the other one and stays the axis of its place
 for source, how in (("p[1]['X']", "from the X axis"), ("axis", "from an axis of no pad")):
     settings = '.SetTitle("title").SetRange(1., 2.).SetLabels({{1., "one"}})'
@@ -176,9 +198,27 @@ struct comma_t : std::numpunct<char> {{
   std::string do_grouping() const override {{ return "\\3"; }}
 }};
 
+// a ratio and other data do not replace each other
+bool refusesOtherKind()
+{{
+  Plot p("p", "g", "1d");
+  p[1].AddRatio("h", "s", "h2", "s2");
+  p[1].AddData("h", "s");
+  int nRefused = 0;
+  for (auto [to, from] : {{std::pair{{1, 2}}, std::pair{{2, 1}}}}) {{
+    try {{
+      p[1](to) = p[1](from);
+    }} catch (const std::invalid_argument&) {{
+      ++nRefused;
+    }}
+  }}
+  return nRefused == 2;
+}}
+
 int main()
 {{
   PlotManager pm("cpp");
+  if (!refusesOtherKind()) return 1;
 {chr(10).join(f"  define{n}(pm);" for n in range(len(chunks)))}
   std::locale::global(std::locale(std::locale::classic(), new comma_t));  // the file is the same in every locale
   pm.SavePlots(".+", ".+", "{cppFile}");

@@ -1020,7 +1020,7 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   virtual ~Data() = default;
   Data(const Data& other) = default;
   Data(Data&&) = default;
-  Data& operator=(const Data& other) = default;
+  Data& operator=(const Data& other);  // plot[1](2) = plot[2](1): a ratio takes over a whole ratio; a ratio and other data do not replace each other (throws)
   Data& operator=(Data&& other) = default;
   virtual std::shared_ptr<Data> Clone() const { return std::make_shared<Data>(*this); }
   void Print() const { Plot::Print(GetPropertyTree(), "Data"); }

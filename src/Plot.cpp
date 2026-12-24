@@ -3683,7 +3683,7 @@ Plot::Pad::Ratio::Ratio(const Data& numerator, const Data& denominator)
   if (numerator.mDataSource.empty()) {
     logger::throw_invalid_argument("The numerator of a ratio needs a data source ({}).", numerator.mName);
   }
-  static_cast<Data&>(*this) = numerator;
+  Data::operator=(Data(numerator));  // the part of this ratio that is data
   mNumerModify = numerator.mModify;
   mModify = {};
   // showing the over- and underflow bins is part of the look the ratio takes from the numerator
@@ -3825,6 +3825,25 @@ auto Plot::Pad::Ratio::Both() -> decltype(*this)
 auto Plot::Pad::Ratio::Result() -> decltype(*this)
 {
   mModMode = modified_t::result;
+  return *this;
+}
+//**************************************************************************************************
+/**
+ * Assignment by references to Data, which may be ratios (plot[1](2) = plot[2](1)): never only the numerator of one of them.
+ */
+//**************************************************************************************************
+Plot::Pad::Data& Plot::Pad::Data::operator=(const Data& other)
+{
+  if (this == &other) return *this;
+  if (IsRatio() != other.IsRatio()) {
+    logger::throw_invalid_argument("Cannot replace {} {} by {} {}: a ratio and other data are different kinds of data (add it with {}).", (IsRatio()) ? "the ratio" : "the data", mName,
+                                   (other.IsRatio()) ? "the ratio" : "the data", other.mName, (other.IsRatio()) ? "AddRatio" : "AddData");
+  }
+  if (IsRatio()) {
+    static_cast<Ratio&>(*this) = std::move(static_cast<Ratio&>(*other.Clone()));
+  } else {
+    *this = Data(other);
+  }
   return *this;
 }
 std::shared_ptr<Plot::Pad::Data> Plot::Pad::Ratio::Clone() const
