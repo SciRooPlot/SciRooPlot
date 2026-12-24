@@ -24,9 +24,12 @@
 #include <boost/property_tree/stream_translator.hpp>
 
 #include <filesystem>
+#include <fstream>
 #include <locale>
 #include <memory>
 #include <optional>
+#include <sstream>
+#include <stdexcept>
 #include <string>
 #include <system_error>
 #include <type_traits>
@@ -91,7 +94,13 @@ inline void write_info_file(const std::string& file, const boost::property_tree:
 {
   const std::string tmpFile = temporary_file(file);
   try {
-    boost::property_tree::write_info(tmpFile, tree);
+    std::ostringstream text;
+    boost::property_tree::write_info(text, tree);
+    std::ofstream out(tmpFile);
+    if (!out) throw std::runtime_error("the file cannot be created");
+    out << text.str();
+    out.close();  // the end of the text is written here: a full disk or quota shows only now
+    if (!out) throw std::runtime_error("the file cannot be written completely (is the disk or quota full?)");
     std::filesystem::rename(tmpFile, written_file(file));
   } catch (const std::exception&) {
     std::error_code ec;

@@ -162,6 +162,14 @@ for args in (("add", "N", "/nonexistent/def.py"), ("set", "N", "program", "/none
 out = run(PLOT, "g", "n", "png", config=config)
 check("plot of a project that never saved plots: says so", any("No plots are saved for project N yet" in e for e in out.errors()), out.tail())
 run(SRP, "remove", "N", config=config)
+# a full disk (here: no file may grow): the error, and the projects and settings there are stay
+full = config_folder("full")
+run(SRP, "add", "K", program("K"), config=full)
+run(SRP, "verbosity", "hint", config=full)
+kept = config_files(full)
+for args in (("add", "U", program("U")), ("verbosity", "debug")):
+    out = run("sh", "-c", 'trap "" XFSZ; ulimit -f 0; exec "$@"', "sh", SRP, *args, config=full)
+    check(f"srp {args[0]} on a full disk: one error, the configuration stays as it was", out.rc == 1 and len(out.errors()) == 1 and "disk or quota full" in out.text and config_files(full) == kept, out.tail())
 before = config_files(config)
 out = run(SRP, "add", "C", program("C"), "${HOME}/out", config=config)
 check("srp add with a variable in the path stores it as written, expanded by get", out.rc == 0 and get(config, "C", "outdir") == os.path.join(os.environ["HOME"], "out") and "${HOME}/out" in open(os.path.join(config, "projects.info")).read(), out.tail())
