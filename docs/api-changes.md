@@ -70,6 +70,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | Tab completed only the first file of `srp plot` and no folder after `srp cache on` | Further files (and the data in them) and the folder complete too | CLI | Source `env.sh` again. |
 | A Python program in a folder reached through a symbolic link did not run again when a module beside it changed | It runs again | CLI | Nothing. |
 | A program that writes its plots itself took a relative `SCIROOPLOT_OUTDIR` from its own folder, `plot` from the folder it was called in | Both take it from the folder `plot` is called in | CLI | Look for the plots there. |
+| `srp update` of an installation from source printed errors of `brew` and could update the formula instead of the sources when Homebrew was installed too | It updates the sources | CLI | Nothing. |
 
 ## 4.1.0 → 4.2.0
 
