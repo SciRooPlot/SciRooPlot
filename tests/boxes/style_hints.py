@@ -4,8 +4,8 @@ or with overlapping contents; a legend without free room (with the room that hol
 rows with the same label, showing an object name, all repeating the same words or in the reverse order of the curves; an axis title
 longer than its room, a log axis with one label, values cut off (with how far they reach), points over decades on a linear axis, a few
 values far out setting the range beside a reference line (values below a log axis are a tail cut on purpose); marker styles ROOT draws at unequal sizes (not one style in two sizes), markers merging into a band, data
-covered by data drawn after it (an opaque band, larger markers), markers in error bars as wide as them (thinner lines named only where they can be half as wide as the markers), markers on the upper line of the
-frame, the one-pixel dot marker, a colour that hardly stands out from the frame, colours close to each other; an input drawn with another look in
+covered by data drawn after it (an opaque band, larger markers), markers in error bars as wide as them (thinner lines named only where they can be half as wide as the markers), markers on the upper or lower line of the
+frame (not on one at zero), the one-pixel dot marker, a colour that hardly stands out from the frame, colours close to each other; an input drawn with another look in
 the ratio pad (not in two looks the plot chose), and a reference line not in the colour of the data the ratios divide by (also black, beside a copy of that data in colour);
 data of several inputs in several colours without a legend (not one input drawn twice), axes without title, data in a narrow part of the x axis (bars drawn with HBAR: cut off at the side, in a narrow part of the height), a map in colours without colour scale;
 the last points beyond the end of the x axis (not a zoom, nor data with a range of its own); data that leaves much of the frame empty above it (not where a box
@@ -234,6 +234,7 @@ PAIRS = {
     "bars_tiny": ("the markers vanish in the bars. Larger markers (SetMarkerSize(0.4)) show them", "1d", lambda p: framed(p).AddData("sparse_errors", "own").SetMarkerSize(0.2).SetLineWidth(2.0), lambda p: framed(p).AddData("sparse_errors", "own").SetMarkerSize(1.0).SetLineWidth(2.0)),
     "bars": ("the markers vanish in the bars", "1d", lambda p: framed(p).AddData("sparse_errors", "own").SetMarkerSize(0.5).SetLineWidth(6.0), lambda p: framed(p).AddData("sparse_errors", "own").SetMarkerSize(1.0).SetLineWidth(6.0)),
     "on_frame": ("10 of the 20 points of data 1 of pad 1 sit on the upper edge of the frame, its line runs through their markers: plot[1]['Y'].SetRange(0, 1.05)", "1d", lambda p: on_frame(p, 1.0), lambda p: on_frame(p, 1.1)),
+    "on_frame_zero": ("sits on the lower edge", "1d", lambda p: (on_frame(p, 1.1), p[1]["Y"].SetRange(0.1, 1.1)), lambda p: (on_frame(p, 1.1), p[1]["Y"].SetRange(-1e-5, 1.1))),
     "dot_marker": ("the dot marker of one pixel: SetMarkerStyle(kFullCircle)", "1d", lambda p: markers(p[1], S.kDot), lambda p: markers(p[1], S.kFullSquare)),
     "faint": ("hardly stands out from the background", "1d", lambda p: markers(p[1], S.kFullSquare, S.kYellow), lambda p: markers(p[1], S.kFullSquare, S.kOrange + 7)),
     "close_colours": ("colours hard to tell apart", "1d", lambda p: labelled(p, ["low", "high"], (S.kRed + 1, S.kRed + 2)), lambda p: labelled(p, ["low", "high"], (S.kRed + 1, S.kBlue + 1))),

@@ -830,7 +830,8 @@ void PlotHints::HintMarkers(TPad* pad) const
     if (hasMarker && marker->GetMarkerStyle() != 1) {
       constexpr double_t kOnFrame{1.};                               // pixels at scale 1: the line of the frame runs through the middle of the marker
       const double_t low = pad->GetUymin(), high = pad->GetUymax();  // log axes: in decades
-      const bool lowAtZero = !pad->GetLogy() && low == 0., highAtZero = !pad->GetLogy() && high == 0.;
+      const auto atZero = [&](double_t end) { return !pad->GetLogy() && std::abs(end) < 1e-3 * (high - low); };
+      const bool lowAtZero = atZero(low), highAtZero = atZero(high);
       const auto onLow = (lowAtZero) ? 0 : std::count_if(points.begin(), points.end(), [&](const auto& point) { return point.second * frameHeight < kOnFrame; });
       const auto onHigh = (highAtZero) ? 0 : std::count_if(points.begin(), points.end(), [&](const auto& point) { return (1. - point.second) * frameHeight < kOnFrame; });
       if (onLow + onHigh > 0) {
