@@ -23,19 +23,13 @@ pad, and after the data, legos with and without a fill colour, functions with an
 
 import json
 
-from srptest import ROOT, Project, S, add_data, cases, check, close, describe, finish, rgba, skip
+from srptest import ROOT, Project, S, add_data, cases, check, close, describe, finish, palette_colours, rgba, skip
 
 if not hasattr(ROOT, "TWebCanvas") or not hasattr(ROOT.TWebCanvas, "CreateCanvasJSON"):
     skip("webgui")
 ROOT.gROOT.SetWebDisplay("batch")  # canvases read back get a TWebCanvas, as in a session showing them in the browser
 
 PALETTES = {"default": None, "kViridis": ROOT.kViridis, "kRainBow": ROOT.kRainBow, "kGreyScale": ROOT.kGreyScale}
-
-
-def plain(palette, alpha):
-    """the colours of a palette in plain ROOT, as (r, g, b, alpha)"""
-    ROOT.gStyle.SetPalette(palette or ROOT.kBird, ROOT.nullptr, 1.0 if alpha is None else alpha)
-    return [rgba(ROOT.TColor.GetColorPalette(k)) for k in range(ROOT.TColor.GetNumberOfColors())]
 
 
 def snapshot(canvas, delivery):
@@ -233,9 +227,9 @@ for name, (case, painted, mapPad) in expected.items():
     for padID in (1, 2):
         if case["first"] == "hist" and padID == 1:
             continue  # a pad without a map: its palette is not seen
-        want = plain(*painted[padID])
+        want = palette_colours(*painted[padID])
         check(f"pad {padID} sends the colours of its palette ({describe(case)})", sent[padID] == want, f"{len(sent[padID] or [])} colours, first {(sent[padID] or [None])[0]}, want {want[0]}")
-    want = plain(*painted[mapPad])
+    want = palette_colours(*painted[mapPad])
     check(f"the palette of the whole canvas is that of pad {mapPad} ({describe(case)})", once == want, f"{len(once or [])} colours, first {(once or [None])[0]}, want {want[0]}")
 
 for name, (_, textFormat, boxRange, whiskerRange) in STYLE.items():

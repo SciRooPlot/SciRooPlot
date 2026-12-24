@@ -10,7 +10,6 @@ Covers: titles of colour scales and 3d views placed by their widest label, the p
 labels (estimated other than TGaxis does it: titles on top of the labels or far from them).
 """
 
-
 from srptest import DATA_KINDS, ROOT, WORK, Project, S, add_data, bitmap, cases, check, close, describe, finish, quiet
 
 KINDS = tuple(k for k, (dim, cls, props) in DATA_KINDS.items() if dim == 2 and not cls.startswith("TF") or dim == 3 and "binned" in props)

@@ -425,6 +425,8 @@ SRP = os.path.join(PREFIX, "bin", "srp")
 PLOT = os.path.join(PREFIX, "bin", "plot")
 ENV_SCRIPT = os.path.join(PREFIX, "share", "scirooplot", "env.sh")
 SHELLS = tuple(shell for shell in ("bash", "zsh") if shutil.which(shell))  # zsh is optional: its checks are left out without it
+# how names given to plot are matched: the values of srp matchmode and srp matchcase
+MATCH_SETTINGS = {"exact": ("exact", "sensitive"), "contains": ("contains", "sensitive"), "exact_icase": ("exact", "insensitive"), "contains_icase": ("contains", "insensitive")}
 
 
 class Output:

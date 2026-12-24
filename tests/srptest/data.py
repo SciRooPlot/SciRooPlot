@@ -409,9 +409,6 @@ def write_objects(path, objects):
     f.Close()
 
 
-# ---------------------------------------------------------------------------------------------
-# tables: the same columns as tree, RNTuple or CSV file
-# ---------------------------------------------------------------------------------------------
 def one_bin(name, content, owned=True):
     """a histogram of 4 bins from 0 to 4 with a content in its first bin (kept alive for ROOT containers, unless owned is False)"""
     h = ROOT.TH1D(name, "", 4, 0.0, 4.0)
@@ -441,6 +438,9 @@ def put(container, obj):
         container.Add(obj)
 
 
+# ---------------------------------------------------------------------------------------------
+# tables: the same columns as tree, RNTuple or CSV file
+# ---------------------------------------------------------------------------------------------
 class Texts(list):
     """a column of strings (std::string; in a CSV file the text)"""
 
@@ -816,6 +816,12 @@ def rgba(color, alpha=None):
         rgb = tuple(int(getattr(found, f"Get{c}")() * 255 + 0.5) for c in ("Red", "Green", "Blue"))
         own = found.GetAlpha()
     return (*rgb, round(own if alpha is None else alpha, 2))
+
+
+def palette_colours(palette, alpha=None):
+    """the colours of a palette (none: the default one) in plain ROOT, as (r, g, b, alpha)"""
+    ROOT.gStyle.SetPalette(palette or ROOT.kBird, ROOT.nullptr, 1.0 if alpha is None else alpha)
+    return [rgba(ROOT.TColor.GetColorPalette(k)) for k in range(ROOT.TColor.GetNumberOfColors())]
 
 
 def colour_diff(expected, index, alpha=None, steps=1):

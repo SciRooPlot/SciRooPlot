@@ -20,7 +20,7 @@ import shlex
 import signal
 import time
 
-from srptest import ENV_SCRIPT, PLOT, SHELLS, SRP, WORK, cases, check, config_folder, describe, finish, left_out, listed, run, shell
+from srptest import ENV_SCRIPT, MATCH_SETTINGS, PLOT, SHELLS, SRP, WORK, cases, check, config_folder, describe, finish, left_out, listed, run, shell
 
 if "zsh" not in SHELLS:
     left_out("zsh", "the checks in zsh")
@@ -29,7 +29,6 @@ PLOTS = [("p1", "QA1"), ("p2", "QA1"), ("p1", "QA1/sub"), ("p1", "QA2"), ("p1", 
 PLOTS += [("p", "group"), ("q", "group/sub"), ("r", "groupx"), ("s", "other/group")]
 GROUP_WORDS = ["", "q", "QA\\d", "QA\\D", "QA\\w", "QA\\W", "QA\\s", "QA\\S", "QA[\\d_]", "QA[^\\d]", "QA[\\w-]", "QA[[:digit:]]", "Q.\\d|ab", "QA\\.", "QA1/s", "other/", "gr"]
 NAME_WORDS = [("QA\\d", ""), ("QA\\d", "p\\d"), ("ab", "h_\\d"), ("ab", "h\\W"), ("ab", "h\\w\\w"), ("QA1/", "p"), ("group/", ""), ("group/sub/", ""), ("group", ""), ("QA", "")]
-SETTINGS = {"exact": ("exact", "sensitive"), "contains": ("contains", "sensitive"), "exact_icase": ("exact", "insensitive"), "contains_icase": ("contains", "insensitive")}
 
 
 def define(config, project, plots, declare=""):
@@ -79,8 +78,8 @@ define(refConfig, "ref", [("r", g) for g in sorted(set(groups) | set(mainGroups)
 
 def settings(setting):
     for cfg in (config, refConfig):
-        run(SRP, "matchmode", SETTINGS[setting][0], config=cfg)
-        run(SRP, "matchcase", SETTINGS[setting][1], config=cfg)
+        run(SRP, "matchmode", MATCH_SETTINGS[setting][0], config=cfg)
+        run(SRP, "matchcase", MATCH_SETTINGS[setting][1], config=cfg)
 
 
 def offered_groups(sh, word):
@@ -111,7 +110,7 @@ printf '%s\\n' "${{matches[@]}}" """,
 
 
 todo = cases(
-    {"shell": list(SHELLS), "setting": list(SETTINGS), "word": [("group", w) for w in GROUP_WORDS] + [("name", w) for w in NAME_WORDS]},
+    {"shell": list(SHELLS), "setting": list(MATCH_SETTINGS), "word": [("group", w) for w in GROUP_WORDS] + [("name", w) for w in NAME_WORDS]},
     named=[
         {"shell": "bash", "setting": "contains", "word": ("name", ("group/", "")), "why": "not groupx"},
         {"shell": "bash", "setting": "exact", "word": ("name", ("group/sub/", "")), "why": "a trailing slash ends the group name"},

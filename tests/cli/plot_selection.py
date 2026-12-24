@@ -12,14 +12,13 @@ early, exit codes."""
 
 import re
 
-from srptest import PLOT, Project, S, cases, check, config_folder, describe, finish, listed, run
+from srptest import MATCH_SETTINGS, PLOT, Project, S, cases, check, config_folder, describe, finish, listed, run
 
 GROUPS = ["a", "a/b", "a/b/c", "ab", "x/a", "A", "grp", "QA1", "QA1/sub", "QA2", "qa3", "QA_x", "group", "group/sub", "groupx", "other/group"]
 NAMES = ["p", "p2", "P", "h_1"]
 GROUP_PATTERNS = [".+", "a", "a/b", "A", "ab|grp", "a.b", "a\\.b", "a\\+", "QA\\d", "qa\\d", "QA\\D", "Q.\\d|ab", "[aA]", "QA*", "ro"]
 GROUP_PATTERNS += ["group/", "group//", "group/sub/", "a\\/", "/", "x/", "a("]
 NAME_PATTERNS = [".+", "p", "P", "p\\d", "h_\\d", "p|P", "\\w+", "["]
-SETTINGS = {"exact": ("exact", "sensitive"), "contains": ("contains", "sensitive"), "exact_icase": ("exact", "insensitive"), "contains_icase": ("contains", "insensitive")}
 
 DESCRIBED, DESCRIPTION = ("a/b", "p2"), "what the plot shows, in a sentence"  # one plot with a description
 
@@ -38,7 +37,7 @@ p.srp("select", p.name)
 
 def reference(group, name, setting):
     """the plots the rule selects, None for an invalid pattern; and whether the group pattern ended in slashes"""
-    contains, insensitive = SETTINGS[setting][0] == "contains", SETTINGS[setting][1] == "insensitive"
+    contains, insensitive = MATCH_SETTINGS[setting][0] == "contains", MATCH_SETTINGS[setting][1] == "insensitive"
     flags = re.I if insensitive else 0
     pattern = group
     while len(pattern) > 1 and pattern.endswith("/") and not pattern.endswith("\\/"):
@@ -54,14 +53,14 @@ def reference(group, name, setting):
 
 
 def settings(setting):
-    mode, case = SETTINGS[setting]
+    mode, case = MATCH_SETTINGS[setting]
     p.srp("matchmode", mode)
     p.srp("matchcase", case)
 
 
-todo = cases({"group": GROUP_PATTERNS, "name": ["p", ".+"], "setting": list(SETTINGS)})
+todo = cases({"group": GROUP_PATTERNS, "name": ["p", ".+"], "setting": list(MATCH_SETTINGS)})
 todo += cases(
-    {"group": [".+"], "name": NAME_PATTERNS, "setting": list(SETTINGS)},
+    {"group": [".+"], "name": NAME_PATTERNS, "setting": list(MATCH_SETTINGS)},
     named=[
         {"group": "group/", "name": ".+", "setting": "exact", "why": "a trailing slash ends the group name"},
         {"group": "group/", "name": ".+", "setting": "contains", "why": "not groupx"},

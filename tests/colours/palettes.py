@@ -10,19 +10,13 @@ giving the same palette (ROOT's default or alpha 1 set explicitly).
 
 import numpy as np
 
-from srptest import DATA_2D, DATA_3D, ROOT, Project, S, add_data, base_of, cases, check, describe, finish, has_variant, pixels, rgba, source_of
+from srptest import DATA_2D, DATA_3D, ROOT, Project, S, add_data, base_of, cases, check, describe, finish, has_variant, palette_colours, pixels, rgba, source_of
 
 PALETTES = {"default": None, "kBird": ROOT.kBird, "kViridis": ROOT.kViridis, "kCividis": ROOT.kCividis, "kDeepSea": ROOT.kDeepSea, "kRainBow": ROOT.kRainBow, "kGreyScale": ROOT.kGreyScale, "pretty": 1}
 OTHER = ROOT.kSunset  # pad 0's palette where the pad sets its own
 OTHER_GRADIENT = [(1.0, 0.0, 0.0, 0.0), (0.0, 0.0, 1.0, 1.0)]  # pad 0's gradient where the pad sets a ROOT palette
 MAPS = tuple(k for k in DATA_2D + DATA_3D if k not in ("tf3", "tf3_cpp"))  # data drawn with colours of the palette
 VARIANTS = ("normal", "zeros", "negative", "huge")  # hostile values: all zero, crossing zero, near the largest float
-
-
-def plain(palette, alpha):
-    """the colours of a palette in plain ROOT, as (r, g, b, alpha)"""
-    ROOT.gStyle.SetPalette(palette or ROOT.kBird, ROOT.nullptr, 1.0 if alpha is None else alpha)
-    return [rgba(ROOT.TColor.GetColorPalette(k)) for k in range(ROOT.TColor.GetNumberOfColors())]
 
 
 p = Project("palettes", bases=("1d", "2d", "2d_2x1", "2d_2x1_gap"))
@@ -90,7 +84,7 @@ for i, case in enumerate(todo):
     what = describe(case)
     pad = run.pad(f"c{i}", "palettes")
     found = run.palette(f"c{i}", "palettes")
-    want = plain(PALETTES[case["palette"]], case["alpha"])
+    want = palette_colours(PALETTES[case["palette"]], case["alpha"])
     check(f"painted with the colours of ROOT's palette: {what}", found == want, f"{len(found or [])} colours {(found or [])[:2]}, expected {len(want)} {want[:2]}")
     names = [obj.GetName() for obj in pad.GetListOfPrimitives()] if pad else []
     first = next((n for n in names if n != "setup_pad_1" and not n.startswith("define")), None)
@@ -109,7 +103,7 @@ for i, case in enumerate(todo):
     pad = run.pad(f"c{i}", "palettes")
     corners = (pad.GetLeftMargin() + 0.04, 1 - pad.GetTopMargin() - 0.04), (1 - pad.GetRightMargin() - 0.04, pad.GetBottomMargin() + 0.04)  # inside the ticks
     top = (0.5 * (scale.GetX1NDC() + scale.GetX2NDC()), scale.GetY2NDC() - 0.02 * (scale.GetY2NDC() - scale.GetY1NDC()))
-    plain(PALETTES[case["palette"]], case["alpha"])  # (the setup of the pad is not run for the pixels)
+    palette_colours(PALETTES[case["palette"]], case["alpha"])  # (the setup of the pad is not run for the pixels)
     image, toPixel = pixels(run.canvas(f"c{i}", "palettes"), lambda obj: True)
     (c0, r0), (c1, r1) = (toPixel(*corner) for corner in corners)
     column, row = toPixel(*top)
@@ -119,7 +113,7 @@ for i, case in enumerate(todo):
     distance = min(max(abs((int(cell) >> shift & 0xFF) - (highest >> shift & 0xFF)) for shift in (0, 8, 16)) for cell in cells)
     check(f"the scale of a transparent palette is painted once, in the colours of the cells: {what}", distance <= 2, f"highest level {highest:#x}, {distance} from the nearest of {len(cells)} cell colours")
 # a canvas whose pad paints with other colours than ROOT's default palette: without the restore those would stay
-other = next(i for i, case in enumerate(todo) if plain(PALETTES[case["palette"]], case["alpha"]) != plain(None, None))
+other = next(i for i, case in enumerate(todo) if palette_colours(PALETTES[case["palette"]], case["alpha"]) != palette_colours(None, None))
 canvas = run.canvas(f"c{other}", "palettes")
 for obj in canvas.GetListOfPrimitives() if canvas else []:  # painted as ROOT paints the canvas: its primitives in order
     if obj.InheritsFrom("TExec"):
@@ -128,7 +122,7 @@ for obj in canvas.GetListOfPrimitives() if canvas else []:  # painted as ROOT pa
         setup = obj.GetPrimitive(f"setup_pad_{obj.GetNumber()}")
         if setup:
             setup.Exec()
-check("ROOT's palette restored after the canvas", bool(canvas) and [rgba(ROOT.TColor.GetColorPalette(k)) for k in range(ROOT.TColor.GetNumberOfColors())] == plain(None, None))
+check("ROOT's palette restored after the canvas", bool(canvas) and [rgba(ROOT.TColor.GetColorPalette(k)) for k in range(ROOT.TColor.GetNumberOfColors())] == palette_colours(None, None))
 
 for name in CELL:
     canvas = run.canvas(f"cell_{name}", "cells")
