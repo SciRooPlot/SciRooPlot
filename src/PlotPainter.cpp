@@ -1216,6 +1216,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   hints.HintAlikeData(pad_ptr);
   hints.HintInvisibleData(pad_ptr);
   hints.HintHollowFill(pad_ptr);
+  hints.HintTwoColours(pad_ptr);
 }
 
 //**************************************************************************************************
@@ -2286,6 +2287,19 @@ optional<draw_option_t> PlotPainter::ColouredWithoutFill(const Plot::Pad::Data& 
   if ((alias == band || alias == band_smooth) && (data.GetFillColor() || data.GetFillAlpha())) return band;
   if ((alias == boxes || alias == boxes_nomarkers) && data.GetFillAlpha()) return boxes;
   return nullopt;
+}
+
+//**************************************************************************************************
+/**
+ * P for data that sets the colour of its markers but not that of its lines and error bars, L for the other way round: the other one is a
+ * default of its pad. None if both or none are set, or if the style stored with the input is kept.
+ */
+//**************************************************************************************************
+optional<char> PlotPainter::OnlyColourSet(const Plot::Pad::Data& data)
+{
+  const bool marker = data.GetMarkerColor().has_value(), line = data.GetLineColor().has_value();
+  if (marker == line || data.GetKeepInputStyle()) return nullopt;
+  return (marker) ? 'P' : 'L';
 }
 
 //**************************************************************************************************

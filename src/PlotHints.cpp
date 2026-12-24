@@ -676,6 +676,36 @@ void PlotHints::HintHollowFill(TPad* pad) const
 
 //**************************************************************************************************
 /**
+ * Hints at markers with lines or error bars in another colour where the data sets only one of the two colours: the other one comes from the
+ * default colours of its pad. Colours that are both set are meant.
+ */
+//**************************************************************************************************
+void PlotHints::HintTwoColours(TPad* pad) const
+{
+  if (!logger::detail::hints_shown()) return;
+  for (TObjLink* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
+    TObject* obj = link->GetObject();
+    const auto number = PlotPainter::DataNumber(obj);
+    const auto definition = mPainter.mPaint.dataDefinitions.find(obj);
+    if (!number || number == 0u || definition == mPainter.mPaint.dataDefinitions.end()) continue;
+    const auto set = PlotPainter::OnlyColourSet(*definition->second);
+    if (!set) continue;
+    const auto attributes = Attributes1d(obj);
+    if (!attributes) continue;
+    const string elements = str_upper(PlotPainter::GetLegendSymbol(obj, link->GetOption()).elements);
+    const bool errorBars = str_contains(elements, "E");
+    if (!str_contains(elements, "P") || !(errorBars || str_contains(elements, "L"))) continue;
+    auto line = Rgba(attributes->line->GetLineColor()), marker = Rgba(attributes->marker->GetMarkerColor());
+    if (!line || !marker) continue;
+    (*line)[3] = (*marker)[3];  // only the colours: one of them may be meant paler
+    if (Alike(*line, *marker)) continue;
+    const char* lines = (errorBars) ? "error bars" : "lines";
+    logger::hint({"marker-line-colours", pad->GetNumber()}, "The {} of data {} of pad {} have another colour than its markers: only the colour of the {} is set, the other one is a default of the pad. SetColor sets both.", lines, *number, pad->GetNumber(), (*set == 'P') ? "markers" : lines);
+  }
+}
+
+//**************************************************************************************************
+/**
  * Hints at legends and texts of a pad whose left or upper edges nearly meet: a few pixels apart, which looks like a slip where the
  * same position was meant. Only at verbosity hint.
  */

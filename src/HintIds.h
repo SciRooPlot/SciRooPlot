@@ -70,6 +70,7 @@ inline constexpr std::array kHintIds{
   std::string_view{"log-y"},
   std::string_view{"long-title"},
   std::string_view{"look-across-plots"},
+  std::string_view{"marker-line-colours"},
   std::string_view{"markers-in-error-bars"},
   std::string_view{"merging-markers"},
   std::string_view{"midpoint-bins"},

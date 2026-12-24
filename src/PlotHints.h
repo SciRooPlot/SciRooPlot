@@ -49,6 +49,7 @@ class PlotHints
   void HintHBars(TPad* pad) const;
   void HintInvisibleData(TPad* pad) const;
   void HintHollowFill(TPad* pad) const;
+  void HintTwoColours(TPad* pad) const;
   void HintBoxAlignment(TPad* pad) const;
   void HintBoxTexts(TPad* pad) const;
   void HintMarkers(TPad* pad) const;

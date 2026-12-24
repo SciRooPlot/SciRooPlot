@@ -11,6 +11,7 @@ data of several inputs in several colours without a legend (not one input drawn 
 the last points beyond the end of the x axis (not a zoom, nor data with a range of its own); data that leaves much of the frame empty above it (not where a box
 needs that room, nor beside a reference line); a reference line along the edge of the frame; a linear axis with one or two labels; a y title cut off at the side of the pad;
 a band or boxes with a colour but no fill style (not where the style 0 is set, nor boxes in a colour without alpha);
+markers and error bars in two colours of which one is a default of the pad;
 LaTeX of other programs ($, a backslash; the TLatex command named only where it has one of that name) in a title or text, an axis title or a line of text that reads as a name in code.
 Across the plots of a run: an input beside the same inputs with other colours or markers set (a line colour not compared with a fill colour), and an input giving the frame with other
 x titles. Each hint ends with its id, listed with it on the site; a hint accepted for its pad or for all pads (AcceptHint) is not given, also
@@ -273,6 +274,13 @@ PAIRS = {
         lambda p: framed(p).AddData("mid_errors", "own").SetDrawOption(S.boxes_nomarkers).SetFillColor(S.kBlue + 1).SetFillAlpha(0.3),
         lambda p: framed(p).AddData("mid_errors", "own").SetDrawOption(S.boxes_nomarkers).SetColor(S.kBlue + 1),
     ),
+    "two_colours": (
+        "The error bars of data 1 of pad 1 have another colour than its markers: only the colour of the markers is set",
+        "1d",
+        lambda p: framed(p).AddData("mid_errors", "own").SetMarkerColor(S.kRed + 1),
+        lambda p: framed(p).AddData("mid_errors", "own").SetMarkerColor(S.kRed + 1).SetLineColor(S.kBlue + 1),
+    ),
+    "two_colours_line": ("only the colour of the error bars is set", "1d", lambda p: framed(p).AddData("mid_errors", "own").SetLineColor(S.kRed + 1), lambda p: framed(p).AddData("mid_errors", "own").SetColor(S.kRed + 1)),
     "map_scale": ("and the plot has no colour scale", "2d", lambda p: add_data(p[1], "hist2d").SetDrawOption("col"), lambda p: add_data(p[1], "hist2d").SetDrawOption("colz")),
     "dollar": ("contains $: ROOT draws it as it is", "1d", lambda p: unframed(p, "rising")["X"].SetTitle("$p_T$ (GeV)"), lambda p: unframed(p, "rising")["X"].SetTitle("p_{T} (GeV)")),
     "backslash": ("contains \\alpha: with a backslash ROOT draws it as TMathText", "1d", lambda p: unframed(p, "rising").AddText("\\alpha = 0.5"), lambda p: unframed(p, "rising").AddText("#alpha = 0.5")),
@@ -330,6 +338,7 @@ REMEDIES = {
     "title_offset": ("1d", lambda p: unframed(p, "rising")["Y"].SetTitle("values").SetTitleOffset(3.0), "title-beyond-pad", "plot[1]['Y'].SetTitleOffset(1.53)", lambda p: unframed(p, "rising")["Y"].SetTitle("values").SetTitleOffset(1.53)),
     "title_margin": ("1d", lambda p: unframed(p, "rising")["Y"].SetTitle("values").SetNoExponent().SetRange(0, 1e10), "title-beyond-pad", "plot[1].SetLeftMargin(0.18)", lambda p: (unframed(p, "rising")["Y"].SetTitle("values").SetNoExponent().SetRange(0, 1e10), p[1].SetLeftMargin(0.18))),
     "hollow_band": ("1d", lambda p: framed(p).AddData("wide_band", "own").SetDrawOption(S.band).SetColor(S.kBlue + 1).SetAlpha(0.3), "hollow-fill", "SetFillStyle(1001)", lambda p: framed(p).AddData("wide_band", "own").SetDrawOption(S.band).SetColor(S.kBlue + 1).SetAlpha(0.3).SetFillStyle(1001)),
+    "two_colours": ("1d", lambda p: framed(p).AddData("mid_errors", "own").SetMarkerColor(S.kRed + 1), "marker-line-colours", "SetColor sets both", lambda p: framed(p).AddData("mid_errors", "own").SetColor(S.kRed + 1)),
     "beside_peak": ("1d", lambda p: framed(p, "peak").AddText("a text beside it"), "no-free-space", "SetRoomAboveMax(0.10)", lambda p: (unframed(p, "peak").AddText("a text beside it"), p[1]["Y"].SetRoomAboveMax(0.10))),
 }
 for name, (base, flawed, _, _, applied) in REMEDIES.items():
