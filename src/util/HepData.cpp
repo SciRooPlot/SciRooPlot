@@ -148,9 +148,7 @@ std::map<int, string> source_names(const string& name, const hepdata_variable_t&
   std::set<string> names{name};
   for (const auto& [number, source] : variable.sources) {
     if (!source.up || !source.down) continue;
-    string label = source.label;
-    std::replace_if(label.begin(), label.end(), [](char c) { return !std::isalnum(static_cast<unsigned char>(c)) && c != '_' && c != '-'; }, '_');
-    string variantName = name + "_" + label;
+    string variantName = name + "_" + as_plot_name(source.label);
     if (!names.insert(variantName).second) names.insert(variantName += "_" + std::to_string(number));
     sourceNames[number] = variantName;
   }

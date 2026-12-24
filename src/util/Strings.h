@@ -119,6 +119,12 @@ inline bool is_identifier(std::string_view str)
 {
   return !str.empty() && !std::isdigit(static_cast<unsigned char>(str[0])) && std::all_of(str.begin(), str.end(), [](unsigned char c) { return std::isalnum(c) || c == '_'; });
 }
+// a text as the name of a plot, with _ for each character such a name cannot hold
+inline std::string as_plot_name(std::string text)
+{
+  std::replace_if(text.begin(), text.end(), [](unsigned char c) { return !std::isalnum(c) && c != '_' && c != '-'; }, '_');
+  return text;
+}
 inline bool str_contains(std::string_view str, std::string_view substr)
 {
   return str.find(substr) != std::string_view::npos;

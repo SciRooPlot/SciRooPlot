@@ -465,13 +465,6 @@ int command_plot(const vector<string>& words)
     }
     return cl->InheritsFrom(TH2::Class()) || cl->InheritsFrom(TH3::Class()) || cl->InheritsFrom(TF2::Class()) || cl->InheritsFrom(TGraph2D::Class());
   };
-  // a plot is named after its object, with the characters a plot name cannot hold as _
-  auto plotNameOf = [](string name) {
-    for (auto& c : name) {
-      if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_' && c != '-') c = '_';
-    }
-    return name;
-  };
   PlotManager plotManager;
   if (together) {
     // one frame: a data source per file, each object by its path in it
@@ -504,7 +497,7 @@ int command_plot(const vector<string>& words)
     // named after the object, where they differ after all of them
     string plotName;
     for (const auto& input : inputs) {
-      const string name = plotNameOf(input.path);
+      const string name = util::as_plot_name(input.path);
       if (("_" + plotName + "_").find("_" + name + "_") == string::npos) plotName += (plotName.empty() ? "" : "_") + name;
     }
     Plot plot(plotName, "srp", basePlot);
@@ -572,7 +565,7 @@ int command_plot(const vector<string>& words)
   plotManager.AddDataSource("file", input);
   std::set<string> plotNames, basePlots;
   for (const auto& [path, in2d] : shown) {
-    string plotName = plotNameOf(path);
+    string plotName = util::as_plot_name(path);
     while (!plotNames.insert(plotName).second)
       plotName += "_";
     const string basePlot = (in2d) ? "2d" : "1d";
@@ -702,11 +695,7 @@ int command_compare(const vector<string>& words)
   for (const bool differing : {true, false}) {
     for (const auto& histogram : shared) {
       if (histogram.differs != differing || !histogram.is1d) continue;
-      // named after the histogram, with the characters a plot name cannot hold as _
-      string plotName = histogram.path;
-      for (auto& c : plotName) {
-        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_' && c != '-') c = '_';
-      }
+      string plotName = util::as_plot_name(histogram.path);
       while (!plotNames.insert(plotName).second)
         plotName += "_";
       Plot plot(plotName, (differing) ? "differs" : "identical", "1d_ratio");
