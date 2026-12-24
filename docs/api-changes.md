@@ -67,6 +67,12 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | `PlotManager::Setting("system", "pp", {"pp", "PbPb"})` in C++, two choices without a description, compiled and took the choices as begin and end of a text (a crash, or a setting without choices) | It does not compile | signature | Give the description before the choices: `Setting("system", "pp", "", {"pp", "PbPb"})`. |
 | Values of a saved plot changed by hand that the setters refuse (an alpha of -1, a marker style of 9999, a width of 100000 pixels) were taken as they are, up to a crash of ROOT | They are left out with a warning naming the key | input validation | Correct the value. |
 
+### Files
+
+| Old | New | Kind | Action |
+|---|---|---|---|
+| A macro (mode `macro`) made a canvas of 1 x 1 pixels, unreadable until its size was written by hand | The canvas of the macro has the size of the plot | behaviour | Nothing; make macros written with an earlier version again. |
+
 ### Command line
 
 | Old | New | Kind | Action |

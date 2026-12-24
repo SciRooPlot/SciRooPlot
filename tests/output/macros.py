@@ -2,7 +2,7 @@
 and the canvas it makes has the primitives of the canvas of mode root+, with the same drawing options, in every sub-pad, and
 the same legend rows (label and symbol, with the graph giving its error bar end caps or arrows) in as many columns, and the setup of every pad (palette, text format, kept axis ranges) runs before the pad is
 painted, and every histogram (frames included) has the line colour and the divisions of its axes (with their max digits, which
-scale the divisions by the pad width) of mode root+; for every data kind of srptest in every variant (every value at least once in the fast run, the normal variant of every kind
+scale the divisions by the pad width) of mode root+, and the canvas has its size; for every data kind of srptest in every variant (every value at least once in the fast run, the normal variant of every kind
 always), for multi-panel plots of every kind (srptest's LAYOUTS: a grid with a colour-scale cell, ratio panels, a gap, a legend strip
 with the rows of other pads, a flat panel beside a 3D view) and for a plot with an image. The macro is <output directory>/<group>/<name>.C,
 named after the plot as a C++ identifier (ROOT names the macro's function after the file): other characters replaced by _, a leading
@@ -154,6 +154,8 @@ void replay(const char* macro) {
   gROOT->Macro(macro);
   auto* canvas = static_cast<TCanvas*>(gROOT->GetListOfCanvases()->Last());
   if (!canvas) { printf("NO CANVAS\\n"); return; }
+  // on screen a window manager may change the size by a few pixels
+  printf("SIZE|%d|%d\\n", canvas->GetWw(), canvas->GetWh());
   tree(canvas, 0);
   // the colour scale of the first pad, where it is painted
   auto* pad = dynamic_cast<TPad*>(canvas->GetPrimitive("Pad_1"));
@@ -171,17 +173,18 @@ scales = {}  # macro: the places (NDC) of the colour scales of its first pad
 
 
 def replay(path):
-    """runs a macro in ROOT on the display, as users do: (the primitives of its canvas as by canvas_tree, the lines with errors)"""
+    """runs a macro in ROOT on the display, as users do: (the primitives of its canvas as by canvas_tree, its legend rows, its histograms, its size, the lines with errors)"""
     proc = subprocess.run(["root", "-l", "-q", f'{DRIVER}("{path}")'], capture_output=True, text=True, timeout=300, check=False)
     lines = (proc.stdout + proc.stderr).splitlines()
     tree = [(int(depth), cls, obj, opt) for depth, cls, obj, opt in (line[5:].split("|", 3) for line in lines if line.startswith("TREE|"))]
     rows = sorted(tuple(line[4:].split("|", 3)) for line in lines if line.startswith("ROW|"))
     hists = sorted(tuple(line[5:].split("|")) for line in lines if line.startswith("LOOK|"))
     scales[path] = [line[6:].split("|") for line in lines if line.startswith("SCALE|")]
+    size = next(([int(v) for v in line[5:].split("|")] for line in lines if line.startswith("SIZE|")), None)
     errors = [line for line in lines if re.search(r"error:|Error in <|Fatal|\*\*\* Break", line)]
     if proc.returncode:
         errors.append(f"exit status {proc.returncode}")
-    return tree, rows, hists, errors
+    return tree, rows, hists, size, errors
 
 
 def legend_rows(pad):
@@ -259,7 +262,7 @@ for _, path, name, group in jobs:
     canvas = reference.canvas(name, group)
     if canvas:
         tree = canvas_tree(canvas)
-        wanted[path] = (drawn(tree), pad_setups(tree), sorted(legend_rows(canvas)), sorted(looks(canvas)))
+        wanted[path] = (drawn(tree), pad_setups(tree), sorted(legend_rows(canvas)), sorted(looks(canvas)), (canvas.GetWw(), canvas.GetWh()))
     del canvas
 # the macros run in ROOT processes of their own, side by side
 with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
@@ -269,7 +272,7 @@ for title, path, _, _ in jobs:
     if result is None or want is None:
         check(title, False, "no macro written" if result is None else "no canvas in mode root+")
         continue
-    tree, rows, hists, errors = result
+    tree, rows, hists, size, errors = result
     got = drawn(tree)
     missing, extra = [e for e in want[0] if e not in got], [e for e in got if e not in want[0]]
     diff = f"missing {missing[:2]}, not in mode root+ {extra[:2]}" if missing or extra else ""
@@ -280,6 +283,8 @@ for title, path, _, _ in jobs:
         diff = f"legend rows {rows[:3]}, in mode root+ {want[2][:3]}"
     if not diff and hists != want[3]:
         diff = f"histograms {[h for h in hists if h not in want[3]][:2]}, in mode root+ {[h for h in want[3] if h not in hists][:2]}"
+    if not diff and (not size or any(abs(a - b) > 10 for a, b in zip(size, want[4]))):
+        diff = f"a canvas of {size} pixels, in mode root+ {want[4]}"
     check(title, not errors and not diff, " | ".join(errors[:2]) or diff)
 canvas = reference.canvas("logscale", "macros")
 canvas.Draw()

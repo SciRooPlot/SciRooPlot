@@ -909,7 +909,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
       }
     };
     findLegends(canvas.get());
-    RepairMacro(fullName, legends);
+    RepairMacro(fullName, legends, canvas->GetWw(), canvas->GetWh());
   }
   mManager.LogCreated(fullPlot);
   return true;
@@ -921,9 +921,10 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
  * (n / 1000000) but drops when the macro calls it, so the divisions are no longer scaled by the pad width (crowded labels in narrow
  * panels), the columns of a legend and the width of its symbols, and line colour 1 of histograms, which ROOT leaves out as default while a histogram made by the macro takes the colour of the
  * style (black histograms came back blue). The added lines change nothing where ROOT restores both itself.
+ * The canvas gets its size (width x height): ROOT writes the size of its window, which is a dummy as the canvas is never shown.
  */
 //**************************************************************************************************
-void PlotManager::OutputWriter::RepairMacro(const string& path, const vector<const TLegend*>& legends)
+void PlotManager::OutputWriter::RepairMacro(const string& path, const vector<const TLegend*>& legends, uint32_t width, uint32_t height)
 {
   vector<string> lines;
   {
@@ -933,6 +934,8 @@ void PlotManager::OutputWriter::RepairMacro(const string& path, const vector<con
   }
   static const std::regex newHist(R"(^\s*(TH[123][A-Z]\w*|TProfile\w*)\s*\*\s*(\w+)\s*=\s*new\s)");
   static const std::regex divisions(R"(^(\s*)(\S+->Get[XYZ]axis\(\))->SetNdivisions\((\d+)\);\s*$)");
+  static const std::regex newCanvas(R"(^(\s*TCanvas\s*\*\s*\w+\s*=\s*new TCanvas\(.*,)\s*\d+,\s*\d+\);\s*$)");
+  bool hasCanvas = false;
   auto indent = [](const string& line) { return line.substr(0, line.find_first_not_of(' ')); };
   set<string> withoutColor;
   std::smatch match;
@@ -950,6 +953,12 @@ void PlotManager::OutputWriter::RepairMacro(const string& path, const vector<con
   static const std::regex newLegend(R"(^\s*(?:TLegend\s*\*\s*)?(\w+)\s*=\s*new\s+TLegend\(.*;\s*$)");
   size_t nLegends{};
   for (const auto& line : lines) {
+    if (!hasCanvas && str_contains(line, " = new TCanvas(") && std::regex_match(line, match, newCanvas)) {
+      hasCanvas = true;
+      // a canvas is 4 x 28 pixels smaller than the size given to its constructor
+      out << match[1] << " " << width + 4 << ", " << height + 28 << ");\n";
+      continue;
+    }
     out << line << '\n';
     if (str_contains(line, "new TLegend(") && nLegends < legends.size() && std::regex_match(line, match, newLegend)) {
       const TLegend* legend = legends[nLegends++];
