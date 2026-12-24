@@ -13,7 +13,7 @@ graph or function a graph. Every warning is expected.
 Covers: function numerator by a denominator with errors, graph points removed with their errors, profiles
 divided as their means, formulas as denominators divide the whole numerator, TGraphMultiErrors divided; TH2Poly
 divided without reading past its bins; NaN in a denominator removed before the division (a spline through it was NaN everywhere); two
-formulas without a range reported once; a TGraphMultiErrors denominator sorted with its errors; a ratio by a function at its zeros reported; a function numerator without values where the denominator has them
+formulas without a range reported once; points beyond the denominator that a range of the ratio cuts away not warned about; a TGraphMultiErrors denominator sorted with its errors; a ratio by a function at its zeros reported; a function numerator without values where the denominator has them
 reported as such; two formulas giving the frame divided over the pad range; graphs at the same
 x values divided point by point whatever their kinds of errors; empty denominator bins (also NaN) no
 knots of the interpolation (the ratio swung around them); an empty denominator of other binning reported once; NaN values of data drawn
@@ -117,6 +117,24 @@ plot = S.Plot("outside_range", chunks.add("outside_range"), "1d")
 p.pm.AddDataSource("outside_den", p.path(f"{source_of('normal')}.root"))
 plot[1].AddRatio(S.Data("outside", "outside"), S.Data("graph_errors", "outside_den"))
 p.pm.AddPlot(plot)
+# points beyond the denominator that a range of the ratio cuts away are not warned about
+xs = [0.5 + i for i in range(10)]
+beyond = {"graph": ROOT.TGraph(10), "hist": ROOT.TH1D("hist", "", 10, 0.0, 10.0), "den": ROOT.TGraph(6), "fun": ROOT.TF1("fun", "x + 1", 0.0, 6.0)}
+for i, x in enumerate(xs):
+    beyond["graph"].SetPoint(i, x, 2.0 + x)
+    beyond["hist"].SetBinContent(i + 1, 2.0 + x)
+for i in range(6):
+    beyond["den"].SetPoint(i, 0.4 + 1.1 * i, 1.0 + i)
+p.source("beyond", beyond)
+CUTS = {"none": None, "inside": (0.5, 5.0), "partly": (0.5, 7.0)}
+for num in ("graph", "hist"):
+    for den in ("den", "fun"):
+        for cut, limits in CUTS.items():
+            plot = S.Plot(f"cut_{num}_{den}_{cut}", chunks.add(f"cut_{num}_{den}_{cut}"), "1d")
+            ratio = plot[1].AddRatio(S.Data(num, "beyond"), S.Data(den, "beyond"))
+            if limits:
+                ratio.SetRangeX(*limits)
+            p.pm.AddPlot(plot)
 # two formulas of the plot definition giving the frame are divided over the x range of the pad
 plot = S.Plot("formulas_pad_range", chunks.add("formulas_pad_range"), "1d")
 plot[1]["X"].SetRange(1.0, 3.0)
@@ -252,6 +270,14 @@ check(
     ratioPoints and math.isclose(ratioPoints[0], 1.0) and math.isclose(ratioPoints[-1], 3.0) and all(math.isclose(padRange[0][0].GetPointY(i), x) for i, x in enumerate(ratioPoints)),
     str(ratioPoints[:3]) + " | " + " | ".join(run.errors("formulas_pad_range")),
 )
+for num in ("graph", "hist"):
+    for den, text in (("den", "are outside the range"), ("fun", "outside the range of function")):
+        said = {cut: [int(w.split(f" {'of' if den == 'den' else ('points' if num == 'graph' else 'bins')} ")[0].split()[-1]) for w in run.warnings(f"cut_{num}_{den}_{cut}") if text in w] for cut in CUTS}
+        check(f"{num} / {den}: only the points a range of the ratio leaves are counted as beyond the denominator", said == {"none": [4], "inside": [], "partly": [1]}, str(said))
+        if den == "den":
+            expectedWarnings += [f"points of {num}:beyond are outside the range"] * 2
+        else:
+            expectedWarnings += [f"{n} {'points' if num == 'graph' else 'bins'} of {num}:beyond lie outside the range of function" for n in (4, 1)]
 cutShort = []
 for i, (lo, hiNum, hiDen) in enumerate(funcRanges):
     drawn = run.drawn(f"func_ends{i}")

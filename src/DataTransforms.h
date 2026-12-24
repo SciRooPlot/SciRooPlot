@@ -84,12 +84,18 @@ const TList& PolyBins(TH2Poly* poly);
 // pad hintPad (for Pad::AcceptHint)
 // a histogram denominator (denominatorBins: its graph is the denominator) is interpolated through its filled bins only, and the ratio is
 // undefined in its empty bins
-bool Divide(TGraph* numerator, TGraph* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0, const TH1* denominatorBins = nullptr);
-bool Divide(TH1* numerator, TH1* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0);
-bool Divide(TH1* numerator, TGraph* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0, const TH1* denominatorBins = nullptr);
-bool Divide(TGraph* numerator, TH1* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0);
-bool Divide(TH1* numerator, TF1* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0);
-bool Divide(TGraph* numerator, TF1* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0);
+// shown: the x range of the ratio that is drawn (null: no limit); points outside of it are not counted in the warnings
+struct shown_range_t {
+  std::optional<double_t> min;
+  std::optional<double_t> max;
+  bool Contains(double_t x) const { return (!min || x >= *min) && (!max || x <= *max); }
+};
+bool Divide(TGraph* numerator, TGraph* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0, const shown_range_t& shown = {}, const TH1* denominatorBins = nullptr);
+bool Divide(TH1* numerator, TH1* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0, const shown_range_t& shown = {});
+bool Divide(TH1* numerator, TGraph* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0, const shown_range_t& shown = {}, const TH1* denominatorBins = nullptr);
+bool Divide(TGraph* numerator, TH1* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0, const shown_range_t& shown = {});
+bool Divide(TH1* numerator, TF1* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0, const shown_range_t& shown = {});
+bool Divide(TGraph* numerator, TF1* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0, const shown_range_t& shown = {});
 
 TGraph* ToGraph(const TH1* hist);
 TH1* ToHist(TGraph* graph, draw_option_t option, draw_option_t fallback, bool warn, int32_t hintPad = 0);  // fallback: drawn with it without bins; hints for pad hintPad

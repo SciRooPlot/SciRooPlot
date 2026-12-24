@@ -133,6 +133,7 @@ using transforms::ScaleAxis;
 using transforms::ScaleFunc;
 using transforms::ScaleGraphAxis;
 using transforms::SetBinRange;
+using transforms::shown_range_t;
 using transforms::SortGraph;
 using transforms::ToClippedGraph;
 using transforms::ToGraph;
@@ -5468,6 +5469,15 @@ void PlotPainter::DivideRatio(item_state_t& state, T& data_ptr)
       }
     }
   };
+  // the points a range of the ratio cuts away are not warned about (a histogram shows the bins the range reaches into); unknown before
+  // the ratio is scaled along x
+  shown_range_t shown;
+  if (!data->Modify().scaleAxisX) shown = {data->GetMinRangeX(), data->GetMaxRangeX()};
+  if constexpr (is_hist_1d<data_type>()) {
+    const auto [first, last] = BinRange(data_ptr->GetXaxis(), shown.min, shown.max);
+    if (shown.min) shown.min = data_ptr->GetXaxis()->GetBinLowEdge(first);
+    if (shown.max) shown.max = data_ptr->GetXaxis()->GetBinUpEdge(last);
+  }
   auto processDenominator = [&](auto&& denom_data_ptr) {
     using denom_data_type = std::decay_t<decltype(denom_data_ptr)>;
     if (ratioErrors == numer_errors) dropErrors(denom_data_ptr);
@@ -5493,7 +5503,7 @@ void PlotPainter::DivideRatio(item_state_t& state, T& data_ptr)
     };
     if constexpr (is_hist<data_type>()) {
       if constexpr (is_func<denom_data_type>() || is_hist<denom_data_type>() || (is_hist_1d<data_type>() && is_graph_1d<denom_data_type>())) {
-        if (!Divide(data_ptr, denom_data_ptr, binomialErrors, dataIndex != 0, padState.padID)) fail = true;
+        if (!Divide(data_ptr, denom_data_ptr, binomialErrors, dataIndex != 0, padState.padID, shown)) fail = true;
         if constexpr (is_hist_2d<data_type>()) {
           data_ptr->GetZaxis()->SetTitle("ratio");
         } else if constexpr (is_hist_1d<data_type>()) {
@@ -5524,7 +5534,7 @@ void PlotPainter::DivideRatio(item_state_t& state, T& data_ptr)
             data_ptr = withErrors;
           }
         }
-        if (!Divide(data_ptr, denom_data_ptr, binomialErrors, dataIndex != 0, padState.padID)) fail = true;
+        if (!Divide(data_ptr, denom_data_ptr, binomialErrors, dataIndex != 0, padState.padID, shown)) fail = true;
         data_ptr->GetHistogram()->GetYaxis()->SetTitle("ratio");
       } else {
         unsupported();

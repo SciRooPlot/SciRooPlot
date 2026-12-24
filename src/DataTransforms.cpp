@@ -318,7 +318,7 @@ string GetAxisStr(int16_t i)
  * of the numerator, with gaussian (or binomial) error propagation. Returns false if the division is not possible (reported).
  */
 //**************************************************************************************************
-bool Divide(TGraph* numerator, TGraph* denominator, bool binomialErrors, bool verbose, int32_t /*hintPad*/, const TH1* denominatorBins)
+bool Divide(TGraph* numerator, TGraph* denominator, bool binomialErrors, bool verbose, int32_t /*hintPad*/, const shown_range_t& shown, const TH1* denominatorBins)
 {
   // the empty bins of a histogram denominator (no content and no error, also those that held NaN) have no value: interpolated, they are
   // no knots (a knot at zero made the ratio swing around it), and the points of the numerator inside them are left out
@@ -460,7 +460,7 @@ bool Divide(TGraph* numerator, TGraph* denominator, bool binomialErrors, bool ve
     int32_t nOutside = 0;
     double_t maxDistance = 0.;
     for (int32_t i = 0; i < numN; ++i) {
-      if (const double_t distance = std::max(xMin - numX[i], numX[i] - xMax); distance > 0. && !(denominatorBins && inEmptyBin[i])) {
+      if (const double_t distance = std::max(xMin - numX[i], numX[i] - xMax); distance > 0. && shown.Contains(numX[i]) && !(denominatorBins && inEmptyBin[i])) {
         ++nOutside;
         maxDistance = std::max(maxDistance, distance);
       }
@@ -482,7 +482,7 @@ bool Divide(TGraph* numerator, TGraph* denominator, bool binomialErrors, bool ve
     if (verbose && (allPositive || allNegative)) {
       int32_t nFlipped{};
       for (int32_t i = 0; i < numN; ++i) {
-        if (!(denominatorBins && inEmptyBin[i]) && ((allPositive) ? denomY[i] <= 0. : denomY[i] >= 0.)) ++nFlipped;
+        if (shown.Contains(numX[i]) && !(denominatorBins && inEmptyBin[i]) && ((allPositive) ? denomY[i] <= 0. : denomY[i] >= 0.)) ++nFlipped;
       }
       if (nFlipped) {
         logger::warning("The interpolation of {} for {} of {} points of {} has the wrong sign (the spline overshoots): the ratio there is not meaningful.",
@@ -530,7 +530,7 @@ bool Divide(TGraph* numerator, TGraph* denominator, bool binomialErrors, bool ve
   return true;
 }
 
-bool Divide(TH1* numerator, TGraph* denominator, bool binomialErrors, bool verbose, int32_t hintPad, const TH1* denominatorBins)
+bool Divide(TH1* numerator, TGraph* denominator, bool binomialErrors, bool verbose, int32_t hintPad, const shown_range_t& shown, const TH1* denominatorBins)
 {
   if (numerator->GetDimension() != 1) {
     logger::error("Cannot divide {} by graph {}: only a 1d histogram can be divided by a graph.", numerator->GetName(), denominator->GetName());
@@ -542,7 +542,7 @@ bool Divide(TH1* numerator, TGraph* denominator, bool binomialErrors, bool verbo
   }
   TGraphErrors numeratorGraph(numerator);
   numeratorGraph.SetName(numerator->GetName());  // used in messages
-  if (!Divide(&numeratorGraph, denominator, binomialErrors, verbose, hintPad, denominatorBins)) return false;
+  if (!Divide(&numeratorGraph, denominator, binomialErrors, verbose, hintPad, shown, denominatorBins)) return false;
   const double_t entries = numerator->GetEntries();  // SetBinContent counts one entry per bin
   numerator->Reset();
   // by position: the points of bins with a zero denominator were removed, those bins stay empty
@@ -555,7 +555,7 @@ bool Divide(TH1* numerator, TGraph* denominator, bool binomialErrors, bool verbo
   return true;
 }
 
-bool Divide(TGraph* numerator, TH1* denominator, bool binomialErrors, bool verbose, int32_t hintPad)
+bool Divide(TGraph* numerator, TH1* denominator, bool binomialErrors, bool verbose, int32_t hintPad, const shown_range_t& shown)
 {
   if (denominator->GetDimension() != 1) {
     logger::error("Cannot divide graph {} by {}: only a 1d histogram can divide a graph.", numerator->GetName(), denominator->GetName());
@@ -567,10 +567,10 @@ bool Divide(TGraph* numerator, TH1* denominator, bool binomialErrors, bool verbo
   }
   TGraphErrors denominatorGraph(denominator);
   denominatorGraph.SetName(denominator->GetName());  // used in messages
-  return Divide(numerator, &denominatorGraph, binomialErrors, verbose, hintPad, denominator);
+  return Divide(numerator, &denominatorGraph, binomialErrors, verbose, hintPad, shown, denominator);
 }
 
-bool Divide(TH1* numerator, TH1* denominator, bool binomialErrors, bool verbose, int32_t hintPad)
+bool Divide(TH1* numerator, TH1* denominator, bool binomialErrors, bool verbose, int32_t hintPad, const shown_range_t& shown)
 {
   bool empty{verbose};  // said once: the division by a graph below would also say that the denominator is zero everywhere
   for (int32_t bin = 0; empty && bin < denominator->GetNcells(); ++bin) {
@@ -669,13 +669,13 @@ bool Divide(TH1* numerator, TH1* denominator, bool binomialErrors, bool verbose,
     }
     TGraphErrors denominatorGraph(denominator);
     denominatorGraph.SetName(denominator->GetName());  // used in messages
-    return Divide(numerator, &denominatorGraph, binomialErrors, verbose && !empty, hintPad, denominator);
+    return Divide(numerator, &denominatorGraph, binomialErrors, verbose && !empty, hintPad, shown, denominator);
   }
   logger::error("Cannot divide {} by {}: their binnings differ (interpolated division of {}d histograms is not supported).", numerator->GetName(), denominator->GetName(), numerator->GetDimension());
   return false;
 }
 
-bool Divide(TH1* numerator, TF1* denominator, bool binomialErrors, bool verbose, int32_t /*hintPad*/)
+bool Divide(TH1* numerator, TF1* denominator, bool binomialErrors, bool verbose, int32_t /*hintPad*/, const shown_range_t& shown)
 {
   if (denominator->GetNdim() > numerator->GetDimension()) {
     logger::error("Cannot divide {} by the higher dimensional function {}.", numerator->GetName(), denominator->GetName());
@@ -693,8 +693,8 @@ bool Divide(TH1* numerator, TF1* denominator, bool binomialErrors, bool verbose,
     const double_t error = numerator->GetBinError(bin);
     const bool inside = !underOrOverflow && denominator->IsInside(xyz);
     const double_t denom = (inside) ? denominator->EvalPar(xyz) : 0.;
-    if (!inside && !underOrOverflow && content != 0.) ++nOutside;
-    if (inside && !denom) ++nZero;
+    if (!inside && !underOrOverflow && content != 0. && shown.Contains(xyz[0])) ++nOutside;
+    if (inside && !denom && shown.Contains(xyz[0])) ++nZero;
     numerator->SetBinContent(bin, (denom) ? content / denom : 0.);
     numerator->SetBinError(bin, (denom) ? error / std::abs(denom) : 0.);
     return inside;
@@ -743,17 +743,19 @@ bool Divide(TH1* numerator, TF1* denominator, bool binomialErrors, bool verbose,
   return true;
 }
 
-bool Divide(TGraph* numerator, TF1* denominator, bool binomialErrors, bool verbose, int32_t /*hintPad*/)
+bool Divide(TGraph* numerator, TF1* denominator, bool binomialErrors, bool verbose, int32_t /*hintPad*/, const shown_range_t& shown)
 {
   if (denominator->GetNdim() > 1) {
     logger::error("Cannot divide graph {} by the higher dimensional function {}.", numerator->GetName(), denominator->GetName());
     return false;
   }
   // the points outside the range of the function are left out
-  const int32_t nPoints = numerator->GetN();
+  auto countShown = [numerator, &shown]() { return std::count_if(numerator->GetX(), numerator->GetX() + numerator->GetN(), [&shown](double_t x) { return shown.Contains(x); }); };
+  const auto nPoints = countShown();
   RemoveGraphPointsOutside(numerator, denominator->GetXmin(), denominator->GetXmax(), nullopt, nullopt);
-  if (numerator->GetN() < nPoints && verbose) {
-    logger::warning("{} points of {} lie outside the range of function {} and are left out of the ratio.", nPoints - numerator->GetN(), numerator->GetName(), denominator->GetName());
+  const auto nInside = countShown();
+  if (nInside < nPoints && verbose) {
+    logger::warning("{} points of {} lie outside the range of function {} and are left out of the ratio.", nPoints - nInside, numerator->GetName(), denominator->GetName());
   }
   double_t* x = numerator->GetX();
   double_t* y = numerator->GetY();
