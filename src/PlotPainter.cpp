@@ -492,7 +492,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   hints.HintCutTails(canvas_ptr.get());
   hints.HintHeadroom(canvas_ptr.get());
   hints.HintTextSyntax(canvas_ptr.get());
-  if (!logger::detail::hints_muted() && logger::detail::hints_wanted()) mResult.inputLooks = hints.InputLooks(canvas_ptr.get());
+  if (logger::detail::hints_shown()) mResult.inputLooks = hints.InputLooks(canvas_ptr.get());
 
   CheckFontSizes(canvas_ptr->GetListOfPrimitives());
   if (mScale != 1. || mOnScreen) {
@@ -1595,7 +1595,7 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
     }
   }
   // a linear axis with one or two labels: a reader cannot tell the scale, more divisions label it
-  if (padState.FlatFrame() && !logger::detail::hints_muted() && logger::detail::hints_wanted()) {
+  if (padState.FlatFrame() && logger::detail::hints_shown()) {
     for (const char axisLabel : {'X', 'Y'}) {
       TAxis* axis = ((axisLabel == 'X') != hbarFrame) ? axisHist_ptr->GetXaxis() : axisHist_ptr->GetYaxis();
       if (IsLogAxis(pad_ptr, axisLabel) || axis->GetLabelSize() <= 0.f || axis->GetLabels() || axis->GetTimeDisplay()) continue;
@@ -1622,7 +1622,7 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
   }
   // a title longer than the room along its axis is cut off at the edge of the pad: at the end of the axis it runs back from there to the
   // edge of the pad, centred it has the same room on both sides of the middle of the axis
-  if (padState.FlatFrame() && !logger::detail::hints_muted() && logger::detail::hints_wanted()) {
+  if (padState.FlatFrame() && logger::detail::hints_shown()) {
     const auto [padWidthPixel, padHeightPixel] = PadSizePixel(pad_ptr);
     const auto frame = FrameInPad(pad_ptr);
     for (const char axisLabel : {'X', 'Y'}) {

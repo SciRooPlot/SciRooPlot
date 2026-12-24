@@ -329,6 +329,8 @@ inline bool& hints_unmuted()
   return unmuted;
 }
 inline bool hints_muted() { return muted() && !hints_unmuted(); }
+// whether anyone would see a hint now: ask before looking for reasons to give one
+inline bool hints_shown() { return !hints_muted() && hints_wanted(); }
 // where hints go while they are held back (none otherwise): given later with give_hint, or dropped
 struct held_hint_t {
   hint_id_t about;
