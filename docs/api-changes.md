@@ -67,6 +67,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | Key `l` in a plot window (modes `show` and `spread`) gave every message of the plot again and counted it again in the run report (`SCIROOPLOT_REPORT`) | The plot painted on the switched scale gives only a warning it did not give before, once; the run report is about the plots as they were made | CLI | Nothing. |
 | `srp compare` of two files with histograms in lists or canvases crashed | They are compared like all others | CLI | Nothing. |
 | In bash, Tab completed nothing after `@current` (`srp set @current pro`) | It completes there as after the name of a project | CLI | Source `env.sh` again. |
+| Tab completed only the first file of `srp plot` and no folder after `srp cache on` | Further files (and the data in them) and the folder complete too | CLI | Source `env.sh` again. |
 
 ## 4.1.0 → 4.2.0
 

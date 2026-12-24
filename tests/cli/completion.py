@@ -329,6 +329,13 @@ got, out = bash_complete("srp", "print", filesFolder + "/")
 check("bash offers ROOT files, table files and folders for srp print", sorted(os.path.basename(g.rstrip("/")) for g in got) == ["a.root", "sub", "t.csv", "u.txt"], f"{got}")
 got, out = bash_complete("srp", "open", filesFolder + "/")
 check("bash offers ROOT files and folders for srp open", sorted(os.path.basename(g.rstrip("/")) for g in got) == ["a.root", "sub"], f"{got}")
+# the further files of srp plot <file>:<object> <file>:<object> ... and the folder of srp cache on
+further = {f"srp plot x.root:h {filesFolder}/a": "a.root", f"srp plot x.root:h y.root:h z.root:h {filesFolder}/a": "a.root", f"srp cache on {filesFolder}/s": "sub/"}
+for typed, inserted in zip(further, bash_tab(*further)):
+    check(f"bash completes {os.path.basename(typed)!r} of {typed.split('/')[0]!r}: {further[typed]}", inserted.replace("\x07", "").strip() == further[typed][1:], repr(inserted))
+if "zsh" in SHELLS:
+    for typed, shown in zip(further, zsh_tab(*further)):
+        check(f"zsh completes {os.path.basename(typed)!r} of {typed.split('/')[0]!r}: {further[typed]}", further[typed][1:] in shown, repr(shown))
 
 # the projects offered: the registered ones and @current, also with braces in a setting value
 run(SRP, "add", "second", "/tmp/second/def.py", config=config)
