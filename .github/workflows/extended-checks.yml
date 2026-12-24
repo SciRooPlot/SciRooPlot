@@ -323,6 +323,17 @@ jobs:
         run: |
           ./.github/scripts/test-example-project.sh
 
+      # the library folder of Fedora, AlmaLinux and openSUSE
+      - name: Install with the libraries in lib64
+        shell: bash -el {0}
+        run: |
+          cmake -B build -DCMAKE_INSTALL_LIBDIR=lib64
+          cmake --build build --parallel
+          cmake --install build --prefix install64
+          source install64/share/scirooplot/env.sh
+          srp info
+          "${SCIROOPLOT_PYTHON_EXECUTABLE}" -c "import SciRooPlot"
+
   # a failed weekly run opens an issue, or adds a comment to the one still open, so that it is noticed; also a job stopped at its
   # time limit (its result is cancelled, which failure() does not see), and so a weekly run cancelled by hand
   report:

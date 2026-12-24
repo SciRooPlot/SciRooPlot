@@ -155,9 +155,11 @@ endif()
 # -----------------------
 get_target_property(_root_core_location ROOT::Core LOCATION)
 get_filename_component(ROOT_LIBDIR "${_root_core_location}" DIRECTORY)
+# from the programs to the library, by its folder: lib64 on Fedora, AlmaLinux and openSUSE
+file(RELATIVE_PATH SCIROOPLOT_BIN_TO_LIB "${CMAKE_INSTALL_FULL_BINDIR}" "${CMAKE_INSTALL_FULL_LIBDIR}")
 if(APPLE)
   set(SCIROOPLOT_RPATH
-    "@loader_path/../lib"
+    "@loader_path/${SCIROOPLOT_BIN_TO_LIB}"
     "${ROOT_LIBDIR}"
   )
   set(SCIROOPLOT_PYTHON_RPATH
@@ -166,7 +168,7 @@ if(APPLE)
   )
 else()
   set(SCIROOPLOT_RPATH
-    "$ORIGIN/../lib"
+    "$ORIGIN/${SCIROOPLOT_BIN_TO_LIB}"
     "${ROOT_LIBDIR}"
   )
   set(SCIROOPLOT_PYTHON_RPATH

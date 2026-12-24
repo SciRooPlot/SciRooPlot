@@ -71,6 +71,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A Python program in a folder reached through a symbolic link did not run again when a module beside it changed | It runs again | CLI | Nothing. |
 | A program that writes its plots itself took a relative `SCIROOPLOT_OUTDIR` from its own folder, `plot` from the folder it was called in | Both take it from the folder `plot` is called in | CLI | Look for the plots there. |
 | `srp update` of an installation from source printed errors of `brew` and could update the formula instead of the sources when Homebrew was installed too | It updates the sources | CLI | Nothing. |
+| `srp` and `plot` did not start (`libSciRooPlot.so` not found) where the libraries are installed in `lib64` (Fedora, AlmaLinux, openSUSE) | They find the library in the folder it was installed to | build | Nothing. |
 
 ## 4.1.0 → 4.2.0
 
