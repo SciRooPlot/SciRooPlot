@@ -1447,7 +1447,7 @@ const STEPS = [
 + pm.AddPlot(plot);` },
   { title: "Data from a file", img: "img/tour/data.png", alt: "A transverse momentum spectrum on linear axes, almost all points crowded at the left",
     text: `<p>Real data comes from <button class="term" data-term="rootfile">.root files</button>. Give the file a short name with <code>AddDataSource</code>, then add a histogram by its name inside the file. SciRooPlot searches all folders of the file for it.</p>
-<p class="basics"><b>What is in the file?</b>Here a <button class="term" data-term="TH1">histogram</button> called <code>ptSpec</code>: how many particles were measured per bin of transverse momentum p<sub>T</sub>, per event. The example data is installed with SciRooPlot.</p>
+<p class="basics"><b>What is in the file?</b>Here a <button class="term" data-term="TH1">histogram</button> called <code>ptSpec</code>: how many particles were measured per bin of transverse momentum p<sub>T</sub>, per event. The example data is installed with SciRooPlot. <code>srp print &lt;file&gt;</code> lists what is in a file of your own.</p>
 <p>The result is correct but hard to read: the spectrum falls by six orders of magnitude, so on a linear axis almost everything sits in the corner. Step 4 fixes that.</p>`,
     py: `+ pm.AddDataSource("data", "\${SCIROOPLOT_DATA_DIR}/ExampleData/spectra.root:data")
 
