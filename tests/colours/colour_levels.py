@@ -7,7 +7,9 @@ Covers: the frame takes the levels of the first data, a 3d histogram a palette o
 functions (were ignored; contour lines over them gave the scale their levels).
 """
 
-from srptest import DATA_2D, Project, S, add_data, cases, check, describe, finish, has_variant, source_of
+import numpy as np
+
+from srptest import DATA_2D, ROOT, Project, S, add_data, cases, check, close, describe, finish, has_variant, source_of
 
 LEVELS = {"none": None, "five": 5, "thirty": 30, "values": [2.0, 5.0, 10.0, 30.0, 60.0]}
 KINDS = DATA_2D + ("hist3d", "profile3d")
@@ -75,4 +77,34 @@ check("levels as values of a 3d histogram warn once each", len(warned) == want, 
 others = [line for line in run.warnings() if line not in warned]
 check("no other warnings", not others, " | ".join(others[:5]))
 check("no errors", not run.errors(), " | ".join(run.errors()[:5]))
+
+# levels stored with an input map are values of its contents: a map whose modifiers or ratio bring other contents takes ROOT's equal levels
+# (all of it lay below the lowest level stored: nothing was coloured), a scaled one keeps them scaled
+q = Project("stored_levels")
+stored = ROOT.TH2D("stored", "", 4, 0.0, 4.0, 4, 0.0, 4.0)
+for x in range(1, 5):
+    for y in range(1, 5):
+        stored.SetBinContent(x, y, x * y)
+other = stored.Clone("other")
+stored.SetContour(3, np.array([2.0, 5.0, 10.0]))
+q.source("s", {"stored": stored, "other": other})
+STORED = {  # plot: (how the data is added, its levels, None: ROOT's 20 from its minimum)
+    "plain": (lambda pad: pad.AddData("stored", "s"), [2.0, 5.0, 10.0]),
+    "scaled": (lambda pad: pad.AddData("stored", "s").Scale(0.5), [1.0, 2.5, 5.0]),
+    "columns": (lambda pad: pad.AddData("stored", "s").NormalizeColumns(), None),
+    "rows": (lambda pad: pad.AddData("stored", "s").NormalizeRows(), None),
+    "ratio": (lambda pad: pad.AddRatio(S.Data("stored", "s"), S.Data("other", "s")), None),
+}
+for name, (add, _) in STORED.items():
+    plot = S.Plot(name, "stored", "2d")
+    add(plot[1])
+    q.pm.AddPlot(plot)
+storedRun = q.plot("stored")
+for name, (_, want) in STORED.items():
+    hist = next((obj for obj in storedRun.objects(name, "stored") if obj.InheritsFrom("TH2") and str(obj.GetName()).startswith("1:")), None)
+    frame = storedRun.frame_hist(name, "stored")
+    found = levels_of(hist)
+    userLevels = bool(hist) and hist.TestBit(ROOT.TH1.kUserContour)
+    ok = userLevels and all(close(a, b) for a, b in zip(found, want)) if want else hist and not userLevels and not frame.TestBit(ROOT.TH1.kUserContour)
+    check(f"levels stored with a map: {'kept' if want else 'not those of other contents'} ({name})", ok, f"{found}, levels of its own: {userLevels}, expected {want}")
 finish()

@@ -5069,6 +5069,7 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
           }
         }
         ptr->SetEntries(entries);
+        ptr->SetContour(0);  // colour levels stored with the input are contents before the division
         if (nZeroSums > 0) {
           Warn(state, "Cannot normalize {} of {} ({}): the contents sum up to zero there, they are left as they are.", plural(nZeroSums, (columns) ? "column" : "row"), ptr->GetName(), modifier);
         }
@@ -5553,6 +5554,7 @@ void PlotPainter::DivideRatio(item_state_t& state, T& data_ptr)
       if constexpr (is_func<denom_data_type>() || is_hist<denom_data_type>() || (is_hist_1d<data_type>() && is_graph_1d<denom_data_type>())) {
         if (!Divide(data_ptr, denom_data_ptr, binomialErrors, dataIndex != 0, padState.padID, shown)) fail = true;
         if constexpr (is_hist_2d<data_type>()) {
+          data_ptr->SetContour(0);  // colour levels stored with the numerator are none of the ratio
           data_ptr->GetZaxis()->SetTitle("ratio");
         } else if constexpr (is_hist_1d<data_type>()) {
           data_ptr->GetYaxis()->SetTitle("ratio");
