@@ -416,4 +416,24 @@ for name in ("line", "steps"):
             got = ends.frame(f"{name}_{log}_{end}", "ends")["Y"]
             said = [m for m in ends.messages(f"{name}_{log}_{end}", "ends") if "is empty: the automatic range is used" in m]
             check(f"one end of the y axis beyond all values: the automatic range, as the warning says: {name}{' (log y)' * log}, {end}", close(got[0], automatic[0], 1e-6) and close(got[1], automatic[1], 1e-6) and len(said) == 1, f"{got}, automatic {automatic}, {said}")
+
+# a map in a frame wider than it along one axis and cut along the other: coloured over the bins shown, as with the cut alone
+cut = Project("cut_map")
+product = ROOT.TH2D("product", "", 10, 0.0, 10.0, 10, 0.0, 10.0)
+for i in range(1, 11):
+    for j in range(1, 11):
+        product.SetBinContent(i, j, i * j)
+cut.source("s", {"product": product})
+for wide, narrow in (("X", "Y"), ("Y", "X")):
+    for widened in (False, True):
+        plot = S.Plot(f"cut{narrow}_{widened}", "cut", "2d")
+        plot[1].AddData("product", "s")
+        plot[1][narrow].SetRange(0.0, 2.0)
+        if widened:
+            plot[1][wide].SetRange(0.0, 12.0)
+        cut.pm.AddPlot(plot)
+cutRun = cut.plot("cut")
+for axis in "XY":
+    z = [(h.GetMinimum(), h.GetMaximum()) for h in (cutRun.frame_hist(f"cut{axis}_{widened}", "cut") for widened in (False, True))]
+    check(f"a map widened along one axis is coloured over the bins shown along {axis}", close(z[0][0], z[1][0], 1e-9) and close(z[0][1], z[1][1], 1e-9), f"z {z[1]}, not widened {z[0]}")
 finish()

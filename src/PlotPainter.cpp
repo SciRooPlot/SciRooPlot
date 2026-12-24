@@ -3555,6 +3555,18 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
     const auto [firstShown, lastShown] = BinRange(widenedAxis, (userMin) ? nullopt : rangeMin, (userMax) ? nullopt : rangeMax);
     const bool hidesBins = (automaticMin || automaticMax) && firstShown <= lastShown && (firstShown > firstBin || lastShown < lastBin);
     if (hidesBins) widenedAxis->SetRange(firstShown, lastShown);
+    // the colours of a map span the bins shown: those the range or log scale of its other axis leaves out do not count either
+    TAxis* otherAxis = (frameDim != 2 || axisHist_ptr->InheritsFrom(TH2Poly::Class())) ? nullptr : ((axisLabel == 'X') ? axisHist_ptr->GetYaxis() : axisHist_ptr->GetXaxis());
+    std::pair<int32_t, int32_t> otherRange{};  // as it was (0, 0: none)
+    if (otherAxis) {
+      const char otherLabel = (axisLabel == 'X') ? 'Y' : 'X';
+      if (otherAxis->TestBit(TAxis::kAxisRange)) otherRange = {otherAxis->GetFirst(), otherAxis->GetLast()};
+      auto [first, last] = BinRange(otherAxis, MinRange(pad, padDefaults, otherLabel), MaxRange(pad, padDefaults, otherLabel));
+      while (IsLog(pad, padDefaults, otherLabel).value_or(false) && first < last && otherAxis->GetBinLowEdge(first) <= 0.) {
+        ++first;
+      }
+      if (first <= last) otherAxis->SetRange(first, last);
+    }
     // an end of the contents axis set by the user takes part in ROOT's margin of the other end, as for a frame that is not widened
     // (one extra paint of a 1d frame, only where it hides bins or such an end is set)
     const optional<double_t> valueMin = (frameDim == 1 && automaticMin) ? MinRange(pad, padDefaults, valueLabel) : nullopt;
@@ -3573,6 +3585,7 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
       keptMax = (hbarFrame) ? FromPad(pad_ptr->GetUxmax(), pad_ptr->GetLogx()) : FromPad(pad_ptr->GetUymax(), pad_ptr->GetLogy());
     }
     if (hidesBins) widenedAxis->SetRange((hadRange) ? firstBin : 0, (hadRange) ? lastBin : 0);
+    if (otherAxis) otherAxis->SetRange(otherRange.first, otherRange.second);
     TH1* extended = ExtendFrameAxis(axisHist_ptr, axisLabel, userMin, userMax, rangeMin, rangeMax);
     if (automaticMin) extended->SetMinimum(keptMin);
     if (automaticMax) extended->SetMaximum(keptMax);
