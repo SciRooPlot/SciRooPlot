@@ -75,6 +75,40 @@ bool with_basic_type(const std::string& type, F&& f)
 
 //**************************************************************************************************
 /**
+ * Counts rows as Count() of RDataFrame, whose counters of all threads lie side by side in memory: with several requests the threads spend
+ * a third of their time waiting for each other to count.
+ */
+//**************************************************************************************************
+class RowCounter : public ROOT::Detail::RDF::RActionImpl<RowCounter>
+{
+ public:
+  using Result_t = ULong64_t;
+
+  static ROOT::RDF::RResultPtr<ULong64_t> Book(ROOT::RDF::RNode& node) { return node.Book<>(RowCounter(node.GetNSlots())); }
+
+  explicit RowCounter(uint32_t nSlots) : mCounts(nSlots) {}
+  std::shared_ptr<ULong64_t> GetResultPtr() const { return mResult; }
+  void Initialize() {}
+  void InitTask(TTreeReader*, unsigned int) {}
+  void Exec(unsigned int slot) { ++mCounts[slot].n; }
+  void Finalize()
+  {
+    for (const auto& count : mCounts) {
+      *mResult += count.n;
+    }
+  }
+  std::string GetActionName() const { return "RowCounter"; }
+
+ private:
+  struct alignas(128) count_t {  // the cache lines of the processors: 64 or 128 bytes
+    ULong64_t n{};
+  };
+  std::vector<count_t> mCounts;
+  std::shared_ptr<ULong64_t> mResult{std::make_shared<ULong64_t>()};
+};
+
+//**************************************************************************************************
+/**
  * One data request (projection, profile, scatter plot) of a tree or table, booked on an RDataFrame.
  * All requests of one tree or table are booked on the same data frame so the data is read only once.
  * Template since the type of the request info is only accessible to PlotManager.
@@ -297,7 +331,7 @@ bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, const std::vecto
     node = FilterMatched(node, column);
   }
   if (dataInfo.filters) {
-    mEntriesPreFilter = node.Count();
+    mEntriesPreFilter = RowCounter::Book(node);
     for (const auto& filter : *dataInfo.filters) {
       try {
         node = node.Filter(toRootCode(filter));
@@ -314,7 +348,7 @@ bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, const std::vecto
       }
     }
   }
-  mEntriesPostFilter = node.Count();
+  mEntriesPostFilter = RowCounter::Book(node);
 
   size_t axisID = 1;
   mAutoRanges.resize(mDims.size());
