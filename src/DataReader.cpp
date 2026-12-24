@@ -1166,6 +1166,7 @@ void PlotManager::DataReader::ReadSourceGroup(const string& baseSource, const ve
 
   // open all input files belonging to the data source and extract the data
   mTreeInputs.clear();
+  mNoTrees.clear();
   // consecutive inputs in the same file (e.g. its expanded folders) share one open file: the cache of the lists and folders
   // read from it is cleared before the file is closed
   struct open_file_t {
@@ -1290,7 +1291,12 @@ void PlotManager::DataReader::ReadSourceGroup(const string& baseSource, const ve
   for (const auto& [dataSource, required] : requiredData) {
     for (const auto& [path, names] : required) {
       for (const auto& name : names) {
-        mNotFoundData[dataSource].insert((path.empty()) ? name : path + "/" + name);
+        const string fullName = (path.empty()) ? name : path + "/" + name;
+        if (auto noTree = mNoTrees[dataSource].find(fullName); noTree != mNoTrees[dataSource].end()) {
+          ReportNoTree(dataSource, fullName, noTree->second);
+          continue;
+        }
+        mNotFoundData[dataSource].insert(fullName);
         notFound = true;
       }
     }
@@ -1693,6 +1699,19 @@ void PlotManager::DataReader::container_deleter_t::operator()(TObject* container
 
 //**************************************************************************************************
 /**
+ * Reports the requests that need a tree or table where the data of their name is something else.
+ */
+//**************************************************************************************************
+void PlotManager::DataReader::ReportNoTree(const string& dataSource, const string& name, const string& className) const
+{
+  for (const auto& info : mDataInfoBuffer.at(dataSource).at(name)) {
+    if (info.dataDims.empty()) continue;
+    logger::error("Cannot read {} ({}): it is a {}, Project, Profile, Scatter and Efficiency apply to trees and tables only.", DataLocation(dataSource, name), info.GetDescription(), className);
+  }
+}
+
+//**************************************************************************************************
+/**
  * Recursively reads data from a directory, folder or collection and adds it to the data buffer. Found dataNames are removed from the set.
  * The first match is the one in the current level; deeper levels are searched only for names not found there.
  * Nothing is taken out of the containers searched (data is read from a file key or copied), so they can be searched again for other names.
@@ -1717,14 +1736,18 @@ void PlotManager::DataReader::ReadData(TObject* folder, set<string>& dataNames, 
       if (isOwned) delete tree;
       return;
     }
-    // requests (Project, Profile, Scatter, Efficiency) need a tree or table: otherwise the data would only be reported missing
-    // (not where another input holds a tree of that name: the requests are read from it)
-    const bool isTreeElsewhere = mTreeInputs[dataSource].find(fullName) != mTreeInputs[dataSource].end();
-    if (auto infos = mDataInfoBuffer[dataSource].find(fullName); infos != mDataInfoBuffer[dataSource].end() && !isTreeElsewhere) {
-      for (const auto& info : infos->second) {
-        if (info.dataDims.empty()) continue;
-        logger::error("Cannot read {} ({}): it is a {}, Project, Profile, Scatter and Efficiency apply to trees and tables only.", DataLocation(dataSource, fullName), info.GetDescription(), obj->ClassName());
+    // requests (Project, Profile, Scatter, Efficiency) need a tree or table: another object of that name is passed over if nothing else is
+    // asked of the name (reported if no input holds a tree or table)
+    auto infos = mDataInfoBuffer[dataSource].find(fullName);
+    if (infos != mDataInfoBuffer[dataSource].end() && !infos->second.empty()) {
+      const bool isRequestedOnly = std::none_of(infos->second.begin(), infos->second.end(), [](const auto& info) { return info.dataDims.empty(); });
+      if (isRequestedOnly) {
+        mNoTrees[dataSource].emplace(fullName, obj->ClassName());
+        dataNames.insert(dataName);
+        if (isOwned) delete obj;
+        return;
       }
+      if (mTreeInputs[dataSource].find(fullName) == mTreeInputs[dataSource].end()) ReportNoTree(dataSource, fullName, obj->ClassName());
     }
     if (!dynamic_cast<TNamed*>(obj)) {
       logger::error("Input data {} (data source {}) is of unsupported type {}.", fullName, dataSource, obj->ClassName());
@@ -2975,6 +2998,8 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
   vector<std::pair<const data_info_t*, std::pair<optional<ULong64_t>, ULong64_t>>> entryCounts;  // (entries before filter, after filter)
   set<const data_info_t*> rangesReported;                                                        // requests that got their automatic ranges: their messages are not given anew when a group that failed is read again one by one
 
+  set<string> columnsReported;  // joined columns whose warning was given: every group of requests joins them
+
   // process a group of requests on a common data frame
   std::function<void(const vector<const data_info_t*>&, bool)> processGroup;
   processGroup = [&](const vector<const data_info_t*>& infos, bool sequential) {
@@ -2997,8 +3022,6 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
       auto passGuard = make_scope_guard([&]() {
         nPasses += df->GetNRuns();
         if (df->GetNRuns()) ++nFrames;
-  set<string> columnsReported;  // joined columns whose warning was given: every group of requests joins them
-
       });
 
       const vector<string> matchColumns = (joins) ? match_columns(*df, *joins, joinMatches) : vector<string>{};

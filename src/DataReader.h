@@ -124,6 +124,7 @@ class PlotManager::DataReader
     bool isRNTuple;        // stored as an RNTuple (ROOT's columnar successor of TTree) rather than as a TTree
   };
   std::map<std::string, std::map<std::string, std::vector<tree_input_t>>> mTreeInputs;  // data source -> tree name -> where it was found in the inputs of the data source currently read
+  std::map<std::string, std::map<std::string, std::string>> mNoTrees;                   // data source -> name requested as a tree -> class of the first object of that name that is none (inputs currently read)
   bool mIsFolderInput{};                                                                // the input currently read is a folder within a file
   std::string mInputFile;                                                               // the file of the input currently read (as given: a URL keeps its query)
   struct container_deleter_t {
@@ -157,6 +158,7 @@ class PlotManager::DataReader
   static void MatchRemotePaths(const std::string& pattern, size_t from, std::vector<std::string>& matches);
   static bool RemoteRootFiles(const std::string& dir, std::vector<std::string>& files);
   void ReadData(TObject* folder, std::set<std::string>& dataNames, const std::string& prefix, const std::string& suffix, const std::string& dataSource, read_cache_t& readCache);
+  void ReportNoTree(const std::string& dataSource, const std::string& name, const std::string& className) const;
   static bool PrepareInput(TObject*& obj, const std::string& location);
   void ReadTableData(const std::string& inputFileName, const std::string& name, const std::string& dataSource);
   // how to tell for a join that keeps rows without a match whether a row has one (defined in the implementation)

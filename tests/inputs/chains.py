@@ -4,7 +4,7 @@ the bytes of their names, whatever locale the program set),
 the folders of a wildcard in a file (file.root:DF_*) in the order of the file, also in every file of a directory (dir/:DF_*, also of a
 wildcard in the directory); a whole file contributes its first match of the name (the search: its folder first, then its sub-folders;
 other folders beside the one found that hold the tree too are reported, once per file), a data source restricted to a folder (src:DF_1, src:DF_[45]) that folder of every file
-holding it; inputs without the tree and trees without rows add nothing; in-memory trees join the chain where they were added. Entries(n)
+holding it; inputs without the tree (also with a histogram of its name) and trees without rows add nothing; in-memory trees join the chain where they were added. Entries(n)
 and Entries(a, b) count the rows of the whole chain, across the boundaries of its inputs. RNTuples are chained when they have the same
 path in every input (also given as a path in the name). Inputs that cannot be chained are reported, the plot is lost: a column of another
 type or missing in one input (the error names what the tree is chained from and the reason ROOT's tree reader gives), RNTuples under different paths, a TTree in some inputs and
@@ -41,6 +41,13 @@ def hist_only(path):
     return path
 
 
+def hist_named_as_tree(path):
+    f = ROOT.TFile(path, "UPDATE")
+    ROOT.TH1D("t", "", 1, 0.0, 1.0).Write()
+    f.Close()
+    return path
+
+
 def key_order(path, prefix=""):
     """the folders of a file in the order ROOT lists its keys"""
     f = ROOT.TFile(path)
@@ -73,6 +80,8 @@ H = hist_only(p.path("histonly.root"))
 C = tree(p.path("c.root"), 18, 5)
 F = tree(p.path("f.root"), 19, 3, folder="DF_1")
 tree(F, 20, 4, folder="DF_2")
+HT = hist_named_as_tree(hist_only(p.path("histt.root")))
+HF = hist_named_as_tree(tree(p.path("histabove.root"), 31, 9, folder="nested"))
 memoryFile = ROOT.TFile.Open(tree(p.path("memory", "m.root"), 21, 6))
 memoryTree = memoryFile.Get("t")
 # RNTuples
@@ -103,6 +112,8 @@ sources = {  # data source: (inputs, data name, the blocks of the chain in order
     "whole_files:DF_[45]": (None, "O2track", [folderBlocks[k] for k in aoOrder if k[1] in ("DF_4", "DF_5")], "2 folders in 1 file"),
     "with_empty": ([E, A], "t", [1], "2 files"),
     "without_tree": ([A, H, B], "t", [1, 2], "2 files"),
+    "histogram_of_the_name": ([HT, A, B], "t", [1, 2], "2 files"),
+    "histogram_above": ([HF], "t", [31], ""),
     "files_and_folders": ([C, F + ":DF_*"], "t", [18, 19, 20], "1 file and 2 folders in 1 file"),
     "file_and_memory": ([A], "t", [1, 21], "1 file and 1 folder in 1 file"),
     "rntuples": ([RB, RA], "nt", [23, 22], "2 files"),
@@ -116,6 +127,7 @@ p.pm.AddDataSource("file_and_memory", memoryTree)
 failing = {  # data source: (inputs, data name, the error)
     "column_type": ([S0, S1], "t", ("contains data of type float", "the tree is chained from 2 files: do all inputs of the data source have the same columns?")),
     "column_missing": ([S0, S2], "t", ("does not have a branch called v", "the tree is chained from 2 files: do all inputs of the data source have the same columns?")),
+    "histogram_only": ([HT, H], "t", "it is a TH1D, Project, Profile, Scatter and Efficiency apply to trees and tables only"),
     "rntuple_paths": ([RA + ":sub", RC + ":other"], "nt", f"ROOT chains RNTuples only under the same path, but it is sub/nt in {RA} and other/nt in {RC}"),
     "tree_and_rntuple": ([RA, TNT], "nt", "it is a TTree in some inputs and an RNTuple in others"),
 }
