@@ -1517,8 +1517,7 @@ void PlotHints::HintCutTails(TCanvas* canvas) const
     optional<tail_t> worst;
     const auto frame = PlotPainter::CountedFrame(pads.front());
     const bool log = pads.front()->GetLogx();
-    std::pair<double_t, double_t> shown = PlotPainter::FrameRange(pads.front(), 'X');
-    if (log) shown = {std::pow(10., shown.first), std::pow(10., shown.second)};
+    const auto shown = PlotPainter::FrameValues(pads.front(), 'X');
     for (TPad* pad : pads) {
       for (const TObject* obj : *pad->GetListOfPrimitives()) {
         const auto number = PlotPainter::DataNumber(obj);

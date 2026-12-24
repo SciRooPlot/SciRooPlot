@@ -1232,14 +1232,15 @@ void PlotPainter::FinishFunctionCurves(pad_state_t& padState)
   TPad* pad_ptr = padState.pad_ptr;
   if (padState.functionCurves.empty() || !pad_ptr->GetLogy()) return;
   const bool logX = pad_ptr->GetLogx();
-  const double_t bottom = FromPad(pad_ptr->GetUymin(), true), top = FromPad(pad_ptr->GetUymax(), true);
+  const auto [bottom, top] = FrameValues(pad_ptr, 'Y');
+  const auto [left, right] = FrameValues(pad_ptr, 'X');
   for (TObjLink* link = pad_ptr->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
     const auto found = std::find(padState.functionCurves.begin(), padState.functionCurves.end(), link->GetObject());
     if (found == padState.functionCurves.end()) continue;
     double_t low{}, high{};
     (*found)->GetRange(low, high);
-    low = std::max(low, FromPad(pad_ptr->GetUxmin(), logX));
-    high = std::min(high, FromPad(pad_ptr->GetUxmax(), logX));
+    low = std::max(low, left);
+    high = std::min(high, right);
     const int32_t nPoints = std::max((*found)->GetNpx(), 2);
     bool leaves{};
     for (int32_t i = 0; i <= nPoints && !leaves; ++i) {
@@ -1382,14 +1383,14 @@ void PlotPainter::RedrawAxes(pad_state_t& padState)
     // the radial axis of a flat polar drawing: below the disc, from the centre to the right edge (the radius is measured from the centre),
     // with the attributes and the title of the y axis
     TAxis* yAxis = axisHist_ptr->GetYaxis();
-    const bool logRadius = pad_ptr->GetLogy();
+    const auto [innerRadius, outerRadius] = FrameValues(pad_ptr, 'Y');
     // half of ROOT's divisions of an axis spanning the frame, unless the user set them: the radius runs over half of it
     optional<int32_t> divisions;
     for (const auto* axis : AxisSettings(pad, padDefaults, 'Y')) {
       if (axis->GetNumDivisions()) divisions = axis->GetNumDivisions();
     }
     auto* radial = new TGaxis(0.5 * (pad_ptr->GetUxmin() + pad_ptr->GetUxmax()), pad_ptr->GetUymin(), pad_ptr->GetUxmax(), pad_ptr->GetUymin(),
-                              FromPad(pad_ptr->GetUymin(), logRadius), FromPad(pad_ptr->GetUymax(), logRadius), divisions.value_or(505), (logRadius) ? "G" : "");
+                              innerRadius, outerRadius, divisions.value_or(505), (pad_ptr->GetLogy()) ? "G" : "");
     radial->ImportAxisAttributes(yAxis);
     // the title font is the text font of the TGaxis, which ImportAxisAttributes leaves at its default (its text size is unused: set
     // to the title size, so that font and size agree)
@@ -3386,8 +3387,9 @@ void PlotPainter::SetUpFrame(item_state_t& state, T data_ptr, const string& pola
     // out, while it draws an edge at the axis for an empty bin
     pad_ptr->Modified();
     pad_ptr->PaintModified();
-    if (axisHist_ptr->GetMinimumStored() == kUnsetRange) axisHist_ptr->SetMinimum(FromPad(pad_ptr->GetUxmin(), pad_ptr->GetLogx()));
-    if (axisHist_ptr->GetMaximumStored() == kUnsetRange) axisHist_ptr->SetMaximum(FromPad(pad_ptr->GetUxmax(), pad_ptr->GetLogx()));
+    const auto [low, high] = FrameValues(pad_ptr, 'X');
+    if (axisHist_ptr->GetMinimumStored() == kUnsetRange) axisHist_ptr->SetMinimum(low);
+    if (axisHist_ptr->GetMaximumStored() == kUnsetRange) axisHist_ptr->SetMaximum(high);
     axisHist_ptr->Reset("ICE");
     const double_t frameMin = axisHist_ptr->GetMinimumStored();
     const double_t farLeft = (pad_ptr->GetLogx()) ? 1e-20 * frameMin : frameMin - 1e3 * (axisHist_ptr->GetMaximumStored() - frameMin);
@@ -4728,7 +4730,7 @@ void PlotPainter::LeaveOutUndefinedValues(const item_state_t& state, TF1* func)
 
 //**************************************************************************************************
 /**
- * ROOT leaves the 3D view of a 2D function empty if one of the values it samples is NaN or infinite, and paints it on a map in the
+ * ROOT leaves the 3d view of a 2d function empty if one of the values it samples is NaN or infinite, and paints it on a map in the
  * lowest colour. Without any other value it finds a range with swapped ends, in which the axis of the colour scale is never finished
  * with few divisions: such a function gets the range 0 to 1 (see also TakeFrameHistogram).
  */
@@ -4752,7 +4754,7 @@ void PlotPainter::HandleUndefinedValues(const item_state_t& state, TF2* func)
   }
   if (!undefined) return;
   if (isDefined) {
-    Warn(state, "Function {} is NaN or infinite in parts of its range, e.g. at ({:g}, {:g}): a 3D view of it stays empty, a map shows its lowest colour there. Give it a range where it is a number (SetRangeX, SetRangeY).",
+    Warn(state, "Function {} is NaN or infinite in parts of its range, e.g. at ({:g}, {:g}): a 3d view of it stays empty, a map shows its lowest colour there. Give it a range where it is a number (SetRangeX, SetRangeY).",
          DataName(*state.data), undefined->first, undefined->second);
   } else {
     Warn(state, "Function {} is NaN or infinite everywhere in its range: there is nothing to draw. Give it a range where it is a number (SetRangeX, SetRangeY).", DataName(*state.data));

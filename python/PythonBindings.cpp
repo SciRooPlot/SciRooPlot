@@ -1163,7 +1163,7 @@ struct values_t {
 
 // the masked entries of a numpy masked array as missing values (converting it gives the numbers below the mask): NaN for numbers,
 // None for others; anything else is returned as it is
-auto withoutMask(py::handle input) -> py::object
+auto without_mask(py::handle input) -> py::object
 {
   auto array = py::reinterpret_borrow<py::object>(input);
   py::module_ ma = py::module_::import("numpy").attr("ma");
@@ -1178,7 +1178,7 @@ auto values(py::handle input, const string& what)
 {
   values_t v;
   if (py::module_::import("sys").attr("modules").contains("numpy")) {
-    v.array = py::array_t<double, py::array::c_style | py::array::forcecast>::ensure(withoutMask(input));
+    v.array = py::array_t<double, py::array::c_style | py::array::forcecast>::ensure(without_mask(input));
     if (!v.array || v.array.ndim() != 1) {
       throw py::type_error("The " + what + " must be a one-dimensional sequence of numbers.");
     }
@@ -1476,7 +1476,7 @@ auto table(const string& name, py::object data, py::object columnNames)
   }
   vector<pair<string, py::array>> columns;
   auto add = [&](py::handle key, py::handle column) {
-    columns.emplace_back(py::str(key).cast<string>(), np.attr("asarray")(withoutMask(column)).cast<py::array>());
+    columns.emplace_back(py::str(key).cast<string>(), np.attr("asarray")(without_mask(column)).cast<py::array>());
   };
   const bool isDict = py::isinstance<py::dict>(data);
   const bool isStructured = py::hasattr(data, "dtype") && py::hasattr(data.attr("dtype"), "names") && !data.attr("dtype").attr("names").is_none();
@@ -1491,7 +1491,7 @@ auto table(const string& name, py::object data, py::object columnNames)
     } catch (const py::cast_error&) {
       throw py::type_error("columns= must be a list of names.");
     }
-    auto matrix = np.attr("asarray")(withoutMask(data)).cast<py::array>();
+    auto matrix = np.attr("asarray")(without_mask(data)).cast<py::array>();
     if (matrix.ndim() == 1 && names.size() == 1) {
       columns.emplace_back(names[0], matrix);
     } else if (matrix.ndim() != 2) {
