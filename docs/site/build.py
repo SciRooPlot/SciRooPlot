@@ -102,6 +102,11 @@ for line in open(f"{REPO}/docs/api-changes.md"):
         sec["note"] = inline(line.strip())
     elif not sec and line.strip() and not line.startswith("#"):
         intro.append(inline(line.strip()))
+# a kind without a filter in KINDS of the template would be counted as breaking code
+kinds = re.findall(r'"([^"]+)"', "".join(re.findall(r'\[("[^\[\]]*")\], \d', re.search(r"const KINDS = (.*?);\n", s, re.S).group(1))))
+unknown = sorted({r["kind"] for c in changes for g in c["groups"] for r in g["rows"]} - set(kinds))
+if unknown:
+    sys.exit(f"KINDS in {SITE}/template.html has no filter for: {', '.join(unknown)}")
 s = s.replace("/*CHANGES*/", json.dumps({"intro": intro, "sections": changes}))
 def blocks(path):  # the blocks between "# ---- <id>" and the next "# ----" marker of a file, dedented
     out, cur = {}, None
