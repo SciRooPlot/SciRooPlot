@@ -10,7 +10,7 @@ the ratio pad (not in two looks the plot chose), and a reference line not in the
 data of several inputs in several colours without a legend (not one input drawn twice), axes without title, data in a narrow part of the x axis (bars drawn with HBAR: cut off at the side, in a narrow part of the height), a map in colours without colour scale;
 LaTeX of other programs ($, a backslash; the TLatex command named only where it has one of that name) in a title or text, an axis title or a line of text that reads as a name in code.
 Across the plots of a run: an input beside the same inputs with other colours or markers set (a line colour not compared with a fill colour), and an input giving the frame with other
-x titles. Each hint ends with its id; a hint accepted for its pad or for all pads (AcceptHint) is not given, also
+x titles. Each hint ends with its id, listed with it on the site; a hint accepted for its pad or for all pads (AcceptHint) is not given, also
 one about a setting without effect in that pad; accepting one of the two hints across plots leaves the other. The run ends with the number of hints;
 with SCIROOPLOT_STRICT a hint fails it (exit status 1, the hints shown at any verbosity), a run without hints passes; only a value saying
 yes (1, on, true, yes) switches it on, one saying neither yes nor no is reported and ignored. The run report
@@ -25,6 +25,8 @@ import glob
 import json
 import os
 import re
+import subprocess
+import sys
 
 from srptest import ROOT, SOURCE, SRP, Project, S, add_data, check, finish
 from srptest import run as run_command
@@ -429,5 +431,9 @@ for path in glob.glob(os.path.join(SOURCE, "src", "*.cpp")):
     used |= set(re.findall(r'[Hh]int\(\{"([a-z0-9-]+)"', open(path).read()))
 listed = set(re.findall(r'"([a-z0-9-]+)"', open(os.path.join(SOURCE, "src", "HintIds.h")).read()))
 check("the ids of the hints are the ids AcceptHint takes", used == listed, f"not listed: {sorted(used - listed)}, not given: {sorted(listed - used)}")
+# and the message list of the site names each of them
+messages = json.loads(subprocess.run([sys.executable, os.path.join(SOURCE, "docs", "site", "extract_messages.py"), SOURCE], capture_output=True, text=True, check=True).stdout)
+shown = {message.get("i") for message in messages if message["k"].startswith("hint")} - {None}
+check("the message list of the site has every hint with its id", shown == listed, f"missing: {sorted(listed - shown)}, unknown: {sorted(shown - listed)}")
 
 finish()
