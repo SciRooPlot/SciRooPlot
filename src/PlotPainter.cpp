@@ -165,6 +165,7 @@ using util::join_strings;
 using util::make_scope_guard;
 using util::pick;
 using util::plural;
+using util::split_string;
 using util::str_contains;
 using util::str_starts_with;
 using util::str_upper;
@@ -7648,6 +7649,7 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
     // a legend title and rows without data (AddEntry) name their data as texts do
     if constexpr (isLegend) {
       if (title && title->find('<') != string::npos) Placeholders(*this).Replace(*title, nullptr, findPlaceholderData);
+      if (title) StackLines(*title);
       if (title) CompleteFormula(*title);
     }
 
@@ -7712,6 +7714,7 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
       } else if (line.find('<') != string::npos) {
         Placeholders(*this).Replace(line, nullptr, findPlaceholderData);
       }
+      if constexpr (isLegend) StackLines(line);
       CompleteFormula(line);
 
       // determine width and height of line to find max width and height (per column)
@@ -9545,6 +9548,22 @@ void PlotPainter::CompleteFormula(string& text)
     logger::warning("Text '{}' is an incomplete formula (an empty or unclosed group, a command without its argument), on which ROOT crashes: drawn as '{}'.", text, result);
   }
   text = result;
+}
+
+//**************************************************************************************************
+/**
+ * The lines of a legend label or title on top of each other: ROOT draws a row as one text, in which a line break would be lost.
+ */
+//**************************************************************************************************
+void PlotPainter::StackLines(string& text)
+{
+  if (text.find('\n') == string::npos || text.find('\\') != string::npos) return;  // (TMathText, for texts with a backslash, has no such command)
+  const vector<string> lines = split_string(text, '\n');
+  string stacked = lines.back();
+  for (size_t i = lines.size() - 1; i-- > 0;) {
+    stacked = fmt::format("#splitline{{{}}}{{{}}}", lines[i], stacked);
+  }
+  text = stacked;
 }
 
 //**************************************************************************************************

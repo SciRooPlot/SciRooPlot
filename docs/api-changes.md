@@ -65,6 +65,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | Dates at the edge of a panel were drawn cut (`Axis::SetHideClippedLabels()`, on in the base plots, acted on numbers only) | They are left out like numbers | behaviour | `Axis::SetHideClippedLabels(false)` draws them cut. |
 | A function drawn as `curve` or `area_smooth` that leaves a frame with log y axis went on as a line along its edge | It ends at the frame (drawn straight between its samples, as `line`) | behaviour | Nothing. |
 | Powers of ten below 1e-6 on a log axis without exponent (`Axis::SetNoExponent()`, the x axis of the base plots) all read 0, without a word | A warning names `SetNoExponent(false)` | behaviour | Nothing. |
+| A line break in a legend label or title was swallowed | The lines are drawn on top of each other, as in texts | behaviour | Nothing. |
 
 ### Input validation
 

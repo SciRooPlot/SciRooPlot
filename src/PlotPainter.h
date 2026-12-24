@@ -600,6 +600,7 @@ class PlotPainter
   void DrawCommonTitle(TCanvas* canvas, char axisLabel, const std::vector<uint8_t>& pads, size_t index);
   // a text with a backslash is drawn by ROOT's TMathText, which crashes on incomplete formulas ({}, {x, \sqrt): completed, warned once per text
   void CompleteFormula(std::string& text);
+  static void StackLines(std::string& text);
   // a setting that has no meaning where it is set: said once per plot (settings of pad 0 reach every pad)
   void ReportIgnored(const std::string& setting, const std::string& reason, bool plural = false);
   void ReportIgnored(const item_state_t& state, const std::string& setting, const std::string& reason);

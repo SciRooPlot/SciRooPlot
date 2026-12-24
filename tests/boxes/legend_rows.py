@@ -125,4 +125,21 @@ plot[1].AddLegend()
 h.pm.AddPlot(plot)
 found = [(row[0], row[1].lower()) for row in rows(h.plot("rows").pad("hatched", "rows", 1))]
 check("the rows of graphs with a hatched side show their line, on either side", found == [("width 803", "l"), ("width -1204", "l"), ("width 0", "")], f"{found}")
+
+# a line break in a legend label, a row of its own or the title: the lines on top of each other, in rows high enough for them
+broken = Project("line_breaks", bases=("1d",))
+broken.inputs(("normal",))
+for name, label, row, title in (("plain", "first second", "third fourth", "head line"), ("broken", "first\nsecond", "third\nfourth\nfifth", "head\nline"), ("columns", "first\nsecond", "third", None)):
+    plot = S.Plot(name, "breaks", "1d")
+    add_data(plot[1], "hist").SetLegendLabel(label)
+    legend = plot[1].AddLegend(S.top_left, title) if title else plot[1].AddLegend(S.top_left).SetNumColumns(2)
+    legend.AddEntry(row)
+    broken.pm.AddPlot(plot)
+breaks = broken.plot("breaks")
+found = {name: next((o for o in breaks.pad(name, "breaks").GetListOfPrimitives() if o.InheritsFrom("TLegend")), None) for name in ("plain", "broken", "columns")}
+labels = {name: [str(entry.GetLabel()) for entry in legend.GetListOfPrimitives()] for name, legend in found.items()}
+check("line breaks in a legend stack its lines", sorted(labels["broken"]) == sorted(["#splitline{first}{second}", "#splitline{third}{#splitline{fourth}{fifth}}", "#splitline{head}{line}"]), f"{labels['broken']}")
+check("line breaks in a legend with columns stack its lines", sorted(labels["columns"]) == ["#splitline{first}{second}", "third"], f"{labels['columns']}")
+sizes = {name: (legend.GetX2NDC() - legend.GetX1NDC(), legend.GetY2NDC() - legend.GetY1NDC()) for name, legend in found.items()}
+check("a legend with line breaks is higher and narrower than one without", sizes["broken"][1] > 1.8 * sizes["plain"][1] and sizes["broken"][0] < sizes["plain"][0], f"width, height {sizes['broken']}, without {sizes['plain']}")
 finish()
