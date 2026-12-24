@@ -1968,6 +1968,8 @@ srp set myProject syst off                # pm.Setting("syst", True, "draw syste
   { id: "trees", g: "data", t: "Trees and tables", body: `<div class="code"><pre data-snip="trees"></pre></div><p>Expressions and filters are C++ over the column names, evaluated with RDataFrame when the plot is drawn. Without explicit bins, 100 bins over the observed range are used. CSV and other text tables work the same way: the first row holds the names of the columns, one delimiter stands between the values, and text in a filter goes in double quotes (<code data-py='.Filter(&quot;model == \\&quot;small\\&quot;&quot;)' data-cpp='.Filter(&quot;model == \\&quot;small\\&quot;&quot;)'>.Filter("model == \\"small\\"")</code>). So do RNTuples, ROOT's newer format for tables (written e.g. by uproot); RNTuples cannot be joined, and ROOT chains them only when they have the same path in every file.</p>` },
   { id: "plots", g: "layout", t: "Plots, pads and axes", body: `<div class="code"><pre data-snip="plots"></pre></div>
 <p>Axis ranges belong to the pad (<code>plot[1]['X'].SetRange</code>), visible data ranges to the data (<code>SetRangeX</code>). Ranges stored with input histograms are ignored, except for the data that defines the frame.</p>
+<p>Where a setting is made in several places, the first of these that has it wins: the data, <code>plot[n]</code>, pad n of the base plot, <code>plot[0]</code>, pad 0 of the base plot. The shipped layouts with several pads set margins, text and tick sizes in each pad, so for these write <code>plot[1]</code>, <code>plot[2]</code>, or change the base plot; <code>plot[0]</code> does not reach them.</p>
+<p>The first data added decides the range of the axes; data beyond it is cut off. <code>SetDefinesFrame()</code> marks other data, <code>SetRange</code> sets the range by hand.</p>
 <p>A time axis (<code>SetTimeFormat</code>) counts seconds from 1995, as ROOT does. Unix times count from 1970: say so at the end of the format, <code>SetTimeFormat("%d %b %y%F1970-01-01 00:00:00")</code>, or the dates are 25 years off. The axis divides its range into a fixed number of seconds, so over many years its ticks do not fall on calendar years or decades (1969, 1979, …). For long ranges store decimal years and use a plain axis: its ticks land on 1960, 1970, ….</p>` },
   { id: "baseplots", g: "layout", t: "Base plots and own layouts", body: `<p>A base plot is the layout a plot is drawn on: canvas size, the arrangement of the pads, margins, fonts, text sizes and the colour sequence. You name it as the third argument of <code>Plot</code>; the plot itself then only holds data, titles and ranges. All shipped base plots share the same text sizes, tick lengths and line widths, so figures with different layouts look alike side by side in a paper or thesis.</p>
 <h3>Find or design a base plot</h3>
@@ -2179,7 +2181,7 @@ plot[1].AddData("h", "src").ScaleX(1000.0).Scale(0.5);
 plot[1].AddData("h2", "src").ProjectY(10, 20, true);        // y for x in [10, 20] (axis units)
 plot[1].AddData("h2", "src").ProfileX();
 plot[1].AddData("h2", "src").RebinX(4).ProjectX(0.0, 1.0, true);   // projected first, whatever the order` },
-  plots: { py: `plot = Plot("name", "group/sub", "1d_ratio")
+  plots: { py: `plot = Plot("name", "group/sub", "1d")
 plot.SetTransparent().AppendGroup("QA")
 plot.SetDescription("what the plot shows")           # listed with it: plot <group> <name> list
 plot[0].SetDefaultMarkerColors([kBlack, kRed + 1])   # defaults for all pads, cycled over the data
@@ -2192,7 +2194,7 @@ plot[1]['X'].SetOppositeTicks().SetTickOrientation("+-").SetTimeFormat("%H:%M")
 plot[1]['X'].SetLabels([(0, "0"), (3.14159, "#pi"), (6.28319, "2#pi")])   # ticks and labels at these values only
 plot[1]['X'].SetLabelAngle(45.0)                      # tilted bin labels (alphanumeric, x axis), degrees
 plot[1].SetView(35.0, 225.0)                          # 3D drawings: theta above the x-y plane, phi around z, degrees
-variant = Plot(plot, "name_variant", "group/other")   # a copy under a new name (and group), to add more to it`, cpp: `Plot plot("name", "group/sub", "1d_ratio");
+variant = Plot(plot, "name_variant", "group/other")   # a copy under a new name (and group), to add more to it`, cpp: `Plot plot("name", "group/sub", "1d");
 plot.SetTransparent().AppendGroup("QA");
 plot.SetDescription("what the plot shows");          // listed with it: plot <group> <name> list
 plot[0].SetDefaultMarkerColors({kBlack, kRed + 1});   // defaults for all pads, cycled over the data
