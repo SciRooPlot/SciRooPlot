@@ -2413,7 +2413,8 @@ function tocSpy() {
   tocFrame = 0;
   const toc = document.getElementById("toc"); if (!toc.offsetParent) return;
   // at the end of the page the last sections never reach the top: then the lowest one in view counts
-  const line = innerHeight + scrollY >= document.documentElement.scrollHeight - 2 ? innerHeight - 120 : 100;
+  const line = innerHeight + scrollY >= document.documentElement.scrollHeight - 2 ? innerHeight - 120
+    : parseFloat(getComputedStyle(document.querySelector(".refsec")).scrollMarginTop) + 12;  // where a click on the list puts a section
   let cur = null;
   for (const a of toc.querySelectorAll("a")) {
     const t = document.getElementById(a.hash.slice(1));
