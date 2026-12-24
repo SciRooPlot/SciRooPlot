@@ -2360,6 +2360,51 @@
 ]
 
 #slide[
+  #slide-title("Appendix: Shapes, Images & Further Settings")
+  #grid(
+    columns: (49%, 49%),
+    gutter: 2%,
+    [
+      #api-section("Shapes and images of a pad", (
+        [#names("AddLine(pos1, pos2)", "AddArrow(pos1, pos2)")], [From one (x, y) point to another, in axis values; not cut at the frame.],
+        [#names("AddVerticalLine(x)", "AddHorizontalLine(y)")], [Over the whole height, width of the frame.],
+        [#names("AddRegion(pos1, pos2)", "AddRegionX(x1, x2)", "AddRegionY(y1, y2)")], [Rectangle between two corners, or a range over the whole height, width of the frame.],
+        [#names("AddEllipse(center, radiusX, radiusY)", "AddPolygon(points)")], [Ellipse, or polygon (closed by itself).],
+        [`AddImage(xPos, yPos, path)`], [Image file (`png`, `jpg`, ...); placed like a text.],
+        [`GetShape(shapeID)` / `GetImage(imageID)`], [Retrieve one added before.],
+        [`AcceptHint(id)`], [The hint with this id is meant: not given again for this pad.],
+      ), text-size: 11.5pt)
+      #v(0.6em)
+      #api-section("Shape (also the line and fill setters)", (
+        [#names("SetPadCoordinates()", "SetFrameCoordinates()", "SetUserCoordinates()")], [Positions as fractions of the pad or the frame, or as axis values (default).],
+        [`SetBehindData()` / `SetOnTop()`], [Draw it behind the data, or over legends and texts.],
+        [`SetArrowHead(style)` / `SetArrowSize(size)`], [Head of an arrow as in ROOT (default `"|>"`), its length as fraction of the pad height.],
+        [`SetArc(phiMin, phiMax)` / `SetRotation(theta)`], [Part and rotation of an ellipse, in degrees.],
+      ), text-size: 11.5pt)
+    ],
+    [
+      #api-section("Images, legends and inputs", (
+        [`SetWidth(width)` / `SetHeight(height)`], [`ImageBox` (with the position setters of `Box`): size as fraction of the frame, one side follows from the other.],
+        [`SetColumnSpacing(spacing)`], [`LegendBox`: space between the columns, in units of the text height.],
+        [`SetOrderTopDown(topDown = true)`], [`LegendBox`: fill the first column before the next one.],
+        [`data.GetLegendEntry()`], [The row of a `Data` object, to style it.],
+        [`AddSymbolOf(dataID)`], [`LegendEntry`: draw the symbol of other data too, e.g. a line on its band.],
+        [`ExpandInputs(dataSource)`], [`PlotManager`: the inputs of a data source, wildcards and folders resolved.],
+      ), text-size: 11.5pt)
+      #v(0.6em)
+      #api-section("Base plots and panels", (
+        [`BasePlotShape().SetAspectRatio(ratio)`], [Shape of `_wide` and `_tall` panels (1.618); the last argument of `MakeBasePlot(name, sizes, shape)`.],
+        [`BasePlotShape().SetRatioHeight(height)`], [Height of the ratio panels (0.37).],
+        [`Panel().Span(columns, rows = 1)`], [A cell over several columns or rows.],
+        [`SpacingAbove(px)` / `SpacingLeft(px)`], [`Panel`: space to the touching cells above, on the left.],
+        [#names("SetColorScaleOffset(px)", "SetColorScaleWidth(px)")], [`PanelLayout`: distance of the colour scale from the frame (5.12), its width (46.08).],
+        [`SetCommonTitles(common = true)`], [`PanelLayout`: one title for touching panels showing the same one.],
+      ), text-size: 11.5pt)
+    ],
+  )
+]
+
+#slide[
   #[]<appx-drawing-options>
   #slide-title("Appendix: Drawing Options – Histograms & Graphs")
   - Pass any alias below to `SetDrawOption()` instead of a raw ROOT draw-option string -- the table shows the actual ROOT string it expands to for each data kind. Without an option: `hist` with a fill (graphs: `area`), `points` with a marker set or errors, else `hist` (graphs: `line`); 2D: `colz`.
