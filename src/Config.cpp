@@ -1183,7 +1183,6 @@ bool Config::Add(const string& projectName, const string& program, const string&
   if (mCurrentOverride) return true;  // with SCIROOPLOT_PROJECT set, adding a project leaves the selection alone
   mCurrentProject = projectName;
   mCurrentTouched = true;
-  logger::info("Selecting project {}.", projectName);
   return true;
 }
 

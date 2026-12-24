@@ -174,6 +174,12 @@ before = config_files(config)
 out = run(SRP, "add", "C", program("C"), "${HOME}/out", config=config)
 check("srp add with a variable in the path stores it as written, expanded by get", out.rc == 0 and get(config, "C", "outdir") == os.path.join(os.environ["HOME"], "out") and "${HOME}/out" in open(os.path.join(config, "projects.info")).read(), out.tail())
 
+out = run("sh", "-c", 'trap "" XFSZ; ulimit -f 0; exec "$@"', "sh", SRP, "add", "U", program("U"), config=config)
+check("srp add that cannot be saved does not say that the project is selected", out.rc == 1 and any("Cannot save" in e for e in out.errors()) and "Selecting" not in out.text, out.tail())
+out = run(SRP, "add", "D", program("D"), config=config)
+check("srp add says that the project is selected", out.rc == 0 and out.text.count("Selecting project D.") == 1, out.tail())
+run(SRP, "remove", "D", config=config)
+
 # a configuration path with a ~ the shell did not expand (SCIROOPLOT_CONFIG_PATH='~/cfg'): the home folder, as in program and output paths
 home = config_folder("home")
 out = run(SRP, "add", "T", program("T"), env={"HOME": home, "SCIROOPLOT_CONFIG_PATH": "~/tilde_config"})

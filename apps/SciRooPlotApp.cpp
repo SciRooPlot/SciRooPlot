@@ -99,6 +99,7 @@ int command_projects(const vector<string>& words);
 int command_confdir(const vector<string>& words);
 int command_get(const vector<string>& words);
 int command_set(const vector<string>& words);
+int command_add(const vector<string>& words);
 int command_print(const vector<string>& words);
 int command_plot(const vector<string>& words);
 int command_compare(const vector<string>& words);
@@ -150,7 +151,7 @@ const vector<command_t>& commands()
     {"select", Kind::Program, 1, 1, "<project>", [](const vector<string>& words) { return saved(Config::GetMutable().Select(words[0])); }},
     {"rename", Kind::Program, 2, 2, "<project> <name>", [](const vector<string>& words) { return saved(Config::GetMutable().Rename(words[0], words[1])); }},
     {"remove", Kind::Program, 1, 1, "<project>", [](const vector<string>& words) { return saved(Config::GetMutable().Remove(words[0])); }},
-    {"add", Kind::Program, 2, 3, "<project> <program> [<outdir>]", [](const vector<string>& words) { return saved(Config::GetMutable().Add(words[0], words[1], (words.size() > 2) ? words[2] : "")); }},
+    {"add", Kind::Program, 2, 3, "<project> <program> [<outdir>]", command_add},
     {"get", Kind::Program, 2, 2, "<project> <property>", command_get},
     {"set", Kind::Program, 3, 3, "<project> <property> <value>", command_set},
     {"unset", Kind::Program, 2, 2, "<project> <property>", [](const vector<string>& words) { return saved(Config::GetMutable().SetProperty(words[0], words[1], "")); }},
@@ -772,6 +773,18 @@ int command_colorwheel(const vector<string>& words)
   }
   app->Run();
   return 0;
+}
+
+//**************************************************************************************************
+/**
+ * srp add. The new project is the current one, which is said once it is stored.
+ */
+//**************************************************************************************************
+int command_add(const vector<string>& words)
+{
+  const int status = saved(Config::GetMutable().Add(words[0], words[1], (words.size() > 2) ? words[2] : ""));
+  if (status == 0 && Config::Get().CurrentProject() == words[0]) logger::info("Selecting project {}.", words[0]);
+  return status;
 }
 
 //**************************************************************************************************
