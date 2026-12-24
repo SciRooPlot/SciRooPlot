@@ -12,7 +12,7 @@ the last points beyond the end of the x axis (not a zoom, nor data with a range 
 needs that room, nor beside a reference line); a reference line along the edge of the frame; a linear axis with one or two labels; a y title cut off at the side of the pad;
 a band or boxes with a colour but no fill style (not where the style 0 is set, nor boxes in a colour without alpha);
 error bars ending a little beyond the frame (not below an axis starting at zero, nor those ending far out); markers and error bars in two colours of which one is a default of the pad;
-LaTeX of other programs ($, a backslash; the TLatex command named only where it has one of that name) in a title or text, an axis title or a line of text that reads as a name in code.
+LaTeX of other programs ($, a backslash; the TLatex command named only where it has one of that name) in a title or text, an axis title or a line of text that reads as a name in code (in a text not a name of several words that starts with a capital: MadGraph).
 Across the plots of a run: an input beside the same inputs with other colours or markers set (a line colour not compared with a fill colour), and an input giving the frame with other
 x titles. Each hint ends with its id, listed with it on the site; a hint accepted for its pad or for all pads (AcceptHint) is not given, also
 one about a setting without effect in that pad; accepting one of the two hints across plots leaves the other. The run ends with the number of hints;
@@ -291,7 +291,7 @@ PAIRS = {
     "backslash_unknown": ("contains \\mathrm: with a backslash ROOT draws it as TMathText, in another font and without its spaces. TLatex has no #mathrm", "1d", lambda p: unframed(p, "rising").AddText("\\mathrm{GeV}"), lambda p: unframed(p, "rising").AddText("GeV")),
     "backslash_known": ("contains \\subseteq: with a backslash ROOT draws it as TMathText, in another font and without its spaces. TLatex writes #subseteq", "1d", lambda p: unframed(p, "rising").AddText("A \\subseteq B"), lambda p: unframed(p, "rising").AddText("A #subseteq B")),
     "code_title": ("('pt_reco') reads as a name in code", "1d", lambda p: unframed(p, "rising")["Y"].SetTitle("pt_reco"), lambda p: unframed(p, "rising")["Y"].SetTitle("p_{T}")),
-    "code_text": ("('nTracks') reads as a name in code", "1d", lambda p: unframed(p, "rising").AddText("nTracks"), lambda p: unframed(p, "rising").AddText("PbPb")),
+    "code_text": ("('nTracks') reads as a name in code, not as the quantity: a reader needs what it is, e.g.", "1d", lambda p: unframed(p, "rising").AddText("nTracks"), lambda p: unframed(p, "rising").AddText(["PbPb", "MadGraph", "FastJet"])),
     "reference_line_black": ("The reference line of pad 2 is not in the colour", "1d_ratio", lambda p: ratio_with_copy(p, S.kGreen + 2, S.kGray + 2), lambda p: ratio_with_copy(p, S.kBlack, S.kBlack)),
 }
 

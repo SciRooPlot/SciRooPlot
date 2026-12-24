@@ -1618,6 +1618,8 @@ void PlotHints::HintTextSyntax(TCanvas* canvas) const
   // over at least six characters (not PbPb, MeV)
   static const std::regex snakeCase("^[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*_[A-Za-z0-9]{2,}(_[A-Za-z0-9]+)*$");
   static const std::regex camelCase("^[A-Za-z0-9]*[a-z][A-Z][A-Za-z0-9]*$");
+  // a line of text is often a name written that way (MadGraph, FastJet): there only a name starting in lower case is one of code (nTracks)
+  static const std::regex lowerCamelCase("^[a-z][a-z0-9]*[A-Z][A-Za-z0-9]*$");
   static const std::regex otherLatex(R"(\\[A-Za-z]+)");
   // the commands of LaTeX that TLatex has under the same name (it draws an unknown #name as it is written)
   static const std::set<string> tlatexCommands{
@@ -1627,7 +1629,10 @@ void PlotHints::HintTextSyntax(TCanvas* canvas) const
     "bullet", "circ", "hbar", "partial", "nabla", "int", "sum", "prod", "in", "notin", "subset", "supset", "cup", "cap", "wedge", "vee", "forall", "exists", "angle", "perp", "parallel",
     "oplus", "otimes", "odot", "oslash", "aleph", "bar", "vec", "hat", "tilde", "dot", "ddot", "left", "right",
     "subseteq", "supseteq", "surd", "Uparrow", "Downarrow", "Leftrightarrow", "copyright", "AA", "aa", "Box", "diamond", "backslash", "check", "acute", "grave"};
-  auto check = [&](int32_t padID, const string& what, const string& text, bool title) {
+  enum class kind_t { title,
+                      line,
+                      row };
+  auto check = [&](int32_t padID, const string& what, const string& text, kind_t kind) {
     if (text.empty()) return;
     if (text.find('$') != string::npos) {
       logger::hint({"latex-syntax", padID}, "{} ('{}') contains $: ROOT draws it as it is. TLatex needs no math mode: #alpha, p_{{T}}, x^{{2}}, #sqrt{{s}}.", what, text);
@@ -1636,18 +1641,20 @@ void PlotHints::HintTextSyntax(TCanvas* canvas) const
       logger::hint({"latex-syntax", padID}, "{} ('{}') contains {}: with a backslash ROOT draws it as TMathText, in another font and without its spaces. {}", what, text, command.str(),
                    (tlatexCommands.count(name)) ? fmt::format("TLatex writes #{}.", name) : fmt::format("TLatex has no #{}: it has its own commands (#alpha, #frac{{a}}{{b}}, #sqrt{{s}}, #it{{p}}_{{T}}), plain text needs none.", name));
     }
-    if (title && (std::regex_match(text, snakeCase) || (text.size() >= 6 && std::regex_match(text, camelCase)))) {
-      logger::hint({"code-name", padID}, "{} ('{}') reads as a name in code, not as the quantity: a reader needs what it is and its unit, e.g. SetTitle(\"#it{{p}}_{{T}} (GeV/#it{{c}})\").", what, text);
+    if (kind == kind_t::row) return;
+    if (std::regex_match(text, snakeCase) || (text.size() >= 6 && std::regex_match(text, (kind == kind_t::title) ? camelCase : lowerCamelCase))) {
+      logger::hint({"code-name", padID}, "{} ('{}') reads as a name in code, not as the quantity: a reader needs what it is{}.", what, text,
+                   (kind == kind_t::title) ? " and its unit, e.g. SetTitle(\"#it{p}_{T} (GeV/#it{c})\")" : ", e.g. #it{N}_{ch} in place of nTracks");
     }
   };
   for (const auto& [padID, frame] : mPainter.mResult.frameHists) {
     for (const char axisLabel : {'X', 'Y', 'Z'}) {
       const TAxis* axis = (axisLabel == 'X') ? frame->GetXaxis() : ((axisLabel == 'Y') ? frame->GetYaxis() : frame->GetZaxis());
-      check(padID, fmt::format("The title of the {} axis of pad {}", axisLabel, padID), axis->GetTitle(), true);
+      check(padID, fmt::format("The title of the {} axis of pad {}", axisLabel, padID), axis->GetTitle(), kind_t::title);
     }
   }
   for (TObject* obj : *canvas->GetListOfPrimitives()) {
-    if (util::str_starts_with(obj->GetName(), "common_title_")) check(0, "A common axis title", static_cast<TLatex*>(obj)->GetTitle(), true);
+    if (util::str_starts_with(obj->GetName(), "common_title_")) check(0, "A common axis title", static_cast<TLatex*>(obj)->GetTitle(), kind_t::title);
     auto* pad = dynamic_cast<TPad*>(obj);
     if (!pad) continue;
     for (TObject* primitive : *pad->GetListOfPrimitives()) {
@@ -1655,11 +1662,11 @@ void PlotHints::HintTextSyntax(TCanvas* canvas) const
       const string boxName = fmt::format("{} {} of pad {}", (str_starts_with(name, PlotPainter::kLegendBoxPrefix)) ? "Legend" : "Text", PlotPainter::BoxLabel(name), pad->GetNumber());
       if (auto* legend = dynamic_cast<TLegend*>(primitive); legend && str_starts_with(name, PlotPainter::kLegendBoxPrefix)) {
         for (TObject* entry : *legend->GetListOfPrimitives()) {
-          check(pad->GetNumber(), "A row of " + boxName, static_cast<TLegendEntry*>(entry)->GetLabel(), false);
+          check(pad->GetNumber(), "A row of " + boxName, static_cast<TLegendEntry*>(entry)->GetLabel(), kind_t::row);
         }
       } else if (auto* text = dynamic_cast<TPaveText*>(primitive); text && str_starts_with(name, PlotPainter::kTextBoxPrefix)) {
         for (TObject* line : *text->GetListOfLines()) {
-          check(pad->GetNumber(), "A line of " + boxName, line->GetTitle(), true);
+          check(pad->GetNumber(), "A line of " + boxName, line->GetTitle(), kind_t::line);
         }
       }
     }
