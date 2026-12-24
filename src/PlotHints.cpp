@@ -273,8 +273,7 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
     } else {
       continue;
     }
-    auto definition = mPainter.mPaint.dataDefinitions.find(obj);
-    const string dataName = (definition != mPainter.mPaint.dataDefinitions.end()) ? PlotPainter::DataName(*definition->second) : PlotPainter::DrawnName(obj);
+    const string dataName = mPainter.NameOf(obj);
     // (data wholly on one side of the frame gets the warning below instead; on a log axis the values below it are a tail cut on purpose)
     if (pad->GetLogy()) {
       counted.below = 0;
@@ -524,8 +523,7 @@ void PlotHints::HintHBars(TPad* pad) const
       }
     }
     if (left + right == 0 || left + right == bins) continue;  // (none cut off, or the whole histogram beyond the frame: set on purpose)
-    const auto definition = mPainter.mPaint.dataDefinitions.find(obj);
-    const string dataName = (definition != mPainter.mPaint.dataDefinitions.end()) ? PlotPainter::DataName(*definition->second) : PlotPainter::DrawnName(obj);
+    const string dataName = mPainter.NameOf(obj);
     const string where = (left && right) ? fmt::format("beyond its left and right edges ({} on the right)", right) : ((right) ? "beyond its right edge" : "beyond its left edge");
     const double_t newMin = (left) ? lowestCut : valueMin, newMax = (right) ? highestCut : valueMax;
     logger::hint({"data-cut-off", pad->GetNumber()}, "{} of the {} bins of data {} ({}) within the y range of the frame of pad {} reach {}: cut off (an X range holding them: {}).", left + right, bins, *number, dataName, pad->GetNumber(), where,
@@ -548,6 +546,25 @@ optional<std::array<float_t, 4>> PlotHints::Rgba(Color_t index)
   const TColor* color = gROOT->GetColor(index);
   if (!color) return nullopt;
   return std::array<float_t, 4>{color->GetRed(), color->GetGreen(), color->GetBlue(), color->GetAlpha()};
+}
+
+//**************************************************************************************************
+/**
+ * What tells 1d data apart in a pad: the colour of its markers, else of its line, else of its fill, and its marker style (none for other
+ * objects and for a colour ROOT does not know).
+ */
+//**************************************************************************************************
+optional<PlotHints::main_look_t> PlotHints::MainLook(TPad* pad, TObject* obj)
+{
+  const auto attributes = Attributes1d(obj);
+  if (!attributes) return nullopt;
+  const auto [line, marker, fill] = *attributes;
+  const string symbol = PlotPainter::GetLegendSymbol(obj, PlotPainter::DrawOption(pad, obj)).elements;
+  const bool hasMarker = symbol.find('P') != string::npos;
+  const char colorOf = (hasMarker) ? 'P' : ((symbol.find('L') != string::npos || symbol.find('F') == string::npos) ? 'L' : 'F');
+  const auto color = Rgba((colorOf == 'P') ? marker->GetMarkerColor() : ((colorOf == 'L') ? line->GetLineColor() : fill->GetFillColor()));
+  if (!color) return nullopt;
+  return main_look_t{*color, colorOf, (hasMarker) ? optional<Style_t>{marker->GetMarkerStyle()} : nullopt};
 }
 
 //**************************************************************************************************
@@ -1201,16 +1218,9 @@ void PlotHints::HintLooksAcrossPads(TCanvas* canvas) const
       if (const auto* ratio = dynamic_cast<const Plot::Pad::Ratio*>(definition->second.get())) {
         references[pad->GetNumber()].denominators.insert(PlotPainter::DenominatorKey(*ratio));
       }
-      const auto attributes = Attributes1d(obj);
-      if (!attributes) continue;
-      const auto [line, marker, fill] = *attributes;
-      const string symbol = PlotPainter::GetLegendSymbol(obj, PlotPainter::DrawOption(pad, obj)).elements;
-      const bool hasMarker = symbol.find('P') != string::npos;
-      const char colorOf = (hasMarker) ? 'P' : ((symbol.find('L') != string::npos || symbol.find('F') == string::npos) ? 'L' : 'F');
-      const Color_t index = (colorOf == 'P') ? marker->GetMarkerColor() : ((colorOf == 'L') ? line->GetLineColor() : fill->GetFillColor());
-      const auto color = Rgba(index);
-      if (!color) continue;
-      looks[PlotPainter::DrawnName(obj)].push_back({pad->GetNumber(), *number, *color, colorOf, (hasMarker) ? optional<Style_t>{marker->GetMarkerStyle()} : nullopt, PlotPainter::SetsLook(*definition->second)});
+      const auto mainLook = MainLook(pad, obj);
+      if (!mainLook) continue;
+      looks[PlotPainter::DrawnName(obj)].push_back({pad->GetNumber(), *number, mainLook->color, mainLook->colorOf, mainLook->markerStyle, PlotPainter::SetsLook(*definition->second)});
     }
   }
   for (const auto& [input, shown] : looks) {
@@ -1631,16 +1641,9 @@ vector<PlotPainter::input_look_t> PlotHints::InputLooks(TCanvas* canvas) const
     for (TObject* obj : *pad->GetListOfPrimitives()) {
       const auto definition = mPainter.mPaint.dataDefinitions.find(obj);
       const auto number = PlotPainter::DataNumber(obj);
-      const auto attributes = Attributes1d(obj);
-      if (definition == mPainter.mPaint.dataDefinitions.end() || !number || number == 0u || !attributes) continue;
-      const auto [line, marker, fill] = *attributes;
-      const string symbol = PlotPainter::GetLegendSymbol(obj, PlotPainter::DrawOption(pad, obj)).elements;
-      const bool hasMarker = symbol.find('P') != string::npos;
-      const char colorOf = (hasMarker) ? 'P' : ((symbol.find('L') != string::npos || symbol.find('F') == string::npos) ? 'L' : 'F');
-      const Color_t index = (colorOf == 'P') ? marker->GetMarkerColor() : ((colorOf == 'L') ? line->GetLineColor() : fill->GetFillColor());
-      const auto color = Rgba(index);
-      if (!color) continue;
-      PlotPainter::input_look_t look{PlotPainter::DrawnName(obj), pad->GetNumber(), *color, colorOf, (hasMarker) ? optional<int16_t>{marker->GetMarkerStyle()} : nullopt, PlotPainter::SetsLook(*definition->second), nullopt};
+      const auto mainLook = MainLook(pad, obj);
+      if (definition == mPainter.mPaint.dataDefinitions.end() || !number || number == 0u || !mainLook) continue;
+      PlotPainter::input_look_t look{PlotPainter::DrawnName(obj), pad->GetNumber(), mainLook->color, mainLook->colorOf, mainLook->markerStyle, PlotPainter::SetsLook(*definition->second), nullopt};
       look.comparesLook = comparesLook;
       if (*number == 1u && frame != mPainter.mResult.frameHists.end() && !pad->GetView() && comparesTitle) {
         look.xTitle = frame->second->GetXaxis()->GetTitle();

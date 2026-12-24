@@ -56,7 +56,6 @@ class Placeholders
     std::optional<double_t> rangeMax;
   };
   static void WarnInvalid(const std::string& str, const std::regex& placeholderRegex, const std::regex& wordRegex);
-  std::string NameOf(TNamed* drawn) const;
   std::string Text(const std::string& word, TNamed* drawn) const;  // <name>, <source>, <projection>, <selection>
   std::optional<double_t> HistValue(const placeholder_t& placeholder, TH1* hist) const;
   std::optional<double_t> GraphValue(const placeholder_t& placeholder, TGraph* graph) const;

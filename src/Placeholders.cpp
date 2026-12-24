@@ -171,7 +171,7 @@ void Placeholders::Replace(string& str, TNamed* rowData, const std::function<TNa
     } else if (auto* graph2d = dynamic_cast<TGraph2D*>(data_ptr); graph2d && (word == "entries" || (graph2d->GetN() > 0 && (word == "maximum" || word == "minimum")))) {
       value = Graph2DValue(placeholder, graph2d);
     } else {
-      logger::warning("Placeholder {} is not available for {} {}.", matchStr, data_ptr->ClassName(), NameOf(data_ptr));
+      logger::warning("Placeholder {} is not available for {} {}.", matchStr, data_ptr->ClassName(), mPainter.NameOf(data_ptr));
     }
 
     if (value) replaceStr = Formatted(*value, ((*match)[3].matched) ? (*match)[3].str() : (*match)[6].str(), matchStr);
@@ -215,17 +215,6 @@ void Placeholders::WarnInvalid(const string& str, const std::regex& placeholderR
       logger::warning("Placeholder {} is not valid: known are <name>, <title>, <source>, <projection>, <selection>, <entries>, <integral>, <mean>, <stddev>, <median>, <maximum>, <minimum>, <underflow>, <overflow>, <scale>, <date>.", it->str());
     }
   }
-}
-
-//**************************************************************************************************
-/**
- * The data in messages: as it was defined, or as drawn where it has no definition.
- */
-//**************************************************************************************************
-string Placeholders::NameOf(TNamed* drawn) const
-{
-  auto definition = mPainter.mPaint.dataDefinitions.find(drawn);
-  return (definition != mPainter.mPaint.dataDefinitions.end()) ? PlotPainter::DataName(*definition->second) : PlotPainter::DrawnName(drawn);
 }
 
 //**************************************************************************************************
@@ -330,7 +319,7 @@ optional<double_t> Placeholders::HistValue(const placeholder_t& placeholder, TH1
     axis->SetBit(TAxis::kAxisRange, hadRange);
   });
   if (emptyRange) {
-    logger::warning("Placeholder {}: its range contains no bins of {}.", placeholder.text, NameOf(hist));
+    logger::warning("Placeholder {}: its range contains no bins of {}.", placeholder.text, mPainter.NameOf(hist));
   } else if (placeholder.word == "entries") {
     value = hist->GetEntries();
   } else if (placeholder.word == "underflow" || placeholder.word == "overflow") {
@@ -428,7 +417,7 @@ optional<double_t> Placeholders::GraphValue(const placeholder_t& placeholder, TG
     if (std::isfinite(extreme)) {
       value = extreme;
     } else {
-      logger::warning("Placeholder {}: {} contains no points of {}.", placeholder.text, (placeholder.hasRange) ? "its range" : "the frame", NameOf(graph));
+      logger::warning("Placeholder {}: {} contains no points of {}.", placeholder.text, (placeholder.hasRange) ? "its range" : "the frame", mPainter.NameOf(graph));
     }
   }
   return value;
@@ -466,7 +455,7 @@ optional<double_t> Placeholders::Graph2DValue(const placeholder_t& placeholder, 
     if (std::isfinite(extreme)) {
       value = extreme;
     } else {
-      logger::warning("Placeholder {}: {} contains no points of {}.", placeholder.text, (placeholder.hasRange) ? "its range" : "the frame", NameOf(graph2d));
+      logger::warning("Placeholder {}: {} contains no points of {}.", placeholder.text, (placeholder.hasRange) ? "its range" : "the frame", mPainter.NameOf(graph2d));
     }
   }
   return value;

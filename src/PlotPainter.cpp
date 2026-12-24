@@ -4547,6 +4547,12 @@ string PlotPainter::DrawnName(const TObject* obj)
   const string name = obj->GetName();
   return name.substr(name.find(':') + 1);
 }
+// drawn data in messages: as it was defined, or as drawn where it has no definition
+string PlotPainter::NameOf(const TObject* drawn) const
+{
+  const auto definition = mPaint.dataDefinitions.find(drawn);
+  return (definition != mPaint.dataDefinitions.end()) ? DataName(*definition->second) : DrawnName(drawn);
+}
 string PlotPainter::BoxLabel(const string& name)
 {
   for (const std::string_view prefix : {kLegendBoxPrefix, kTextBoxPrefix, kImageBoxPrefix, kStatsBoxPrefix}) {

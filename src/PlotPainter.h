@@ -285,6 +285,7 @@ class PlotPainter
   static constexpr std::string_view kContentScalePrefix{"content_scale_pad_"};
   static std::optional<uint32_t> DataNumber(const TObject* obj);  // the number of drawn data (none for other objects)
   static std::string DrawnName(const TObject* obj);               // the name of drawn data without its number
+  std::string NameOf(const TObject* drawn) const;                 // drawn data in messages
   static std::string BoxLabel(const std::string& name);           // the label of a box or image (empty for other names)
   // the text font and size of boxes that neither they nor their pads set: Helvetica in pixels, 24 pixels
   static constexpr int16_t kTextFont{43};

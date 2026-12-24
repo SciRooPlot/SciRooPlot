@@ -76,6 +76,12 @@ class PlotHints
   std::string RangeCall(int32_t padID, char axisLabel, double_t low, double_t high, bool log, bool room = true) const;  // the call setting a range that holds low to high
   std::vector<std::vector<TPad*>> PadsByRange(TCanvas* canvas, char axisLabel) const;                                   // the pads with a flat frame of upright data, those sharing the range of the axis together
   static std::optional<std::array<float_t, 4>> Rgba(Color_t index);
+  struct main_look_t {
+    std::array<float_t, 4> color;        // rgb and alpha of the main colour
+    char colorOf;                        // the attribute it is of: P marker, L line, F fill
+    std::optional<Style_t> markerStyle;  // drawn with markers
+  };
+  static std::optional<main_look_t> MainLook(TPad* pad, TObject* obj);
   // a fill style that fills nothing: none (0) or fully transparent (4000, see TAttFill::SetFillStyle)
   static bool IsHollow(Style_t style) { return style == 0 || style == 4000; }
   static Color_t BackgroundColor(TPad* pad);
