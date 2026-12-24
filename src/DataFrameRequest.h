@@ -469,7 +469,7 @@ void DataFrameRequest<DataInfo>::SetResult(ROOT::RDF::RResultPtr<T> result)
 {
   mHandles.emplace_back(result);
   mGetResult = [result, name = mObjName, title = mHistTitle, axisTitles = mAxisTitles]() mutable -> TObject* {
-    auto obj = static_cast<T*>(result->Clone(name.data()));
+    auto* obj = static_cast<T*>(result->Clone(name.data()));
     if constexpr (std::is_base_of_v<TH1, T>) {
       obj->SetDirectory(nullptr);
     } else if constexpr (std::is_base_of_v<TGraph, T>) {

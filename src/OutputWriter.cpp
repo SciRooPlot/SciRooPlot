@@ -632,10 +632,10 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
       int32_t nClones{};
       for (auto link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
         TObject* object = link->GetObject();
-        if (auto subPad = dynamic_cast<TPad*>(object)) {
+        if (auto* subPad = dynamic_cast<TPad*>(object)) {
           cloneRedrawnHistograms(subPad);
         } else if (!drawnObjects.insert(object).second && object->InheritsFrom(TH1::Class())) {
-          auto clone = static_cast<TH1*>(object->Clone((string(object->GetName()) + "_" + std::to_string(++nClones)).data()));
+          auto* clone = static_cast<TH1*>(object->Clone((string(object->GetName()) + "_" + std::to_string(++nClones)).data()));
           clone->SetDirectory(nullptr);
           clone->SetBit(kCanDelete);
           clone->SetBit(kCannotPick);  // only repaints axes or grid: a click goes to the objects below it
@@ -651,7 +651,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     std::function<void(TPad*)> copySetups;
     copySetups = [&](TPad* pad) {
       for (auto link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
-        auto subPad = dynamic_cast<TPad*>(link->GetObject());
+        auto* subPad = dynamic_cast<TPad*>(link->GetObject());
         if (!subPad) continue;
         copySetups(subPad);
         // not always the first primitive: a colour-scale cell gets it once its scale is drawn, and painting on a display puts the frame in front
@@ -678,8 +678,8 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     std::function<void(TPad*)> placeScales;
     placeScales = [&](TPad* pad) {
       for (TObject* object : *pad->GetListOfPrimitives()) {
-        if (auto subPad = dynamic_cast<TPad*>(object)) placeScales(subPad);
-        auto hist = dynamic_cast<TH1*>(object);
+        if (auto* subPad = dynamic_cast<TPad*>(object)) placeScales(subPad);
+        auto* hist = dynamic_cast<TH1*>(object);
         auto palette = (hist) ? dynamic_cast<TPave*>(hist->GetListOfFunctions()->FindObject("palette")) : nullptr;
         if (!palette || !placed.insert(palette).second) continue;
         if (pad->GetLogx()) {
@@ -697,9 +697,9 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     std::function<void(TPad*)> restoreFormulas;
     restoreFormulas = [&](TPad* pad) {
       for (TObject* object : *pad->GetListOfPrimitives()) {
-        if (auto subPad = dynamic_cast<TPad*>(object)) {
+        if (auto* subPad = dynamic_cast<TPad*>(object)) {
           restoreFormulas(subPad);
-        } else if (auto func = dynamic_cast<TF1*>(object); func && func->GetFormula() && string(func->GetTitle()) != func->GetFormula()->GetTitle()) {
+        } else if (auto* func = dynamic_cast<TF1*>(object); func && func->GetFormula() && string(func->GetTitle()) != func->GetFormula()->GetTitle()) {
           func->SetTitle(func->GetFormula()->GetTitle());
         }
       }
@@ -713,11 +713,11 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     findSymbols = [&](TPad* pad) {
       for (TObject* object : *pad->GetListOfPrimitives()) {
         TList* functions{nullptr};
-        if (auto subPad = dynamic_cast<TPad*>(object)) {
+        if (auto* subPad = dynamic_cast<TPad*>(object)) {
           findSymbols(subPad);
-        } else if (auto hist = dynamic_cast<TH1*>(object)) {
+        } else if (auto* hist = dynamic_cast<TH1*>(object)) {
           functions = hist->GetListOfFunctions();
-        } else if (auto graph = dynamic_cast<TGraph*>(object)) {
+        } else if (auto* graph = dynamic_cast<TGraph*>(object)) {
           functions = graph->GetListOfFunctions();
         }
         if (!functions) continue;
@@ -734,12 +734,12 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
       std::vector<std::pair<TObject*, string>> primitives;
       bool hasSymbols{};
       for (auto link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
-        if (auto subPad = dynamic_cast<TPad*>(link->GetObject())) drawSymbols(subPad);
-        if (auto legend = dynamic_cast<TLegend*>(link->GetObject())) {
+        if (auto* subPad = dynamic_cast<TPad*>(link->GetObject())) drawSymbols(subPad);
+        if (auto* legend = dynamic_cast<TLegend*>(link->GetObject())) {
           for (TObject* entry : *legend->GetListOfPrimitives()) {
             auto holder = symbolHolders.find(static_cast<TLegendEntry*>(entry)->GetObject());
             if (holder == symbolHolders.end()) continue;
-            auto symbol = static_cast<TGraph*>(holder->first);
+            auto* symbol = static_cast<TGraph*>(holder->first);
             holder->second->Remove(symbol);
             symbol->SetName(("legend_symbol_" + std::to_string(++nSymbols)).data());
             symbol->SetBit(kCanDelete);
@@ -898,8 +898,8 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     std::function<void(TPad*)> findLegends;
     findLegends = [&](TPad* pad) {
       for (TObject* object : *pad->GetListOfPrimitives()) {
-        if (auto subPad = dynamic_cast<TPad*>(object)) findLegends(subPad);
-        if (auto legend = dynamic_cast<TLegend*>(object)) legends.push_back(legend);
+        if (auto* subPad = dynamic_cast<TPad*>(object)) findLegends(subPad);
+        if (auto* legend = dynamic_cast<TLegend*>(object)) legends.push_back(legend);
       }
     };
     findLegends(canvas.get());

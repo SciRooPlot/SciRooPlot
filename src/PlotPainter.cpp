@@ -5709,7 +5709,7 @@ void PlotPainter::DivideRatio(item_state_t& state, T& data_ptr)
       for (int32_t bin = 0; bin < ptr->GetNcells(); ++bin)
         ptr->SetBinError(bin, 0.);
     } else if constexpr (std::is_base_of_v<TGraph, operand_type>) {
-      if (auto multi = dynamic_cast<TGraphMultiErrors*>(ptr)) {
+      if (auto* multi = dynamic_cast<TGraphMultiErrors*>(ptr)) {
         for (int32_t set = 0; set < multi->GetNYErrors(); ++set) {
           for (int32_t i = 0; i < multi->GetN(); ++i)
             multi->SetPointEY(i, set, 0., 0.);
@@ -6519,15 +6519,15 @@ void PlotPainter::CollectCustomColors(TObject* obj, std::set<int32_t>& colors)
     const bool isPredefined = (color >= 0 && color <= 50) || (color >= 300 && color <= kGray + 3);  // basic colours and the colour wheel
     if (!isPredefined && gROOT->GetColor(color)) colors.insert(color);
   };
-  if (auto line = dynamic_cast<TAttLine*>(obj)) add(line->GetLineColor());
-  if (auto fill = dynamic_cast<TAttFill*>(obj)) add(fill->GetFillColor());
-  if (auto marker = dynamic_cast<TAttMarker*>(obj)) add(marker->GetMarkerColor());
-  if (auto text = dynamic_cast<TAttText*>(obj)) add(text->GetTextColor());
-  if (auto pad = dynamic_cast<TPad*>(obj)) {
+  if (auto* line = dynamic_cast<TAttLine*>(obj)) add(line->GetLineColor());
+  if (auto* fill = dynamic_cast<TAttFill*>(obj)) add(fill->GetFillColor());
+  if (auto* marker = dynamic_cast<TAttMarker*>(obj)) add(marker->GetMarkerColor());
+  if (auto* text = dynamic_cast<TAttText*>(obj)) add(text->GetTextColor());
+  if (auto* pad = dynamic_cast<TPad*>(obj)) {
     add(pad->GetFrameFillColor());
     add(pad->GetFrameLineColor());
   }
-  if (auto hist = dynamic_cast<TH1*>(obj)) {
+  if (auto* hist = dynamic_cast<TH1*>(obj)) {
     for (TAxis* axis : {hist->GetXaxis(), hist->GetYaxis(), hist->GetZaxis()}) {
       add(axis->GetAxisColor());
       add(axis->GetLabelColor());
@@ -6551,11 +6551,11 @@ void PlotPainter::ForEachContained(TObject* obj, const std::function<void(TObjec
     while (TObject* item = next())
       visit(item, next.GetOption());
   };
-  if (auto pad = dynamic_cast<TPad*>(obj)) walk(pad->GetListOfPrimitives());
-  if (auto hist = dynamic_cast<TH1*>(obj)) walk(hist->GetListOfFunctions());
-  if (auto graph = dynamic_cast<TGraph*>(obj)) walk(graph->GetListOfFunctions());
-  if (auto legend = dynamic_cast<TLegend*>(obj)) walk(legend->GetListOfPrimitives());
-  if (auto paveText = dynamic_cast<TPaveText*>(obj)) walk(paveText->GetListOfLines());
+  if (auto* pad = dynamic_cast<TPad*>(obj)) walk(pad->GetListOfPrimitives());
+  if (auto* hist = dynamic_cast<TH1*>(obj)) walk(hist->GetListOfFunctions());
+  if (auto* graph = dynamic_cast<TGraph*>(obj)) walk(graph->GetListOfFunctions());
+  if (auto* legend = dynamic_cast<TLegend*>(obj)) walk(legend->GetListOfPrimitives());
+  if (auto* paveText = dynamic_cast<TPaveText*>(obj)) walk(paveText->GetListOfLines());
 }
 
 //**************************************************************************************************
@@ -6668,42 +6668,42 @@ void PlotPainter::ApplyScale(TObject* obj, std::set<TObject*>& done, const strin
   // ROOT moves filled histograms away from the frame by half of the frame line width (integer division) and then also draws their outer
   // vertical edges (see TGraphPainter::PaintGrapHist): a frame line of width 1 has to stay 1, otherwise these edges would appear
   auto scaleFrameLineWidth = [&](Width_t width) { return (width <= 1) ? width : ScaleLineWidth(width); };
-  if (auto frame = dynamic_cast<TFrame*>(obj)) {
+  if (auto* frame = dynamic_cast<TFrame*>(obj)) {
     frame->SetLineWidth(scaleFrameLineWidth(frame->GetLineWidth()));
-  } else if (auto line = dynamic_cast<TAttLine*>(obj)) {
+  } else if (auto* line = dynamic_cast<TAttLine*>(obj)) {
     line->SetLineWidth(ScaleLineWidth(line->GetLineWidth()));
   }
-  if (auto line = dynamic_cast<TAttLine*>(obj)) line->SetLineStyle(ScreenLineStyle(line->GetLineStyle()));
+  if (auto* line = dynamic_cast<TAttLine*>(obj)) line->SetLineStyle(ScreenLineStyle(line->GetLineStyle()));
   // histograms drawn with option TEXT use their marker size as relative text size of the bin contents (see THistPainter::PaintText)
   const bool isHistText = dynamic_cast<TH1*>(obj) && TString(drawOption).Contains("TEXT", TString::kIgnoreCase);
-  auto marker = dynamic_cast<TAttMarker*>(obj);
+  auto* marker = dynamic_cast<TAttMarker*>(obj);
   if (marker && !isHistText) {
     marker->SetMarkerSize(marker->GetMarkerSize() * mScale);
     marker->SetMarkerStyle(ScaleMarkerStyle(marker->GetMarkerStyle()));
   }
-  auto text = dynamic_cast<TAttText*>(obj);
+  auto* text = dynamic_cast<TAttText*>(obj);
   if (text && text->GetTextFont() % 10 == 3) text->SetTextSize(text->GetTextSize() * mScale);
   // the border size of a box is no width: 0 means no outline, 1 an outline (its width is the line width scaled above),
   // from 2 on an outline plus a shadow of that many pixels (see TPave::PaintPave): only the shadow is scaled
-  if (auto pave = dynamic_cast<TPave*>(obj); pave && pave->GetBorderSize() > 1) {
+  if (auto* pave = dynamic_cast<TPave*>(obj); pave && pave->GetBorderSize() > 1) {
     pave->SetBorderSize(std::max(2, static_cast<Int_t>(std::lround(pave->GetBorderSize() * mScale))));
   }
-  if (auto pad = dynamic_cast<TPad*>(obj)) {
+  if (auto* pad = dynamic_cast<TPad*>(obj)) {
     pad->SetFrameLineWidth(scaleFrameLineWidth(pad->GetFrameLineWidth()));
     pad->SetFrameLineStyle(ScreenLineStyle(pad->GetFrameLineStyle()));
     pad->SetBorderSize(static_cast<Short_t>(std::lround(pad->GetBorderSize() * mScale)));
   }
-  if (auto hist = dynamic_cast<TH1*>(obj)) {
+  if (auto* hist = dynamic_cast<TH1*>(obj)) {
     for (TAxis* axis : {hist->GetXaxis(), hist->GetYaxis(), hist->GetZaxis()}) {
       if (axis->GetLabelFont() % 10 == 3) axis->SetLabelSize(axis->GetLabelSize() * mScale);
       if (axis->GetTitleFont() % 10 == 3) axis->SetTitleSize(axis->GetTitleSize() * mScale);
     }
   }
-  if (auto gaxis = dynamic_cast<TGaxis*>(obj)) {  // e.g. the radial axis of a polar drawing: label and title size are its own members
+  if (auto* gaxis = dynamic_cast<TGaxis*>(obj)) {  // e.g. the radial axis of a polar drawing: label and title size are its own members
     if (gaxis->GetLabelFont() % 10 == 3) gaxis->SetLabelSize(gaxis->GetLabelSize() * mScale);
     if (gaxis->GetTextFont() % 10 == 3) gaxis->SetTitleSize(gaxis->GetTitleSize() * mScale);
   }
-  if (auto grid = dynamic_cast<TGraphPolargram*>(obj)) {  // the polar grid of polar graphs: the label sizes are its own members
+  if (auto* grid = dynamic_cast<TGraphPolargram*>(obj)) {  // the polar grid of polar graphs: the label sizes are its own members
     if (grid->GetPolarLabelFont() % 10 == 3) grid->SetPolarLabelSize(grid->GetPolarLabelSize() * mScale);
     if (grid->GetRadialLabelFont() % 10 == 3) grid->SetRadialLabelSize(grid->GetRadialLabelSize() * mScale);
   }
@@ -6862,14 +6862,14 @@ void PlotPainter::CheckFontSizes(TList* list) const
 //**************************************************************************************************
 bool PlotPainter::HasErrors(const TObject* obj, bool countErrors, bool xErrors)
 {
-  if (auto hist = dynamic_cast<const TH1*>(obj)) {
+  if (auto* hist = dynamic_cast<const TH1*>(obj)) {
     if (hist->GetSumw2N() == 0 && !hist->InheritsFrom(TProfile::Class()) && !countErrors) return false;
     for (int32_t bin = 1; bin <= hist->GetNbinsX(); ++bin) {
       if (hist->GetBinError(bin) != 0.) return true;
     }
     return false;
   }
-  if (auto graph = dynamic_cast<const TGraph*>(obj)) {
+  if (auto* graph = dynamic_cast<const TGraph*>(obj)) {
     for (int32_t i = 0; i < graph->GetN(); ++i) {
       if (graph->GetErrorYlow(i) > 0. || graph->GetErrorYhigh(i) > 0.) return true;
       if (xErrors && (graph->GetErrorXlow(i) > 0. || graph->GetErrorXhigh(i) > 0.)) return true;
@@ -6902,9 +6902,9 @@ PlotPainter::legend_symbol_t PlotPainter::GetLegendSymbol(TObject* obj, string o
     return true;
   };
   auto has = [&option](char c) { return option.find(c) != string::npos; };
-  auto fill = dynamic_cast<TAttFill*>(obj);
-  auto line = dynamic_cast<TAttLine*>(obj);
-  auto marker = dynamic_cast<TAttMarker*>(obj);
+  auto* fill = dynamic_cast<TAttFill*>(obj);
+  auto* line = dynamic_cast<TAttLine*>(obj);
+  auto* marker = dynamic_cast<TAttMarker*>(obj);
   const bool hasFill = fill && fill->GetFillStyle() != 0 && fill->GetFillColor() != 0;
   const bool hasLine = line && line->GetLineWidth() != 0;
   const string L = (hasLine) ? "L" : "";
@@ -6972,7 +6972,7 @@ PlotPainter::legend_symbol_t PlotPainter::GetLegendSymbol(TObject* obj, string o
     if (lineDrawn) symbol.elements += L;
     return symbol;
   };
-  if (auto multi = dynamic_cast<TGraphMultiErrors*>(obj); multi && multi->GetNYErrors() > 0 && HasErrors(multi)) {
+  if (auto* multi = dynamic_cast<TGraphMultiErrors*>(obj); multi && multi->GetNYErrors() > 0 && HasErrors(multi)) {
     // the option split at ';' as ROOT does (TGraphPainter::PaintGraphMultiErrors): the graph itself, then one part per set of y errors
     // (with fewer parts the first is also that of the first set, sets without a part are drawn as error bars); the graph is painted only
     // where a set is drawn as error bars, or where no errors are drawn at all
@@ -7021,7 +7021,7 @@ PlotPainter::legend_symbol_t PlotPainter::GetLegendSymbol(TObject* obj, string o
     }
     return symbol;
   }
-  if (auto graph = dynamic_cast<TGraph*>(obj)) {
+  if (auto* graph = dynamic_cast<TGraph*>(obj)) {
     // a polar graph draws its error bars only with E (TGraphPainter::PaintGraphPolar)
     const bool hasErrors = HasErrors(graph) && (has('E') || !graph->InheritsFrom(TGraphPolar::Class()));
     const bool lineDrawn = has('L') || has('C');
@@ -7045,7 +7045,7 @@ PlotPainter::legend_symbol_t PlotPainter::GetLegendSymbol(TObject* obj, string o
     if (lineDrawn) symbol.elements += L;
     return symbol;
   }
-  if (auto hist = dynamic_cast<TH1*>(obj)) {
+  if (auto* hist = dynamic_cast<TH1*>(obj)) {
     if (str_contains(option, "HBAR")) return box();  // bars only, without the errors or markers of other options
     if (str_contains(option, "LEGO")) return box();  // the bars of a lego (the E of the word is no error option)
     const bool noErrors = takeToken("HIST");
@@ -7482,7 +7482,7 @@ void PlotPainter::AddLegendRows(TLegend* legend, const Plot::Pad::LegendBox& box
       const string option = str_upper(drawnWith);
       const auto* markerOf = dynamic_cast<TAttMarker*>(data_ptr);
       const bool sizedMarkers = markerOf && markerOf->GetMarkerSize() > 0;
-      if (auto hist = dynamic_cast<TH1*>(data_ptr); hist && hist->GetDimension() == 1 && str_contains(option, "E1")) {
+      if (auto* hist = dynamic_cast<TH1*>(data_ptr); hist && hist->GetDimension() == 1 && str_contains(option, "E1")) {
         if (sizedMarkers) part.ends = "caps";
       } else if (data_ptr->InheritsFrom(TGraph::Class())) {
         // a TGraphMultiErrors ends its y errors as the part of the option for its first set of them says (after ';'; without, as
@@ -7497,9 +7497,9 @@ void PlotPainter::AddLegendRows(TLegend* legend, const Plot::Pad::LegendBox& box
         else if (!str_contains(ends, "Z") && !str_contains(ends, "[]") && !str_contains(ends, "||"))
           part.ends = "caps";
       }
-      if (auto ptr = dynamic_cast<TAttMarker*>(data_ptr)) ptr->Copy(part.marker);
-      if (auto ptr = dynamic_cast<TAttLine*>(data_ptr)) ptr->Copy(part.line);
-      if (auto ptr = dynamic_cast<TAttFill*>(data_ptr)) ptr->Copy(part.fill);
+      if (auto* ptr = dynamic_cast<TAttMarker*>(data_ptr)) ptr->Copy(part.marker);
+      if (auto* ptr = dynamic_cast<TAttLine*>(data_ptr)) ptr->Copy(part.line);
+      if (auto* ptr = dynamic_cast<TAttFill*>(data_ptr)) ptr->Copy(part.fill);
       // what is not drawn is not shown (TLegend would draw lines of width 0 as hairlines, hollow fills as outlines)
       auto drop = [&part](char element) { part.elements.erase(std::remove(part.elements.begin(), part.elements.end(), element), part.elements.end()); };
       if (part.line.GetLineWidth() == 0) {
@@ -7595,7 +7595,7 @@ void PlotPainter::AddLegendRows(TLegend* legend, const Plot::Pad::LegendBox& box
     TList* functions = nullptr;  // the ends are set only for 1d histograms and graphs
     const bool painted = errorsFrom && std::none_of(mPaint.notPainted.begin(), mPaint.notPainted.end(), [&](const auto& item) { return item.second.first == errorsFrom->data; });
     if (painted && !errorsFrom->ends.empty() && str_contains(symbolElements, "E")) {
-      auto hist = dynamic_cast<TH1*>(errorsFrom->data);
+      auto* hist = dynamic_cast<TH1*>(errorsFrom->data);
       functions = (hist) ? hist->GetListOfFunctions() : static_cast<TGraph*>(errorsFrom->data)->GetListOfFunctions();
     }
     if (functions) {
@@ -8124,7 +8124,7 @@ optional<data_ptr_t> PlotPainter::GetDataClone(TObject* obj)
 {
   if (obj && obj->InheritsFrom(T::Class())) {
     if constexpr (std::is_same_v<T, TEfficiency>) {
-      auto teff = static_cast<TEfficiency*>(obj);
+      auto* teff = static_cast<TEfficiency*>(obj);
       const int32_t dim = teff->GetDimension();
       // a TEfficiency carries ROOT's fill defaults (colour 19, style 1001; TH1 and TGraph start with colour 0) and copies them to the created object:
       // they are not a fill set by the user, so the default drawing rule must not take them as one (points, not an area, with SetKeepInputStyle())

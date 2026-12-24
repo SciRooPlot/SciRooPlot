@@ -84,7 +84,7 @@ bool PlotManager::WindowBrowser::HasDisplay()
   if (!mHasDisplay) {
     mHasDisplay = false;
     TCanvas dummyCanvas("dummyCanvas", "dummyCanvas", 1, 1);
-    if (auto canvasImp = dynamic_cast<TRootCanvas*>(dummyCanvas.GetCanvasImp())) {
+    if (auto* canvasImp = dynamic_cast<TRootCanvas*>(dummyCanvas.GetCanvasImp())) {
       mHasDisplay = true;
       canvasImp->UnmapWindow();
       dummyCanvas.SetCanvasSize(1, 1);
@@ -328,7 +328,7 @@ void PlotManager::WindowBrowser::BrowseShown()
 void PlotManager::WindowBrowser::KeepOnClose(TCanvas* canvas)
 {
   canvas->SetUniqueID(0);
-  if (auto rc = dynamic_cast<TRootCanvas*>(canvas->GetCanvasImp())) {
+  if (auto* rc = dynamic_cast<TRootCanvas*>(canvas->GetCanvasImp())) {
     rc->DontCallClose();
     rc->Connect("CloseWindow()", "TCanvas", canvas, "SetUniqueID(=1)");
     rc->Connect("CloseWindow()", "TRootCanvas", rc, "UnmapWindow()");
@@ -345,7 +345,7 @@ void PlotManager::WindowBrowser::Close(TCanvas* canvas)
 }
 void PlotManager::WindowBrowser::Hide(TCanvas* canvas)
 {
-  if (auto rc = dynamic_cast<TRootCanvas*>(canvas->GetCanvasImp())) rc->UnmapWindow();
+  if (auto* rc = dynamic_cast<TRootCanvas*>(canvas->GetCanvasImp())) rc->UnmapWindow();
 }
 void PlotManager::WindowBrowser::CloseOpenWindows()
 {
@@ -378,7 +378,7 @@ void PlotManager::WindowBrowser::ShowAt(TCanvas* canvas, int32_t topX, int32_t t
   int32_t y = topY - mWindowOffsetY;  // first guess, SetWindowPosition places the window frame
   canvas->SetWindowPosition(x, y);
   canvas->Show();
-  auto canvasImp = dynamic_cast<TRootCanvas*>(canvas->GetCanvasImp());
+  auto* canvasImp = dynamic_cast<TRootCanvas*>(canvas->GetCanvasImp());
   for (int32_t i = 0; i < 25 && canvasImp && !canvasImp->IsMapped(); ++i) {
     gSystem->ProcessEvents();
     gSystem->Sleep(20);
