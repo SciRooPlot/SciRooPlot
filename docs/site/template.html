@@ -2921,7 +2921,7 @@ function panelGeometry(G, S) {
   const rowSep = G.rows.slice(0, -1).map(r => r.gapAfter ? [S.bottom, S.top, false] : touching(r.spaceAfter));
   const edges = (lowMargin, sizes, seps, highMargin) => {
     const low = [], high = [], boundary = []; let pos = lowMargin;
-    sizes.forEach((size, i) => { low.push(Math.round(pos)); pos += size; high.push(Math.round(pos));
+    sizes.forEach((size, i) => { pos = Math.round(pos); low.push(pos); pos += Math.round(size); high.push(pos);  // equal sizes stay equal
       if (i + 1 < sizes.length) { boundary.push(Math.round(pos + seps[i][0])); pos += seps[i][0] + seps[i][1] } });
     return { low, high, boundary, total: Math.round(pos + highMargin) } };
   const X = edges(S.left, colW, colSep, colScale[nC - 1] ? 0 : colZ[nC - 1] ? S.z : S.right), Y = edges(S.top, rowH, rowSep, S.bottom);
