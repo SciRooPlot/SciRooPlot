@@ -111,6 +111,20 @@ for i, case in enumerate(todo):
     if case["change"] in ("module", "setting", "program_set"):
         check(f"plots what the re-run program saved: {what}", {"module": "second", "setting": "high", "program_set": "other"}[case["change"]] in text, text[-200:])
 
+# a project whose program folder is given as a link to it: its modules are looked at too
+for sh in SHELLS:
+    config = config_folder(f"config_{sh}_link")
+    folder = os.path.normpath(os.path.join(config, "..", f"linked_{sh}"))
+    python_project(config, folder, "proj")
+    os.symlink(folder, folder + "_link")
+    run(SRP, "set", "proj", "program", os.path.join(folder + "_link", "def.py"), config=config)
+    shell("plot g p list", sh, config=config)
+    with open(os.path.join(folder, "helper.py"), "a") as f:
+        f.write("LABEL = 'second'\n")
+    touch(folder, os.path.join(config, "proj", "plots.info"), os.path.join(folder, "helper.py"))
+    out = shell("plot g p list", sh, config=config)
+    check(f"{sh}: a changed module of a program in a linked folder re-runs the program", out.rc == 0 and "second" in plots_info(config, "proj")[1], out.tail())
+
 # a program run by hand says what it saved and how the plots are made; run by plot it does not
 config = config_folder("config_by_hand")
 folder = os.path.normpath(os.path.join(config, "..", "by_hand"))

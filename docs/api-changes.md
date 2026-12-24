@@ -68,6 +68,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | `srp compare` of two files with histograms in lists or canvases crashed | They are compared like all others | CLI | Nothing. |
 | In bash, Tab completed nothing after `@current` (`srp set @current pro`) | It completes there as after the name of a project | CLI | Source `env.sh` again. |
 | Tab completed only the first file of `srp plot` and no folder after `srp cache on` | Further files (and the data in them) and the folder complete too | CLI | Source `env.sh` again. |
+| A Python program in a folder reached through a symbolic link did not run again when a module beside it changed | It runs again | CLI | Nothing. |
 
 ## 4.1.0 → 4.2.0
 
