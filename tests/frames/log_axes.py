@@ -19,6 +19,7 @@ value and coordinates at and below zero (variant crossing), without a range and 
 - a log x or y axis of a flat frame with SetMoreLogLabelsIfFew (x of the base plots) whose range holds fewer than three powers of ten is
   labelled between the powers of ten too, with no hint; a plot without base plot keeps ROOT's labels; Axis::SetMoreLogLabels reaches the drawn x, y and z axis, and with SetMoreLogLabels(false) on an
   axis holding no power of ten, the hint names it
+- 2d and 3d data without a bin starting above zero on a log axis: the log scale is off with a warning (ROOT draws nothing, or crashes)
 Covers: lowest bins of log z not drawn, log y minimum from bins and points outside the frame, graph on log x
 lost its small-x points, widening below the first positive bin edge, log x frame below zero ends at the last bin,
 lower range at or below zero warns, the y range of a graph from the points shown, the z range of a 2d graph read before it is
@@ -134,6 +135,17 @@ for k, (name, axis, (low, high)) in enumerate(NEGATIVE_RANGES):
         if log:
             plot[1][axis].SetLog()
         p.pm.AddPlot(plot)
+# 2d and 3d data whose only bin above zero on an axis starts at or below it
+lonely = {"lonely2": ROOT.TH2D("lonely2", "", 2, -3.0, 1.0, 1, 0.0, 1.0), "lonely3": ROOT.TH3D("lonely3", "", 2, -3.0, 1.0, 1, 0.0, 1.0, 1, 0.0, 1.0)}
+lonely["lonely2"].Fill(0.5, 0.5)
+lonely["lonely3"].Fill(0.5, 0.5, 0.5)
+p.source("lonely", lonely)
+LONELY = [(name, axis, option) for name, axes, options in (("lonely2", "XY", ("colz", "lego")), ("lonely3", "XYZ", ("box",))) for axis in axes for option in options]
+for name, axis, option in LONELY:
+    plot = S.Plot(f"{name}_{axis}_{option}", "log", "2d")
+    plot[1].AddData(name, "lonely").SetDrawOption(getattr(S, option))
+    plot[1][axis].SetLog()
+    p.pm.AddPlot(plot)
 
 todo = cases(
     {"kind": list(KINDS), "variant": list(VARIANTS), "log": ["X", "Y", "Z", "XY", "XYZ"], "range": list(RANGES)},
@@ -440,6 +452,11 @@ for k, (name, axis, rangeSet) in enumerate(NEGATIVE_RANGES):
     check(f"a log {axis} axis off for data without positive values keeps the range set: {what}", same, f"{ranges[0] and ranges[0][axis]}, without log {ranges[1] and ranges[1][axis]}")
     empty = [[m for m in run.messages(plot, "log") if "is empty" in m or "contains no bins" in m] for plot in plots]
     check(f"a range empty on the linear axis is warned about as without log, and only then: {what}", len(empty[0]) == len(empty[1]), f"with log {empty[0]}, without {empty[1]}")
+for name, axis, option in LONELY:
+    plot = f"{name}_{axis}_{option}"
+    pad = run.canvas(plot, "log").GetPrimitive("Pad_1")
+    said = [m for m in run.messages(plot, "log") if f"The log scale of the {axis} axis of pad 1" in m and "none of the bins shown starts above zero" in m]
+    check(f"no bin starting above zero on log {axis}: the log scale is off with a warning: {name}, {option}", not getattr(pad, f"GetLog{axis.lower()}")() and len(said) == 1, " | ".join(said))
 warned = run.warnings("is ignored: a log scale shows only positive values")
 check("each lower range at or below zero on log x is reported", len(warned) == nIgnored, f"{len(warned)} warnings for {nIgnored} cases")
 errors = run.errors()

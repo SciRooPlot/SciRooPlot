@@ -4023,6 +4023,10 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
         const double_t newMin = (userRangeMin && *userRangeMin > 0.) ? *userRangeMin : 0.9 * *graphPositiveMinimumX;
         axis_ptr->Set(axis_ptr->GetNbins(), newMin, axis_ptr->GetBinUpEdge(lastBin));
         axis_ptr->SetRange();
+      } else if (frameDim > 1 && axis_ptr->GetBinLowEdge(lastBin) <= 0. && axis_ptr->GetBinUpEdge(lastBin) > 0.) {
+        // ROOT starts the log axis of 2d and 3d data at a bin edge: without a positive one it draws nothing, and may crash in a 3d view
+        ReportIgnored(fmt::format("The log scale of the {} axis of pad {}", axisLabel, padID), "none of the bins shown starts above zero");
+        disableLog();
       } else if (axis_ptr->GetBinLowEdge(firstBin) < 0.) {  // ROOT itself copes with a range starting at zero
         if (axis_ptr->GetBinUpEdge(lastBin) <= 0.) {
           ignoreLog("the axis range has no positive values");
