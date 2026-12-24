@@ -105,6 +105,15 @@ using util::str_ends_with;
 using util::str_starts_with;
 using util::use_batch_graphics;
 
+// the group base plots are stored in (reserved)
+constexpr const char* kBasePlotGroup{"BASE_PLOTS"};
+// the names of the shipped base plots: type, form, and the panels after them with their columns, rows, ratio and gap
+const std::regex& shipped_base_plot()
+{
+  static const std::regex pattern(R"(^(1d|2d)(?:_(wide|tall))?((?:_([1-9]\d*)x([1-9]\d*))?(_ratio)?(_gap)?)$)");
+  return pattern;
+}
+
 //**************************************************************************************************
 /**
  * PlotManager hands its work over to its implementation.
@@ -246,8 +255,8 @@ void PlotManager::Impl::AddPlot(Plot plot)
   if (plot.GetGroup().empty()) {
     logger::error("Cannot add plot ({}) that does not belong to a group.", plot.GetName());
     return;
-  } else if (plot.GetGroup() == "BASE_PLOTS") {
-    logger::error("You cannot use reserved group name 'BASE_PLOTS'.");
+  } else if (plot.GetGroup() == kBasePlotGroup) {
+    logger::error("You cannot use reserved group name '{}'.", kBasePlotGroup);
     return;
   }
   // pad 0 only holds the defaults for all pads, nothing added to it is drawn
@@ -303,23 +312,22 @@ BasePlotShape& BasePlotShape::SetRatioHeight(double_t height)
 //**************************************************************************************************
 Plot PlotManager::MakeBasePlot(const string& name, const PanelLayout& sizes, const BasePlotShape& shape)
 {
-  static const std::regex pattern(R"(^(1d|2d)(?:_(wide|tall))?(?:_([1-9]\d*)x([1-9]\d*))?(_ratio)?(_gap)?$)");
   std::smatch match;
-  if (!std::regex_match(name, match, pattern)) {
+  if (!std::regex_match(name, match, shipped_base_plot())) {
     logger::error("Unknown base plot {}: the name must follow <type>[_wide|_tall][_<columns>x<rows>][_ratio][_gap] with type 1d or 2d (e.g. 1d, 1d_ratio, 2d, 1d_wide, 1d_3x1, 1d_2x1_ratio).", name);
     return Plot();
   }
   const bool zAxis = (match[1] == "2d");
   const string form = match[2];
   // more than 3 digits (no leading zeros) is more than 255 pads, and could overflow std::stoi
-  if (match[3].length() > 3 || match[4].length() > 3) {
+  if (match[4].length() > 3 || match[5].length() > 3) {
     logger::error("Base plot {} would have more than 255 pads.", name);
     return Plot();
   }
-  const int32_t nCols = match[3].matched ? std::stoi(match[3]) : 1;
-  const int32_t nRows = match[4].matched ? std::stoi(match[4]) : 1;
-  const bool ratio = match[5].matched;
-  const bool gap = match[6].matched;
+  const int32_t nCols = match[4].matched ? std::stoi(match[4]) : 1;
+  const int32_t nRows = match[5].matched ? std::stoi(match[5]) : 1;
+  const bool ratio = match[6].matched;
+  const bool gap = match[7].matched;
   if (zAxis && ratio) {
     logger::error("Unknown base plot {}: ratio panels exist only for 1d base plots.", name);
     return Plot();
@@ -387,8 +395,8 @@ void PlotManager::Impl::AddBasePlot(Plot basePlot)
     return;
   }
   // base plots are found by their name alone
-  if (!basePlot.GetGroup().empty() && basePlot.GetGroup() != "BASE_PLOTS") logger::warning("The group {} of base plot {} is ignored: base plots have no group.", basePlot.GetGroup(), basePlot.GetName());
-  basePlot.SetGroup("BASE_PLOTS");
+  if (!basePlot.GetGroup().empty() && basePlot.GetGroup() != kBasePlotGroup) logger::warning("The group {} of base plot {} is ignored: base plots have no group.", basePlot.GetGroup(), basePlot.GetName());
+  basePlot.SetGroup(kBasePlotGroup);
   // base plots define the layout: their data would never be read (only the data of the plots is), and would define the frame,
   // take the first default styles and the first data numbers of every plot built on them
   for (auto& [padID, pad] : basePlot.GetPads()) {
@@ -552,7 +560,7 @@ bool PlotManager::Impl::SavePlots(const string& name, const string& group, const
 
   for (const vector<Plot>& plots : {std::ref(mBasePlots), std::ref(mPlots)}) {
     for (const Plot& plot : plots) {
-      if (plot.GetGroup() != "BASE_PLOTS" && !matches(plot.GetName(), plot.GetGroup())) continue;
+      if (plot.GetGroup() != kBasePlotGroup && !matches(plot.GetName(), plot.GetGroup())) continue;
       plotTree.put_child(plot.GetUniqueName(), plot.GetPropertyTree());
     }
   }
@@ -608,7 +616,7 @@ bool PlotManager::Impl::LoadPlots(const string& name, const string& group, const
     };
     compare(read, plot.GetPropertyTree(), "");
     if (unknown.empty()) return;
-    const string what = (plot.GetGroup() == "BASE_PLOTS") ? fmt::format("Base plot {}", plot.GetName()) : "Plot " + Plot::Label(plot);
+    const string what = (plot.GetGroup() == kBasePlotGroup) ? fmt::format("Base plot {}", plot.GetName()) : "Plot " + Plot::Label(plot);
     logger::warning("{} ignores what it does not know in {}: {}.", what, plotsFile, util::join_strings(unknown, ", "));
   };
 
@@ -623,7 +631,7 @@ bool PlotManager::Impl::LoadPlots(const string& name, const string& group, const
       continue;
     }
     const string& curGroup = *curGroupValue;
-    if (curGroup == "BASE_PLOTS") {
+    if (curGroup == kBasePlotGroup) {
       try {
         Plot basePlot(plotTree.second);
         reportUnknownKeys(basePlot, plotTree.second);
@@ -1015,8 +1023,7 @@ optional<Plot> PlotManager::Impl::FullPlot(const Plot& plot)
     } else {
       if (mMissingBasePlots.insert(basePlotName).second) {
         // MakeBasePlot is the way out only for a name it knows (2d ratio panels it refuses itself)
-        static const std::regex shipped(R"(^(1d|2d)(?:_(wide|tall))?(?:_[1-9]\d*x[1-9]\d*)?(?:_ratio)?(?:_gap)?$)");
-        if (std::regex_match(basePlotName, shipped)) {
+        if (std::regex_match(basePlotName, shipped_base_plot())) {
           logger::error("Could not find base plot {}: add it with pm.AddBasePlot(pm.MakeBasePlot(\"{}\")) or define it yourself.", basePlotName, basePlotName);
         } else {
           logger::error("Could not find base plot {}: add a plot of that name with AddBasePlot (MakeBasePlot makes the layouts 1d, 1d_ratio, 2d, 1d_2x1, ...).", basePlotName);
@@ -1048,10 +1055,9 @@ void PlotManager::Impl::WarnReshaped(const Plot& basePlot, const Plot& plot)
   if (std::abs(ratio / baseRatio - 1.) <= 0.02 || !mReshapedPlots.insert(plot.GetUniqueName()).second) return;
   // the forms of a shipped base plot nearer to the proportions: the next one of tall, plain and wide, or one with its own aspect ratio
   const string& baseName = *plot.GetBasePlotName();
-  static const std::regex shipped(R"(^(1d|2d)(?:_(wide|tall))?((?:_[1-9]\d*x[1-9]\d*)?(?:_ratio)?(?:_gap)?)$)");
   std::smatch parts;
   string fitting;
-  if (std::regex_match(baseName, parts, shipped)) {
+  if (std::regex_match(baseName, parts, shipped_base_plot())) {
     const string form = (ratio > baseRatio) ? "wide" : "tall";
     const string shape = fmt::format("MakeBasePlot(\"{}_{}{}\", PanelLayout(), BasePlotShape().SetAspectRatio(...))", parts[1].str(), form, parts[3].str());
     if (parts[2].str() == form) {
