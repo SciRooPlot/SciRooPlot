@@ -58,6 +58,7 @@ class BoxPlacer
   bool FindFreeSpace(TPad* pad, const std::array<double_t, 4>& freeArea, double_t width, double_t height, box_placement_t placement, double_t& lowerLeftX, double_t& lowerLeftY, bool& coversData) const;
 
  private:
+  double_t RoomForBox(TPad* pad, const std::array<double_t, 4>& freeArea, double_t width, double_t share) const;
   // the cells of a grid over a pad occupied by what is drawn, by kind: bit 1 for objects, bit 2 for filled bins of maps (a box goes on top
   // of a map only if there is no other room), bit 3 for boxes placed before (avoided also by a box that has to go on top of the data),
   // bit 4 for shapes (avoided like objects, but no data a box covers)

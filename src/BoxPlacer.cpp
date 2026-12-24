@@ -168,6 +168,41 @@ std::array<double_t, 4> BoxPlacer::FreeAreaInFrame(TPad* pad, double_t distanceT
 
 //**************************************************************************************************
 /**
+ * The smallest share of the frame to be left free above the data so that a box of this width (NDC) which takes this share of the height of
+ * the frame, with the gaps around it, fits at the upper edge: beside a peak the data below the box is lower than the peak, and less room
+ * than the height of the box is enough. Places taken by other boxes are left out.
+ */
+//**************************************************************************************************
+double_t BoxPlacer::RoomForBox(TPad* pad, const std::array<double_t, 4>& freeArea, double_t width, double_t share) const
+{
+  const auto occupancy = OccupiedCells(pad);
+  const auto frame = PlotPainter::FrameInPad(pad);
+  const double_t bottom = frame[1] * occupancy.ny, top = frame[3] * occupancy.ny;
+  const auto firstRow = static_cast<int32_t>(std::ceil(bottom)), lastRow = std::min(static_cast<int32_t>(std::floor(top)), occupancy.ny);
+  // by column: how high the data reaches (as a share of the height of the frame), and whether a box lies where this one would
+  vector<double_t> reached(occupancy.nx, 0.);
+  vector<bool> taken(occupancy.nx, false);
+  for (int32_t i = 0; i < occupancy.nx; ++i) {
+    for (int32_t j = firstRow; j < lastRow; ++j) {
+      const uint8_t kinds = occupancy.blocked[i + static_cast<size_t>(j) * occupancy.nx];
+      if (kinds & (occupancy_t::kObject | occupancy_t::kShape)) reached[i] = (std::min<double_t>(j + 1, top) - bottom) / (top - bottom);
+      if ((kinds & occupancy_t::kBox) && j + 1 > top - share * (top - bottom)) taken[i] = true;
+    }
+  }
+  const double_t highest = *std::max_element(reached.begin(), reached.end());
+  double_t room{share};
+  const auto columns = static_cast<int32_t>(std::ceil(width * occupancy.nx)) + 1;
+  for (auto first = static_cast<int32_t>(std::floor(freeArea[0] * occupancy.nx)); first + columns <= std::ceil(freeArea[2] * occupancy.nx) && first + columns <= occupancy.nx; ++first) {
+    const auto from = taken.begin() + first, to = from + columns;
+    if (std::find(from, to, true) != to) continue;
+    const double_t below = *std::max_element(reached.begin() + first, reached.begin() + first + columns);
+    if (below > 0.) room = std::min(room, 1. - highest * std::min(1., (1. - share) / below));
+  }
+  return std::max(room, 0.);
+}
+
+//**************************************************************************************************
+/**
  * Whether a box (upper left corner and size in units of the pad) reaches beyond its pad.
  */
 //**************************************************************************************************
@@ -203,7 +238,7 @@ void BoxPlacer::FindBoxPosition(TPad* pad, double_t width, double_t height, box_
     // the share of the frame that holds the box above the data, with the gap of the placement on both sides: named as the remedy while
     // it is small; a box that needs a third of the frame or more is better made smaller than given an emptied frame
     const auto frame = PlotPainter::FrameInPad(pad);
-    const double_t room = std::ceil(100. * (height + 2. * (frame[3] - freeArea[3])) / (frame[3] - frame[1])) / 100.;
+    const double_t room = std::ceil(100. * RoomForBox(pad, freeArea, width, (height + 2. * (frame[3] - freeArea[3])) / (frame[3] - frame[1]))) / 100.;
     constexpr double_t kSmallRoom{0.35};
     string remedy;
     if (!pad->GetView() && room < kSmallRoom) {

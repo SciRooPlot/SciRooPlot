@@ -20,7 +20,7 @@ holds the plots and their hints and every file written (of each mode, a file of 
 Cases: one pair of plots per hint, differing in the one setting the hint is about; as files of the plot and as pictures at bitmapscale 2.
 Reference: the pair itself (the hint for the first plot, none of that kind for the second); some hints with the call they name, and
 the plot with that call applied to the letter, which no longer gets the hint (a range named for the pad setting it where pads share the axis,
-the free position named for a box in its own coordinates).
+the free position named for a box in its own coordinates, less room above the data beside a peak than the height of the box).
 """
 
 import glob
@@ -110,7 +110,8 @@ def errors(points, ex, ey):
 
 # inputs whose place in a frame from 0 to 10 is known: a column of points at x = 3, three flat rows of points, a line rising from 1 to 10,
 # points all over the frame, 300 and 20 points in a row; points over four decades of x or of y; a row of points with errors, a band
-# around it reaching beyond its ends, 20 points with errors; values rising to 1 and staying there; values close to 1, and with one far out
+# around it reaching beyond its ends, 20 points with errors; values rising to 1 and staying there; values close to 1, and with one far out;
+# points all over the frame up to 9 with a single one at 10
 OWN = {
     "column": graph([(3.0, 1.0 + i) for i in range(9)]),
     "low": graph([(1.0 + i, 2.0) for i in range(9)]),
@@ -129,6 +130,7 @@ OWN = {
     "to_one": graph([(0.5 + 0.45 * i, min(1.0, 0.1 * i)) for i in range(20)]),
     "far_out": graph([(0.5 + 0.45 * i, 3.0 if i == 7 else 1.0 + 0.01 * ((i * 7) % 5 - 2)) for i in range(20)]),
     "bars": bars([1.0 + i for i in range(10)]),
+    "peak": graph([(0.05 + 0.1 * i, 10.0 if i == 50 else 9.3 * ((i % 10) + 0.5) / 10.0) for i in range(100)]),
 }
 
 
@@ -313,6 +315,7 @@ REMEDIES = {
     "few_labels": ("1d", lambda p: unframed(p, "rising")["Y"].SetRange(0, 11).SetNumDivisions(1), "few-labels", "plot[1]['Y'].SetNumDivisions(503)", lambda p: unframed(p, "rising")["Y"].SetRange(0, 11).SetNumDivisions(503)),
     "title_offset": ("1d", lambda p: unframed(p, "rising")["Y"].SetTitle("values").SetTitleOffset(3.0), "title-beyond-pad", "plot[1]['Y'].SetTitleOffset(1.53)", lambda p: unframed(p, "rising")["Y"].SetTitle("values").SetTitleOffset(1.53)),
     "title_margin": ("1d", lambda p: unframed(p, "rising")["Y"].SetTitle("values").SetNoExponent().SetRange(0, 1e10), "title-beyond-pad", "plot[1].SetLeftMargin(0.18)", lambda p: (unframed(p, "rising")["Y"].SetTitle("values").SetNoExponent().SetRange(0, 1e10), p[1].SetLeftMargin(0.18))),
+    "beside_peak": ("1d", lambda p: framed(p, "peak").AddText("a text beside it"), "no-free-space", "SetRoomAboveMax(0.10)", lambda p: (unframed(p, "peak").AddText("a text beside it"), p[1]["Y"].SetRoomAboveMax(0.10))),
 }
 for name, (base, flawed, _, _, applied) in REMEDIES.items():
     for variant, define in (("flawed", flawed), ("applied", applied)):
