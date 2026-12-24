@@ -651,10 +651,12 @@ struct BoxPlacer::occupancy_marker_t {
     // with a fill colour and style ROOT fills the curve down to the base of a fill (as a histogram drawn as curve)
     const bool isFilled = func->GetFillColor() != 0 && func->GetFillStyle() != 0;
     vector<std::pair<double_t, double_t>> polygon;
+    const bool logX = pad->GetLogx() && xMax > 0.;  // in steps of the axis, as ROOT samples it
+    const double_t padMin = PadX(xMin), padMax = PadX(xMax);
     double_t xPrev{}, yPrev{};
     for (int32_t i = 0; i < nPoints; ++i) {
-      const double_t xUser = xMin + (xMax - xMin) * i / (nPoints - 1);
-      const double_t x = PadX(xUser);
+      const double_t x = padMin + (padMax - padMin) * i / (nPoints - 1);
+      const double_t xUser = PlotPainter::FromPad(x, logX);
       const double_t y = PadY(func->Eval(xUser));
       if (i > 0) MarkLine(xPrev, yPrev, x, y, func->GetLineWidth());
       if (isFilled) polygon.emplace_back(x, y);

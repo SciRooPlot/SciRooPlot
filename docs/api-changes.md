@@ -31,6 +31,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | Data of a data source refused for an illegal character in its name (`Run3_pp13.6`) was reported missing with the suggestion of another data source | The report names the illegal character | behaviour | Nothing. |
 | An output directory whose parent does not exist was refused | It is created with the folders above it | behaviour | Nothing. |
 | `import SciRooPlot` with another Python than the one SciRooPlot was built with (`python3` of the system after sourcing `env.sh`) failed with "No module named 'SciRooPlot'" | The error names the Python to use (`$SCIROOPLOT_PYTHON_EXECUTABLE`) | behaviour | Nothing. |
+| The y range of a function on a log x axis over several decades was that of samples in equal steps of x: a peak at small x was cut off, room above the maximum (`Axis::SetRoomAboveMax()`) missing | It holds the maximum of the curve as it is drawn, sampled in steps of the log axis | behaviour | Nothing. |
 
 ### Input validation
 

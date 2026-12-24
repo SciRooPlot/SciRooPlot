@@ -3039,6 +3039,7 @@ template <typename T>
 void PlotPainter::SetUpFrame(item_state_t& state, T data_ptr, const string& polarGridOption)
 {
   pad_state_t& padState = state.padState;
+  auto& padDefaults = padState.padDefaults;
   auto& pad = padState.pad;
   auto& padID = padState.padID;
   auto& pad_ptr = padState.pad_ptr;
@@ -3106,7 +3107,12 @@ void PlotPainter::SetUpFrame(item_state_t& state, T data_ptr, const string& pola
     // last used for the colour scale when that colour is not 0 (walls in the colour of the palette maximum)
     if (IsColorBoxes3d(drawOption)) pad_ptr->SetFrameFillColor(0);
   }
-  if constexpr (is_func_1d<data_type>()) SpanConstantFunction(state, data_ptr);
+  if constexpr (is_func_1d<data_type>()) {
+    // ROOT samples a function in steps of the axis it is drawn on: on a linear one the steps miss what it does over the first decades of a log
+    // axis, and with it the y range of the frame (the scale is set with the other settings of the axis only below)
+    if (IsLog(pad, padDefaults, 'X').value_or(false) && data_ptr->GetXmin() > 0.) SetLogAxis(pad_ptr, 'X', true);
+    SpanConstantFunction(state, data_ptr);
+  }
   if (!polargram) TakeFrameHistogram(state, data_ptr);
   const string drawOptAxis = FrameOption(state, data_ptr);
   if (!polargram) {
@@ -6221,8 +6227,10 @@ optional<std::pair<double_t, double_t>> PlotPainter::DataExtent(TPad* pad_ptr, T
           if (!SpansFrame(data, 'X')) add(func->GetXmin(), 0.5 * (func->GetXmin() + func->GetXmax()), func->GetXmax());
         } else if (axisLabel == histLabel('Y')) {
           const int32_t nPoints = std::max(func->GetNpx(), 2);
+          const bool logX = pad_ptr->GetLogx() && from > 0.;  // in steps of the axis, as ROOT samples it
+          const double_t padFrom = ToPad(from, logX), padTo = ToPad(to, logX);
           for (int32_t i = 0; i < nPoints && from < to; ++i) {
-            const double_t value = func->Eval(from + (to - from) * i / (nPoints - 1));
+            const double_t value = func->Eval(FromPad(padFrom + (padTo - padFrom) * i / (nPoints - 1), logX));
             add(value, value, value);
           }
         }

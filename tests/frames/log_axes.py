@@ -444,4 +444,30 @@ warned = run.warnings("is ignored: a log scale shows only positive values")
 check("each lower range at or below zero on log x is reported", len(warned) == nIgnored, f"{len(warned)} warnings for {nIgnored} cases")
 errors = run.errors()
 check("no errors from the run", not errors, " | ".join(errors[:3]))
+
+# functions much narrower than the range on a log x axis, or falling over decades of it: sampled in steps of the axis, as ROOT paints them, so the
+# y range (also with room above the maximum) holds their maximum, for the function giving the frame and for one drawn into it
+narrow = Project("log_functions")
+PEAK = "exp(-0.5*pow((log10(x)+1)/0.3,2))"  # maximum 1 at 0.1
+FALLING = "1/(1+x*x)"  # maximum 1 at the lower end
+flat = ROOT.TGraph(2)
+flat.SetName("flat")
+flat.SetPoint(0, 1e-3, 0.1)
+flat.SetPoint(1, 1e4, 0.1)
+narrow.source("flat", {"flat": flat})
+for name, formulaText, onTop, room in (("peak", PEAK, False, None), ("falling", FALLING, False, None), ("peak_room", PEAK, False, 0.1), ("peak_on_graph", PEAK, True, 0.1)):
+    plot = S.Plot(name, "functions", "1d")
+    if onTop:
+        plot[1].AddData("flat", "flat")
+        plot[1].AddFunction(formulaText)
+    else:
+        plot[1].AddFunction(formulaText).SetRangeX(1e-3, 1e4)
+    plot[1]["X"].SetLog()
+    if room:
+        plot[1]["Y"].SetRoomAboveMax(room)
+    narrow.pm.AddPlot(plot)
+functions = narrow.plot("functions")
+for name, low, high in (("peak", 1.0, 1.2), ("falling", 1.0, 1.2), ("peak_room", 1.0 / 0.9 - 0.01, 1.0 / 0.9 + 0.01), ("peak_on_graph", 1.0 / 0.9 - 0.01, 1.0 / 0.9 + 0.01)):
+    frame = functions.frame(name, "functions")
+    check(f"the y range of a function on a log x axis holds its maximum: {name}", bool(frame) and low <= frame["Y"][1] <= high, f"y {frame and frame['Y']}, maximum 1")
 finish()
