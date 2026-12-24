@@ -3341,6 +3341,7 @@ void PlotPainter::SetUpFrame(item_state_t& state, T data_ptr, const string& pola
     SpanConstantFunction(state, data_ptr);
   }
   if (!polargram) TakeFrameHistogram(state, data_ptr);
+  if (axisHist_ptr) axisHist_ptr->SetStats(false);  // before it is painted: ROOT goes through all bins several times for the numbers of the box
   const string drawOptAxis = FrameOption(state, data_ptr);
   if (!polargram) {
     // drawn without SAME: the pad is cleared, which deletes a graph drawn above (a later graph at its address is another one)
