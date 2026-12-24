@@ -83,6 +83,7 @@
 #include <cctype>
 #include <cmath>
 #include <filesystem>
+#include <functional>
 #include <iterator>
 #include <limits>
 #include <map>
@@ -565,10 +566,19 @@ void PlotPainter::DrawLegendsAndTexts(TCanvas* canvas, Plot& plot)
   for (auto& [padID, pad] : plot.GetPads()) {
     if (padID == 0 || pad.GetColorScaleOf()) continue;  // the boxes of a colour scale cell are not drawn (see above)
     auto* pad_ptr = dynamic_cast<TPad*>(canvas->GetPrimitive(("Pad_" + std::to_string(padID)).data()));
+    if (!pad_ptr) continue;
+    std::set<const void*> placedLast;  // asked before the rows below are resolved
+    for (const auto& box : pad.GetLegendBoxes()) {
+      if (IsPlacedLast(pad, *box)) placedLast.insert(box.get());
+    }
+    for (const auto& box : pad.GetTextBoxes()) {
+      if (IsPlacedLast(pad, *box)) placedLast.insert(box.get());
+    }
+    vector<std::pair<box_pass_t, std::function<void()>>> boxes;  // in the order of the passes (see PlaceBoxes)
     uint8_t legendIndex{};
     for (const auto& box : pad.GetLegendBoxes()) {
       ++legendIndex;
-      if (!box->HasForeignRows() || !pad_ptr) continue;
+      if (!placedLast.count(box.get())) continue;
       box->MergeLegendEntries(static_cast<uint16_t>(pad.GetData().size()));
       // a row for the data of another pad takes the legend label and the row style of that data, unless the row sets its own
       auto& rows = box->mLegendEntries;
@@ -596,15 +606,18 @@ void PlotPainter::DrawLegendsAndTexts(TCanvas* canvas, Plot& plot)
         *row = merged;
         ++row;
       }
-      pad_ptr->cd();
-      DrawBox(box, pad, padDefaults, padID, pad_ptr, legendIndex);
+      boxes.emplace_back(PassOf(*box), [&, &box = box, padID = padID, &pad = pad, legendIndex]() { DrawBox(box, pad, padDefaults, padID, pad_ptr, legendIndex); });
     }
     uint8_t textIndex{};
     for (const auto& box : pad.GetTextBoxes()) {
       ++textIndex;
-      if (!box->RefersToOtherPads() || !pad_ptr) continue;
+      if (!placedLast.count(box.get())) continue;
+      boxes.emplace_back(PassOf(*box), [&, &box = box, padID = padID, &pad = pad, textIndex]() { DrawBox(box, pad, padDefaults, padID, pad_ptr, textIndex); });
+    }
+    std::stable_sort(boxes.begin(), boxes.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (const auto& [pass, draw] : boxes) {
       pad_ptr->cd();
-      DrawBox(box, pad, padDefaults, padID, pad_ptr, textIndex);
+      draw();
     }
   }
 }
@@ -1366,6 +1379,41 @@ void PlotPainter::RedrawAxes(pad_state_t& padState)
 
 //**************************************************************************************************
 /**
+ * The pass of PlaceBoxes in which a box is placed.
+ */
+//**************************************************************************************************
+template <typename BoxType>
+PlotPainter::box_pass_t PlotPainter::PassOf(const BoxType& box)
+{
+  if (!box.IsAutoPlacement()) return box_pass_t::fixed;
+  return (*box.GetPlacement() == best_corner) ? box_pass_t::best : box_pass_t::corner;
+}
+
+//**************************************************************************************************
+/**
+ * Whether a legend or text is placed once all pads are drawn (see DrawLegendsAndTexts): one naming data of other pads, and the automatic
+ * ones of a pad where such a box has a given position, which they avoid.
+ */
+//**************************************************************************************************
+template <typename BoxType>
+bool PlotPainter::IsPlacedLast(const Plot::Pad& pad, const BoxType& box)
+{
+  auto namesOtherPads = [](const auto& anyBox) {
+    if constexpr (std::is_same_v<std::decay_t<decltype(anyBox)>, Plot::Pad::LegendBox>) {
+      return anyBox.HasForeignRows();
+    } else {
+      return anyBox.RefersToOtherPads();
+    }
+  };
+  if (namesOtherPads(box)) return true;
+  auto isFixedNamingOthers = [&](const auto& other) { return !other->IsAutoPlacement() && namesOtherPads(*other); };
+  const auto& legends = pad.GetLegendBoxes();
+  const auto& texts = pad.GetTextBoxes();
+  return box.IsAutoPlacement() && (std::any_of(legends.begin(), legends.end(), isFixedNamingOthers) || std::any_of(texts.begin(), texts.end(), isFixedNamingOthers));
+}
+
+//**************************************************************************************************
+/**
  * Boxes in three passes, so that every automatic placement knows the boxes already there: those with a given position, then the
  * automatic ones asked for a corner (they get it before a box free to take any corner does), then those taking the best corner;
  * legends, texts and images; the statistics boxes come after those with a given position and before the automatic ones of a pass.
@@ -1378,41 +1426,35 @@ void PlotPainter::PlaceBoxes(pad_state_t& padState)
   auto& padID = padState.padID;
   auto& pad_ptr = padState.pad_ptr;
   auto& statsBoxes = padState.statsBoxes;
-  enum class pass_t : uint8_t {
-    fixed,
-    corner,
-    best,
-  };
-  auto passOf = [](const auto& box) { return (!box.IsAutoPlacement()) ? pass_t::fixed : ((*box.GetPlacement() == best_corner) ? pass_t::best : pass_t::corner); };
-  auto placeStats = [&](pass_t pass) {
+  auto placeStats = [&](box_pass_t pass) {
     for (auto& [stats, statsBox] : statsBoxes) {
-      if (stats && passOf(*statsBox) == pass) PlaceStatsBox(padState, std::move(stats), *statsBox);
+      if (stats && PassOf(*statsBox) == pass) PlaceStatsBox(padState, std::move(stats), *statsBox);
     }
   };
-  auto placeBoxes = [&](pass_t pass) {
-    if (pass != pass_t::fixed) placeStats(pass);
+  auto placeBoxes = [&](box_pass_t pass) {
+    if (pass != box_pass_t::fixed) placeStats(pass);
     uint8_t legendIndex{};
     for (const auto& box : pad.GetLegendBoxes()) {
       ++legendIndex;
-      if (passOf(*box) != pass || box->HasForeignRows()) continue;           // a legend with rows of other pads comes once all are drawn
+      if (PassOf(*box) != pass || IsPlacedLast(pad, *box)) continue;
       box->MergeLegendEntries(static_cast<uint16_t>(pad.GetData().size()));  // put the rows added by the user between those of the data
       DrawBox(box, pad, padDefaults, padID, pad_ptr, legendIndex);
     }
     uint8_t textIndex{};
     for (const auto& box : pad.GetTextBoxes()) {
       ++textIndex;
-      if (passOf(*box) != pass || box->RefersToOtherPads()) continue;  // a text naming data of other pads comes once all are drawn
+      if (PassOf(*box) != pass || IsPlacedLast(pad, *box)) continue;
       DrawBox(box, pad, padDefaults, padID, pad_ptr, textIndex);
     }
     uint8_t imageIndex{};
     for (const auto& box : pad.GetImageBoxes()) {
       ++imageIndex;
-      if (passOf(*box) != pass) continue;
+      if (PassOf(*box) != pass) continue;
       DrawImage(padState, *box, fmt::format("{}{}", kImageBoxPrefix, imageIndex));
     }
-    if (pass == pass_t::fixed) placeStats(pass);
+    if (pass == box_pass_t::fixed) placeStats(pass);
   };
-  for (const auto pass : {pass_t::fixed, pass_t::corner, pass_t::best}) {
+  for (const auto pass : {box_pass_t::fixed, box_pass_t::corner, box_pass_t::best}) {
     placeBoxes(pass);
   }
 }

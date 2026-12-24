@@ -365,6 +365,15 @@ class PlotPainter
   void FinishClippedSteps(pad_state_t& padState);
   void MoveColorScale(pad_state_t& padState);
   void RedrawAxes(pad_state_t& padState);
+  enum class box_pass_t : uint8_t {
+    fixed,
+    corner,
+    best,
+  };
+  template <typename BoxType>
+  static box_pass_t PassOf(const BoxType& box);
+  template <typename BoxType>
+  static bool IsPlacedLast(const Plot::Pad& pad, const BoxType& box);
   void PlaceBoxes(pad_state_t& padState);
   void HintAxisLabels(pad_state_t& padState);
   void StyleContentScale(pad_state_t& padState);

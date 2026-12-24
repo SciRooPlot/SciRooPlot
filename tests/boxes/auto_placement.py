@@ -590,4 +590,30 @@ for name in ("upright", "tilted"):
     ink = written != background
     under = int(ink[int(r1) : int(r2), int(c1) : int(c2)].sum())
     check(f"an automatically placed text beside the values at the points ({name})", ink.any() and under == 0, f"{under} of {int(ink.sum())} pixels of the values under the text")
+
+# automatic boxes in a pad with a box at a position that names data of another pad (its size is known once that pad is drawn): beside it,
+# as beside one naming data of its own pad; several such boxes with rows left out and texts after them are all drawn
+foreign = Project("foreign_boxes", bases=("1d_2x1",))
+falling = ROOT.TH1D("falling", "", 40, 0.0, 4.0)
+for b in range(1, 41):
+    falling.SetBinContent(b, round(500 * math.exp(-0.1 * b)))
+foreign.source("s", {"falling": falling})
+FOREIGN = {  # plot: (the box at a position, number of boxes)
+    "legend": (lambda pad: pad.AddLegend(0.6, 0.95).AddDataEntry(2, 1), 3),
+    "text": (lambda pad: pad.AddText(0.6, 0.95, "N = <entries:1@2>"), 3),
+    "legend_row_left_out": (lambda pad: pad.AddLegend(0.6, 0.95).AddDataEntry(2, 7), 3),
+}
+for name, (add, _) in FOREIGN.items():
+    plot = S.Plot(name, "foreign", "1d_2x1")
+    plot[1].AddData("falling", "s", "one")
+    plot[2].AddData("falling", "s", "two")
+    add(plot[1])
+    plot[1].AddText(S.top_right, "automatic text")
+    plot[1].AddText(S.best_corner, "text in the best corner")
+    foreign.pm.AddPlot(plot)
+foreignRun = foreign.plot("foreign")
+for name, (_, nBoxes) in FOREIGN.items():
+    drawn = [(str(o.GetName()), o.GetX1NDC(), o.GetY1NDC(), o.GetX2NDC(), o.GetY2NDC()) for o in foreignRun.pad(name, "foreign").GetListOfPrimitives() if is_box(o)]
+    onto = [(a[0], b[0]) for i, a in enumerate(drawn) for b in drawn[:i] if min(a[3], b[3]) > max(a[1], b[1]) and min(a[4], b[4]) > max(a[2], b[2])]
+    check(f"automatic boxes beside a {name.split('_')[0]} at a position naming data of another pad ({name})", len(drawn) == nBoxes and not onto, f"{len(drawn)} boxes, overlapping {onto}")
 finish()
