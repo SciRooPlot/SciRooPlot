@@ -651,12 +651,28 @@ int command_compare(const vector<string>& words)
     bool differs{};
     bool is1d{};
   };
+  // a histogram by its path: one of a directory is read alone and owned by the caller, one of a collection (a list, a folder, a stack) stays
+  // in it; the collection, read as a whole, is kept for its other histograms
+  struct folder_t {
+    std::optional<string> path;
+    TObject* object{};
+  };
+  folder_t folders[2];
+  auto readHistogram = [&](size_t i, const string& path) {
+    const auto [folderPath, name] = util::split_path(path);
+    folder_t& folder = folders[i];
+    if (folder.path != folderPath) folder = {folderPath, find_in_file(sides[i].root, folderPath)};
+    std::shared_ptr<TH1> hist(dynamic_cast<TH1*>(find_in_file(folder.object, name)), [isOwned = dynamic_cast<TDirectory*>(folder.object) != nullptr](TH1* h) {
+      if (isOwned) delete h;
+    });
+    return hist;
+  };
   vector<shared_t> shared;
   size_t nDiffering{};
   for (const auto& path : sides[0].paths) {
     if (!sides[1].known.count(path)) continue;
-    const std::unique_ptr<TH1> first(dynamic_cast<TH1*>(find_in_file(sides[0].root, path)));
-    const std::unique_ptr<TH1> second(dynamic_cast<TH1*>(find_in_file(sides[1].root, path)));
+    const auto first = readHistogram(0, path);
+    const auto second = readHistogram(1, path);
     if (!first || !second) continue;
     shared.push_back({path, differ(first.get(), second.get()), first->GetDimension() == 1 && second->GetDimension() == 1});
     if (shared.back().differs) ++nDiffering;

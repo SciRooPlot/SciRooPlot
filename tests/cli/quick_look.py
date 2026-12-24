@@ -70,6 +70,10 @@ write(one, [hist("hA", [4, 9, 16]), hist("hB", [1, 2, 3]), hist("hAB", [5, 5, 5]
 write(two, [hist("hNew", [1, 1, 1]), hist("hB", [1, 2, 3]), hist("hA", [4, 9, 25]), map2dOther, graph], inFolder=[hist("hC", [3, 3, 3], error=2.0)])
 write(os.path.join(folder, "old", "out.root"), [hist("hA", [4, 9, 16])])
 write(os.path.join(folder, "new", "out.root"), [hist("hA", [4, 9, 16])])
+# the histograms of a list, the same in a folder: the second one differs
+for sub, second in (("old", 4), ("new", 5)):
+    threeHists = [hist("h0", [1, 2, 3]), hist("h1", [4, second, 6]), hist("h2", [7, 8, 9])]
+    write(os.path.join(folder, sub, "lists.root"), [], inFolder=threeHists, inList=threeHists)
 # the same contents under bin labels in another order
 for sub, binLabels in (("labelled", "abc"), ("relabelled", "acb")):
     os.makedirs(os.path.join(folder, sub))
@@ -129,6 +133,8 @@ cases = (
     ("all histograms", (one, two), summary),
     ("a pattern", (one, two, "h[AB]+"), ["2 histograms in both one and two: 1 differs", "- differs: hA", "- only in one: hAB"]),
     ("folders of the files", (one + ":dir", two + ":dir"), ["1 histogram in both one and two: 1 differs", "- differs: hC"]),
+    ("lists of the files", (os.path.join(folder, "old", "lists.root") + ":list", os.path.join(folder, "new", "lists.root") + ":list"), ["3 histograms in both old and new: 1 differs", "- differs: h1"]),
+    ("a list and a folder with the same histograms", (os.path.join(folder, "old", "lists.root") + ":list", os.path.join(folder, "new", "lists.root") + ":dir"), ["3 histograms in both old/lists: list and new/lists: dir: 1 differs", "- differs: h1"]),
     ("files of the same name", (os.path.join(folder, "old", "out.root"), os.path.join(folder, "new", "out.root")), ["1 histogram in both old and new: none differs"]),
     ("bin labels in another order", (os.path.join(folder, "labelled", "out.root"), os.path.join(folder, "relabelled", "out.root")), ["1 histogram in both labelled and relabelled: 1 differs", "- differs: hLabels"]),
 )
