@@ -599,7 +599,24 @@ for name, row in MAPS.items():
         plot[padID].AddData(data, "s")
     plot[0]["Z"].SetLog()
     empty.pm.AddPlot(plot)
+# a map whose last y bin alone reaches above zero, beside one with bins above zero: the log y axis they share shows the range of that one in both
+for name, low, nBins in (("above", 1.0, 10), ("across", -50.0, 2)):
+    bins = ROOT.TH2D(name, "", 4, 1.0, 5.0, nBins, low, low + 99.0 if name == "above" else 50.0)
+    for b in range(1, 5):
+        for c in range(1, nBins + 1):
+            bins.SetBinContent(b, c, b + c)
+    empty.source(name, {name: bins})
+plot = S.Plot("map_across", "empty", "2d_2x1")
+plot[1].AddData("above", "above")
+plot[2].AddData("across", "across")
+plot[0]["Y"].SetLog()
+plot.ShareAxis("Y", [1, 2])
+empty.pm.AddPlot(plot)
 emptyRun = empty.plot("empty")
+across = [emptyRun.pad("map_across", "empty", padID) for padID in (1, 2)]
+acrossRanges = [emptyRun.frame("map_across", "empty", padID)["Y"] for padID in (1, 2)]
+said = [m for m in emptyRun.messages("map_across", "empty") if "log scale of the Y axis of pad" in m and "is ignored" in m]
+check("a map without a bin starting above zero keeps the log scale and the range of the map sharing its axis", all(pad.GetLogy() for pad in across) and same(*acrossRanges) and not said, f"log {[pad.GetLogy() for pad in across]}, {acrossRanges}, {said}")
 want = emptyRun.frame("all", "empty", 1)["Y"]
 for name in ROWS:
     pads = [emptyRun.pad(name, "empty", padID) for padID in (1, 2, 3)]
