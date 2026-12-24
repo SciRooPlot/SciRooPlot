@@ -981,6 +981,7 @@ class Plot::Pad::LegendEntry : public MarkerSetters<LegendEntry>, public LineSet
 #undef POSITION
   };
   static bool CheckSymbolElements(const std::string& symbolElements);  // false (with a warning) for letters other than L, P, F, E
+  static bool CheckDataID(uint16_t dataID, const char* setter);        // false (with a warning) for 0
   // the rows a LegendBox makes itself: an extra row with its label, the row of a data item
   explicit LegendEntry(const std::optional<std::string>& label, const std::optional<uint16_t>& refDataID = {}, const std::optional<std::string>& symbolElements = {});
   void operator+=(const LegendEntry& legendEntry);
@@ -1887,6 +1888,7 @@ class Plot::Pad::Shape : public LineSetters<Shape>, public FillSetters<Shape>
   Shape(kind_t kind, const std::vector<double_t>& coordinates);
   boost::property_tree::ptree GetPropertyTree() const;
   static std::string KindLabel(kind_t kind);  // for messages: "vertical line", "region X"
+  void WarnUnless(kind_t kind, const char* setter, const char* shapes, const char* adder) const;  // for a setter of one kind of shapes
   // the drawn object of a shape carries it as TObject::SetUniqueID, so that a double-click in show mode names it like the user added it:
   // its kind, its number among the shapes of this kind in the pad (the nth AddArrow), and the coordinate system it was given in
   struct drawn_id_t {

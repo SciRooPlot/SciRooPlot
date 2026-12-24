@@ -5123,22 +5123,19 @@ auto Plot::Pad::LegendEntry::SetLabel(const string& label) -> decltype(*this)
   return *this;
 }
 
+bool Plot::Pad::LegendEntry::CheckDataID(uint16_t dataID, const char* setter)
+{
+  if (dataID == 0) logger::warning("{}(0) is ignored: data are numbered from 1.", setter);
+  return dataID != 0;
+}
 auto Plot::Pad::LegendEntry::SetRefData(uint16_t refDataID) -> decltype(*this)
 {
-  if (refDataID == 0) {
-    logger::warning("SetRefData(0) is ignored: data are numbered from 1.");
-    return *this;
-  }
-  mRefDataID = refDataID;
+  if (CheckDataID(refDataID, "SetRefData")) mRefDataID = refDataID;
   return *this;
 }
 auto Plot::Pad::LegendEntry::AddSymbolOf(uint16_t dataID) -> decltype(*this)
 {
-  if (dataID == 0) {
-    logger::warning("AddSymbolOf(0) is ignored: data are numbered from 1.");
-    return *this;
-  }
-  mSymbolOf.push_back(dataID);
+  if (CheckDataID(dataID, "AddSymbolOf")) mSymbolOf.push_back(dataID);
   return *this;
 }
 auto Plot::Pad::LegendEntry::AddSymbolOf(const vector<uint16_t>& dataIDs) -> decltype(*this)
@@ -5172,23 +5169,19 @@ auto Plot::Pad::LegendEntry::AtTop() -> decltype(*this)
 
 auto Plot::Pad::LegendEntry::BeforeData(uint16_t dataID) -> decltype(*this)
 {
-  if (dataID == 0) {
-    logger::warning("BeforeData(0) is ignored: data are numbered from 1.");
-    return *this;
+  if (CheckDataID(dataID, "BeforeData")) {
+    mPosition = position_t::before;
+    mPositionDataID = dataID;
   }
-  mPosition = position_t::before;
-  mPositionDataID = dataID;
   return *this;
 }
 
 auto Plot::Pad::LegendEntry::AfterData(uint16_t dataID) -> decltype(*this)
 {
-  if (dataID == 0) {
-    logger::warning("AfterData(0) is ignored: data are numbered from 1.");
-    return *this;
+  if (CheckDataID(dataID, "AfterData")) {
+    mPosition = position_t::after;
+    mPositionDataID = dataID;
   }
-  mPosition = position_t::after;
-  mPositionDataID = dataID;
   return *this;
 }
 
@@ -5308,21 +5301,25 @@ auto Plot::Pad::Shape::SetOnTop() -> decltype(*this)
   mLayer = layer_t::on_top;
   return *this;
 }
+void Plot::Pad::Shape::WarnUnless(kind_t kind, const char* setter, const char* shapes, const char* adder) const
+{
+  if (mKind != kind) logger::warning("{} has an effect only on {} ({}): ignored on this {}.", setter, shapes, adder, KindLabel(mKind));
+}
 auto Plot::Pad::Shape::SetArrowHead(const string& style) -> decltype(*this)
 {
-  if (mKind != kind_t::arrow) logger::warning("SetArrowHead has an effect only on arrows (Pad::AddArrow): ignored on this {}.", KindLabel(mKind));
+  WarnUnless(kind_t::arrow, "SetArrowHead", "arrows", "Pad::AddArrow");
   mArrowHead = style;
   return *this;
 }
 auto Plot::Pad::Shape::SetArrowSize(float_t size) -> decltype(*this)
 {
-  if (mKind != kind_t::arrow) logger::warning("SetArrowSize has an effect only on arrows (Pad::AddArrow): ignored on this {}.", KindLabel(mKind));
+  WarnUnless(kind_t::arrow, "SetArrowSize", "arrows", "Pad::AddArrow");
   if (CheckNotNegative(size, "arrow size")) mArrowSize = size;
   return *this;
 }
 auto Plot::Pad::Shape::SetArc(double_t phiMin, double_t phiMax) -> decltype(*this)
 {
-  if (mKind != kind_t::ellipse) logger::warning("SetArc has an effect only on ellipses (Pad::AddEllipse): ignored on this {}.", KindLabel(mKind));
+  WarnUnless(kind_t::ellipse, "SetArc", "ellipses", "Pad::AddEllipse");
   bool valid = CheckFinite(phiMin, "start angle of the arc");
   valid = CheckFinite(phiMax, "end angle of the arc") && valid;
   if (valid) mArc = {phiMin, phiMax};
@@ -5330,7 +5327,7 @@ auto Plot::Pad::Shape::SetArc(double_t phiMin, double_t phiMax) -> decltype(*thi
 }
 auto Plot::Pad::Shape::SetRotation(double_t theta) -> decltype(*this)
 {
-  if (mKind != kind_t::ellipse) logger::warning("SetRotation has an effect only on ellipses (Pad::AddEllipse): ignored on this {}.", KindLabel(mKind));
+  WarnUnless(kind_t::ellipse, "SetRotation", "ellipses", "Pad::AddEllipse");
   if (CheckFinite(theta, "rotation angle")) mRotation = theta;
   return *this;
 }
