@@ -572,4 +572,47 @@ for log in (False, True):
         upper, lower = (insideRun.frame(name, "inside", pad)["X"] for pad in (1, 2))
         check(f"a shared x range {low} to {high} ending inside a bin is the same in both pads{' (log x)' * log}", same(upper, lower) and close(upper[1], 7.5, 1e-6), f"{upper}, {lower}")
         check(f"no message about different ranges: {low} to {high}{' (log x)' * log}", not [m for m in insideRun.messages(name, "inside") if "show different ranges" in m], str(insideRun.messages(name, "inside")))
+
+# a log scale for pads sharing an axis, one of them without positive data: it keeps the scale and takes the range of the others, whichever it is;
+# without positive data in any pad the scale is ignored in all, with a warning for each
+empty = Project("shared_empty", bases=("1d_3x1", "2d_2x1"))
+filled = ROOT.TH1D("filled", "", 20, 0.0, 10.0)
+for b in range(1, 21):
+    filled.SetBinContent(b, 1000.0 * math.exp(-0.4 * b))
+decades = ROOT.TH2D("decades", "", 10, 0.0, 10.0, 10, 0.0, 10.0)
+for b in range(1, 11):
+    for c in range(1, 11):
+        decades.SetBinContent(b, c, 10.0 ** ((b + c - 2) / 4.0))
+empty.source("s", {"filled": filled, "nothing": ROOT.TH1D("nothing", "", 20, 0.0, 10.0), "decades": decades, "blank": ROOT.TH2D("blank", "", 10, 0.0, 10.0, 10, 0.0, 10.0)})
+ROWS = {"all": ("filled",) * 3, "first": ("nothing", "filled", "filled"), "second": ("filled", "nothing", "filled"), "two": ("nothing", "nothing", "filled"), "none": ("nothing",) * 3}
+for name, row in ROWS.items():
+    plot = S.Plot(name, "empty", "1d_3x1")
+    for padID, data in enumerate(row, 1):
+        plot[padID].AddData(data, "s")
+    plot[0]["Y"].SetLog()
+    empty.pm.AddPlot(plot)
+MAPS = {"map_all": ("decades", "decades"), "map_first": ("blank", "decades"), "map_second": ("decades", "blank")}
+for name, row in MAPS.items():
+    plot = S.Plot(name, "empty", "2d_2x1")
+    for padID, data in enumerate(row, 1):
+        plot[padID].AddData(data, "s")
+    plot[0]["Z"].SetLog()
+    empty.pm.AddPlot(plot)
+emptyRun = empty.plot("empty")
+want = emptyRun.frame("all", "empty", 1)["Y"]
+for name in ROWS:
+    pads = [emptyRun.pad(name, "empty", padID) for padID in (1, 2, 3)]
+    ranges = [emptyRun.frame(name, "empty", padID)["Y"] for padID in (1, 2, 3)]
+    said = [m for m in emptyRun.messages(name, "empty") if "log scale of the Y axis of pad" in m and "is ignored" in m]
+    if name == "none":
+        check("no pad of a row with positive data: no log scale, a warning for each", not any(pad.GetLogy() for pad in pads) and len(said) == 3, f"{[pad.GetLogy() for pad in pads]}, {said}")
+    else:
+        check(f"pads without positive data keep the log scale and the range of their row ({name})", all(pad.GetLogy() for pad in pads) and all(same(r, want) for r in ranges) and not said, f"log {[pad.GetLogy() for pad in pads]}, {ranges}, expected {want}, {said}")
+wantScale = None
+for name in MAPS:
+    cell = emptyRun.pad(name, "empty", 3)
+    scale = cell.GetPrimitive("color_scale_pad_3") if cell else None
+    got = (cell.GetLogz(), scale.GetMinimum(), scale.GetMaximum()) if scale else None
+    wantScale = wantScale or got
+    check(f"the colour scale of maps with a log scale, one of them empty: that of the filled map ({name})", got and got[0] and same(got[1:], wantScale[1:]), f"{got}, both filled {wantScale}")
 finish()

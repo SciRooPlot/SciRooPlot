@@ -3929,6 +3929,15 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
   const bool isDependentAxis = (frameDim < 3) && (histLabel == ((frameDim == 2) ? 'Z' : 'Y'));  // the z axis of 3d data is binned
   if (!pad_ptr->GetView() || !isDependentAxis) {
     const bool isLog = IsLogAxis(pad_ptr, axisLabel);
+    auto ignoreLog = [&](const string& reason) {
+      const auto shared = mSharedAxes.find(axisLabel);
+      const bool isShared = !(axisLabel == 'Z' && frameDim == 3) && shared != mSharedAxes.end() && std::any_of(shared->second.begin(), shared->second.end(), [&](const auto& members) { return members.size() > 1 && std::find(members.begin(), members.end(), padID) != members.end(); });
+      if (isShared) {
+        mResult.droppedLogs[{padID, axisLabel}] = reason;
+      } else {
+        ReportIgnored(fmt::format("The log scale of the {} axis of pad {}", axisLabel, padID), reason);
+      }
+    };
     auto disableLog = [&, &userRangeMax = userRangeMax]() {
       SetLogAxis(pad_ptr, axisLabel, false);
       // a lower range left out for the log scale applies again on the linear axis
@@ -3945,7 +3954,7 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
         if (!hasPositiveMinimum && emptyFrame) {
           axisHist_ptr->SetMinimum(kEmptyLogDecades * *userRangeMax);
         } else if (!hasPositiveMinimum) {
-          ReportIgnored(fmt::format("The log scale of the {} axis of pad {}", axisLabel, padID), "the data has no positive values");
+          ignoreLog("the data has no positive values");
           disableLog();
         }
       } else if (frameDim == 1 && ((axisHist_ptr->GetMinimumStored() != kUnsetRange) ? (axisHist_ptr->GetMinimumStored() <= 0.) : (axisHist_ptr->GetMinimum() < 0.))) {
@@ -3969,7 +3978,7 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
         axis_ptr->SetRange();
       } else if (axis_ptr->GetBinLowEdge(firstBin) < 0.) {  // ROOT itself copes with a range starting at zero
         if (axis_ptr->GetBinUpEdge(lastBin) <= 0.) {
-          ReportIgnored(fmt::format("The log scale of the {} axis of pad {}", axisLabel, padID), "the axis range has no positive values");
+          ignoreLog("the axis range has no positive values");
           disableLog();
         } else {
           int32_t bin = firstBin;
@@ -3982,7 +3991,7 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
           // SetRangeUser up to the last upper edge would add the overflow bin. The empty frame of a 3d function (whose bins mean nothing)
           // gets an axis starting there instead: ROOT paints an empty 3d histogram on a log axis from its first bin (ROOT bug)
           if (startBeyondEnd) {
-            ReportIgnored(fmt::format("The log scale of the {} axis of pad {}", axisLabel, padID), "the axis range has no positive values");
+            ignoreLog("the axis range has no positive values");
             disableLog();
           } else if constexpr (is_func_3d<data_type>()) {
             axis_ptr->Set(axis_ptr->GetNbins(), axis_ptr->GetBinLowEdge(std::min(bin, lastBin)), axis_ptr->GetBinUpEdge(lastBin));

@@ -324,6 +324,9 @@ class PlotPainter
   }
   // the end of the bin a range end lies in (the end itself if the axis of the frame has no bins there)
   double_t BinEnd(TCanvas& canvas, uint8_t padID, char axisLabel, double_t end, bool upper) const;
+  // the axes shared with other pads whose log scale the data of the pad cannot have, with the reason: pads with positive data in the group keep
+  // it and give the common range, so whether it is ignored is known (and said) only by the caller
+  const std::map<std::pair<uint8_t, char>, std::string>& GetDroppedLogs() const { return mResult.droppedLogs; }
   // the pads whose colour axis is the contents of a 3d histogram (C, a range under Z in GetFrameRanges), not z
   const std::set<uint8_t>& GetContentScales() const { return mResult.contentScales; }
   // the ranges of the frames as drawn (x and y of flat frames, the colour axis of 2d frames and 3d histograms under Z), keyed by pad and axis
@@ -680,6 +683,8 @@ class PlotPainter
     std::set<std::pair<uint8_t, char>> labelledAxes;  // the axes with bin labels of the flat frames of this paint
     std::set<uint8_t> contentScales;                  // the pads whose colour scale shows the contents of a 3d histogram (the C axis)
     std::map<uint8_t, std::string> mapPalettes;       // the pads drawing a map: the command setting their palette
+    // the shared axes whose log scale found no positive data, and why it is ignored
+    std::map<std::pair<uint8_t, char>, std::string> droppedLogs;
     std::unordered_map<const TObject*, std::string> dataLabels;
     std::vector<input_look_t> inputLooks;
   };

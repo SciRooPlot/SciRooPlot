@@ -1451,6 +1451,26 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
   set<std::pair<uint8_t, char>> unsharedAxes;  // axes with bin labels left out of their groups
   bool paintAgain{};
   vector<std::pair<char, vector<uint8_t>>> sharing;  // the pads of each group that share its axis
+  // a pad whose data have no positive values (an empty histogram beside a filled one) lost the log scale of its group: with the range of the
+  // pads that kept it the pad has one as well; its own range (from zero) does not count
+  set<std::pair<uint8_t, char>> takesLog;
+  for (const auto& [axis, reason] : painter.GetDroppedLogs()) {
+    const auto [padID, axisLabel] = axis;
+    bool kept{};
+    for (const auto& group : sharedAxes.at(axisLabel)) {
+      if (std::find(group.pads.begin(), group.pads.end(), padID) == group.pads.end()) continue;
+      for (uint8_t other : group.pads) {
+        auto* pad = dynamic_cast<TPad*>(firstCanvas->GetPrimitive(("Pad_" + std::to_string(other)).data()));
+        if (pad && ranges.count({other, axisLabel}) && !painter.GetContentScales().count(other) && ((axisLabel == 'X') ? pad->GetLogx() : ((axisLabel == 'Y') ? pad->GetLogy() : pad->GetLogz()))) kept = true;
+      }
+    }
+    if (kept && ranges.count(axis) && !painter.GetLabelledAxes().count(axis)) {
+      takesLog.insert(axis);
+      paintAgain = true;
+    } else {
+      logger::warning("The log scale of the {} axis of pad {} is ignored: {}.", axisLabel, padID, reason);
+    }
+  }
   for (const auto& [axisLabel, axisGroups] : sharedAxes) {
     for (const auto& group : axisGroups) {
       vector<uint8_t> members;
@@ -1471,9 +1491,10 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
       }
       // an axis with bin labels cannot be widened: it shares the range of the group only if it shows it already, else it keeps its own
       // (and its labels); the others share the union of theirs
-      auto unionOf = [&ranges](const vector<uint8_t>& pads, char axis) {
+      auto unionOf = [&ranges, &takesLog](const vector<uint8_t>& pads, char axis) {
         std::pair<double_t, double_t> u{std::numeric_limits<double_t>::infinity(), -std::numeric_limits<double_t>::infinity()};
         for (uint8_t padID : pads) {
+          if (takesLog.count({padID, axis})) continue;
           const auto& [padMin, padMax] = ranges.at({padID, axis});
           u = {std::min(u.first, padMin), std::max(u.second, padMax)};
         }
