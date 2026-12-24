@@ -605,7 +605,7 @@ void PlotHints::HintInvisibleData(TPad* pad) const
     const string elements = str_upper(symbol.elements);
     if (elements.empty()) {
       // lines and outlines of width 0 are no part of the symbol: data drawn with nothing else is not seen
-      if (line->GetLineWidth() <= 0) logger::hint({"invisible-data", pad->GetNumber()}, "Data {} of pad {} is drawn invisible (lines: line width 0).", *number, pad->GetNumber());
+      if (line->GetLineWidth() == 0) logger::hint({"invisible-data", pad->GetNumber()}, "Data {} of pad {} is drawn invisible (lines: line width 0).", *number, pad->GetNumber());
       continue;
     }
     string reasons;
@@ -622,7 +622,7 @@ void PlotHints::HintInvisibleData(TPad* pad) const
       const bool dot = style == 1 || style == 6 || style == 7;
       look("markers", (!dot && marker->GetMarkerSize() <= 0.f) ? "marker size 0" : unseen(marker->GetMarkerColor()));
     }
-    if (str_contains(elements, "L") || str_contains(elements, "E")) look("lines", (line->GetLineWidth() <= 0) ? "line width 0" : unseen(line->GetLineColor()));
+    if (str_contains(elements, "L") || str_contains(elements, "E")) look("lines", (line->GetLineWidth() == 0) ? "line width 0" : unseen(line->GetLineColor()));
     if (str_contains(elements, "F")) {
       // a hollow box is drawn as its outline in the line colour, a hollow fill area (a band) in the fill colour
       if (IsHollow(fill->GetFillStyle())) {

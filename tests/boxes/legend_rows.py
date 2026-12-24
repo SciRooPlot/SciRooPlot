@@ -115,4 +115,14 @@ check("legend rows of histograms without entries drawn as graphs: the plots are 
 for alias in UNPAINTED:
     found = [(row[0], row[1].lower()) for row in rows(unpaintedRun.pad(f"empty_{alias}", "unpainted", 1))]
     check(f"a histogram without entries drawn as {alias}: its row shows the symbol set for the legend", found == [("filled", "ep"), ("empty", "ep")], f"{found}")
+# the line of a graph hatched on its other side (a negative line width) is drawn: its row shows it
+h = Project("hatched_rows", bases=("1d",))
+h.inputs()
+plot = S.Plot("hatched", "rows", "1d")
+for width in (803, -1204, 0):
+    add_data(plot[1], "graph").SetLegendLabel(f"width {width}").SetDrawOption(S.line).SetLineWidth(width)
+plot[1].AddLegend()
+h.pm.AddPlot(plot)
+found = [(row[0], row[1].lower()) for row in rows(h.plot("rows").pad("hatched", "rows", 1))]
+check("the rows of graphs with a hatched side show their line, on either side", found == [("width 803", "l"), ("width -1204", "l"), ("width 0", "")], f"{found}")
 finish()

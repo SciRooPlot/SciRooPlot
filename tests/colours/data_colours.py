@@ -178,6 +178,7 @@ INVISIBLE = {
     "hollow_band": (lambda d: d.SetDrawOption("3").SetFillStyle(0).SetFillColor(ROOT.kRed).SetLineColor(ROOT.kWhite), False),
     "hollow_band_background": (lambda d: d.SetDrawOption("3").SetFillStyle(0).SetFillColor(ROOT.kWhite).SetLineColor(ROOT.kRed), True),
     "no_line_width": (lambda d: d.SetDrawOption("L").SetLineWidth(0), True),
+    "hatched_other_side": (lambda d: d.SetDrawOption("L").SetLineWidth(-1204), False),
 }
 for name, (look, _) in INVISIBLE.items():
     plot = S.Plot(f"invisible_{name}", chunks.add(f"invisible_{name}"), "2d" if name == "on_map" else "1d")

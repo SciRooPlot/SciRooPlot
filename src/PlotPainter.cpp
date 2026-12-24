@@ -6788,7 +6788,7 @@ PlotPainter::legend_symbol_t PlotPainter::GetLegendSymbol(TObject* obj, string o
   auto line = dynamic_cast<TAttLine*>(obj);
   auto marker = dynamic_cast<TAttMarker*>(obj);
   const bool hasFill = fill && fill->GetFillStyle() != 0 && fill->GetFillColor() != 0;
-  const bool hasLine = line && line->GetLineWidth() > 0;
+  const bool hasLine = line && line->GetLineWidth() != 0;
   const string L = (hasLine) ? "L" : "";
   const string E = (hasLine) ? "E" : "";
   // a fill area (a hollow one is outlined thin in the fill colour, as the symbol of TLegend) and a box (a hollow one in the line colour);
@@ -7384,19 +7384,19 @@ void PlotPainter::AddLegendRows(TLegend* legend, const Plot::Pad::LegendBox& box
       if (auto ptr = dynamic_cast<TAttFill*>(data_ptr)) ptr->Copy(part.fill);
       // what is not drawn is not shown (TLegend would draw lines of width 0 as hairlines, hollow fills as outlines)
       auto drop = [&part](char element) { part.elements.erase(std::remove(part.elements.begin(), part.elements.end(), element), part.elements.end()); };
-      if (part.line.GetLineWidth() <= 0) {
+      if (part.line.GetLineWidth() == 0) {
         drop('L');
         drop('E');
       }
       const bool hollow = part.fill.GetFillStyle() == 0 || part.fill.GetFillColor() == 0;
       // the outline TLegend draws around a fill symbol without line
       if (str_contains(part.elements, "F") && !str_contains(part.elements, "L")) {
-        if (drawn.outline == outline_t::thin && part.line.GetLineWidth() > 0) {  // outlined thin and solid in the line colour
+        if (drawn.outline == outline_t::thin && part.line.GetLineWidth() != 0) {  // outlined thin and solid in the line colour
           part.line.SetLineWidth(1);
           part.line.SetLineStyle(kSolid);
           if (hollow) part.fill.SetFillColor(part.line.GetLineColor());
         }
-        if (drawn.outline == outline_t::none || part.line.GetLineWidth() <= 0) part.line.SetLineColor(TColor::GetColorTransparent(part.line.GetLineColor(), 0.f));
+        if (drawn.outline == outline_t::none || part.line.GetLineWidth() == 0) part.line.SetLineColor(TColor::GetColorTransparent(part.line.GetLineColor(), 0.f));
       }
       return part;
     };
