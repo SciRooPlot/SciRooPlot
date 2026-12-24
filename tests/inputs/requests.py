@@ -8,7 +8,7 @@ floating point, integer and bool type and an expression). The automatic range ta
 100 bins or the number given; integer values get bins of whole-number width centred on the integers. Requests that differ only slightly
 (ranges in the last digits, bins, filters, defines of the same name) give their own results, requests that differ only in whitespace or
 in the order of their filters give the same. C strings also as members of a leaf list are strings, an array of Char_t stays numbers.
-Aliases stored with a tree (also naming other aliases, in a file and chained) can be used in every expression; a column keeps its name.
+A weight stored with a tree is not applied, with a warning. Aliases stored with a tree (also naming other aliases, in a file and chained) can be used in every expression; a column keeps its name.
 Weighted profiles read in parallel, where some inputs hold weights of 1 only, have the errors of the profile filled directly. An invalid request (a column that is a string, unknown columns, an expression throwing while
 the rows are read, a scatter in 3d of a collection, a profile with too many axes, a tree without request) loses only its own plot, with
 the reason (once); the others of the same tree are read as usual, their warnings given once. A binning ROOT cannot make (an end or edge that is not finite, edges
@@ -513,6 +513,23 @@ for source in ("aliases", "alias_chain"):
     same_tree(f"{source}: aliases in a filter and a weight", filled(ROOT.TH1D("ref", "", 20, -3.0, 3.0), [xs[mask]], ws[mask] ** 2), lambda d: d.Project1D(("x", 20, [-3.0, 3.0]), "wt").Filter("twox > 0"), "t", source)
 same_tree("an alias named like a column: the column", filled(ROOT.TH1D("ref", "", 20, -3.0, 3.0), [ys], np.ones(N)), lambda d: d.Project1D(("y", 20, [-3.0, 3.0])), "t", "aliases")
 
+# weights stored with trees (TTree::SetWeight), which are not applied, unlike by TTree::Draw: in a file, chained, joined and in memory
+os.makedirs(p.path("tree_weights"))
+for i, (a, b) in enumerate(SPLITS):
+    path = p.path("tree_weights", f"part{i}.root")
+    write_tree(path, COLUMNS, rows=slice(a, b))
+    f = ROOT.TFile.Open(path, "UPDATE")
+    t = f.Get("t")
+    t.SetWeight(0.25)
+    t.Write("", ROOT.TObject.kOverwrite)
+    f.Close()
+p.pm.AddDataSource("tree_weights", p.path("tree_weights", "part*.root"))
+p.pm.AddDataSource("tree_weights_applied", p.path("tree_weights", "part*.root"))
+for name, source, weight in (("unweighted", "tree_weights", ()), ("unweighted_2", "tree_weights", ()), ("applied", "tree_weights_applied", ("0.25",)), ("no_weight", "tree", ())):
+    plot = S.Plot(name, "tree_weights", "1d")
+    plot[1].AddData("t", source).Project1D(("x" if name != "unweighted_2" else "y", 20, [-3.0, 3.0]), *weight)
+    p.pm.AddPlot(plot)
+
 # the same request in two plots, once normalized: one read, the same values
 for plotName, norm in (("same_a", False), ("same_b", True)):
     plot = S.Plot(plotName, "distinct", "1d")
@@ -654,6 +671,13 @@ if b:
 check("the same request in two plots, normalized in one: the values normalized", b and not drawn_diff([ref], b, 1e-12), drawn_diff([ref], b))
 check("requests differing slightly: no errors or warnings", not distinctRun.errors() and not distinctRun.warnings(), " | ".join(distinctRun.errors() + distinctRun.warnings()))
 
+weightRun = p.plot("tree_weights")
+said = [w for w in weightRun.warnings() if "weight" in w]
+check(
+    "a weight stored with a tree: one warning that it is not applied, none where the requests give a weight or the tree has none",
+    len(said) == 1 and "The tree tree_weights:t has a weight of 0.25 stored with it (TTree::SetWeight), which is not applied; give it as the weight of the request to get what TTree::Draw gives." in said[0],
+    " | ".join(weightRun.warnings()),
+)
 mergedRun = p.plot("merged")
 for plotName, (_, ref) in merged.items():
     diff = drawn_diff([ref], mergedRun.objects(plotName, "merged"))

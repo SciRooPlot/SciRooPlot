@@ -2986,6 +2986,16 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
   // (a redefined column is only evaluated where a request reads it)
   const vector<string> cStringColumns = c_string_columns(tree);
 
+  // TTree::Draw multiplies by the weight stored with a tree, RDataFrame does not know it; of a chain the first tree is looked at (its
+  // weight is 1 until that is loaded), requests with a weight of their own can hold it already
+  if (tree) {
+    auto isUnweighted = [](const data_info_t* info) { return info->isProfileNoScatter.value_or(true) && !info->weight; };
+    const double treeWeight = (tree->GetTree()) ? tree->GetTree()->GetWeight() : tree->GetWeight();
+    if (treeWeight != 1. && (std::any_of(parallelInfos.begin(), parallelInfos.end(), isUnweighted) || std::any_of(sequentialInfos.begin(), sequentialInfos.end(), isUnweighted))) {
+      logger::warning("The {} has a weight of {} stored with it (TTree::SetWeight), which is not applied; give it as the weight of the request to get what TTree::Draw gives.", what, treeWeight);
+    }
+  }
+
   // aliases stored with a tree (TTree::SetAlias) are no columns for RDataFrame: those a request names, directly or through other aliases,
   // are defined for it (the aliases they name first); a column of the same name is kept
   const auto aliases = tree_aliases(tree);  // name, expression
