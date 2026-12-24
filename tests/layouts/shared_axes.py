@@ -3,7 +3,8 @@ declared with Plot::ShareAxis) show it with one scale: without a range set, the 
 room), for every pair of data kinds and data variants, on linear and log scales; the colour-scale cell of a z group shows that range, the
 panels show no scale of their own. The colour axis of a z group is z, for a 3d histogram its contents (C): it shares their range (a log
 scale of the group does not reach it, with a warning); a TF3 has no colour scale.
-A range, log scale or time format set in one pad of the group or in pad 0 holds for all of them (a 3d histogram first in a group with
+A range that ends inside a bin is shown up to the edge of that bin in every pad (a graph alone would show it as given); where the bins of the
+pads differ, a warning says that their ranges do. A range, log scale or time format set in one pad of the group or in pad 0 holds for all of them (a 3d histogram first in a group with
 a log map: the cell shows the log scale of the map, a warning names the 3d histogram) (differing ranges: the first pad's,
 with a warning). 3D views and polar drawings share no x and y axes, nor axes with bin labels narrower than the union (they cannot be widened): they and the flat pads beside them keep their own ranges (an explicit
 group warns that it leaves them out; a flat panel right of one hints that its hidden y axis is not shared). ShareAxis regroups: an empty list undoes the groups of the axis (the layout's too, with a warning
@@ -81,10 +82,19 @@ for i, c in enumerate(views):
             plot.ShareAxis(c["axis"], [])
         p.pm.AddPlot(plot)
 
+apart = {"whole": ROOT.TH1D("whole", "", 10, 0.0, 10.0), "shifted": ROOT.TH1D("shifted", "", 10, 0.35, 10.35), "low": ROOT.TH1D("low", "", 10, 0.0, 10.0), "high": ROOT.TH1D("high", "", 10, 0.0, 10.0)}
+for b in range(1, 11):
+    apart["low"].SetBinContent(b, 0.1 * b)
+    apart["high"].SetBinContent(b, 2.0 * b)
+p.source("apart", apart)
 
 THREE = ("hist", "graph_errors", "hist")  # the second pad in the negative variant
 SETTINGS = {  # name: (base plot, kinds of pads 1, 2, ..., setup)
     "range in one pad": ("1d_3x1", THREE, lambda pl: pl[2]["Y"].SetRange(0.5, 2000.0)),
+    "range inside the bins of a histogram": ("1d_1x2", ("graph_errors", "hist"), lambda pl: pl[0]["X"].SetRange(1.3, 4.6)),
+    "range inside the bins of a histogram, explicit group": ("1d_1x2_gap", ("graph_errors", "hist"), lambda pl: (pl.ShareAxis("X", [1, 2]), pl[1]["X"].SetRange(1.3, 4.6))),
+    "range inside bins that differ": ("1d_1x2", (), lambda pl: (pl[1].AddData("whole", "apart"), pl[2].AddData("shifted", "apart"), pl[0]["X"].SetRange(1.3, 4.6))),
+    "minimum above the data of one pad": ("1d_2x1", (), lambda pl: (pl[1].AddData("low", "apart"), pl[2].AddData("high", "apart"), pl[0]["Y"].SetMinRange(5.0))),
     "range in pad 0": ("1d_3x1", THREE, lambda pl: pl[0]["Y"].SetRange(-7.0, 30.0)),
     "differing ranges": ("1d_3x1", THREE, lambda pl: (pl[1]["Y"].SetRange(0.0, 10.0), pl[3]["Y"].SetRange(0.0, 20.0))),
     "log in one pad": ("1d_3x1", THREE, lambda pl: pl[3]["Y"].SetLog()),
@@ -314,6 +324,12 @@ def warned(what, text):
 
 check("a range set in one pad holds for the whole group", all(same(r, (0.5, 2000.0)) for r in ranges("range in one pad")), str(ranges("range in one pad")))
 check("a range set in pad 0 holds for the whole group", all(same(r, (-7.0, 30.0)) for r in ranges("range in pad 0")), str(ranges("range in pad 0")))
+for what in ("range inside the bins of a histogram", "range inside the bins of a histogram, explicit group"):
+    got = ranges(what, "X", (1, 2))
+    check(f"{what}: both pads show the whole bins of the histogram, without a warning", same(*got) and got[0][0] <= 1.3 and got[0][1] >= 4.6 and not warned(what, "show different ranges"), str(got))
+got = ranges("minimum above the data of one pad", "Y", (1, 2))
+check("a minimum above the data of one pad holds for both", same(*got) and close(got[0][0], 5.0, 1e-6) and got[0][1] > 20.0, str(got))
+check("a range inside bins that differ between the pads (no common frame): one warning giving both ranges", len(warned("range inside bins that differ", "Pads 1 and 2 share the X axis but show different ranges")) == 1, str(ranges("range inside bins that differ", "X", (1, 2))))
 check("differing ranges: the first pad's holds for all", all(same(r, (0.0, 10.0)) for r in ranges("differing ranges")), str(ranges("differing ranges")))
 check("differing ranges are warned about", len(warned("differing ranges", "set different maxima")) == 1, str(run.warnings("set different")))
 for what in ("z range in a map", "C range in a 3d histogram"):
@@ -380,6 +396,8 @@ known = (
     "listed in two groups",
     "no pad 7",
     "is left out of the pads sharing",
+    "but show different ranges of it",
+    "The range 5 to 1 of the Y axis in pad 1 is empty",  # the minimum above the data of one pad
     "whose boxes ROOT colours linearly",
     "with a log z axis: ROOT then paints its colour scale without colours",
     "implies a text size in pixel",

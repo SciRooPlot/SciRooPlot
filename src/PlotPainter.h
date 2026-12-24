@@ -322,6 +322,8 @@ class PlotPainter
     }
     return pads;
   }
+  // the end of the bin a range end lies in (the end itself if the axis of the frame has no bins there)
+  double_t BinEnd(TCanvas& canvas, uint8_t padID, char axisLabel, double_t end, bool upper) const;
   // the pads whose colour axis is the contents of a 3d histogram (C, a range under Z in GetFrameRanges), not z
   const std::set<uint8_t>& GetContentScales() const { return mResult.contentScales; }
   // the ranges of the frames as drawn (x and y of flat frames, the colour axis of 2d frames and 3d histograms under Z), keyed by pad and axis

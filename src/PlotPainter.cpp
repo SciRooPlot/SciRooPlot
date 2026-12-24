@@ -5765,6 +5765,26 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
 
 //**************************************************************************************************
 /**
+ * The end of the bin of the frame of a pad that an end of its range lies in: ROOT shows whole bins. The end itself on a bin edge, beyond
+ * the bins and along an axis without bins.
+ */
+//**************************************************************************************************
+double_t PlotPainter::BinEnd(TCanvas& canvas, uint8_t padID, char axisLabel, double_t end, bool upper) const
+{
+  auto frame = mResult.frameHists.find(padID);
+  auto* pad = dynamic_cast<TPad*>(canvas.GetPrimitive(("Pad_" + std::to_string(padID)).data()));
+  if (frame == mResult.frameHists.end() || !pad || axisLabel == 'Z') return end;
+  const bool alongX = (axisLabel == 'X') != IsHBarFrame(pad, frame->second);
+  if (!alongX && frame->second->GetDimension() == 1) return end;
+  const TAxis* axis = (alongX) ? frame->second->GetXaxis() : frame->second->GetYaxis();
+  const auto [first, last] = BinRange(axis, end, end);
+  const int32_t bin = (upper) ? last : first;
+  if (bin < 1 || bin > axis->GetNbins()) return end;
+  return (upper) ? axis->GetBinUpEdge(bin) : axis->GetBinLowEdge(bin);
+}
+
+//**************************************************************************************************
+/**
  * Whether the frame histogram of a pad is drawn with HBAR: ROOT then draws its x axis vertically and its contents horizontally,
  * so the axes of the pad (X horizontal, Y vertical) are the y and x axis of the histogram.
  */

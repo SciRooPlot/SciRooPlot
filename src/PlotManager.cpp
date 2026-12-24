@@ -1450,6 +1450,7 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
   set<std::pair<uint8_t, char>> commonRanges;
   set<std::pair<uint8_t, char>> unsharedAxes;  // axes with bin labels left out of their groups
   bool paintAgain{};
+  vector<std::pair<char, vector<uint8_t>>> sharing;  // the pads of each group that share its axis
   for (const auto& [axisLabel, axisGroups] : sharedAxes) {
     for (const auto& group : axisGroups) {
       vector<uint8_t> members;
@@ -1493,6 +1494,21 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
       }
       std::tie(min, max) = unionOf(members, axisLabel);
       if (members.size() < 2) continue;
+      sharing.emplace_back(axisLabel, members);
+      // a histogram shows whole bins, a graph the range as given: a range that ends inside a bin gives them different frames,
+      // and all pads get the end of the widest one
+      optional<double_t> binMin, binMax;
+      for (uint8_t padID : members) {
+        const auto& [padMin, padMax] = ranges.at({padID, axisLabel});
+        for (uint8_t from : {uint8_t{0}, padID}) {  // one set in both: only that of the pad is shown
+          const auto axis = fullPlot[from].GetAxes().find(axisLabel);
+          if (axis == fullPlot[from].GetAxes().end()) continue;
+          const auto& givenMin = axis->second.GetMinRange();
+          const auto& givenMax = axis->second.GetMaxRange();
+          if (givenMin && TMath::AreEqualRel(padMin, painter.BinEnd(*firstCanvas, padID, axisLabel, *givenMin, false), 1e-9)) binMin = std::min(binMin.value_or(padMin), padMin);
+          if (givenMax && TMath::AreEqualRel(padMax, painter.BinEnd(*firstCanvas, padID, axisLabel, *givenMax, true), 1e-9)) binMax = std::max(binMax.value_or(padMax), padMax);
+        }
+      }
       for (uint8_t padID : members) {
         const auto& [padMin, padMax] = ranges.at({padID, axisLabel});
         if (!TMath::AreEqualRel(padMin, min, 1e-9) || !TMath::AreEqualRel(padMax, max, 1e-9)) paintAgain = true;
@@ -1513,8 +1529,14 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
           logger::hint({"squeezed-panel", padID}, "Pad {} shares its {} axis with other pads, and its own range ({:.4g} to {:.4g}) is {:.2g}% of the common one ({:.4g} to {:.4g}): its data are squeezed; a Gap() between the panels gives each its own axis.",
                        padID, static_cast<char>(std::tolower(axisLabel)), padMin, padMax, 100. * (padMax - padMin) / (max - min), min, max);
         }
-        if (!givenMin || (isLog && *givenMin <= 0.)) axis.SetMinRange(min);
-        if (!givenMax || (isLog && *givenMax <= 0.)) axis.SetMaxRange(max);
+        if (!givenMin || (isLog && *givenMin <= 0.))
+          axis.SetMinRange(min);
+        else if (binMin)
+          axis.SetMinRange(*binMin);
+        if (!givenMax || (isLog && *givenMax <= 0.))
+          axis.SetMaxRange(max);
+        else if (binMax)
+          axis.SetMaxRange(*binMax);
         commonRanges.insert({padID, padAxis});
       }
     }
@@ -1553,9 +1575,31 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
   painter.SetSharedAxes(groups, commonRanges);
   auto quiet = ignore_root_messages_below(kError);
   firstErrors.muteRecorded = true;
-  auto unmute = make_scope_guard([wasMuted = logger::muted()]() { logger::muted() = wasMuted; });
-  logger::muted() = true;
-  return Paint(painter, fullPlot);
+  std::unique_ptr<TCanvas> canvas;
+  {
+    auto unmute = make_scope_guard([wasMuted = logger::muted()]() { logger::muted() = wasMuted; });
+    logger::muted() = true;
+    canvas = Paint(painter, fullPlot);
+  }
+  if (!canvas) return nullptr;
+  // histograms of different bins have no common frame if an end lies inside a bin of one of them: its frame reaches further
+  const auto finalRanges = painter.GetFrameRanges();
+  for (const auto& [axisLabel, members] : sharing) {
+    if (axisLabel == 'Z') continue;  // contents: no bins
+    auto first = finalRanges.find({members.front(), axisLabel});
+    if (first == finalRanges.end()) continue;
+    for (uint8_t padID : members) {
+      auto range = finalRanges.find({padID, axisLabel});
+      if (range == finalRanges.end()) continue;
+      const auto& [min, max] = first->second;
+      const auto& [padMin, padMax] = range->second;
+      if (TMath::AreEqualRel(padMin, min, 1e-9) && TMath::AreEqualRel(padMax, max, 1e-9)) continue;
+      logger::warning("Pads {} and {} share the {} axis but show different ranges of it ({:g} to {:g} and {:g} to {:g}), since their bins differ: set a range that ends at bin edges of both.", members.front(), padID,
+                      axisLabel, min, max, padMin, padMax);
+      break;
+    }
+  }
+  return canvas;
 }
 
 //**************************************************************************************************
