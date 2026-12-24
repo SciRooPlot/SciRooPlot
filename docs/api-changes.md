@@ -105,6 +105,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | `srp update` of an installation from source printed errors of `brew` and could update the formula instead of the sources when Homebrew was installed too | It updates the sources | CLI | Nothing. |
 | `srp` and `plot` did not start (`libSciRooPlot.so` not found) where the libraries are installed in `lib64` (Fedora, AlmaLinux, openSUSE) | They find the library in the folder it was installed to | build | Nothing. |
 | A plot window of mode `show` did not say that there are more plots | A run of several plots says how many there are, and the keys to browse them (`srp verbosity warning` leaves it out) | CLI | Nothing. |
+| `srp set <project> program <path>` for a project folder that moved said nothing about its output folder, which stayed at the old place | A warning names the output folder | CLI | Nothing. |
 
 ## 4.1.0 → 4.2.0
 

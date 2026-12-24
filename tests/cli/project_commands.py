@@ -180,6 +180,17 @@ out = run(SRP, "add", "D", program("D"), config=config)
 check("srp add says that the project is selected", out.rc == 0 and out.text.count("Selecting project D.") == 1, out.tail())
 run(SRP, "remove", "D", config=config)
 
+# a project folder that moved: srp set names the output folder left at the old place; not for a program in the same folder, nor an output
+# folder elsewhere
+for i, (output, newProgram, said) in enumerate((("old/output", "new/def.py", True), ("old/output", "old/def2.py", False), ("old/output/", "old/build/def", False), ("elsewhere/output", "new/def.py", False))):
+    config = config_folder(f"moved{i}")
+    base = config_folder(f"moved_projects{i}")
+    run(SRP, "add", "M", os.path.join(base, "old", "def.py"), os.path.join(base, output), config=config)
+    out = run(SRP, "set", "M", "program", os.path.join(base, newProgram), config=config)
+    warned = [w for w in out.warnings() if "still written to" in w]
+    check(f"srp set program {newProgram} with the output folder {output}: {'a' if said else 'no'} warning about it", out.rc == 0 and len(warned) == int(said) and (not said or "srp set M outdir" in warned[0]), out.tail())
+config = setup()
+
 # a configuration path with a ~ the shell did not expand (SCIROOPLOT_CONFIG_PATH='~/cfg'): the home folder, as in program and output paths
 home = config_folder("home")
 out = run(SRP, "add", "T", program("T"), env={"HOME": home, "SCIROOPLOT_CONFIG_PATH": "~/tilde_config"})

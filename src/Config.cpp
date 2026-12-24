@@ -1239,6 +1239,17 @@ bool Config::SetProperty(const string& projectName, const string& property, cons
       logger::warning("Cannot mark the plots of project {} as outdated: touch its program to run it again at the next plot.", projectName);
     }
   };
+  // a project folder moved elsewhere: its plots would go on to the old place (the folder is made again there)
+  if (const string output = OutputDir(projectName); property == "program" && !output.empty()) {
+    const auto projectFolder = std::filesystem::path(output + "/").lexically_normal().parent_path().parent_path();
+    auto isInProject = [&projectFolder](const string& file) {
+      const string relative = std::filesystem::path(file).lexically_relative(projectFolder).string();
+      return !relative.empty() && !util::str_starts_with(relative, "..");
+    };
+    if (projectFolder.has_relative_path() && isInProject(Program(projectName)) && !isInProject(expand_path(value).value_or(""))) {
+      logger::warning("The plots of project {} are still written to {}, beside its former program: srp set {} outdir <folder> changes it.", projectName, output, projectName);
+    }
+  }
   // another program may be older than the definitions the former one saved
   if (property == "program" && Property(projectName, property) != value) markOutdated();
   if (property != "program" && property != "outdir") {
