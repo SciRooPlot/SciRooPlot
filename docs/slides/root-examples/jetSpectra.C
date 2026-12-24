@@ -51,6 +51,7 @@ void jetSpectra(const char* dataDir = "ExampleData", const char* output = "jetSp
     axis->SetTitleSize(39);
   }
   frame->GetXaxis()->SetNoExponent();
+  frame->GetXaxis()->SetMoreLogLabels();
   frame->GetXaxis()->SetTitle("#it{p}_{T}^{jet} (GeV/#it{c})");
   frame->GetXaxis()->SetTitleOffset(1.0);
   frame->GetYaxis()->SetTitle("d#it{N}/d#it{p}_{T} (GeV/#it{c})^{-1}");

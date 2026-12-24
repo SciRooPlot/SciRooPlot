@@ -75,7 +75,8 @@ void nuclearModification(const char* dataDir = "ExampleData", const char* output
     ratio->GetXaxis()->SetTitle(i == 2 ? "#it{p}_{T} (GeV/#it{c})" : "");  // one x title, at the end of the row
     ratio->GetXaxis()->SetTitleOffset(1.0);
     ratio->GetXaxis()->SetNoExponent();
-    if (i < 2) ratio->GetXaxis()->ChangeLabel(-1, -1, 0);  // the label at the edge, cut by the next pad
+    ratio->GetXaxis()->SetMoreLogLabels();
+    if (i < 2) ratio->GetXaxis()->ChangeLabelByValue(10.0, -1, 0);  // the label at the edge, cut by the next pad
     ratio->GetXaxis()->SetTickLength(0.03 / width * 0.38);
     ratio->GetYaxis()->SetTitle(i == 0 ? "#it{R}_{AA}" : "");
     ratio->GetYaxis()->CenterTitle();

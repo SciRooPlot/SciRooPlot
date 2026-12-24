@@ -36,10 +36,11 @@ void trackingEfficiency(const char* dataDir = "ExampleData", const char* output 
   }
   efficiency->GetXaxis()->SetRangeUser(0.1, 5.0);
   efficiency->GetXaxis()->SetNoExponent();
+  efficiency->GetXaxis()->SetMoreLogLabels();
   efficiency->GetXaxis()->SetTitleOffset(1.0);
   efficiency->GetYaxis()->SetTitle("tracking efficiency");
   efficiency->GetYaxis()->SetTitleOffset(1.27);
-  efficiency->SetMinimum(0.0);
+  efficiency->SetMinimum(-0.05);
   efficiency->SetMaximum(1.0);
   efficiency->SetMarkerStyle(kFullCircle);
   efficiency->SetMarkerSize(1.4);
@@ -47,6 +48,7 @@ void trackingEfficiency(const char* dataDir = "ExampleData", const char* output 
   efficiency->SetLineColor(kBlack);
   efficiency->SetLineWidth(5);
   efficiency->Draw("AXIS");
+  efficiency->Draw("AXIG SAME");
   efficiency->DrawCopy("E X0 SAME")->GetXaxis()->SetRangeUser(0.1, 3.0);  // the simulation runs out of tracks above
   canvas.SaveAs(output);
 }

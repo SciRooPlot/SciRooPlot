@@ -413,7 +413,7 @@
         width: 100%,
         title-size: 20pt,
       )[
-        #set text(size: 7pt)
+        #set text(size: 6.8pt)
         #grid(columns: (1fr, 1fr), column-gutter: 14pt, macro-col(lines.slice(0, cut)), macro-col(lines.slice(cut + 1)))
       ]
     ],

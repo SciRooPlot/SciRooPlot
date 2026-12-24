@@ -51,6 +51,7 @@ void ptSpectrumRatio(const char* dataDir = "ExampleData", const char* output = "
     }
     hist->GetXaxis()->SetRangeUser(0.15, 10.0);
     hist->GetXaxis()->SetNoExponent();
+    hist->GetXaxis()->SetMoreLogLabels();
     hist->GetXaxis()->SetTickLength(tickX);
     hist->GetYaxis()->SetTickLength(tickY);
   };
@@ -95,6 +96,7 @@ void ptSpectrumRatio(const char* dataDir = "ExampleData", const char* output = "
   ratio->GetYaxis()->SetTitleOffset(1.27);
   ratio->GetYaxis()->SetRangeUser(0.8, 1.6);
   ratio->GetYaxis()->SetNdivisions(305);
+  ratio->GetYaxis()->ChangeLabel(-1, -1, 0);  // the label at the edge, cut by the upper pad
   ratio->SetMarkerStyle(kFullCircle);
   ratio->SetMarkerSize(1.4);
   ratio->SetMarkerColor(kBlack);
