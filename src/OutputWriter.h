@@ -64,6 +64,7 @@ class PlotManager::OutputWriter
   void Start() { mWrittenFiles.clear(); }
   void SetUpJoinedFile(const plot_mode_t& mode, const std::vector<Plot*>& selectedPlots);
   void WarnNonAsciiTexts(TVirtualPad* pad);
+  static std::shared_ptr<void> KeepCandleLines(TVirtualPad* pad);  // while the return value lives
   bool WriteOutput(Plot& fullPlot, const plot_mode_t& mode, const std::shared_ptr<TCanvas>& canvas, const std::map<uint8_t, std::string>& mapPalettes);
   // the end of a GeneratePlots call: the gif or pdf of several plots is closed (false if it could not be written), the plots or their
   // data written to the ROOT file of modes root+ and data

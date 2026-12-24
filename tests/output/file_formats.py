@@ -25,11 +25,13 @@ hold the time they were written), and report everything once (also plots that ca
 error before anything is written.
 Covers: multi-panel plots (maps, legend strip, grid, 3d views), texts beyond ASCII in bitmaps, mode html with an older ROOT."""
 
+import collections
 import json
 import os
 import re
 import shutil
 import xml.etree.ElementTree as ElementTree
+import zlib
 
 from srptest import BITMAP_MODES, DATA_KINDS, FILE_MODES, LAYOUT_BASES, LAYOUTS, VARIANTS, Project, ROOT, S, add_data, base_of, bitmap, canvas_tree, cases, check, describe, finish, gif_info, has_layout, has_variant, layout_plot, np, read_canvas, rgb, source_of, write_tree
 
@@ -424,4 +426,38 @@ for modes in ("pdf,pdf", "pdf,show", "pdf,root+", "png,", ",png", "pdf,gif+", "p
     run = q.plot("texts", ".+", modes)
     refused = [line for line in run.errors() if f"Invalid plot modes '{modes}'" in line and "one file per plot" in line]
     check(f"modes {modes}: refused with an error, nothing written", len(refused) == 1 and not os.path.exists(q.path("out")), f"{run.errors()[:2]}")
+
+# candles without a fill have their line width in pdf files too: the strokes of the page are those of the same candles filled white
+c = Project("candles", bases=("2d",))
+spread = ROOT.TH2D("spread", "", 6, 0.0, 6.0, 25, 0.0, 5.0)
+for i in range(1, 7):
+    for j in range(1, 26):
+        spread.SetBinContent(i, j, max(0, 40 - abs(3 * j - 20 - 2 * i)))
+c.source("s", {"spread": spread})
+for name, fill in (("hollow", 0), ("filled", 1001)):
+    plot = S.Plot(name, "candles", "2d")
+    plot[1].AddData("spread", "s").SetDrawOption("CANDLEX2").SetLine(1, 5.0, ROOT.kBlack).SetFill(fill, ROOT.kWhite)
+    c.pm.AddPlot(plot)
+run = c.plot("candles", ".+", "pdf")
+
+
+def strokes(path):
+    """how often a page strokes a line with each line width"""
+    content = b""
+    for stream in re.findall(rb"stream\r?\n(.*?)endstream", open(path, "rb").read(), re.S):
+        try:
+            content += zlib.decompress(stream)
+        except zlib.error:
+            pass  # not compressed
+    found, width = collections.Counter(), None
+    for new, _ in re.findall(rb"([\d.]+) w\b|(\bS\b)", content):
+        if new:
+            width = float(new)
+        else:
+            found[width] += 1
+    return found
+
+
+hollow, filled = (strokes(c.path("out", "candles", f"{name}.pdf")) for name in ("hollow", "filled"))
+check("pdf: candles without a fill are drawn with their line width, as filled ones", hollow == filled and len(filled) > 1, f"strokes by line width {dict(hollow)}, filled {dict(filled)}")
 finish()

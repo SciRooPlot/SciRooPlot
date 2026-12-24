@@ -32,6 +32,7 @@
 #include <TGaxis.h>
 #include <TGraph.h>
 #include <TH1.h>
+#include <TH2.h>
 #include <TLegend.h>
 #include <TLegendEntry.h>
 #include <TNamed.h>
@@ -601,6 +602,7 @@ bool PlotManager::OutputWriter::AddPdfPage(Plot& fullPlot, const shared_ptr<TCan
   }
   const string& group = fullPlot.GetGroup();
   const string below = (group.size() > mPdfGroup.size()) ? group.substr(mPdfGroup.empty() ? 0 : mPdfGroup.size() + 1) + "/" : "";
+  auto linesGuard = KeepCandleLines(canvas.get());
   canvas->Print(mPdfName.data(), ("Title:" + below + fullPlot.GetName()).data());
   mPdfLastPage = canvas;
   ++mPdfPages;
@@ -876,7 +878,10 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     logger::error("Could not write {}.", fullName);
     return false;
   }
-  canvas->SaveAs(fullName.data());
+  {
+    auto linesGuard = KeepCandleLines((mode.IsPdf()) ? canvas.get() : nullptr);
+    canvas->SaveAs(fullName.data());
+  }
   std::error_code writtenError;
   if (!std::filesystem::is_regular_file(fullName, writtenError)) {
     logger::error("Could not write {}.", fullName);
@@ -961,6 +966,39 @@ void PlotManager::OutputWriter::RepairMacro(const string& path, const vector<con
     std::filesystem::remove(tmpPath, ec);
     logger::warning("Could not complete the macro {}.", path);
   }
+}
+
+//**************************************************************************************************
+/**
+ * ROOT writes candles without a fill (style 0) into pdf files with hairlines, whatever their line width: while a pdf is
+ * written (the guard returned) they have an invisible fill instead, with which it keeps their lines.
+ */
+//**************************************************************************************************
+std::shared_ptr<void> PlotManager::OutputWriter::KeepCandleLines(TVirtualPad* pad)
+{
+  vector<TH1*> hollow;
+  std::function<void(TVirtualPad*)> findHollow = [&](TVirtualPad* parent) {
+    TIter next(parent->GetListOfPrimitives());
+    while (TObject* obj = next()) {
+      if (auto* subPad = dynamic_cast<TVirtualPad*>(obj)) findHollow(subPad);
+      const TString option = util::str_upper(next.GetOption());
+      auto* hist = dynamic_cast<TH2*>(obj);
+      if (hist && hist->GetFillStyle() == 0 && option.Contains("CANDLE")) hollow.push_back(hist);
+    }
+  };
+  if (pad) findHollow(pad);
+  vector<Color_t> colors;
+  for (TH1* hist : hollow) {
+    colors.push_back(hist->GetFillColor());
+    hist->SetFillColor(TColor::GetColorTransparent(kWhite, 0.f));
+    hist->SetFillStyle(1001);
+  }
+  return {nullptr, [hollow, colors](void*) {
+            for (size_t i = 0; i < hollow.size(); ++i) {
+              hollow[i]->SetFillColor(colors[i]);
+              hollow[i]->SetFillStyle(0);
+            }
+          }};
 }
 
 //**************************************************************************************************

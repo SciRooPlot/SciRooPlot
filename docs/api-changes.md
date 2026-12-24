@@ -36,6 +36,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A map whose frame is wider than its bins along one axis and cut along the other took its colours and colour scale from all bins, those cut off included | They span the bins shown | behaviour | Nothing. |
 | A pad without positive data (an empty histogram) in a group of pads sharing a log axis (`Plot::ShareAxis()`, touching panels, a common colour scale) was drawn with a linear axis beside the log ones, a colour scale cell could turn linear | It has the log scale and the range of the other pads; if no pad of the group has positive data, the log scale is ignored in all of them with a warning | behaviour | Nothing. |
 | Colour levels stored with an input map stayed as they were when `Data::NormalizeColumns()`, `Data::NormalizeRows()` or a `Ratio` changed its contents: often nothing was coloured | Such a map gets equal levels over its new contents | behaviour | Set levels for them with `Data::SetContours()`. |
+| Candles without a fill had hairlines in pdf files | They have their line width | behaviour | Nothing. |
 
 ### Input validation
 
