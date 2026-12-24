@@ -2830,8 +2830,9 @@ void PlotPainter::DrawPointValues(item_state_t& state, T data_ptr)
     for (int32_t bin = data_ptr->GetXaxis()->GetFirst(); bin <= data_ptr->GetXaxis()->GetLast(); ++bin) {
       const double_t content = data_ptr->GetBinContent(bin);
       if ((content == 0. && data_ptr->GetBinError(bin) == 0.) || content < minY || content > maxY || !inFrame(data_ptr->GetBinCenter(bin), content)) continue;
-      drawLabel(data_ptr->GetBinCenter(bin), content + data_ptr->GetBinError(bin), content);
-      if (!highest || content + data_ptr->GetBinError(bin) > highest->first) highest = {content + data_ptr->GetBinError(bin), content};
+      const double_t top = content + data_ptr->GetBinErrorUp(bin);  // the end of the bar drawn: Poisson errors reach higher than down
+      drawLabel(data_ptr->GetBinCenter(bin), top, content);
+      if (!highest || top > highest->first) highest = {top, content};
     }
   } else if constexpr (is_graph_1d<data_type>()) {
     if (polargram && data_ptr->InheritsFrom(TGraphPolar::Class())) {
@@ -6580,8 +6581,8 @@ optional<std::pair<double_t, double_t>> PlotPainter::DataExtent(TPad* pad_ptr, T
         add(low, xAxis->GetBinCenter(bin), up);
       } else if (inX(low, up)) {
         const double_t content = hist->GetBinContent(bin);
-        const double_t error = (withErrors) ? hist->GetBinError(bin) : 0.;
-        add(content - error, content, content + error);
+        // the ends of the bars drawn: Poisson errors reach further up than down
+        add(content - ((withErrors) ? hist->GetBinErrorLow(bin) : 0.), content, content + ((withErrors) ? hist->GetBinErrorUp(bin) : 0.));
       }
     }
   };

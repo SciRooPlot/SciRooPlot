@@ -6,14 +6,14 @@
   touching where the x errors of neighbouring points meet, an empty bin in a gap between them (for area_smooth, whose curve goes
   through every bin, the two bins meeting in its middle), the edge in the middle of an overlap (with a warning), else half way between the
   points (documented rule; with a warning when a point lies within the bin of the one before);
-- points_text writes the value of every point that is drawn and of no other: the bins and points inside the frame and the ranges of the
+- points_text writes the value of every point that is drawn and of no other, above the end of its error bar: the bins and points inside the frame and the ranges of the
   data, polar graphs at their points on the polar grid; the automatic y range leaves the highest value its line of text below the top
   of the frame, for histograms and graphs, on linear and log axes; a maximum set for the axis is kept, and where the highest value
   crosses the top of the frame for it a warning says so, once, naming the data and the pad;
 - the colours of the 2d data of a flat pad span the values of all of it: the colour axis covers the range each data item has alone (for
   2d graphs with errors the range of their values, which ROOT's frame of such a graph widens by the errors), at each end the user did not
   set (Z SetMinRange or SetMaxRange alone), also in a frame that a range on x makes wider than the maps.
-Covers: the smooth curve of a graph with gaps between its x errors dipping to zero in each gap, graphs with overlapping x errors and with a point within the bin of the one before, converted histograms losing their statistics box and placeholders, points_text writing values of points outside the frame and
+Covers: values written onto the upper bars of Poisson errors, the smooth curve of a graph with gaps between its x errors dipping to zero in each gap, graphs with overlapping x errors and with a point within the bin of the one before, converted histograms losing their statistics box and placeholders, points_text writing values of points outside the frame and
 ranges, the highest value of a graph on a log axis written across the top of the frame, and a single value at the wrong place for polar graphs, 2d functions drawn after other data cut at the colour axis of the frame, the colour axis of two maps and of a map of one value under a range on x beyond their bins.
 """
 
@@ -301,6 +301,11 @@ for i, case in enumerate(texts):
     got = sorted((v, round(x, 6)) for v, x, _ in labels)
     want = sorted((float(f"{v:g}"), round(x, 6)) for v, x, _ in points)
     check(f"a value for every point drawn and no other: {what}", got == want, f"labels {got[:6]}, expected {want[:6]}")
+    if obj.InheritsFrom("TH1") and labels:
+        # above the end of the error bar that is drawn (Poisson errors reach further up than down)
+        tops = {round(obj.GetBinCenter(b), 6): obj.GetBinContent(b) + obj.GetBinErrorUp(b) for b in bins_drawn(obj)}
+        inside = [(x, y) for _, x, y in labels if y < tops[round(x, 6)]]
+        check(f"the values are written above the error bars: {what}", not inside, f"at (x, y) {inside[:3]}")
     if not obj.InheritsFrom("TGraphPolar") and labels and case["setup"] in AUTOMATIC_Y:
         # the automatic y range leaves the highest value its line of text below the top of the frame (digits are 0.7 of the text size high)
         text = next(t for t in pad.GetListOfPrimitives() if t.IsA() == ROOT.TLatex.Class())

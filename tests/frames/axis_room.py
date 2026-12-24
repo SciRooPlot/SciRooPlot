@@ -105,8 +105,8 @@ def extent(drawn, axis, frame, log, flat):
                 if axis == "X":
                     add(low, ax.GetBinCenter(b), up)
                 elif inside(low, up, "X"):
-                    c, e = obj.GetBinContent(b), obj.GetBinError(b) if errors else 0.0
-                    add(c - e, c, c + e)
+                    c = obj.GetBinContent(b)  # the ends of the bars drawn: Poisson errors reach further up than down
+                    add(c - (obj.GetBinErrorLow(b) if errors else 0.0), c, c + (obj.GetBinErrorUp(b) if errors else 0.0))
         elif obj.InheritsFrom("TH2"):
             xa, ya = obj.GetXaxis(), obj.GetYaxis()
             if axis == "X":
