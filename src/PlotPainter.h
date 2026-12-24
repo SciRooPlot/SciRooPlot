@@ -589,8 +589,8 @@ class PlotPainter
   // the axis of the pad showing an axis of a frame drawn with HBAR (hbar), and back: x and y swapped
   static char HBarAxis(char axisLabel, bool hbar) { return (hbar && axisLabel != 'Z') ? ((axisLabel == 'X') ? 'Y' : 'X') : axisLabel; }
   void DrawCommonTitle(TCanvas* canvas, char axisLabel, const std::vector<uint8_t>& pads, size_t index);
-  // a text with a backslash is drawn by ROOT's TMathText, which crashes on an empty group ({}, { }): such groups are dropped, warned once per text
-  void DropEmptyGroups(std::string& text);
+  // a text with a backslash is drawn by ROOT's TMathText, which crashes on incomplete formulas ({}, {x, \sqrt): completed, warned once per text
+  void CompleteFormula(std::string& text);
   // a setting that has no meaning where it is set: said once per plot (settings of pad 0 reach every pad)
   void ReportIgnored(const std::string& setting, const std::string& reason, bool plural = false);
   void ReportIgnored(const item_state_t& state, const std::string& setting, const std::string& reason);
@@ -702,7 +702,7 @@ class PlotPainter
   paint_result_t mResult;
   // what is reported once for all paints of the painter
   std::set<std::pair<const TObject*, size_t>> mReportedStoredRanges;  // input axes whose stored range a projection of this plot does not apply (reported once)
-  std::set<std::string> mReportedTexts;                               // texts whose empty groups were dropped (reported once)
+  std::set<std::string> mReportedTexts;                               // texts drawn as completed formulas (reported once)
   std::set<std::string> mReportedIgnored;                             // settings without meaning where they are set (reported once)
   std::set<std::string> mReportedInvalid;                             // NaN, infinite and too large values of data (reported once per plot)
   struct style_sizes_t {

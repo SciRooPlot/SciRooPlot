@@ -100,15 +100,29 @@ plot[1].AddData("h", "s")
 plot[1]["Y"].SetTitle("y")
 p.pm.AddPlot(plot)
 
-# texts with a backslash (drawn by TMathText) and an empty group, on which ROOT crashes: in every kind of text, and plots after it
-EMPTY_GROUPS = {"legend row": "\\alpha {} row", "legend title": "\\LaTeX{} title", "text": "{{ }}\\beta text", "axis title": "\\gamma{} axis", "stats title": "\\delta {} stats"}
-plot = S.Plot("empty_groups", "groups", "1d")
-plot[1].AddData("h", "s", EMPTY_GROUPS["legend row"]).SetShowStats("e", EMPTY_GROUPS["stats title"])
-plot[1].AddLegend(EMPTY_GROUPS["legend title"])
-plot[1].AddText(EMPTY_GROUPS["text"])
-plot[1]["X"].SetTitle(EMPTY_GROUPS["axis title"])
+# texts with a backslash (drawn by TMathText) that are incomplete formulas, on which ROOT crashes: in every kind of text, and plots after it
+FORMULAS = {
+    "legend row": ("\\alpha {} row", "\\alpha {\\,} row"),
+    "legend title": ("\\sqrt{} title", "\\sqrt{\\,} title"),
+    "text": ("{{ }}\\beta text", "{{\\,}}\\beta text"),
+    "axis title": ("{\\gamma axis", "{\\gamma axis}"),
+    "stats title": ("\\delta stats \\mathrm", "\\delta stats \\mathrm{\\,}"),
+    "text without argument": ("\\sqrt", "\\sqrt{\\,}"),
+    "text of a fraction": ("\\frac{}{2}", "\\frac{\\,}{2}"),
+    "text with an escaped brace": ("{\\alpha\\}", "{\\alpha\\}}"),
+    "text with an unmatched bracket": ("\\left( x", "( x"),
+    "text starting with an index": ("{}^{14}\\mathrm{C}", "{\\,}^{14}\\mathrm{C}"),
+    "text starting with a bare index": ("_\\alpha", "{\\,}_\\alpha"),
+}
+plot = S.Plot("incomplete", "formulas", "1d")
+plot[1].AddData("h", "s", FORMULAS["legend row"][0]).SetShowStats("e", FORMULAS["stats title"][0])
+plot[1].AddLegend(FORMULAS["legend title"][0])
+for kind, (text, _) in FORMULAS.items():
+    if kind.startswith("text"):
+        plot[1].AddText(text)
+plot[1]["X"].SetTitle(FORMULAS["axis title"][0])
 p.pm.AddPlot(plot)
-plot = S.Plot("after_groups", "groups", "1d")
+plot = S.Plot("after_formulas", "formulas", "1d")
 plot[1].AddData("h", "s")
 p.pm.AddPlot(plot)
 
@@ -247,22 +261,21 @@ check(
 check("a plot of a few pixels gets no warning about the text sizes of its base plot", not quiet.warnings("implies a text size"), " | ".join(quiet.warnings("implies a text size")))
 check("a box only reaching beyond its pad gives no such warning", not quiet.warnings("too_long_fixed"), " | ".join(quiet.warnings("too_long_fixed")))
 
-groups = p.plot("groups")
-check("texts with an empty group and a backslash: the plot and the plots after it are made", groups.canvas("empty_groups", "groups") and groups.canvas("after_groups", "groups"), " | ".join(groups.errors()[:3]))
-groupPad = groups.pad("empty_groups", "groups")
+formulas = p.plot("formulas")
+check("incomplete formulas: the plot and the plots after it are made", formulas.canvas("incomplete", "formulas") and formulas.canvas("after_formulas", "formulas"), " | ".join(formulas.errors()[:3]))
+formulaPad = formulas.pad("incomplete", "formulas")
 drawnTexts = []
-if groupPad:
-    for obj in groupPad.GetListOfPrimitives():
+if formulaPad:
+    for obj in formulaPad.GetListOfPrimitives():
         if obj.InheritsFrom("TLegend") or obj.InheritsFrom("TPaveText"):
             drawnTexts += [str(entry.GetLabel() if obj.InheritsFrom("TLegend") else entry.GetTitle()) for entry in (obj.GetListOfPrimitives() if obj.InheritsFrom("TLegend") else obj.GetListOfLines())]
             if obj.InheritsFrom("TLegend") and obj.GetHeader():
                 drawnTexts.append(str(obj.GetHeader()))
         elif obj.InheritsFrom("TH1"):
             drawnTexts.append(str(obj.GetXaxis().GetTitle()))
-groupMessages = groups.messages("empty_groups", "groups")
-for kind, text in EMPTY_GROUPS.items():
-    shown = text.replace("{{ }}", "").replace("{}", "")
-    check(f"{kind} '{text}': drawn as '{shown}', warned once", shown in drawnTexts and sum(f"Text '{text}' has an empty group" in m for m in groupMessages) == 1, f"drawn {drawnTexts}; {' | '.join(groupMessages)}")
+formulaMessages = formulas.messages("incomplete", "formulas")
+for kind, (text, shown) in FORMULAS.items():
+    check(f"{kind} '{text}': drawn as '{shown}', warned once", shown in drawnTexts and sum(f"Text '{text}' is an incomplete formula" in m for m in formulaMessages) == 1, f"drawn {drawnTexts}; {' | '.join(formulaMessages)}")
 
 fonts = p.plot("fonts")
 for name, (_, what) in FONT_SIZES.items():

@@ -2610,7 +2610,7 @@ void PlotPainter::DrawStatsBox(item_state_t& state, T data_ptr, TH1* statsHist)
     if (const auto& title = data->GetStatsTitle()) {
       string titleText = *title;
       Placeholders(*this).Replace(titleText, statsHist);
-      DropEmptyGroups(titleText);
+      CompleteFormula(titleText);
       for (size_t pos = 0; (pos = titleText.find('|', pos)) != string::npos;) {  // ROOT splits a line with | into three cells (under- and overflows)
         titleText.replace(pos, 1, "#cbar");
       }
@@ -3744,7 +3744,7 @@ bool PlotPainter::ReadContentAxis(item_state_t& state, double_t& min, double_t& 
   }
   if (isLog) ReportIgnored(fmt::format("The log scale of the C axis of pad {}", padID), "ROOT colours the boxes of a 3d histogram linearly");
   if (title) {
-    DropEmptyGroups(*title);
+    CompleteFormula(*title);
     TAxis* zAxis = axisHist_ptr->GetZaxis();
     TString zTitle = zAxis->GetTitle();
     if (zTitle.Index(";") >= 0) zTitle.Remove(zTitle.Index(";"));  // a title of the scale stored with the input is replaced
@@ -3876,7 +3876,7 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
   axis_ptr->SetAxisColor(ColorWithAlpha(axis_ptr->GetAxisColor(), axisColor, axisAlpha));
   // the title set above or stored with the input
   if (string title = axis_ptr->GetTitle(); title.find('\\') != string::npos) {
-    DropEmptyGroups(title);
+    CompleteFormula(title);
     axis_ptr->SetTitle(title.data());
   }
 
@@ -7517,7 +7517,7 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
 
     float_t textSize = text.size.value_or(kTextSize);
     int16_t textFont = text.font.value_or(kTextFont);
-    // the title of a legend without the empty groups ROOT's TMathText crashes on
+    // the title of a legend as a formula ROOT's TMathText does not crash on
     optional<string> title;
     if constexpr (isLegend) {
       title = box->GetTitle();
@@ -7534,7 +7534,7 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
     // a legend title and rows without data (AddEntry) name their data as texts do
     if constexpr (isLegend) {
       if (title && title->find('<') != string::npos) Placeholders(*this).Replace(*title, nullptr, findPlaceholderData);
-      if (title) DropEmptyGroups(*title);
+      if (title) CompleteFormula(*title);
     }
 
     vector<string> lines;
@@ -7598,7 +7598,7 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
       } else if (line.find('<') != string::npos) {
         Placeholders(*this).Replace(line, nullptr, findPlaceholderData);
       }
-      DropEmptyGroups(line);
+      CompleteFormula(line);
 
       // determine width and height of line to find max width and height (per column)
       TLatex textLine(0, 0, line.data());
@@ -9345,20 +9345,38 @@ double_t PlotPainter::TextHeightPixel(int16_t textFont, float_t textSize, const 
 
 //**************************************************************************************************
 /**
- * Drops the empty groups of a text drawn by ROOT's TMathText (one with a backslash), on which it crashes.
+ * Completes a formula drawn by ROOT's TMathText (a text with a backslash), which crashes on empty and unclosed groups, on commands
+ * without their argument, on an index without anything before it and on \left without \right.
  */
 //**************************************************************************************************
-void PlotPainter::DropEmptyGroups(string& text)
+void PlotPainter::CompleteFormula(string& text)
 {
-  if (text.find('\\') == string::npos || text.find('{') == string::npos) return;
-  static const std::regex emptyGroup("\\{\\s*\\}");
-  string result = text;
-  while (std::regex_search(result, emptyGroup)) {
-    result = std::regex_replace(result, emptyGroup, "");  // again for nested ones: {{}}
+  if (text.find('\\') == string::npos) return;
+  string result;
+  size_t nOpen{};
+  for (size_t i = 0; i < text.size(); ++i) {
+    if (text[i] == '\\' && i + 1 < text.size()) {
+      result += text[i++];  // the character after a backslash (\{) opens no group
+    } else if (text[i] == '{') {
+      ++nOpen;
+    } else if (text[i] == '}' && nOpen-- == 0) {
+      nOpen = 0;
+      continue;
+    }
+    result += text[i];
   }
+  result.append(nOpen, '}');
+  static const std::regex left(R"(\\left(?![A-Za-z]))"), right(R"(\\right(?![A-Za-z]))");
+  auto count = [&](const std::regex& command) { return std::distance(std::sregex_iterator(result.begin(), result.end(), command), std::sregex_iterator()); };
+  if (count(left) != count(right)) result = std::regex_replace(std::regex_replace(result, left, ""), right, "");
+  // a thin space in place of what is missing
+  static const std::regex emptyGroup(R"(\{\s*\})"), noArgument(R"((\\(?:sqrt|[dt]?frac|math[a-z]*|text[a-z]*|mbox|hbox)(?![A-Za-z]))(?=\s*(?:$|[}^_])))"), noBase(R"((^|\{)\s*(?=[_^]))");
+  result = std::regex_replace(result, emptyGroup, R"({\,})");
+  result = std::regex_replace(result, noArgument, R"($1{\,})");
+  result = std::regex_replace(result, noBase, R"($1{\,})");
   if (result == text) return;
   if (mReportedTexts.insert(text).second) {
-    logger::warning("Text '{}' has an empty group {{}} and a backslash, on which ROOT crashes: drawn as '{}'.", text, result);
+    logger::warning("Text '{}' is an incomplete formula (an empty or unclosed group, a command without its argument), on which ROOT crashes: drawn as '{}'.", text, result);
   }
   text = result;
 }
