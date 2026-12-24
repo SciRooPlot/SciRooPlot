@@ -680,7 +680,7 @@ bool Config::Rename(const string& projectName, const string& newProjectName)
       logger::warning("Could not update the in-memory data sources in {}: run the program of {} again.", dataSources, newProjectName);
     }
   }
-  logger::print("Renamed project {} to {}. User code should be adjusted accordingly.", projectName, newProjectName);
+  logger::print("Renamed project {} to {}. Now write PlotManager(\"{}\") in {}: it still saves its plots to project {}.", projectName, newProjectName, newProjectName, Property(newProjectName, "program"), projectName);
   return true;
 }
 
