@@ -12,7 +12,7 @@ Covers: hbars axes, log minimum from the bins in range, centred titles of the re
 axes, user ranges on the axis drawn there, and the named cases.
 """
 
-from srptest import DATA_1D, DATA_KINDS, ROOT, Project, S, add_data, axis_range, cases, check, close, data_objects, describe, finish
+from srptest import DATA_1D, DATA_KINDS, ROOT, Project, S, add_data, axis_range, cases, check, close, data_objects, describe, finish, is_data, pixels
 
 KINDS = tuple(k for k in DATA_1D if "binned" in DATA_KINDS[k][2] and DATA_KINDS[k][1] != "TEfficiency")  # a TEfficiency is drawn as a graph
 SETTINGS = ("none", "x_range", "y_range", "room", "room_y", "log", "looks")
@@ -149,4 +149,38 @@ if mapPad and sidePad and sideFrame:
     check("axes drawn again on top keep the centred title of the axis drawn there", copies and all(o.GetXaxis().TestBit(ROOT.TAxis.kCenterTitle) for o in copies), f"{len(copies)} copies")
 else:
     check("the side panel of a map is drawn", False, " | ".join(run.messages("side", "named")))
+
+# the frame draws no bars of its own: with the data taken away, the inside of the frame shows its fill only (a fill or a region behind the bars
+# would be hidden by them, bins the data leaves out by its range would show)
+bare = Project("hbar_frame")
+steps = ROOT.TH1D("steps", "", 9, 1.0, 10.0)
+for b in range(1, 10):
+    steps.SetBinContent(b, b)
+profile = ROOT.TProfile("profile", "", 9, 1.0, 10.0)
+for b in range(1, 10):
+    profile.Fill(b + 0.5, b)
+    profile.Fill(b + 0.5, b + 0.2)
+bare.source("s", {"steps": steps, "profile": profile})
+for name in ("steps", "profile"):
+    for option in OPTIONS:
+        for ranged in (False, True):
+            plot = S.Plot(f"{name}_{option}_{ranged}", "bare", "1d")
+            data = plot[1].AddData(name, "s").SetDrawOption(OPTIONS[option])
+            if ranged:
+                data.SetRangeX(4.0, 7.0)
+            plot[1].SetFrameFill(1001, ROOT.kYellow)
+            bare.pm.AddPlot(plot)
+bareRun = bare.plot("bare")
+for name in ("steps", "profile"):
+    for option in OPTIONS:
+        for ranged in (False, True):
+            canvas, pad = bareRun.canvas(f"{name}_{option}_{ranged}", "bare"), bareRun.pad(f"{name}_{option}_{ranged}", "bare")
+            what = f"{name} drawn with {option}{', a range of its bins' if ranged else ''}"
+            if not pad:
+                check(f"plot made: {what}", False, " | ".join(bareRun.errors()[:2]))
+                continue
+            image, toPixel = pixels(canvas, lambda obj: not is_data(obj))
+            (c0, r0), (c1, r1) = toPixel(pad.GetLeftMargin() + 0.04, 0.96 - pad.GetTopMargin()), toPixel(0.96 - pad.GetRightMargin(), pad.GetBottomMargin() + 0.04)
+            inside = image[int(r0) : int(r1), int(c0) : int(c1)] & 0xFFFFFF
+            check(f"the frame of horizontal bars draws no bars: {what}", bool((inside == 0xFFFF00).all()), f"{int((inside != 0xFFFF00).sum())} of {inside.size} pixels not in the fill of the frame")
 finish()

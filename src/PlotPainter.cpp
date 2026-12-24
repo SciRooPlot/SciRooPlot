@@ -3148,6 +3148,24 @@ void PlotPainter::SetUpFrame(item_state_t& state, T data_ptr, const string& pola
     ApplyAxisSettings<data_type>(padState, axisLabel, graphPositivePoints, polyPositiveBins, graphPositiveMinimumX);
   }
 
+  if (hbarFrame) {
+    // ROOT paints the bars of an HBAR histogram also where only its axes are asked for: a second set of bars below those of the data, over
+    // the grid and the fill of the frame. The frame keeps the range it was drawn with, and its bins end far left of it: ROOT leaves those
+    // out, while it draws an edge at the axis for an empty bin
+    pad_ptr->Modified();
+    pad_ptr->PaintModified();
+    if (axisHist_ptr->GetMinimumStored() == kUnsetRange) axisHist_ptr->SetMinimum(FromPad(pad_ptr->GetUxmin(), pad_ptr->GetLogx()));
+    if (axisHist_ptr->GetMaximumStored() == kUnsetRange) axisHist_ptr->SetMaximum(FromPad(pad_ptr->GetUxmax(), pad_ptr->GetLogx()));
+    axisHist_ptr->Reset("ICE");
+    const double_t frameMin = axisHist_ptr->GetMinimumStored();
+    const double_t farLeft = (pad_ptr->GetLogx()) ? 1e-20 * frameMin : frameMin - 1e3 * (axisHist_ptr->GetMaximumStored() - frameMin);
+    for (int32_t bin = 1; bin <= axisHist_ptr->GetNbinsX(); ++bin) {
+      axisHist_ptr->SetBinContent(bin, farLeft);
+      if (auto* profile = dynamic_cast<TProfile*>(axisHist_ptr)) profile->SetBinEntries(bin, 1.);
+    }
+    axisHist_ptr->SetEntries(0);
+    pad_ptr->Modified();
+  }
   if (polargram) ApplyPolargramAxes(state);
   if (frameDim > 1) EmptyMapFrame<data_type>(state, graphRangeZ, graphStoredZ);
   // only this pad is painted while it is made (here and below): an update of the canvas paints every transparent pad again, the
