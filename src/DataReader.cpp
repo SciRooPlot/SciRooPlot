@@ -2830,10 +2830,11 @@ vector<string> match_columns(ROOT::RDataFrame& df, const vector<Join>& joins, co
   return matchColumns;
 }
 // joins keeping rows without a match: their columns have a value in those rows (as alias.column, and by the bare name unless the tree has
-// a column of that name), alias.matched tells whether a row has one (RDataFrame allows no '.' in a defined name: the renames returned)
+// a column of that name), alias.matched tells whether a row has one (RDataFrame allows no '.' in a defined name: the renames returned);
+// reported: the columns without such a value said already
 template <typename Join, typename Match>
 vector<std::pair<string, string>> joined_values(ROOT::RDF::RNode& base, ROOT::RDataFrame& df, const vector<Join>& joins, const vector<shared_ptr<Match>>& joinMatches,
-                                                TTree* tree, const string& what)
+                                                TTree* tree, const string& what, set<string>& reported)
 {
   vector<std::pair<string, string>> renames;
   base = base.DefinePerSample("SRP_SAMPLE", [](unsigned int, const ROOT::RDF::RSampleInfo& sample) { return sample.AsString(); });
@@ -2856,8 +2857,10 @@ vector<std::pair<string, string>> joined_values(ROOT::RDF::RNode& base, ROOT::RD
     for (const auto& column : df.GetColumnNames()) {
       if (!str_starts_with(column, prefix)) continue;
       if (!Match::MaskUnmatched(base, column, matchedColumn)) {
-        logger::warning("Column {} of type {} for {} has no value for rows without a match: they read the value of another row (filter on {}matched).", column,
-                        df.GetColumnType(column), what, prefix);
+        if (reported.insert(column).second) {
+          logger::warning("Column {} of type {} for {} has no value for rows without a match: they read the value of another row (filter on {}matched).", column,
+                          df.GetColumnType(column), what, prefix);
+        }
         continue;
       }
       const string bare = column.substr(prefix.size());
@@ -2994,13 +2997,15 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
       auto passGuard = make_scope_guard([&]() {
         nPasses += df->GetNRuns();
         if (df->GetNRuns()) ++nFrames;
+  set<string> columnsReported;  // joined columns whose warning was given: every group of requests joins them
+
       });
 
       const vector<string> matchColumns = (joins) ? match_columns(*df, *joins, joinMatches) : vector<string>{};
       ROOT::RDF::RNode base = *df;
       // joins keeping rows without a match: their columns have a value in those rows (see joined_values)
       vector<std::pair<string, string>> renames;
-      if (joins && !joinMatches.empty()) renames = joined_values(base, *df, *joins, joinMatches, tree, DataLocation(dataSource, name));
+      if (joins && !joinMatches.empty()) renames = joined_values(base, *df, *joins, joinMatches, tree, DataLocation(dataSource, name), columnsReported);
       // with joins the columns of the tree itself can be named <tree>.column too, as those of a joined tree (e.g. to tell one apart from a
       // joined column of the same name)
       if (joins && !joins->empty() && tree && tree->GetListOfBranches()) {

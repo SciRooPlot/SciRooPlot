@@ -213,6 +213,11 @@ emptyTyped.Branch("k", typedK, "k/I")
 emptyTyped.Branch("s", typedS, "s/C")
 emptyTyped.Branch("vv", typedVV)
 emptyTyped.Write()
+typedSide = ROOT.TTree("typedSide", "")  # the same with a row
+typedSide.Branch("k", typedK, "k/I")
+typedSide.Branch("vv", typedVV)
+typedSide.Fill()
+typedSide.Write()
 kmFile.Close()
 inSide, inSide2 = np.isin(K["k"], sideKeys), np.isin(K["k"], side2Keys)
 # an index column with a dot in its name (a branch of a split object, event.fIndex): taken whole, not as alias.column
@@ -458,6 +463,11 @@ for name, setup in (("tracks", lambda pad: pad.AddData("tracks", "trk").Join(["e
     plot = S.Plot(name, "joinwarn", "1d")
     setup(plot[1])
     p.pm.AddPlot(plot)
+# a column without a value for rows without a match, joined for two groups of requests (a scatter plot is read in one thread)
+plot = S.Plot("typed", "joinwarn", "1d")
+plot[1].AddData("main", "km").Join("typedSide", ["k"], "ts", True).Project1D(("k", 10, [0.0, 10.0]))
+plot[1].AddData("main", "km").Join("typedSide", ["k"], "ts", True).Scatter("k", "k")
+p.pm.AddPlot(plot)
 
 run = p.plot("joins")
 for plotName, (what, ref, contents) in expected.items():
@@ -482,6 +492,8 @@ check("no ROOT warning about inputs whose tree has no rows", "Adding tree with n
 warnRun = p.plot("joinwarn")
 said = [w for w in warnRun.warnings() if "No files match" in w]
 check("a data source only joined, by two groups of requests: an input matching no file said once", len(said) == 1, " | ".join(said))
+said = [w for w in warnRun.warnings() if "Column ts.vv of type" in w and "has no value for rows without a match" in w]
+check("a joined column without a value for rows without a match, two groups of requests: said once", len(said) == 1 and bool(warnRun.canvas("typed", "joinwarn")), " | ".join(said))
 
 failed = p.plot("failing")
 for i, (what, (_, reason)) in enumerate(FAILING.items()):
