@@ -10,6 +10,7 @@ Project management:        srp projects [<project>|@current] (program, outdir, s
 Project initialization:    srp init-cpp <project> [<dir>] | srp init-py <project> [<dir>]            (minimal skeleton, becomes the current project)
                            srp example-cpp <project> [<dir>] | srp example-py <project> [<dir>]      (commented examples with example data)
                            srp add <project> <program> [<outdir>]                                    (register an existing program)
+                           srp add <folder>                                                          (register the project in a folder: name from its program, plots to <folder>/output)
 Project configuration:     srp get (<project>|@current) <property> | srp set ... <property> <value> | srp unset ... <property>
                            property = program | outdir | <setting>   (settings are declared and read by the program, pm.Setting("<name>", <default>, ...))
 Project access:            srp confdir [<project>] (config folder) | srp cd [<project>] (program folder) | srp edit [<project>] (source files) | srp out [<project>] (output folder in the file manager)

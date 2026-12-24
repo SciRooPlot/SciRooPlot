@@ -180,6 +180,30 @@ out = run(SRP, "add", "D", program("D"), config=config)
 check("srp add says that the project is selected", out.rc == 0 and out.text.count("Selecting project D.") == 1, out.tail())
 run(SRP, "remove", "D", config=config)
 
+# srp add <folder>: the project of a folder as srp init-* makes it, with the name its program gives
+CMAKE = "project(x CXX)\n# add_executable(old old.cpp)\nadd_plotting_executable(definePlots\n  SOURCES DefinePlots.cpp\n)\n"
+FOLDERS = {
+    "python": ({"DefinePlots.py": '# pm = PlotManager("old")\nfrom SciRooPlot import *\npm = PlotManager("thesis")\n', "style.py": "x = 1\n"}, ("thesis", "DefinePlots.py")),
+    "cpp": ({"DefinePlots.cpp": '// PlotManager pm("old");\nint main() {\n  PlotManager pm("talk");\n}\n', "CMakeLists.txt": CMAKE}, ("talk", "build/definePlots")),
+    "nothing": ({"notes.py": "print(1)\n"}, "No program in folder"),
+    "two": ({"a.py": 'pm = PlotManager("a")\n', "b.py": "pm = S.PlotManager('b')\n"}, "Several programs in folder"),
+}
+for name, (files, want) in FOLDERS.items():
+    folder = os.path.join(config_folder(f"folders_{name}"), name)
+    os.makedirs(folder)
+    for file, text in files.items():
+        with open(os.path.join(folder, file), "w") as f:
+            f.write(text)
+    for i, given in enumerate((folder, folder + "/", name)):
+        config = config_folder(f"folders_{name}{i}")
+        out = run(SRP, "add", given, config=config, cwd=os.path.dirname(folder))
+        if isinstance(want, str):
+            check(f"srp add of a folder with {name}: one error, nothing stored", out.rc == 1 and len(out.errors()) == 1 and want in out.errors()[0] and project_names(config) == [], out.tail())
+            continue
+        project, file = want
+        got = (project_names(config), get(config, project, "program"), get(config, project, "outdir"))
+        check(f"srp add {given.replace(folder, '<folder>')} ({name}): name, program and output folder", out.rc == 0 and got == ([project], os.path.join(folder, file), os.path.join(folder, "output")), f"{got} {out.tail()}")
+
 # a project folder that moved: srp set names the output folder left at the old place; not for a program in the same folder, nor an output
 # folder elsewhere
 for i, (output, newProgram, said) in enumerate((("old/output", "new/def.py", True), ("old/output", "old/def2.py", False), ("old/output/", "old/build/def", False), ("elsewhere/output", "new/def.py", False))):

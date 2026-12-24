@@ -65,6 +65,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <regex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -151,7 +152,7 @@ const vector<command_t>& commands()
     {"select", Kind::Program, 1, 1, "<project>", [](const vector<string>& words) { return saved(Config::GetMutable().Select(words[0])); }},
     {"rename", Kind::Program, 2, 2, "<project> <name>", [](const vector<string>& words) { return saved(Config::GetMutable().Rename(words[0], words[1])); }},
     {"remove", Kind::Program, 1, 1, "<project>", [](const vector<string>& words) { return saved(Config::GetMutable().Remove(words[0])); }},
-    {"add", Kind::Program, 2, 3, "<project> <program> [<outdir>]", command_add},
+    {"add", Kind::Program, 1, 3, "<project> <program> [<outdir>] (or srp add <folder>)", command_add},
     {"get", Kind::Program, 2, 2, "<project> <property>", command_get},
     {"set", Kind::Program, 3, 3, "<project> <property> <value>", command_set},
     {"unset", Kind::Program, 2, 2, "<project> <property>", [](const vector<string>& words) { return saved(Config::GetMutable().SetProperty(words[0], words[1], "")); }},
@@ -312,6 +313,7 @@ int command_help(const vector<string>&)
   row("srp example-cpp <project> [<dir>]", "commented C++ examples with data");
   row("srp example-py <project> [<dir>]", "commented Python examples with data");
   row("srp add <project> <program> [<outdir>]", "register an existing program");
+  row("srp add <folder>", "register the project in a folder, e.g. one of a colleague");
   heading("Project properties");
   row("srp get <project> <property>", "print a property");
   row("srp set <project> <property> <value>", "set a property");
@@ -777,13 +779,79 @@ int command_colorwheel(const vector<string>& words)
 
 //**************************************************************************************************
 /**
- * srp add. The new project is the current one, which is said once it is stored.
+ * The project in a folder made by srp init-* or like it, for srp add <folder>: the name is the one its program passes to PlotManager,
+ * the program the Python file doing so, or the executable CMakeLists.txt makes, in build/. Reported if there is none or more than one.
+ */
+//**************************************************************************************************
+std::optional<std::pair<string, string>> project_in_folder(const std::filesystem::path& folder)
+{
+  auto textOf = [](const std::filesystem::path& file) {
+    std::ifstream stream(file);
+    std::stringstream text;
+    text << stream.rdbuf();
+    return text.str();
+  };
+  // PlotManager("name") at the start of a line or after code, not in a comment
+  static const std::regex namePython(R"re(^[^#\n]*\bPlotManager\s*\(\s*["']([^"'\n]+)["'])re", std::regex::multiline);
+  static const std::regex nameCpp(R"re(^(?!\s*(//|\*))[^\n]*\bPlotManager\s*\w*\s*[({]\s*"([^"\n]+)")re", std::regex::multiline);
+  static const std::regex executable(R"re(^[^#\n]*\badd_(?:plotting_)?executable\s*\(\s*([\w.+-]+))re", std::regex::multiline);
+  string cppProgram;
+  std::smatch match;
+  const string cmake = textOf(folder / "CMakeLists.txt");
+  if (std::regex_search(cmake, match, executable)) cppProgram = (folder / "build" / match[1].str()).string();
+  std::set<std::pair<string, string>> found;
+  std::error_code ec;
+  for (std::filesystem::directory_iterator entry(folder, ec), end; !ec && entry != end; entry.increment(ec)) {
+    const string ending = entry->path().extension().string();
+    const bool isPython = (ending == ".py");
+    if (!isPython && (cppProgram.empty() || (ending != ".cpp" && ending != ".cxx" && ending != ".cc"))) continue;
+    const string text = textOf(entry->path());
+    if (std::regex_search(text, match, isPython ? namePython : nameCpp)) found.emplace(match[isPython ? 1 : 2].str(), isPython ? entry->path().string() : cppProgram);
+  }
+  if (found.size() == 1) return *found.begin();
+  if (found.empty()) {
+    logger::error("No program in folder {} names its project (PlotManager(\"<project>\")): register it with srp add <project> <program> [<outdir>].", folder.string());
+  } else {
+    vector<string> commands;
+    for (const auto& [name, program] : found) {
+      commands.push_back(fmt::format("srp add {} {}", name, program));
+    }
+    logger::error("Several programs in folder {}, register the one meant: {}.", folder.string(), util::join_strings(commands, " or "));
+  }
+  return std::nullopt;
+}
+
+//**************************************************************************************************
+/**
+ * srp add. The new project is the current one, which is said once it is stored. With a folder alone, its project with the output folder
+ * srp init-* would give it.
  */
 //**************************************************************************************************
 int command_add(const vector<string>& words)
 {
-  const int status = saved(Config::GetMutable().Add(words[0], words[1], (words.size() > 2) ? words[2] : ""));
-  if (status == 0 && Config::Get().CurrentProject() == words[0]) logger::info("Selecting project {}.", words[0]);
+  string name = words[0], program, outputDir;
+  if (words.size() > 1) {
+    program = words[1];
+    if (words.size() > 2) outputDir = words[2];
+  } else {
+    const auto expanded = util::expand_path(name);
+    if (!expanded) return 1;  // reported
+    std::error_code ec;
+    if (!std::filesystem::is_directory(*expanded, ec)) {
+      logger::error("Not enough arguments for srp add: srp add <project> <program> [<outdir>], or srp add <folder> with the folder of a project.");
+      return kUsageError;
+    }
+    auto folder = std::filesystem::absolute(*expanded).lexically_normal();
+    if (!folder.has_filename()) folder = folder.parent_path();  // given with a / at its end
+    const auto found = project_in_folder(folder);
+    if (!found) return 1;
+    std::tie(name, program) = *found;
+    outputDir = (folder / "output").string();
+  }
+  const int status = saved(Config::GetMutable().Add(name, program, outputDir));
+  if (status != 0) return status;
+  if (words.size() == 1) logger::info("Added project {}: program {}, output folder {}.", name, program, outputDir);
+  if (Config::Get().CurrentProject() == name) logger::info("Selecting project {}.", name);
   return status;
 }
 

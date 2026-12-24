@@ -30,6 +30,7 @@ Put the `source .../env.sh` line into `.zshrc`/`.bashrc` (absolute path); it pro
 srp init-cpp <project> [<dir>]      # minimal C++ project (CMake), or init-py for Python; contains one plot: `plot myGroup myFirstPlot`
 srp example-cpp <project> [<dir>]   # commented example plots with example data (also example-py), e.g. `plot spectra ptSpectrum`, `plot higgs .+`
 srp add <project> <program> [<outdir>]   # register an existing program
+srp add <folder>                    # register the project in a folder (e.g. a colleague's): its program names it, plots go to <folder>/output
 srp select <project>                # make it the current project
 srp set <project> outdir <dir>      # where files are saved (subfolders per group)
 srp set <project> <name> <value>    # a setting the program declares and reads: pm.Setting("<name>", <default>, "<description>")
