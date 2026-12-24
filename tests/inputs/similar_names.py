@@ -5,7 +5,7 @@ whose whole path is closer first, e.g. in the same folder), searched in every in
 data source, in directories and in collections (lists, stacks, multigraphs, folders, maps), in tables, RNTuples included, and for a
 data source or an input restricted to a folder (src:folder, file.root:folder; a directory or a list) only in that folder. A name nothing is close to gets no suggestion. A data source that is not defined gets the
 defined data sources like its name, one whose name is refused the illegal character in it. Where a file of the data source does not exist,
-the file is named instead of a suggestion.
+the file is named instead of a suggestion. Data a plot shows several times is named once.
 Covers: case, folder, insertion, deletion, replacement, swap, too many typos, the limit of three, the order, collections, a second input,
 tables, an RNTuple, restricted data sources and inputs (directory, list), an undefined data source, a file that does not exist.
 """
@@ -97,6 +97,10 @@ for i, source in enumerate(("dta", "xyz", "dat.a")):
     plot = S.Plot(f"s{i}", "sources", "1d")
     plot[1].AddData("hPt", source)
     p.pm.AddPlot(plot)
+plot = S.Plot("twice", "sources", "1d_ratio")
+plot[1].AddData("nowhere", "data")
+plot[2].AddRatio(["nowhere", "data"], ["hPt", "data"])
+p.pm.AddPlot(plot)
 run = p.plot(mode="png")
 
 
@@ -118,4 +122,5 @@ check("a name like that of a file that does not exist: the file, no suggestion",
 check("an undefined data source: the defined ones like it", reason("dta:hPt") == "data source not defined; did you mean data?", reason("dta:hPt"))
 check("a data source whose name is refused: the illegal character, no suggestion", reason("dat.a:hPt") == "data source not defined: its name contains illegal character '.'", reason("dat.a:hPt"))
 check("an undefined data source like none: no suggestion", reason("xyz:hPt") == "data source not defined", reason("xyz:hPt"))
+check("data shown by itself and in a ratio of the plot: named once", run.log.count("- missing data:nowhere ") == 1, f"{run.log.count('- missing data:nowhere ')} times")
 finish()

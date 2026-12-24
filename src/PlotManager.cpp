@@ -910,10 +910,12 @@ void PlotManager::Impl::ReportFailedPlot(Plot& plot)
 {
   auto missingData = GetMissingData(plot);
   string message = fmt::format("Plot {} could not be created.", Plot::Label(plot));
+  set<string> named;  // the same data can be shown several times (beside its ratio)
   for (const auto& [dataSource, name, dataInfo] : missingData) {
-    message += "\n         - missing " + DataReader::DataLocation(dataSource, name);
-    if (!dataInfo.dataDims.empty()) message += " [" + dataInfo.GetDescription() + "]";
-    message += mReader.MissingReason(dataSource, name);
+    string missing = "\n         - missing " + DataReader::DataLocation(dataSource, name);
+    if (!dataInfo.dataDims.empty()) missing += " [" + dataInfo.GetDescription() + "]";
+    if (!named.insert(missing).second) continue;
+    message += missing + mReader.MissingReason(dataSource, name);
   }
   // the message names the plot itself: a line of its own, below no line naming a plot; in the run report it is about the plot
   logger::plot_scope aboutNone("");
