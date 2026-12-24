@@ -353,9 +353,8 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   canvas_ptr->SetMargin(0., 0., 0., 0.);
 
   // apply user settings for plot
-  if (plot.GetFillColor()) canvas_ptr->SetFillColor(plot.GetFillColor()->ToIndex());
+  canvas_ptr->SetFillColor(ColorWithAlpha(canvas_ptr->GetFillColor(), plot.GetFillColor(), plot.GetFillAlpha()));
   if (plot.GetFillStyle()) canvas_ptr->SetFillStyle(*plot.GetFillStyle());
-  if (plot.GetFillAlpha()) canvas_ptr->SetFillColor(TColor::GetColorTransparent(canvas_ptr->GetFillColor(), *plot.GetFillAlpha()));
 
   if (plot.IsFixAspectRatio()) canvas_ptr->SetFixedAspectRatio(*plot.IsFixAspectRatio());
 
@@ -694,14 +693,11 @@ void PlotPainter::MakePad(pad_state_t& padState, TCanvas* canvas, const Plot& pl
   } else {
     ReportIgnored(fmt::format("The left and right margins of pad {} ({:g} and {:g})", padID, marginLeft, marginRight), "they leave no room for the frame", true);
   }
-  if (auto padFillColor = get_first(pad.GetFillColor(), padDefaults.GetFillColor())) pad_ptr->SetFillColor(padFillColor->ToIndex());
+  pad_ptr->SetFillColor(ColorWithAlpha(pad_ptr->GetFillColor(), get_first(pad.GetFillColor(), padDefaults.GetFillColor()), get_first(pad.GetFillAlpha(), padDefaults.GetFillAlpha())));
   if (auto padFillStyle = get_first(pad.GetFillStyle(), padDefaults.GetFillStyle())) pad_ptr->SetFillStyle(*padFillStyle);
-  if (auto padFillAlpha = get_first(pad.GetFillAlpha(), padDefaults.GetFillAlpha())) pad_ptr->SetFillColor(TColor::GetColorTransparent(pad_ptr->GetFillColor(), *padFillAlpha));
-  if (auto frameFillColor = get_first(pad.GetFrameFillColor(), padDefaults.GetFrameFillColor())) pad_ptr->SetFrameFillColor(frameFillColor->ToIndex());
+  pad_ptr->SetFrameFillColor(ColorWithAlpha(pad_ptr->GetFrameFillColor(), get_first(pad.GetFrameFillColor(), padDefaults.GetFrameFillColor()), get_first(pad.GetFrameFillAlpha(), padDefaults.GetFrameFillAlpha())));
   if (auto frameFillStyle = get_first(pad.GetFrameFillStyle(), padDefaults.GetFrameFillStyle())) pad_ptr->SetFrameFillStyle(*frameFillStyle);
-  if (auto frameFillAlpha = get_first(pad.GetFrameFillAlpha(), padDefaults.GetFrameFillAlpha())) pad_ptr->SetFrameFillColor(TColor::GetColorTransparent(pad_ptr->GetFrameFillColor(), *frameFillAlpha));
-  if (auto frameBorderColor = get_first(pad.GetFrameBorderColor(), padDefaults.GetFrameBorderColor())) pad_ptr->SetFrameLineColor(frameBorderColor->ToIndex());
-  if (auto frameBorderAlpha = get_first(pad.GetFrameBorderAlpha(), padDefaults.GetFrameBorderAlpha())) pad_ptr->SetFrameLineColor(TColor::GetColorTransparent(pad_ptr->GetFrameLineColor(), *frameBorderAlpha));
+  pad_ptr->SetFrameLineColor(ColorWithAlpha(pad_ptr->GetFrameLineColor(), get_first(pad.GetFrameBorderColor(), padDefaults.GetFrameBorderColor()), get_first(pad.GetFrameBorderAlpha(), padDefaults.GetFrameBorderAlpha())));
   if (auto frameBorderStyle = get_first(pad.GetFrameBorderStyle(), padDefaults.GetFrameBorderStyle())) pad_ptr->SetFrameLineStyle(*frameBorderStyle);
   if (auto frameBorderWidth = get_first(pad.GetFrameBorderWidth(), padDefaults.GetFrameBorderWidth())) pad_ptr->SetFrameLineWidth(*frameBorderWidth);
 }
@@ -1637,9 +1633,9 @@ bool PlotPainter::ApplyContentLook(TAxis* zAxis, const Plot::Pad& pad, const Plo
     if (content.GetLabelSize()) zAxis->SetLabelSize(*content.GetLabelSize());
     if (content.GetLabelOffset()) zAxis->SetLabelOffset(*content.GetLabelOffset());
   }
-  if (titleAlpha) zAxis->SetTitleColor(TColor::GetColorTransparent(zAxis->GetTitleColor(), *titleAlpha));
-  if (labelAlpha) zAxis->SetLabelColor(TColor::GetColorTransparent(zAxis->GetLabelColor(), *labelAlpha));
-  if (axisAlpha) zAxis->SetAxisColor(TColor::GetColorTransparent(zAxis->GetAxisColor(), *axisAlpha));
+  zAxis->SetTitleColor(ColorWithAlpha(zAxis->GetTitleColor(), nullopt, titleAlpha));
+  zAxis->SetLabelColor(ColorWithAlpha(zAxis->GetLabelColor(), nullopt, labelAlpha));
+  zAxis->SetAxisColor(ColorWithAlpha(zAxis->GetAxisColor(), nullopt, axisAlpha));
   return ownTitleOffset;
 }
 
@@ -4119,8 +4115,7 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
 
   if (textFontTitle) axis_ptr->SetTitleFont(*textFontTitle);
   if (textSizeTitle) axis_ptr->SetTitleSize(*textSizeTitle);
-  if (textColorTitle) axis_ptr->SetTitleColor(textColorTitle->ToIndex());
-  if (textAlphaTitle) axis_ptr->SetTitleColor(TColor::GetColorTransparent(axis_ptr->GetTitleColor(), *textAlphaTitle));
+  axis_ptr->SetTitleColor(ColorWithAlpha(axis_ptr->GetTitleColor(), textColorTitle, textAlphaTitle));
   if (textFontLabel) axis_ptr->SetLabelFont(*textFontLabel);
   if (textSizeLabel) {
     // TGaxis::PaintAxis draws the alphanumeric bin labels of an x or y axis with a relative font at 0.66666 of the label size:
@@ -4138,8 +4133,7 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
       axis_ptr->SetLabelOffset(static_cast<float_t>(axis_ptr->GetLabelOffset() - drop * axis_ptr->GetLabelSize() * (1. - width / height)));
     }
   }
-  if (textColorLabel) axis_ptr->SetLabelColor(textColorLabel->ToIndex());
-  if (textAlphaLabel) axis_ptr->SetLabelColor(TColor::GetColorTransparent(axis_ptr->GetLabelColor(), *textAlphaLabel));
+  axis_ptr->SetLabelColor(ColorWithAlpha(axis_ptr->GetLabelColor(), textColorLabel, textAlphaLabel));
   if (labelAngle) ApplyLabelAngle(axis_ptr, axisLabel, hbarFrame, padID, *labelAngle);
   // ROOT places a y title with offset 0 automatically next to the widest label, but the gap it leaves is the title size
   // read as a fraction of the pad width (see TGaxis::PaintAxis), i.e. it grows for pads that are wider than high.
@@ -7239,7 +7233,7 @@ void PlotPainter::DrawShapes(pad_state_t& padState, Plot::Pad::Shape::layer_t la
         fill->SetFillColor(shape->GetFillColor().value_or(color_t(kGray)).ToIndex());
         fill->SetFillStyle(shape->GetFillStyle().value_or(kSolidFill));
       }
-      if (shape->GetFillAlpha()) fill->SetFillColor(TColor::GetColorTransparent(fill->GetFillColor(), *shape->GetFillAlpha()));
+      fill->SetFillColor(ColorWithAlpha(fill->GetFillColor(), nullopt, shape->GetFillAlpha()));
     }
     // a region gets its outline only when a line is set for it (a box with option l, a polygon as second, open polyline)
     const bool regionOutline = kind != kind_t::polygon && isRegion && (shape->GetLineColor() || shape->GetLineStyle() || shape->GetLineWidth() || shape->GetLineAlpha());
