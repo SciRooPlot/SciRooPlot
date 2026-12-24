@@ -401,7 +401,7 @@ optional<double_t> Placeholders::GraphValue(const placeholder_t& placeholder, TG
         const TAxis* frameX = frameHist->GetXaxis();
         frameRange = {frameX->GetBinLowEdge(frameX->GetFirst()), frameX->GetBinUpEdge(frameX->GetLast())};
       } else {
-        frameRange = {PlotPainter::FromPad(framePad->GetUxmin(), framePad->GetLogx()), PlotPainter::FromPad(framePad->GetUxmax(), framePad->GetLogx())};
+        frameRange = PlotPainter::FrameValues(framePad, 'X');
       }
     }
     double_t extreme = (isMax) ? -std::numeric_limits<double_t>::infinity() : std::numeric_limits<double_t>::infinity();
@@ -438,8 +438,9 @@ optional<double_t> Placeholders::Graph2DValue(const placeholder_t& placeholder, 
     const auto frame = mPainter.mPaint.graphFrames.find(graph2d);
     TPad* framePad = (frame != mPainter.mPaint.graphFrames.end()) ? frame->second.first : nullptr;
     auto outsideFrame = [framePad](double_t x, double_t y) {
-      return x < PlotPainter::FromPad(framePad->GetUxmin(), framePad->GetLogx()) || x > PlotPainter::FromPad(framePad->GetUxmax(), framePad->GetLogx()) || y < PlotPainter::FromPad(framePad->GetUymin(), framePad->GetLogy()) ||
-             y > PlotPainter::FromPad(framePad->GetUymax(), framePad->GetLogy());
+      const auto [xMin, xMax] = PlotPainter::FrameValues(framePad, 'X');
+      const auto [yMin, yMax] = PlotPainter::FrameValues(framePad, 'Y');
+      return x < xMin || x > xMax || y < yMin || y > yMax;
     };
     double_t extreme = (isMax) ? -std::numeric_limits<double_t>::infinity() : std::numeric_limits<double_t>::infinity();
     for (int32_t i = 0; i < graph2d->GetN(); ++i) {

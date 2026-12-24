@@ -1138,8 +1138,8 @@ void PlotPainter::FinishPad(pad_state_t& padState)
     const bool hbar = IsHBarFrame(pad_ptr, axisHist_ptr);
     if (axisHist_ptr->GetXaxis()->GetLabels()) mResult.labelledAxes.insert({padID, HBarAxis('X', hbar)});
     if (axisHist_ptr->GetDimension() > 1 && axisHist_ptr->GetYaxis()->GetLabels()) mResult.labelledAxes.insert({padID, 'Y'});
-    mResult.frameRanges[{padID, 'X'}] = {FromPad(pad_ptr->GetUxmin(), pad_ptr->GetLogx()), FromPad(pad_ptr->GetUxmax(), pad_ptr->GetLogx())};
-    mResult.frameRanges[{padID, 'Y'}] = {FromPad(pad_ptr->GetUymin(), pad_ptr->GetLogy()), FromPad(pad_ptr->GetUymax(), pad_ptr->GetLogy())};
+    mResult.frameRanges[{padID, 'X'}] = FrameValues(pad_ptr, 'X');
+    mResult.frameRanges[{padID, 'Y'}] = FrameValues(pad_ptr, 'Y');
     mResult.frameHists[padID] = axisHist_ptr;
   }
   // the colour axis of a 2d frame is z, its range the minimum and maximum, also in a 3d view (x and y of a view are projected, not shared);
@@ -2764,10 +2764,9 @@ void PlotPainter::DrawPointValues(item_state_t& state, T data_ptr)
   };
   optional<std::pair<double_t, double_t>> highest;  // the top of the highest bin with a value, and that value
   // only drawn points get a value: the labels, unlike the markers, are not clipped at the frame
-  const double_t frameMinX = FromPad(pad_ptr->GetUxmin(), pad_ptr->GetLogx());
-  const double_t frameMaxX = FromPad(pad_ptr->GetUxmax(), pad_ptr->GetLogx());
-  const double_t frameMinY = FromPad(pad_ptr->GetUymin(), pad_ptr->GetLogy());
-  const double_t frameMaxY = FromPad(pad_ptr->GetUymax(), pad_ptr->GetLogy());
+  double_t frameMinX{}, frameMaxX{}, frameMinY{}, frameMaxY{};
+  std::tie(frameMinX, frameMaxX) = FrameValues(pad_ptr, 'X');
+  std::tie(frameMinY, frameMaxY) = FrameValues(pad_ptr, 'Y');
   auto inFrame = [&](double_t x, double_t y) { return x >= frameMinX && x <= frameMaxX && y >= frameMinY && y <= frameMaxY; };
   if constexpr (is_hist_1d<data_type>()) {
     // the drawn bins (data range, cut at the frame) and the y range of the data (its minimum and maximum)
@@ -3737,8 +3736,7 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
     }
     double_t keptMin = axisHist_ptr->GetMinimum(), keptMax = axisHist_ptr->GetMaximum();
     if (frameDim == 1) {
-      keptMin = (hbarFrame) ? FromPad(pad_ptr->GetUxmin(), pad_ptr->GetLogx()) : FromPad(pad_ptr->GetUymin(), pad_ptr->GetLogy());
-      keptMax = (hbarFrame) ? FromPad(pad_ptr->GetUxmax(), pad_ptr->GetLogx()) : FromPad(pad_ptr->GetUymax(), pad_ptr->GetLogy());
+      std::tie(keptMin, keptMax) = FrameValues(pad_ptr, (hbarFrame) ? 'X' : 'Y');
     }
     if (hidesBins) widenedAxis->SetRange((hadRange) ? firstBin : 0, (hadRange) ? lastBin : 0);
     if (otherAxis) otherAxis->SetRange(otherRange.first, otherRange.second);
@@ -7095,8 +7093,9 @@ void PlotPainter::DrawShapes(pad_state_t& padState, Plot::Pad::Shape::layer_t la
   using Shape = Plot::Pad::Shape;
   using kind_t = Shape::kind_t;
   // TLine, TArrow, TBox and TEllipse take axis values (they convert them to pad coordinates, log10 on a log axis, when painted)
-  const double_t xMin = FromPad(pad_ptr->GetUxmin(), pad_ptr->GetLogx()), xMax = FromPad(pad_ptr->GetUxmax(), pad_ptr->GetLogx());
-  const double_t yMin = FromPad(pad_ptr->GetUymin(), pad_ptr->GetLogy()), yMax = FromPad(pad_ptr->GetUymax(), pad_ptr->GetLogy());
+  double_t xMin{}, xMax{}, yMin{}, yMax{};
+  std::tie(xMin, xMax) = FrameValues(pad_ptr, 'X');
+  std::tie(yMin, yMax) = FrameValues(pad_ptr, 'Y');
   std::map<kind_t, uint16_t> numberOfKind;  // over all layers: the nth shape of a kind is the nth call that added one
   for (const auto& shape : pad.GetShapes()) {
     const kind_t kind = shape->GetKind();
@@ -8590,8 +8589,7 @@ void PlotPainter::DrawAxisLabels(pad_state_t& padState)
     // both sides of the frame, opposite of it (with labels there too if the pad is set so); options and tick sides as THistPainter::PaintAxis
     const bool hasGrid = (isX) ? pad_ptr->GetGridx() : pad_ptr->GetGridy();
     const int32_t opposite = (isX) ? pad_ptr->GetTickx() : pad_ptr->GetTicky();
-    const double_t otherMin = FromPad((isX) ? pad_ptr->GetUymin() : pad_ptr->GetUxmin(), (isX) ? pad_ptr->GetLogy() : pad_ptr->GetLogx());
-    const double_t otherMax = FromPad((isX) ? pad_ptr->GetUymax() : pad_ptr->GetUxmax(), (isX) ? pad_ptr->GetLogy() : pad_ptr->GetLogx());
+    const auto [otherMin, otherMax] = FrameValues(pad_ptr, (isX) ? 'Y' : 'X');
     const double_t gridLength = (isX) ? (pad_ptr->GetUymax() - pad_ptr->GetUymin()) / (pad_ptr->GetY2() - pad_ptr->GetY1()) : (pad_ptr->GetUxmax() - pad_ptr->GetUxmin()) / (pad_ptr->GetX2() - pad_ptr->GetX1());
     vector<double_t> ends{padMin};
     for (const auto& label : labels) {
@@ -9487,6 +9485,18 @@ TPad* PlotPainter::FindPad(TCanvas* canvas, uint8_t padID)
 std::pair<double_t, double_t> PlotPainter::FrameRange(const TVirtualPad* pad, char axisLabel)
 {
   return (axisLabel == 'X') ? std::pair{pad->GetUxmin(), pad->GetUxmax()} : std::pair{pad->GetUymin(), pad->GetUymax()};
+}
+
+//**************************************************************************************************
+/**
+ * The range of the frame of a pad along X (horizontal) or Y (vertical), in the values of the axis.
+ */
+//**************************************************************************************************
+std::pair<double_t, double_t> PlotPainter::FrameValues(const TVirtualPad* pad, char axisLabel)
+{
+  const bool isLog = (axisLabel == 'X') ? pad->GetLogx() : pad->GetLogy();
+  const auto [low, high] = FrameRange(pad, axisLabel);
+  return {FromPad(low, isLog), FromPad(high, isLog)};
 }
 
 //**************************************************************************************************
