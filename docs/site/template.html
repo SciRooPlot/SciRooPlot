@@ -1300,6 +1300,7 @@ function placePop(el) {
   const r = el.getBoundingClientRect(), w = pop.offsetWidth;
   pop.style.left = Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - w - 8)) + "px";
   pop.style.top = (window.scrollY + r.bottom + 8) + "px" }
+let popHovered = false;  // opened by pointing at the word: the first click on it keeps it open
 document.addEventListener("click", ev => {
   if (ev.target.closest("#pop a")) document.getElementById("exdlg").close();
   const f = ev.target.closest(".t-f");
@@ -1308,10 +1309,10 @@ document.addEventListener("click", ev => {
   const hit = ev.target.closest(".hit"); if (hit) { openHit(IDX[+hit.dataset.i]); return }
   if (!ev.target.closest(".search")) document.getElementById("sres").hidden = true;
   const t = ev.target.closest(".term, .t-k");
-  if (t) { ev.preventDefault(); if (popFor === t && !pop.hidden) { pop.hidden = true; popFor = null } else showPop(t, t.dataset.term || t.dataset.k || t.textContent); return }
+  if (t) { ev.preventDefault(); if (popFor === t && !pop.hidden && !popHovered) { pop.hidden = true; popFor = null } else showPop(t, t.dataset.term || t.dataset.k || t.textContent); popHovered = false; return }
   const lab = ev.target.closest("[data-lab]"); if (lab) { pop.hidden = true; labPick(lab.dataset.lab); return }
   if (!ev.target.closest("#pop")) { pop.hidden = true; popFor = null } });
-if (matchMedia("(hover: hover)").matches) document.addEventListener("mouseover", ev => { const t = ev.target.closest(".term, .t-k"); if (t && t !== popFor) showPop(t, t.dataset.term || t.dataset.k || t.textContent) });
+if (matchMedia("(hover: hover)").matches) document.addEventListener("mouseover", ev => { const t = ev.target.closest(".term, .t-k"); if (t && t !== popFor) { popHovered = true; showPop(t, t.dataset.term || t.dataset.k || t.textContent) } });
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") pop.hidden = true });
 
 /* ---------------- code: two languages, highlighted, ROOT constants explained */
