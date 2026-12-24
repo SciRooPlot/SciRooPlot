@@ -5,7 +5,7 @@ nothing changed, only other files did or a setting was set to the value it had. 
 saved. A failing program stops plot with a non-zero exit status before anything is plotted; a program that saved another project's
 definitions is named in a warning (once: the plot program run by plot does not warn again); a missing program is named in a warning
 and the stored definitions are used (a C++ program whose build folder was deleted beside its sources: with the commands that build it
-again, and srp cd goes to the sources); a program run by hand (not by plot) says what it saved and how the plots are made (with
+again, and srp cd goes to the sources); several plot commands called at once after a change of a C++ program all plot what it saves; a program run by hand (not by plot) says what it saved and how the plots are made (with
 SCIROOPLOT_PROJECT naming another project: that variable, not srp select), and plot names the folder of the files it wrote. In bash
 and zsh.
 The program plot called directly (a script, xvfb-run) runs nothing and warns that the definitions may be outdated exactly when the
@@ -200,6 +200,14 @@ else:
         stamp = os.stat(os.path.join(config, "cpp", "plots.info")).st_mtime
         out = shell("plot '.+' '.+' list", sh, config=config)
         check(f"{sh}: a changed C++ source is rebuilt and run", out.rc == 0 and plots_info(config, "cpp")[0] != stamp and " - myFirstPlot" in out.stdout and not out.warnings(), out.tail())
+    # several at once after a change (a group each, in the background): one builds, the others wait for it
+    for sh in SHELLS:
+        with open(os.path.join(folder, "src", "DefinePlots.cpp"), "a") as f:
+            f.write(f"// edited for {sh}, several at once\n")
+        touch(folder, os.path.join(config, "cpp", "plots.info"), os.path.join(folder, "src", "DefinePlots.cpp"))
+        out = shell("for i in 1 2 3 4 5 6; do (sleep 0.$i; plot '.+' '.+' list; echo status $?) & done; wait", sh, config=config)
+        check(f"{sh}: six plot commands at once after a change of a C++ program all plot", out.stdout.count("status 0") == 6 and out.stdout.count(" - myFirstPlot") == 6 and not out.warnings(), out.tail())
+
     # the build folder deleted, the sources still there: the warning names the commands that build the program again (they do), the
     # stored definitions are used meanwhile; srp cd goes to the sources
     for sh in SHELLS:

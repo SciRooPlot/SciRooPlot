@@ -69,7 +69,9 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <sys/file.h>
 #include <tuple>
+#include <unistd.h>
 #include <vector>
 
 #include "Config.h"
@@ -106,6 +108,7 @@ int command_plot(const vector<string>& words);
 int command_compare(const vector<string>& words);
 int command_open(const vector<string>& words);
 int command_colorwheel(const vector<string>& words);
+int command_lock_stdin(const vector<string>& words);
 int saved(bool changed);
 string setting_value(const string& setting);
 std::unique_ptr<TFile> open_root_file(const string& fileName, const string& reads);
@@ -172,6 +175,7 @@ const vector<command_t>& commands()
     {"compare", Kind::Program, 2, 3, "<file>[:<path>] <file>[:<path>] [<pattern>]", command_compare},
     {"open", Kind::Program, 1, 1, "<file>", command_open},
     {"colorwheel", Kind::Program, 0, 1, "[<file>]", command_colorwheel},
+    {"lock-stdin", Kind::Program, 0, 0, "", command_lock_stdin},  // for env.sh (not in srp help)
     shell("update"),
     shell("reinstall"),
     shell("init-cpp"),
@@ -713,6 +717,17 @@ int command_compare(const vector<string>& words)
   if (plotNames.empty()) return 0;  // nothing that can be shown
   if (!plotManager.GeneratePlots("show")) return 1;
   return 0;
+}
+
+//**************************************************************************************************
+/**
+ * srp lock-stdin: waits for the exclusive lock of the file opened as standard input. The shell that opened it holds the lock until it
+ * closes the file or ends (plot in env.sh; macOS has no command flock).
+ */
+//**************************************************************************************************
+int command_lock_stdin(const vector<string>&)
+{
+  return (flock(STDIN_FILENO, LOCK_EX) == 0) ? 0 : 1;
 }
 
 //**************************************************************************************************
