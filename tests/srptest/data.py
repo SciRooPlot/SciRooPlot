@@ -7,7 +7,7 @@ import re
 
 import numpy as np
 
-from .framework import SOURCE, ROOT, S, own
+from .framework import SOURCE, ROOT, S, own, quiet
 
 
 # ---------------------------------------------------------------------------------------------
@@ -300,10 +300,9 @@ def data_objects(variant="normal"):
                 totalW.Fill(x, 0.5 + 0.1 * k)
                 if k < round(20 * fraction):
                     passedW.Fill(x, 0.5 + 0.1 * k)
-    level, ROOT.gErrorIgnoreLevel = ROOT.gErrorIgnoreLevel, ROOT.kWarning  # ROOT's info that the histograms hold weights
-    effW = ROOT.TEfficiency(passedW, totalW)
-    effW.SetUseWeightedEvents()
-    ROOT.gErrorIgnoreLevel = level
+    with quiet():  # ROOT's info that the histograms hold weights
+        effW = ROOT.TEfficiency(passedW, totalW)
+        effW.SetUseWeightedEvents()
     h2 = ROOT.TH2D("hist2d", "", 18, lo, hi, 18, lo, hi)
     p2 = ROOT.TProfile2D("profile2d", "", 18, lo, hi, 18, lo, hi)
     for i in range(1, 19):

@@ -20,7 +20,7 @@ Covers: boxes in a multi-panel layout moved against the frame from pad to pad.
 import math
 import re
 
-from srptest import ROOT, WORK, Project, S, cases, check, describe, finish
+from srptest import ROOT, WORK, Project, S, cases, check, describe, finish, write_picture
 
 TOL = 1e-6
 
@@ -69,11 +69,7 @@ def valid(case):
 todo = cases({"layout": LAYOUTS, "system": SYSTEMS}, valid, always=lambda case: True)
 
 image = f"{WORK}/logo.png"
-logo = ROOT.TCanvas("logo", "", 100, 60)
-logo.SetFillColor(ROOT.kAzure + 1)
-level, ROOT.gErrorIgnoreLevel = ROOT.gErrorIgnoreLevel, ROOT.kWarning
-logo.Print(image)
-ROOT.gErrorIgnoreLevel = level
+write_picture(image, ROOT.kAzure + 1)
 
 p = Project("coordinate_systems", bases=("1d", "1d_ratio", "2d"))
 h1 = ROOT.TH1D("h1", "", 40, 1.0, 9.0)

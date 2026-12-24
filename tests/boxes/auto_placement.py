@@ -26,7 +26,7 @@ import subprocess
 
 import numpy as np
 
-from srptest import DATA_KINDS, ROOT, WORK, Project, S, add_data, axis_range, base_of, cases, check, describe, drawn_type, finish, has_variant, in_chunks, is_box, is_data, pixels, python, ratio_input, source_of
+from srptest import DATA_KINDS, ROOT, WORK, Project, S, add_data, axis_range, base_of, cases, check, describe, drawn_type, finish, has_variant, in_chunks, is_box, is_data, write_picture, pixels, python, ratio_input, source_of
 
 OPTIONS = {
     "hist1d": ["default", "hist", "area", "area_smooth", "bars", "hbars", "band", "boxes", "line"],
@@ -120,11 +120,7 @@ todo = cases(
 
 # an image to place: a small filled square
 image = f"{WORK}/logo.png"
-logo = ROOT.TCanvas("logo", "", 100, 60)
-logo.SetFillColor(ROOT.kAzure + 1)
-level, ROOT.gErrorIgnoreLevel = ROOT.gErrorIgnoreLevel, ROOT.kWarning
-logo.Print(image)
-ROOT.gErrorIgnoreLevel = level
+write_picture(image, ROOT.kAzure + 1)
 
 p = Project("auto_placement", bases=("1d", "1d_ratio", "2d"))
 p.inputs(VARIANTS)

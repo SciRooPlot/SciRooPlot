@@ -8,7 +8,7 @@ import re
 
 import numpy as np
 
-from .framework import ROOT, close
+from .framework import ROOT, close, quiet
 from .data import DATA_KINDS, formula, given_points, number_text, rgba, source_of
 
 
@@ -457,8 +457,6 @@ def reference_hist(base, mods, exp):
     if groups and profile and dim == 3:
         exp.unsupported("Rebinning", cls)
     elif groups and not poly:
-        level = ROOT.gErrorIgnoreLevel
-        ROOT.gErrorIgnoreLevel = ROOT.kError
         axes = [a for a in "XYZ"[:dim] if a in groups]
         for axis in axes:
             a = getattr(h, f"Get{axis}axis")()
@@ -467,12 +465,12 @@ def reference_hist(base, mods, exp):
                 exp.mixed = True
             if a.GetNbins() % GROUP:
                 exp.warn(f"Rebin{axis}({GROUP}): the {a.GetNbins()} bins of {exp.name} are no multiple of it")
-        if dim == 2 and axes == ["X", "Y"]:
-            h.Rebin2D(GROUP, GROUP)  # both axes of a 2d histogram in one go, as RebinXY asks (sums beyond an integer storage depend on the order)
-        else:
-            for axis in axes:
-                getattr(h, f"Rebin{axis}" if dim > 1 else "Rebin")(GROUP)
-        ROOT.gErrorIgnoreLevel = level
+        with quiet(ROOT.kError):
+            if dim == 2 and axes == ["X", "Y"]:
+                h.Rebin2D(GROUP, GROUP)  # both axes of a 2d histogram in one go, as RebinXY asks (sums beyond an integer storage depend on the order)
+            else:
+                for axis in axes:
+                    getattr(h, f"Rebin{axis}" if dim > 1 else "Rebin")(GROUP)
     density = "normalize_density" in mods
     if "divide_width" in mods or "density" in mods:
         if profile:
@@ -489,10 +487,8 @@ def reference_hist(base, mods, exp):
     if profile and smooth and dim < 3:
         h = profile_means(h)  # the means are smoothed
     if smooth:
-        level = ROOT.gErrorIgnoreLevel
         if dim == 2 and not poly and smooth > 1:
-            exp.warn(f"Smooth({smooth}) smooths 2d histogram {exp.name} once")  # ROOT smooths 2d histograms only once
-            ROOT.gErrorIgnoreLevel = ROOT.kError  # and says so
+            exp.warn(f"Smooth({smooth}) smooths 2d histogram {exp.name} once")
         if dim == 3 or poly:
             exp.unsupported("Smooth", cls)
         elif profile:
@@ -511,15 +507,16 @@ def reference_hist(base, mods, exp):
                 weight.Sumw2(False)
                 for c in range(h.GetNcells()):
                     weight.SetBinContent(c, 1.0 if base.GetBinEntries(c) > 0 else 0.0)
-                total.Smooth(smooth)
-                weight.Smooth(smooth)
+                with quiet(ROOT.kError):
+                    total.Smooth(smooth)
+                    weight.Smooth(smooth)
                 for c in filled:
                     h.SetBinContent(c, total.GetBinContent(c) / weight.GetBinContent(c))
         elif dim == 1 and h.GetNbinsX() < 3:
             exp.warn(f"Smooth of {exp.name} is ignored: it needs at least 3 bins")
         else:
-            h.Smooth(smooth)
-        ROOT.gErrorIgnoreLevel = level
+            with quiet(ROOT.kError):  # ROOT smooths 2d histograms only once, and says so
+                h.Smooth(smooth)
     if any(m.startswith("normalize") for m in mods) or "density" in mods:
         cells = bins_in_range_x(h) if in_normalize_range(mods) else inner_cells(h)
         integral = sum_in_order(h.GetBinContent(c) * (cell_width(h, c) if density else 1.0) for c in cells)
@@ -1168,9 +1165,8 @@ def input_range(obj):
     """the x range an input covers as denominator: a histogram its axis, a graph its finite points with their x errors (as read, before
     drawing removes x errors)"""
     if obj.InheritsFrom("TEfficiency"):
-        level, ROOT.gErrorIgnoreLevel = ROOT.gErrorIgnoreLevel, ROOT.kError  # ROOT's note that weighted events take the normal approximation
-        obj = obj.CreateGraph() if obj.GetDimension() == 1 else obj.GetTotalHistogram()
-        ROOT.gErrorIgnoreLevel = level
+        with quiet(ROOT.kError):  # ROOT's note that weighted events take the normal approximation
+            obj = obj.CreateGraph() if obj.GetDimension() == 1 else obj.GetTotalHistogram()
     if not obj:
         return None
     if obj.InheritsFrom("THnBase"):

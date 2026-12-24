@@ -13,19 +13,15 @@ Covers: images placed and sized, and the named cases.
 
 import os
 
-from srptest import ROOT, WORK, Project, S, bitmap, captured, cases, check, describe, finish
+from srptest import ROOT, WORK, Project, S, bitmap, captured, cases, check, describe, finish, write_picture
 
 PICTURES = {"wide_png": (300, 100, "png"), "tall_png": (90, 270, "png"), "wide_jpg": (300, 100, "jpg")}
 COLOUR = (0x12, 0x80, 0xC0)
 SIZES = {"default": (None, None), "width": (0.3, None), "height": (None, 0.25), "both": (0.3, 0.25)}
 CANVASES = {"wide": (1000, 600), "tall": (600, 1000)}
 
-level, ROOT.gErrorIgnoreLevel = ROOT.gErrorIgnoreLevel, ROOT.kWarning
 for name, (w, h, fmt) in PICTURES.items():
-    canvas = ROOT.TCanvas(f"picture_{name}", "", w, h)
-    canvas.SetFillColor(ROOT.TColor.GetColor("#{:02X}{:02X}{:02X}".format(*COLOUR)))  # (PyROOT 6.42 takes three ints for the floats overload)
-    canvas.Print(f"{WORK}/{name}.{fmt}")
-ROOT.gErrorIgnoreLevel = level
+    write_picture(f"{WORK}/{name}.{fmt}", ROOT.TColor.GetColor("#{:02X}{:02X}{:02X}".format(*COLOUR)), w, h)  # (PyROOT 6.42 takes three ints for the floats overload)
 SIZE = {}  # the size of each picture in pixels (a canvas is smaller than asked for by its window decorations)
 for name, (_, _, fmt) in PICTURES.items():
     picture = ROOT.TImage.Open(f"{WORK}/{name}.{fmt}")

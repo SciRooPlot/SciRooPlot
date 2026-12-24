@@ -29,11 +29,7 @@ for source in ("s", "s2"):
     p.source(source, {"h": objects["hist"].Clone("h"), "h2": denominator, "hist2d": objects["hist2d"], "hist3d": objects["hist3d"]})
     S.write_tree(p.path(f"{source}.root"), {"x": S.np.linspace(0.5, 9.5, 50)}, name="t")
     S.write_tree(p.path(f"{source}.root"), {"x": S.np.linspace(1.5, 8.5, 50)}, name="t2")
-level, ROOT.gErrorIgnoreLevel = ROOT.gErrorIgnoreLevel, ROOT.kWarning
-picture = ROOT.TCanvas("picture", "", 120, 60)
-picture.SetFillColor(ROOT.kOrange)
-picture.Print(f"{S.WORK}/logo.png")
-ROOT.gErrorIgnoreLevel = level
+S.write_picture(f"{S.WORK}/logo.png", ROOT.kOrange, 120)
 
 # values other than the plain test values, where those are what the plots have anyway (method, parameter): value
 EFFECT_VALUES = {

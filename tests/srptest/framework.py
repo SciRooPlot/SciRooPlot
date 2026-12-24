@@ -211,9 +211,9 @@ def without_colours(text):
 
 
 @contextlib.contextmanager
-def quiet():
-    """without the infos of ROOT (canvas printed, file written)"""
-    level, ROOT.gErrorIgnoreLevel = ROOT.gErrorIgnoreLevel, ROOT.kWarning
+def quiet(below=ROOT.kWarning):
+    """without the messages of ROOT below a level: its infos (canvas printed, file written), with ROOT.kError also its warnings"""
+    level, ROOT.gErrorIgnoreLevel = ROOT.gErrorIgnoreLevel, below
     try:
         yield
     finally:
@@ -231,6 +231,14 @@ def bitmap(path):
     pixels = np.frombuffer(argb, dtype=np.uint32, count=width * height).reshape(height, width).copy()
     del image
     return pixels
+
+
+def write_picture(path, colour, width=100, height=60):
+    """writes a picture of one colour, to be placed in a plot"""
+    canvas = ROOT.TCanvas("picture", "", width, height)
+    canvas.SetFillColor(colour)
+    with quiet():
+        canvas.Print(path)
 
 
 def rgb(colour):
