@@ -557,8 +557,8 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
 
 //**************************************************************************************************
 /**
- * Draws the legends and texts of the pads, once all pads are drawn: a legend row for data of another pad takes the label and the row
- * style of that data, unless the row sets its own.
+ * Draws the legends and texts of the pads that need all pads drawn, and the automatic boxes that avoid them: a legend row for data of
+ * another pad takes the label and the row style of that data, unless the row sets its own.
  */
 //**************************************************************************************************
 void PlotPainter::DrawLegendsAndTexts(TCanvas* canvas, Plot& plot)
@@ -575,7 +575,13 @@ void PlotPainter::DrawLegendsAndTexts(TCanvas* canvas, Plot& plot)
     for (const auto& box : pad.GetTextBoxes()) {
       if (IsPlacedLast(pad, *box)) placedLast.insert(box.get());
     }
+    for (const auto& box : pad.GetImageBoxes()) {
+      if (IsPlacedLast(pad, *box)) placedLast.insert(box.get());
+    }
     vector<std::pair<box_pass_t, std::function<void()>>> boxes;  // in the order of the passes (see PlaceBoxes)
+    for (auto& [stats, statsBox] : mPaint.lateStatsBoxes[padID]) {
+      boxes.emplace_back(PassOf(*statsBox), [&, &stats = stats, &statsBox = statsBox, &pad = pad]() { PlaceStatsBox(pad, padDefaults, pad_ptr, std::move(stats), *statsBox); });
+    }
     uint8_t legendIndex{};
     for (const auto& box : pad.GetLegendBoxes()) {
       ++legendIndex;
@@ -614,6 +620,12 @@ void PlotPainter::DrawLegendsAndTexts(TCanvas* canvas, Plot& plot)
       ++textIndex;
       if (!placedLast.count(box.get())) continue;
       boxes.emplace_back(PassOf(*box), [&, &box = box, padID = padID, &pad = pad, textIndex]() { DrawBox(box, pad, padDefaults, padID, pad_ptr, textIndex); });
+    }
+    uint8_t imageIndex{};
+    for (const auto& box : pad.GetImageBoxes()) {
+      ++imageIndex;
+      if (!placedLast.count(box.get())) continue;
+      boxes.emplace_back(PassOf(*box), [&, &box = box, &pad = pad, imageIndex]() { DrawImage(pad, padDefaults, pad_ptr, *box, fmt::format("{}{}", kImageBoxPrefix, imageIndex)); });
     }
     std::stable_sort(boxes.begin(), boxes.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     for (const auto& [pass, draw] : boxes) {
@@ -1398,7 +1410,7 @@ PlotPainter::box_pass_t PlotPainter::PassOf(const BoxType& box)
 
 //**************************************************************************************************
 /**
- * Whether a legend or text is placed once all pads are drawn (see DrawLegendsAndTexts): one naming data of other pads, and the automatic
+ * Whether a box is placed once all pads are drawn (see DrawLegendsAndTexts): one naming data of other pads, and the automatic
  * ones of a pad where such a box has a given position, which they avoid.
  */
 //**************************************************************************************************
@@ -1406,10 +1418,13 @@ template <typename BoxType>
 bool PlotPainter::IsPlacedLast(const Plot::Pad& pad, const BoxType& box)
 {
   auto namesOtherPads = [](const auto& anyBox) {
-    if constexpr (std::is_same_v<std::decay_t<decltype(anyBox)>, Plot::Pad::LegendBox>) {
+    using box_t = std::decay_t<decltype(anyBox)>;
+    if constexpr (std::is_same_v<box_t, Plot::Pad::LegendBox>) {
       return anyBox.HasForeignRows();
-    } else {
+    } else if constexpr (std::is_same_v<box_t, Plot::Pad::TextBox>) {
       return anyBox.RefersToOtherPads();
+    } else {
+      return false;
     }
   };
   if (namesOtherPads(box)) return true;
@@ -1424,6 +1439,7 @@ bool PlotPainter::IsPlacedLast(const Plot::Pad& pad, const BoxType& box)
  * Boxes in three passes, so that every automatic placement knows the boxes already there: those with a given position, then the
  * automatic ones asked for a corner (they get it before a box free to take any corner does), then those taking the best corner;
  * legends, texts and images; the statistics boxes come after those with a given position and before the automatic ones of a pass.
+ * Those that depend on other pads are left to DrawLegendsAndTexts.
  */
 //**************************************************************************************************
 void PlotPainter::PlaceBoxes(pad_state_t& padState)
@@ -1435,7 +1451,12 @@ void PlotPainter::PlaceBoxes(pad_state_t& padState)
   auto& statsBoxes = padState.statsBoxes;
   auto placeStats = [&](box_pass_t pass) {
     for (auto& [stats, statsBox] : statsBoxes) {
-      if (stats && PassOf(*statsBox) == pass) PlaceStatsBox(padState, std::move(stats), *statsBox);
+      if (!stats || PassOf(*statsBox) != pass) continue;
+      if (IsPlacedLast(pad, *statsBox)) {
+        mPaint.lateStatsBoxes[padID].emplace_back(std::move(stats), statsBox);
+      } else {
+        PlaceStatsBox(pad, padDefaults, pad_ptr, std::move(stats), *statsBox);
+      }
     }
   };
   auto placeBoxes = [&](box_pass_t pass) {
@@ -1456,8 +1477,8 @@ void PlotPainter::PlaceBoxes(pad_state_t& padState)
     uint8_t imageIndex{};
     for (const auto& box : pad.GetImageBoxes()) {
       ++imageIndex;
-      if (PassOf(*box) != pass) continue;
-      DrawImage(padState, *box, fmt::format("{}{}", kImageBoxPrefix, imageIndex));
+      if (PassOf(*box) != pass || IsPlacedLast(pad, *box)) continue;
+      DrawImage(pad, padDefaults, pad_ptr, *box, fmt::format("{}{}", kImageBoxPrefix, imageIndex));
     }
     if (pass == box_pass_t::fixed) placeStats(pass);
   };
@@ -1731,12 +1752,8 @@ void PlotPainter::StyleContentScale(pad_state_t& padState)
  * Sizes a statistics box to its text (as TPaveStats::Paint lays it out) or as set, places it and draws it into the pad.
  */
 //**************************************************************************************************
-void PlotPainter::PlaceStatsBox(pad_state_t& padState, unique_ptr<TPaveStats> stats, const Plot::Pad::StatsBox& statsBox)
+void PlotPainter::PlaceStatsBox(const Plot::Pad& pad, const Plot::Pad& padDefaults, TPad* pad_ptr, unique_ptr<TPaveStats> stats, const Plot::Pad::StatsBox& statsBox)
 {
-  auto& padDefaults = padState.padDefaults;
-  auto& pad = padState.pad;
-  auto& pad_ptr = padState.pad_ptr;
-
   const auto [padWidthPixel, padHeightPixel] = PadSizePixel(pad_ptr);
   auto textWidth = [&, textFont = stats->GetTextFont(), textSize = stats->GetTextSize()](const TString& text) {
     TLatex latex(0, 0, text.Data());
@@ -7822,11 +7839,8 @@ TPave* PlotPainter::GenerateBox(variant<shared_ptr<Plot::Pad::LegendBox>, shared
  * The image itself is stored with the canvas (the file of mode root+ then opens without the file); a size not given keeps its aspect ratio.
  */
 //**************************************************************************************************
-void PlotPainter::DrawImage(pad_state_t& padState, const Plot::Pad::ImageBox& box, const string& name)
+void PlotPainter::DrawImage(const Plot::Pad& pad, const Plot::Pad& padDefaults, TPad* pad_ptr, const Plot::Pad::ImageBox& box, const string& name)
 {
-  const auto& padDefaults = padState.padDefaults;
-  const auto& pad = padState.pad;
-  TPad* pad_ptr = padState.pad_ptr;
   const coordinates_t coordinates = get_first_or(frame_coordinates, box.GetCoordinateSystem(), pad.GetDefaultBoxCoordinates(), padDefaults.GetDefaultBoxCoordinates());
   const auto path = expand_path(box.GetPath());
   if (!path) return;

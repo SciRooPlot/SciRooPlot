@@ -22,6 +22,8 @@
 #include "SciRooPlot/Logger.h"
 #include "SciRooPlot/Plot.h"
 
+#include <TPaveStats.h>
+
 #include <array>
 #include <cmath>
 #include <functional>
@@ -54,7 +56,6 @@ class TLatex;
 class TPad;
 class TVirtualPad;
 class TObjArray;
-class TPaveStats;
 class TPave;
 class TLegend;
 class TAxis;
@@ -381,7 +382,7 @@ class PlotPainter
   void HintAxisLabels(pad_state_t& padState);
   void StyleContentScale(pad_state_t& padState);
   static bool ApplyContentLook(TAxis* zAxis, const Plot::Pad& pad, const Plot::Pad& padDefaults, const std::optional<float_t>& textAlpha, bool withSizes);
-  void PlaceStatsBox(pad_state_t& padState, std::unique_ptr<TPaveStats> stats, const Plot::Pad::StatsBox& statsBox);
+  void PlaceStatsBox(const Plot::Pad& pad, const Plot::Pad& padDefaults, TPad* pad_ptr, std::unique_ptr<TPaveStats> stats, const Plot::Pad::StatsBox& statsBox);
   template <typename T>
   void DrawItem(item_state_t& state, T data_ptr, std::optional<draw_option_t> optionAlias);
   template <typename T>
@@ -612,7 +613,7 @@ class PlotPainter
   static std::string SymbolOption(const std::string& option);
   static std::string DrawOption(TPad* pad, const TObject* obj);  // the option an object is drawn with in a pad
   static bool HasErrors(const TObject* obj, bool countErrors = false, bool xErrors = false);
-  void DrawImage(pad_state_t& padState, const Plot::Pad::ImageBox& box, const std::string& name);
+  void DrawImage(const Plot::Pad& pad, const Plot::Pad& padDefaults, TPad* pad_ptr, const Plot::Pad::ImageBox& box, const std::string& name);
   void DrawBox(std::variant<std::shared_ptr<Plot::Pad::LegendBox>, std::shared_ptr<Plot::Pad::TextBox>> box, const Plot::Pad& pad, const Plot::Pad& padDefaults, uint8_t padID,
                TPad* pad_ptr, uint8_t index);
   // the text attributes of a box: its own, else the defaults of its pad and of pad 0
@@ -676,6 +677,8 @@ class PlotPainter
     std::unordered_map<const TObject*, std::unique_ptr<TH1>> sourceHists;
     // under- and overflow of the 1d histograms whose flow bins are cleared for drawing: for <underflow> and <overflow>
     std::unordered_map<const TObject*, std::pair<double_t, double_t>> flowContents;
+    // the automatic statistics boxes placed once all pads are drawn, by pad (see IsPlacedLast)
+    std::map<uint8_t, std::vector<std::pair<std::unique_ptr<TPaveStats>, std::shared_ptr<const Plot::Pad::StatsBox>>>> lateStatsBoxes;
     std::vector<std::unique_ptr<TObject>> undrawn;  // data that is not drawn (an empty graph): deleted with the plot's temporaries
     // data with a legend row and statistics box but nothing to paint (a histogram without filled bins drawn as a graph), with its option, by pad and number
     std::map<std::pair<const TVirtualPad*, uint16_t>, std::pair<TObject*, std::string>> notPainted;

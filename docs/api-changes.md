@@ -60,6 +60,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | Colour levels stored with an input map stayed as they were when `Data::NormalizeColumns()`, `Data::NormalizeRows()` or a `Ratio` changed its contents: often nothing was coloured | Such a map gets equal levels over its new contents | behaviour | Set levels for them with `Data::SetContours()`. |
 | Candles without a fill had hairlines in pdf files | They have their line width | behaviour | Nothing. |
 | A range of a `TH2Poly` map with one end beyond its polygons was shown up to the next edge of ROOT's search grid at the other end | It is shown as set at both ends | behaviour | Nothing. |
+| Automatic statistics boxes and images could lie on a legend or text at a position that names data of another pad | They are placed beside it | behaviour | Nothing. |
 
 ### Input validation
 

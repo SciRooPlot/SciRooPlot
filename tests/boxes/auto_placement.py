@@ -643,4 +643,29 @@ try:
 except subprocess.TimeoutExpired:
     problem = "not finished after a minute"
 check("a statistics box on an axis of tiny numbers: the placement comes to an end", not problem, problem)
+
+# automatic statistics boxes and images too stay beside a box at a position that names data of another pad
+images = Project("foreign_stats", bases=("1d_2x1",))
+images.source("s", {"falling": falling})
+for name in ("legend", "text"):
+    for box in ("stats", "image"):
+        plot = S.Plot(f"{name}_{box}", "foreign", "1d_2x1")
+        data = plot[1].AddData("falling", "s", "one")
+        plot[2].AddData("falling", "s", "two")
+        if box == "stats":
+            data.SetShowStats()
+        else:
+            plot[1].AddImage(S.top_right, image).SetWidth(0.13)
+        for x in (0.1, 0.4, 0.8):  # along the top of the frame, where both would go
+            if name == "legend":
+                plot[1].AddLegend(x, 0.95).AddDataEntry(2, 1)
+            else:
+                plot[1].AddText(x, 0.95, "N = <entries:1@2>")
+        images.pm.AddPlot(plot)
+imagesRun = images.plot("foreign")
+for name in ("legend_stats", "legend_image", "text_stats", "text_image"):
+    drawn = [o for o in imagesRun.pad(name, "foreign").GetListOfPrimitives() if is_box(o)]
+    corners = [(str(o.GetName()), *((o.GetXlowNDC(), o.GetYlowNDC(), o.GetXlowNDC() + o.GetWNDC(), o.GetYlowNDC() + o.GetHNDC()) if o.InheritsFrom("TPad") else (o.GetX1NDC(), o.GetY1NDC(), o.GetX2NDC(), o.GetY2NDC()))) for o in drawn]
+    onto = [(a[0], b[0]) for i, a in enumerate(corners) for b in corners[:i] if min(a[3], b[3]) > max(a[1], b[1]) + 1e-3 and min(a[4], b[4]) > max(a[2], b[2]) + 1e-3]
+    check(f"an automatic statistics box or image beside boxes at positions naming data of another pad ({name})", len(corners) == 4 and not onto, f"{corners}, overlapping {onto}")
 finish()
