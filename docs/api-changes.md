@@ -30,6 +30,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | The warnings about a `Ratio` whose denominator does not reach all points of the numerator (extrapolated, wrong sign of the interpolation, left out or zero for a function) counted points that the range of the ratio (`SetRangeX`) cuts away | Only the points within the range of the ratio are counted | behaviour | Nothing. |
 | Data of a data source refused for an illegal character in its name (`Run3_pp13.6`) was reported missing with the suggestion of another data source | The report names the illegal character | behaviour | Nothing. |
 | An output directory whose parent does not exist was refused | It is created with the folders above it | behaviour | Nothing. |
+| `import SciRooPlot` with another Python than the one SciRooPlot was built with (`python3` of the system after sourcing `env.sh`) failed with "No module named 'SciRooPlot'" | The error names the Python to use (`$SCIROOPLOT_PYTHON_EXECUTABLE`) | behaviour | Nothing. |
 
 ### Input validation
 

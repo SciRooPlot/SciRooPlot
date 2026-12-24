@@ -289,6 +289,8 @@ if(BUILD_PYTHON_BINDINGS)
     INSTALL_RPATH "${SCIROOPLOT_PYTHON_RPATH}"
     OUTPUT_NAME "SciRooPlot"
   )
+  # says which Python to use when another one imports the module
+  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/python/SciRooPlot.py.in ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/SciRooPlot.py @ONLY)
   # type stubs for IDEs and type checkers, next to the module (generated with scripts/generate-python-stubs.py)
   add_custom_target(SciRooPlotPythonStubs ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
@@ -446,6 +448,10 @@ if(BUILD_PYTHON_BINDINGS)
   install(
     TARGETS SciRooPlotPython
     LIBRARY DESTINATION ${SCIROOPLOT_PYTHON_DIR}
+  )
+  install(
+    FILES ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/SciRooPlot.py
+    DESTINATION ${SCIROOPLOT_PYTHON_DIR}
   )
   install(
     DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/python/SciRooPlot-stubs

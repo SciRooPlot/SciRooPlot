@@ -1,0 +1,8 @@
+# Imported only by a Python that cannot load the module beside this file, built for another version (Python looks for compiled modules first).
+import os
+import sys
+
+raise ImportError(
+    "SciRooPlot was built for Python @Python3_VERSION_MAJOR@.@Python3_VERSION_MINOR@, this is Python %d.%d (%s): run the program with plot or with %s."
+    % (sys.version_info[0], sys.version_info[1], sys.executable, os.environ.get("SCIROOPLOT_PYTHON_EXECUTABLE") or "python@Python3_VERSION_MAJOR@.@Python3_VERSION_MINOR@")
+)
