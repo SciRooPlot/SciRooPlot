@@ -229,6 +229,22 @@ struct type_caster<color_t> {
 
 //**************************************************************************************************
 /**
+ * copy.copy and copy.deepcopy of the classes of a plot definition: both are the copy C++ makes, independent of the original.
+ */
+//**************************************************************************************************
+template <class... Classes>
+void export_copies()
+{
+  auto exportCopy = [](auto cls) {
+    using Class = typename decltype(cls)::type;
+    cls.def("__copy__", [](const Class& self) { return Class(self); });
+    cls.def("__deepcopy__", [](const Class& self, const py::dict&) { return Class(self); }, arg("memo"));
+  };
+  (exportCopy(py::class_<Classes>(py::type::of<Classes>())), ...);
+}
+
+//**************************************************************************************************
+/**
  * The module SciRooPlot.
  */
 //**************************************************************************************************
@@ -284,6 +300,7 @@ PYBIND11_MODULE(SciRooPlot, m)
   export_pad(m);
   export_panel_layout(m);
   export_plot(m);
+  export_copies<Plot, Pad, Data, Ratio, Axis, LegendEntry, LegendBox, TextBox, ImageBox, StatsBox, Shape, Panel, PanelLayout, BasePlotShape>();
   export_plot_manager(m);
 }
 

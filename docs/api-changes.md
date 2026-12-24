@@ -71,6 +71,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A 2D function that is NaN or infinite in parts of its range gave an empty 3D view without a word | A warning names the function and such a point | behaviour | Nothing. |
 | C++: assigning data by reference (`p[1](1) = p[2](1)`) mixed two ratios, the numerator of the one with the denominator of the other, and put a ratio in place of other data as its numerator | A ratio takes over the whole ratio; a ratio and other data in place of each other are refused with an exception | behaviour | Add the ratio with `Pad::AddRatio()`. |
 | C++: adding a plot without a name (`Plot settings; ... p += settings;`) erased the name, group, base plot and description of the plot | They stay unless the added plot sets them | behaviour | Nothing. |
+| Python: `copy.copy()` and `copy.deepcopy()` of a plot, pad, axis, data, box or layout raised "cannot pickle" | Both give an independent copy | behaviour | Nothing. |
 
 ### Input validation
 

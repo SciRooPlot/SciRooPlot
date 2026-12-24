@@ -7,6 +7,7 @@ The cases are those of round_trip.py (every overload on every object it can be c
   onto a base plot): the plot with the call, so that a value the merge drops is seen even where both calls give the same value;
 - references to data shift by the data the pad had before (named cases: legend rows placed at or showing other data, the data of the
   implicit legend, placeholders of texts naming data of a pad);
+- copy.copy and copy.deepcopy: an object equal to the original and independent of it, a ratio copied through a reference as a ratio;
 - Plot(other, name, group): the other plot, apart from its name and group;
 - Data.SetLayout and ApplyLayout: the layout's properties of the appearance (LAYOUT: drawing option, styles, ranges, legend row, text
   of values, contour levels, samples of functions) as if called on the data, the others (also the statistics box) not taken; SetLayout replaces the appearance
@@ -17,6 +18,7 @@ another pad of the plot (also while references to its content are held), a pad a
 are held.
 """
 
+import copy
 import os
 
 import srptest as S
@@ -179,4 +181,41 @@ for what, made, ref, ignored in checks:
     b = {k: v for k, v in plots.get(ref, {}).items() if k != "name" and not k.startswith(ignored or ("\0",))}
     diff = {k: (a.get(k), b.get(k)) for k in set(a) | set(b) if a.get(k) != b.get(k)}
     S.check(what, made in plots and ref in plots and not diff, str(diff)[:400] if made in plots and ref in plots else "not saved")
+
+# copies made by Python's module copy
+source = S.S.Plot("source", "g", "1d")
+source[1].AddData("h", "s")
+source[1].AddRatio("h", "s", "h2", "s2")
+source[1].AddLegend().AddEntry("row")
+source[1].AddText("text")
+source[1].AddImage("picture.png")
+source[1].AddLine((0.0, 0.0), (1.0, 1.0))
+panels = S.S.PanelLayout([[S.S.Panel(), S.S.Panel()]])
+PARTS = {  # an object and a call that changes it
+    "Plot": (source, lambda o: o.SetWidth(300)),
+    "Pad": (source[1], lambda o: o.SetLeftMargin(0.3)),
+    "Data": (source[1](1), lambda o: o.SetColor(2)),
+    "Ratio": (source[1](2), lambda o: o.SetCorrelated()),
+    "Axis": (source[1]["X"], lambda o: o.SetLog()),
+    "LegendBox": (source[1].GetLegend(1), lambda o: o.SetNumColumns(3)),
+    "LegendEntry": (source[1](1).GetLegendEntry(), lambda o: o.SetLabel("other")),
+    "TextBox": (source[1].GetText(1), lambda o: o.SetText("other")),
+    "ImageBox": (source[1].GetImage(1), lambda o: o.SetWidth(0.4)),
+    "StatsBox": (S.S.StatsBox(), lambda o: o.SetSize(0.2, 0.2)),
+    "Shape": (source[1].GetShape(1), lambda o: o.SetOnTop()),
+}
+
+
+def printed(o):
+    return S.captured(o.Print)[1]
+
+
+for cls, (original, change) in PARTS.items():
+    for how in (copy.copy, copy.deepcopy):
+        before, made = printed(original), how(original)
+        same = type(made) is type(original) and printed(made) == before
+        change(made)
+        S.check(f"copy.{how.__name__} of a {cls}: equal and independent", same and printed(made) != before and printed(original) == before, f"{type(made).__name__}: {printed(made)[:300]}")
+for part in (panels, S.S.Panel(), S.S.BasePlotShape()):
+    S.check(f"a {type(part).__name__} can be copied", type(copy.copy(part)) is type(copy.deepcopy(part)) is type(part), "")
 S.finish()
