@@ -12,6 +12,7 @@
   axes, y axes and the labels of hbars warn and are left as they are; Data::SetTextAngle turns the values written by TEXT (0 to 90, with
   a warning beyond) and the labels of points_text, and warns for data that writes no values (Data::SetTextFormat likewise); x labels
   running into each other are said once for each pad
+- bin labels in another order than those of the frame are drawn by position, as in ROOT, with a warning
 Cases: a ratio layout (linear and log main pad, log axes with the labels between the decades) and panels side by side with labels at the shared edges × the flag on or off; layouts of
 one, two and three panels, an hbars side panel, 3d views × the divisions set or not; every angle of ROOT's orientations and others.
 Reference: the pixels of each pad painted alone at its edges; ROOT's scaling of the divisions; ROOT's angles of its label orientations.
@@ -361,4 +362,42 @@ for name in DATES:
     check(f"dates at the edges of touching panels are not drawn cut ({name})", all(hidden == 0 for hidden, _ in cut.values()), f"{cut}")
     if name != "optimised":
         check(f"the reference sees the dates cut at the edges ({name}, ROOT without the flag)", any(drawn > 0 for _, drawn in cut.values()), f"{cut}")
+
+# labelled bins are drawn at their position: labels that are not those of the frame there are said, for bars, turned bars and maps
+order = Project("label_order", bases=("1d", "2d"))
+
+
+def labelled(name, xLabels, yLabels=None):
+    n = len(xLabels)
+    hist = ROOT.TH2D(name, "", n, 0.0, n, n, 0.0, n) if yLabels else ROOT.TH1D(name, "", n, 0.0, n)
+    for b, label in enumerate(xLabels, 1):
+        hist.GetXaxis().SetBinLabel(b, label)
+        if yLabels:
+            hist.GetYaxis().SetBinLabel(b, yLabels[b - 1])
+        hist.SetBinContent(*((b, b, b) if yLabels else (b, b)))
+    return hist
+
+
+abc = ["a", "b", "c"]
+order.source("s", {"abc": labelled("abc", abc), "bac": labelled("bac", ["b", "a", "c"]), "ab": labelled("ab", ["a", "b"]), "plain": ROOT.TH1D("plain", "", 3, 0.0, 3.0), "map": labelled("map", abc, abc), "map_y": labelled("map_y", abc, ["a", "c", "b"])})
+said = "The bin labels of {}:s differ from those of the frame of pad 1 (bin {} of the {} axis: {}): the bins are drawn by position, not by label."
+ORDERS = {  # plot: (base, frame, data beside it, draw option, the warning)
+    "order": ("1d", "abc", "bac", None, said.format("bac", 1, "x", "b and a")),
+    "order_hbar": ("1d", "abc", "bac", "HBAR", said.format("bac", 1, "x", "b and a")),
+    "order_map": ("2d", "map", "map_y", None, said.format("map_y", 2, "y", "c and b")),
+    "same": ("1d", "abc", "abc", None, None),
+    "fewer": ("1d", "abc", "ab", None, None),
+    "unlabelled": ("1d", "abc", "plain", None, None),
+}
+for name, (base, first, second, option, _) in ORDERS.items():
+    plot = S.Plot(name, "orders", base)
+    for data in (first, second):
+        drawn = plot[1].AddData(data, "s")
+        if option:
+            drawn.SetDrawOption(option)
+    order.pm.AddPlot(plot)
+run = order.plot("orders")
+for name, (*_, warning) in ORDERS.items():
+    lines = [line for line in run.warnings("bin labels of") if f"Plot {name} " in line]
+    check(f"bin labels beside a frame with labels, {name}: {'one warning that they differ' if warning else 'no warning'}", (len(lines) == 1 and warning in lines[0]) if warning else not lines, f"{lines}")
 finish()

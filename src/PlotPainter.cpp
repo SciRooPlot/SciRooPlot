@@ -2873,6 +2873,22 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
       data_ptr->SetRange(xmin, ymin, frameZ->GetBinLowEdge(frameZ->GetFirst()), xmax, ymax, frameZ->GetBinUpEdge(frameZ->GetLast()));
     }
   }
+  if constexpr (is_hist<data_type>()) {
+    // labelled bins are drawn at their position, as ROOT does: labels in another order than those of the frame are not matched
+    for (int16_t dim = 0; dim < std::min(data_ptr->GetDimension(), axisHist_ptr->GetDimension()); ++dim) {
+      const TAxis* axis = GetAxis(data_ptr, dim);
+      const TAxis* frameAxis = GetAxis(axisHist_ptr, dim);
+      for (int32_t bin = 1; axis->GetLabels() && frameAxis->GetLabels() && bin <= axis->GetNbins(); ++bin) {
+        const int32_t frameBin = frameAxis->FindFixBin(axis->GetBinCenter(bin));
+        if (frameBin < frameAxis->GetFirst() || frameBin > frameAxis->GetLast()) continue;
+        const string label = axis->GetBinLabel(bin), frameLabel = frameAxis->GetBinLabel(frameBin);
+        if (label.empty() || frameLabel.empty() || label == frameLabel) continue;
+        Warn(state, "The bin labels of {} differ from those of the frame of pad {} (bin {} of the {} axis: {} and {}): the bins are drawn by position, not by label.", DataName(*data), padState.padID, bin,
+             GetAxisStr(dim), label, frameLabel);
+        break;
+      }
+    }
+  }
   if constexpr (is_hist_1d<data_type>()) {
     // ROOT draws the bars and fill areas of a histogram from its own minimum, also in an existing frame: start them at the lower edge of the frame
     if (!pad_ptr->GetView()) data_ptr->SetMinimum((TString(drawOption).Contains("HBAR", TString::kIgnoreCase)) ? xmin : ymin);
