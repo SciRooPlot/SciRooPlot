@@ -146,7 +146,7 @@ for sh in SHELLS:
 def bash_complete(*words, cfg=config):
     """COMPREPLY of the bash completion of plot or srp for the words typed so far (the last one is being completed)"""
     function = "_srp_completions_bash" if words[0] == "srp" else "_plot_completions_bash"
-    out = shell(f"COMP_WORDS=({' '.join(quote(w) for w in words)}); COMP_CWORD={len(words) - 1}; {function}; printf '%s\\n' \"${{COMPREPLY[@]}}\"", "bash", config=cfg, interactive=True)
+    out = shell(f"COMP_WORDS=({' '.join(quote(w) for w in words)}); COMP_CWORD={len(words) - 1}; COMP_LINE={quote(' '.join(words))}; {function}; printf '%s\\n' \"${{COMPREPLY[@]}}\"", "bash", config=cfg, interactive=True)
     return [x for x in out.stdout.splitlines() if x], out
 
 
@@ -199,6 +199,11 @@ control, group, name = bash_tab("plot QA1/su", "plot QA\\d", "plot QA\\d p\\d")
 check("bash inserts a single match with a space (the completion runs)", control.replace("\x07", "") == "b ", repr(control))
 for word, inserted in (("group", group), ("name", name)):
     check(f"bash keeps an ambiguous plot {word} word open for editing (no space added)", " " not in inserted.replace("\x07", ""), repr(inserted))
+
+# srp: bash splits the words of the line also at @ and : (COMP_WORDBREAKS), which the completion puts together again
+for typed, inserted in zip(lines := ("srp select @c", "srp set @current out", "srp get @current en"), bash_tab(*lines)):
+    want = {"srp select @c": "urrent ", "srp set @current out": "dir ", "srp get @current en": "ergy "}[typed]
+    check(f"bash completes {typed!r}: {want!r} is inserted", inserted.replace("\x07", "") == want, repr(inserted))
 
 # srp: what is offered is what srp help documents and srp accepts
 helpText = run(SRP, "help").stdout

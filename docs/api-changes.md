@@ -66,6 +66,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | Every value of `SCIROOPLOT_STRICT` but `0` and nothing switched the strict mode on, also `false`, `off` and `no` | Only `1`, `on`, `true` and `yes` switch it on (in any case of the letters); `0`, `off`, `false`, `no` and nothing leave it off; any other value is ignored with a message | CLI | Write `SCIROOPLOT_STRICT=1`. |
 | Key `l` in a plot window (modes `show` and `spread`) gave every message of the plot again and counted it again in the run report (`SCIROOPLOT_REPORT`) | The plot painted on the switched scale gives only a warning it did not give before, once; the run report is about the plots as they were made | CLI | Nothing. |
 | `srp compare` of two files with histograms in lists or canvases crashed | They are compared like all others | CLI | Nothing. |
+| In bash, Tab completed nothing after `@current` (`srp set @current pro`) | It completes there as after the name of a project | CLI | Source `env.sh` again. |
 
 ## 4.1.0 → 4.2.0
 
