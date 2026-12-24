@@ -42,6 +42,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | The polygons of a `TH2Poly` were coloured over the range of its own contents, whatever the z range of the pad | Coloured over the z range of the pad, as its colour scale shows it (`Axis::SetRange` of Z, all maps of the pad) | behaviour | Check the z range of such maps. |
 | A minus at the start of the format of a placeholder (`<mean[-8.2f]>`) was ignored: the number was aligned to the right | Aligned to the left, as by `printf` | behaviour | Nothing. |
 | A tab separated table with an empty cell at the start or end of a line, or a column without name there, and a column with integers beyond 64 bits could not be read | The empty cell is a missing value, the column without name is left out, and the integers are read as floating point | behaviour | Nothing. |
+| A text with a backslash that is an incomplete formula (`\sqrt{}`, `{\alpha`, `\left( x`) crashed ROOT; empty groups were dropped | It is completed (`\sqrt{\,}`, a thin space in an empty group), with a warning | behaviour | Nothing. |
 | In ROOT's web canvas, a plot of mode `root+` whose value axis has no range (or only one end) could show another range than the picture | It shows the range of the picture | behaviour | Nothing. |
 | The legend row of a graph with a negative line width (`SetLineWidth(-1204)`: hatched on the other side of the line) showed no line, and a hint called the graph invisible | The row shows the line, without the hint | behaviour | Nothing. |
 | In ROOT's web canvas, the legend row of a graph with a hatched side (`SetLineWidth(803)`) was a bar over the plot | It is a line | behaviour | Nothing. |
@@ -64,6 +65,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 |---|---|---|---|
 | Python: a value of `draw_option_t`, `box_placement_t`, `coordinates_t` or `ratio_errors_t` was taken where a number is expected (`Pad::AddText(top_left, 0.5, "x")` put the text at x = 1; `int(top_left)`), and was equal to its number (`top_left == 1`) | `TypeError`; a value is equal only to the same value of its enum | input validation | Give the number meant; write `top_left.value` for the number of a value. |
 | `PlotManager::Setting("system", "pp", {"pp", "PbPb"})` in C++, two choices without a description, compiled and took the choices as begin and end of a text (a crash, or a setting without choices) | It does not compile | signature | Give the description before the choices: `Setting("system", "pp", "", {"pp", "PbPb"})`. |
+| Values of a saved plot changed by hand that the setters refuse (an alpha of -1, a marker style of 9999, a width of 100000 pixels) were taken as they are, up to a crash of ROOT | They are left out with a warning naming the key | input validation | Correct the value. |
 
 ### Command line
 
