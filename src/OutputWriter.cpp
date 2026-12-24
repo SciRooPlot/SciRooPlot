@@ -624,7 +624,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
 
   // a histogram drawn more than once in a pad (the axis histogram for the axes and again for the grid) is one object with several
   // entries in the pad: where the canvas itself is stored, each entry gets its own copy, since a macro would declare the object twice
-  // (for 2D histograms this does not compile) and a canvas read back from a file and deleted without being drawn would delete it twice
+  // (for 2d histograms this does not compile) and a canvas read back from a file and deleted without being drawn would delete it twice
   if (mode == plot_mode_t::root_joined || mode == plot_mode_t::macro || mode == plot_mode_t::root || mode == plot_mode_t::xml) {
     std::function<void(TPad*)> cloneRedrawnHistograms;
     cloneRedrawnHistograms = [&](TPad* pad) {

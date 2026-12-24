@@ -105,7 +105,7 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Pad& SetBottomMargin(float_t bottom)`
 - `Pad& SetRightMargin(float_t right)`
 - `Pad& SetLeftMargin(float_t left)`
-- `Pad& SetView(double_t theta, double_t phi)` — 3D drawings (lego, surf, triangles, 3D points), degrees: theta above the x-y plane, phi around the z axis (ROOT: 30, 30)
+- `Pad& SetView(double_t theta, double_t phi)` — 3d drawings (lego, surf, triangles, 3d points), degrees: theta above the x-y plane, phi around the z axis (ROOT: 30, 30)
 - `Pad& SetPalette(int32_t palette, std::optional<float_t> alpha = {})`
 - `Pad& SetPalette(const std::vector<std::tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})`
 - `Pad& SetPalette(const std::vector<std::pair<color_t, float_t>>& gradient, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})`
@@ -491,7 +491,7 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `PanelLayout& SetLabelOffset(double_t pixel)` — 3.94: distance of the labels from the axis
 - `PanelLayout& SetXTitleOffset(double_t pixel)` — 63.04: distance of the middle of the x title from the axis
 - `PanelLayout& SetYTitleOffset(double_t pixel)` — 0: automatic, next to the widest label (otherwise the distance of its middle from the axis)
-- `PanelLayout& SetZTitleOffset(double_t pixel)` — 0: automatic, next to the widest label of the colour scale (otherwise its distance from it; 3D views: always next to the labels)
+- `PanelLayout& SetZTitleOffset(double_t pixel)` — 0: automatic, next to the widest label of the colour scale (otherwise its distance from it; 3d views: always next to the labels)
 - `PanelLayout& SetLineWidth(float_t width)` — 5 (ROOT line width in pixel)
 - `PanelLayout& SetMarkerSize(float_t size)` — 1.4 (ROOT marker size, 1 = 8 pixel)
 - `PanelLayout& SetCommonTitles(bool common = true)` — true: one title for a row (column) of touching panels showing the same one

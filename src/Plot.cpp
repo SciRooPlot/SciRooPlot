@@ -1593,7 +1593,7 @@ auto Plot::Pad::SetFrameTransparent() -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Set colour palette for 2D plots.
+ * Set colour palette for 2d plots.
  * This is a selection of available palettes:
  * - Standard: kBird, 1 (ROOT5 default), kDarkRainBow, kTemperatureMap, kLightTemperature, kRainBow
  * - Gray: kGreyScale, kGreyYellow, kPearl, kPigeon

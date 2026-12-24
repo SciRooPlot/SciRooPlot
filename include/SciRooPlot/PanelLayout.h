@@ -101,7 +101,7 @@ Panel ColorScale(uint8_t padID);
  * standard plot. All lengths are pixels of the plot at scale 1 (see srp screenscale and srp bitmapscale);
  * a plot made from a layout has them in every panel, so that plots of different layouts look the same.
  * Panels that touch share the axis between them (Plot::ShareAxis: x within a column, y within a row) and their inner labels and
- * titles are hidden (a 3D view or a polar drawing shares no axis and keeps its own; a flat panel beside one keeps them hidden, with a
+ * titles are hidden (a 3d view or a polar drawing shares no axis and keeps its own; a flat panel beside one keeps them hidden, with a
  * hint); the outer title of a row (x) or column (y) of touching panels is drawn once for all of them (SetCommonTitles).
  * All panels of a column share the width, all panels of a row the height (cells spanning several columns or rows excepted).
  * The pads of the resulting plot are numbered in reading order, gaps and holes have no pad.
@@ -129,7 +129,7 @@ class PanelLayout
   PanelLayout& SetLabelOffset(double_t pixel);                                            // 3.94: distance of the labels from the axis
   PanelLayout& SetXTitleOffset(double_t pixel);                                           // 63.04: distance of the middle of the x title from the axis
   PanelLayout& SetYTitleOffset(double_t pixel);                                           // 0: automatic, next to the widest label (otherwise the distance of its middle from the axis)
-  PanelLayout& SetZTitleOffset(double_t pixel);                                           // 0: automatic, next to the widest label of the colour scale (otherwise its distance from it; 3D views: always next to the labels)
+  PanelLayout& SetZTitleOffset(double_t pixel);                                           // 0: automatic, next to the widest label of the colour scale (otherwise its distance from it; 3d views: always next to the labels)
   PanelLayout& SetLineWidth(float_t width);                                               // 5 (ROOT line width in pixel)
   PanelLayout& SetMarkerSize(float_t size);                                               // 1.4 (ROOT marker size, 1 = 8 pixel)
   PanelLayout& SetCommonTitles(bool common = true);                                       // true: one title for a row (column) of touching panels showing the same one

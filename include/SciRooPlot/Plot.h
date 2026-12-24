@@ -497,7 +497,7 @@ class Plot : public FillSetters<Plot>
   // of the group or in pad 0 holds for the whole group; without a range, the group gets the union of the automatic ranges of its pads.
   // Touching panels of a layout share their axes already (x per column, y per row). A pad listed again leaves its earlier group,
   // a single pad leaves its group, an empty list undoes all groups of the axis (also those of the layout).
-  // 3D views (lego, surfaces) share only z, polar drawings nothing: they are left out of the other groups. The z axis of a 3d histogram
+  // 3d views (lego, surfaces) share only z, polar drawings nothing: they are left out of the other groups. The z axis of a 3d histogram
   // is binned: its colour axis, the contents ('C'), is the one it shares in a z group (its range only: ROOT colours the boxes linearly).
   Plot& ShareAxis(char axis, const std::vector<uint8_t>& pads);
 
@@ -707,7 +707,7 @@ class Plot::Pad : public FillSetters<Pad>
   Pad& SetBottomMargin(float_t bottom);
   Pad& SetRightMargin(float_t right);
   Pad& SetLeftMargin(float_t left);
-  Pad& SetView(double_t theta, double_t phi);  // 3D drawings (lego, surf, triangles, 3D points), degrees: theta above the x-y plane, phi around the z axis (ROOT: 30, 30)
+  Pad& SetView(double_t theta, double_t phi);  // 3d drawings (lego, surf, triangles, 3d points), degrees: theta above the x-y plane, phi around the z axis (ROOT: 30, 30)
   Pad& SetPalette(int32_t palette, std::optional<float_t> alpha = {});
   // gradients: (r, g, b, position) or (colour, position), positions from 0 to 1
   Pad& SetPalette(const std::vector<std::tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {});
@@ -896,7 +896,7 @@ class Plot::Pad : public FillSetters<Pad>
   std::optional<std::vector<std::string>> mAcceptedHints;
   bool mIsEmptyCell{};                   // an Empty() cell of a PanelLayout: room for a legend or a text, nothing to warn about when left blank
   std::optional<uint8_t> mColorScaleOf;  // a ColorScale() cell of a PanelLayout: shows the colour scale of the z group of this pad
-  // set by a PanelLayout, kept apart from the axis settings: title offsets for a flat frame (a 3D view has its own) and the defaults of the
+  // set by a PanelLayout, kept apart from the axis settings: title offsets for a flat frame (a 3d view has its own) and the defaults of the
   // colour scale (also of a 3d histogram, whose scale is the C axis)
   struct layout_values_t {
     using value_t = std::optional<float_t> layout_values_t::*;
@@ -915,7 +915,7 @@ class Plot::Pad : public FillSetters<Pad>
   layout_values_t mLayoutValues;
 
   // a panel of a PanelLayout: the axes whose labels and title are hidden, with the panels touching there (x: below, y: on the left);
-  // hidden in a flat frame (a 3D view or a polar drawing keeps its own)
+  // hidden in a flat frame (a 3d view or a polar drawing keeps its own)
   std::map<char, std::vector<uint8_t>> mHiddenNextTo;
 
   std::map<char, Axis> mAxes;

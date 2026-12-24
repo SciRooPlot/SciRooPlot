@@ -1446,7 +1446,7 @@ auto histo2d(const string& name, py::object xValues, py::object yValues, py::obj
 }
 
 // a table as a tree, from a dict of arrays, a numpy structured array or a pandas DataFrame (anything with columns and item access),
-// or from a 2D array (rows x columns, as pandas reads it) with the names given in columns:
+// or from a 2d array (rows x columns, as pandas reads it) with the names given in columns:
 // numbers and bools keep their type, strings become string branches, other columns are skipped with a warning
 auto table(const string& name, py::object data, py::object columnNames)
 {

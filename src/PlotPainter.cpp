@@ -1120,7 +1120,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   pad_ptr->PaintModified();
   FinishClippedSteps(padState);
   FinishFunctionCurves(padState);
-  // z titles with offset 0 next to their labels: the z axis of a 3D view and the colour scales (the range of the frame is final now)
+  // z titles with offset 0 next to their labels: the z axis of a 3d view and the colour scales (the range of the frame is final now)
   if (axisHist_ptr && axisHist_ptr->GetDimension() == 3) {
     StyleContentScale(padState);
   } else if (axisHist_ptr && axisHist_ptr->GetDimension() == 2) {
@@ -1142,7 +1142,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
     mResult.frameRanges[{padID, 'Y'}] = {FromPad(pad_ptr->GetUymin(), pad_ptr->GetLogy()), FromPad(pad_ptr->GetUymax(), pad_ptr->GetLogy())};
     mResult.frameHists[padID] = axisHist_ptr;
   }
-  // the colour axis of a 2d frame is z, its range the minimum and maximum, also in a 3D view (x and y of a view are projected, not shared);
+  // the colour axis of a 2d frame is z, its range the minimum and maximum, also in a 3d view (x and y of a view are projected, not shared);
   // the colour axis of a 3d histogram is its contents (C), kept under Z for the z groups (a 3d function has no colour scale)
   if (axisHist_ptr && (axisHist_ptr->GetDimension() == 2 || contentFrame) && !polarFrame && !polargram) {
     mResult.frameRanges[{padID, 'Z'}] = {axisHist_ptr->GetMinimum(), axisHist_ptr->GetMaximum()};
@@ -1168,7 +1168,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   PlaceBoxes(padState);
   if (canDrawShapes) DrawShapes(padState, Plot::Pad::Shape::layer_t::on_top, nullptr);
 
-  // viewing angles of 3D drawings: the pad's own, else those of pad 0
+  // viewing angles of 3d drawings: the pad's own, else those of pad 0
   if (auto theta = get_first(pad.GetViewTheta(), padDefaults.GetViewTheta())) {
     pad_ptr->SetTheta(*theta);
   }
@@ -1338,7 +1338,7 @@ void PlotPainter::MoveColorScale(pad_state_t& padState)
     for (TObject* primitive : *pad_ptr->GetListOfPrimitives()) {
       auto* hist = dynamic_cast<TH1*>(primitive);
       TObject* found = (hist) ? hist->GetListOfFunctions()->FindObject("palette") : nullptr;
-      // the colour scale of a 3D view of 2d data stays where ROOT put it; a map projection paints in a view too, but its scale sits beside a
+      // the colour scale of a 3d view of 2d data stays where ROOT put it; a map projection paints in a view too, but its scale sits beside a
       // flat frame, and so does the scale of a 3d histogram (its contents)
       if (!found || !found->InheritsFrom("TPaletteAxis") || (pad_ptr->GetView() && padProjection.empty() && !th3Frame)) continue;
       auto* palette = static_cast<TPave*>(found);  // TPaletteAxis lives in libHistPainter, which is not linked: its TPave part is enough
@@ -1808,8 +1808,8 @@ void PlotPainter::PlaceStatsBox(const Plot::Pad& pad, const Plot::Pad& padDefaul
     latex.SetTextSize(textSize);
     return static_cast<double_t>(std::get<0>(GetTextDimensions(latex, pad_ptr)));
   };
-  // TPaveStats::Paint writes the title centered, "label = value" in two columns (the value right-aligned, '-' as #minus)
-  // and the under- and overflows of 2D histograms ("a | b | c") in three
+  // TPaveStats::Paint writes the title centred, "label = value" in two columns (the value right-aligned, '-' as #minus)
+  // and the under- and overflows of 2d histograms ("a | b | c") in three
   double_t titleWidth{};
   double_t labelWidth{};
   double_t valueWidth{};
@@ -1845,7 +1845,7 @@ void PlotPainter::PlaceStatsBox(const Plot::Pad& pad, const Plot::Pad& padDefaul
   if (statsBox.GetHeight()) heightNDC = *statsBox.GetHeight() * unitY;
   if (statsBox.GetMargin()) stats->SetMargin(*statsBox.GetMargin() / widthNDC);
 
-  // the border is drawn centered on the edges of the box, so half of it sticks out on each side
+  // the border is drawn centred on the edges of the box, so half of it sticks out on each side
   const double_t borderX = mScale * stats->GetLineWidth() / padWidthPixel;
   const double_t borderY = mScale * stats->GetLineWidth() / padHeightPixel;
   // named in messages as in show mode, with its pad
@@ -3976,7 +3976,7 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
   }
 
   // labels and title a layout hides towards touching panels (see PanelLayout::ApplyTo): in a flat frame (known from an earlier paint, see
-  // SetFlatPads; a 3D view or a polar drawing keeps its own, it shares no axis, as an axis with bin labels), unless the pad sets their size itself
+  // SetFlatPads; a 3d view or a polar drawing keeps its own, it shares no axis, as an axis with bin labels), unless the pad sets their size itself
   if (pad.GetHiddenNextTo().count(axisLabel)) {
     const bool hide = !mFlatPads || (mFlatPads->count(padID) && !mUnsharedAxes.count({padID, axisLabel}));
     const auto own = pad.GetAxes().find(axisLabel);
@@ -3994,7 +3994,7 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
   optional<double_t> ignoredRangeMin;
   if (userRangeMin && !MinRange(pad, padDefaults, axisLabel)) ignoredRangeMin = std::exchange(userRangeMin, nullopt);
 
-  // the title offsets of a layout panel are those of a flat frame; a 3D view draws its axes in perspective (THistPainter::PaintLegoAxis):
+  // the title offsets of a layout panel are those of a flat frame; a 3d view draws its axes in perspective (THistPainter::PaintLegoAxis):
   // x and y titles 1.5 title heights from the axis (ROOT's own value for y) and centred (at the end of the axis they run into the next
   // pad or the colour scale), the z title next to its labels (offset 0, see PlaceZTitle)
   const bool viewFrame = IsViewFrame(pad_ptr, axisHist_ptr);
@@ -4010,7 +4010,7 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
   // THistPainter::PaintAxis scales the primary divisions of the horizontal axis with the width of the pad relative to the canvas
   // when the setting carries a max digits part (ROOT bug: the same axis without max digits is not scaled), so a narrow pad
   // would get fewer labels: the primary divisions are raised so that ROOT's scaling gives back the ones set
-  // (3D views paint their axes without that scaling)
+  // (3d views paint their axes without that scaling)
   if (const int32_t nDiv = axis_ptr->GetNdivisions(); axisLabel == 'X' && nDiv > 1000 && pad_ptr->GetAbsWNDC() > 0. && !viewFrame) {
     const double_t padWidth = pad_ptr->GetAbsWNDC();
     const int32_t primary = std::max(1, nDiv % 100);
@@ -4091,7 +4091,7 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
   applyUserRange(userRangeMin, userRangeMax, !ignoredRangeMin);
 
   // a log scale needs a positive range: ROOT otherwise complains and draws nothing (or the data outside of the frame);
-  // in a 3D view only the binned axes (the height of a lego or surface is ROOT's)
+  // in a 3d view only the binned axes (the height of a lego or surface is ROOT's)
   const bool isDependentAxis = (frameDim < 3) && (histLabel == ((frameDim == 2) ? 'Z' : 'Y'));  // the z axis of 3d data is binned
   if (!pad_ptr->GetView() || !isDependentAxis) {
     const bool isLog = IsLogAxis(pad_ptr, axisLabel);
@@ -6072,7 +6072,7 @@ char PlotPainter::PadAxis(TVirtualPad* pad, const TAxis* axis)
 
 //**************************************************************************************************
 /**
- * Whether ROOT paints the axes of a frame histogram in a 3D view (THistPainter::PaintLegoAxis: 3d histograms, LEGO, SURF, TRI).
+ * Whether ROOT paints the axes of a frame histogram in a 3d view (THistPainter::PaintLegoAxis: 3d histograms, LEGO, SURF, TRI).
  */
 //**************************************************************************************************
 bool PlotPainter::IsViewFrame(TPad* pad, const TH1* frame)
@@ -9036,7 +9036,7 @@ optional<bool> PlotPainter::IsLog(const Plot::Pad& pad, const Plot::Pad& padDefa
 
 //**************************************************************************************************
 /**
- * Places a z title with offset 0 next to the widest label of its axis, one title height beyond it: the vertical z axis of a 3D view
+ * Places a z title with offset 0 next to the widest label of its axis, one title height beyond it: the vertical z axis of a 3d view
  * (labels left of it) and a colour scale (labels right of it). TGaxis places such titles itself only on the side of an ordinary y axis
  * (TGaxis::PaintAxis adds the label width without the side, so the title of a colour scale lands on its labels), so the offset is set
  * from the widest label of the given ranges (minimum, maximum, log: a 3d histogram has its binned z axis and its contents on the scale,

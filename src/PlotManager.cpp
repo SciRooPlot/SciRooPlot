@@ -1577,7 +1577,7 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
   for (const auto& [axis, message] : painter.GetEmptyRanges()) {
     if (!filledRanges.count(axis)) logger::warning("{}", message);
   }
-  // a 3D view or polar drawing shows the labels and title the layout hides (painted again); a flat panel beside one keeps them hidden,
+  // a 3d view or polar drawing shows the labels and title the layout hides (painted again); a flat panel beside one keeps them hidden,
   // though the axis is not shared: it has no room for them
   const auto flatPads = painter.GetFlatPads();
   auto isFlat = [&](uint8_t padID) { return flatPads.count(padID) > 0; };

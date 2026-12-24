@@ -633,8 +633,8 @@ void PanelLayout::ApplyGeometry(Plot& plot, grid_t& grid) const
     target.SetMargins((frameTop[r0] - y0) / height, (y1 - frameBottom[r1]) / height, (frameLeft[c0] - x0) / width, (x1 - frameRight[c1]) / width);
     target.SetDefaultTextSize(mTextSize / minSide);
     // axes shared with a touching panel: labels and title are only shown once (a label next to a panel would run into its frame); the painter
-    // hides them in flat frames (a 3D view or a polar drawing shares no axis and shows its own), so they are kept apart from the axis
-    // settings: the panels touching below (x) and on the left (y), named in the warning about a flat panel beside a 3D view
+    // hides them in flat frames (a 3d view or a polar drawing shares no axis and shows its own), so they are kept apart from the axis
+    // settings: the panels touching below (x) and on the left (y), named in the warning about a flat panel beside a 3d view
     auto touchingPads = [&](size_t rFirst, size_t rLast, size_t cFirst, size_t cLast) {
       vector<uint8_t> pads;
       for (size_t r = rFirst; r <= rLast; ++r) {
@@ -657,8 +657,8 @@ void PanelLayout::ApplyGeometry(Plot& plot, grid_t& grid) const
       .SetLabelOffset(mLabelOffset / width);
     if (!hideX) target['X'].SetTitleSize(mTitleSize / minSide);  // a hidden title gets it from the layout values where it is shown after all
     if (!hideY) target['Y'].SetTitleSize(mTitleSize / minSide);
-    target['Z'].SetTitleSize(mTitleSize / minSide);  // also for the z axis of 3D views in panels without a colour scale
-    // kept apart from the axis settings (see PlotPainter): the title offsets of a flat frame (a 3D view places its titles itself), and the look
+    target['Z'].SetTitleSize(mTitleSize / minSide);  // also for the z axis of 3d views in panels without a colour scale
+    // kept apart from the axis settings (see PlotPainter): the title offsets of a flat frame (a 3d view places its titles itself), and the look
     // of the colour scale, which for a 3d histogram is the C axis
     target.mLayoutValues.titleSize = static_cast<float_t>(mTitleSize / minSide);
     target.mLayoutValues.titleOffsetX = static_cast<float_t>(mXTitleOffset * minSide / (1.6 * mTitleSize * height));

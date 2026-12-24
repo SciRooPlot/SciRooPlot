@@ -309,7 +309,7 @@ class PlotPainter
   // for the axes of pads sharing them: the pad whose range setting decides (the hints name it)
   void SetRangeSetters(std::map<std::pair<uint8_t, char>, uint8_t> rangeSetters) { mRangeSetters = std::move(rangeSetters); }
   // the pads with flat frames, from an earlier paint of the plot (see GetFlatPads): the labels and titles a layout hides towards touching panels
-  // stay in the others, 3D views and polar drawings (unknown: hidden everywhere)
+  // stay in the others, 3d views and polar drawings (unknown: hidden everywhere)
   // and the axes of flat frames left out of their groups (bin labels narrower than the common range), which show them as well
   void SetFlatPads(std::set<uint8_t> flatPads, std::set<std::pair<uint8_t, char>> unsharedAxes = {})
   {
@@ -670,7 +670,7 @@ class PlotPainter
   // what one GeneratePlot builds up while it paints: reset at its start and end (mPaint = {})
   struct paint_state_t {
     std::string plotLabel;               // the plot in hints (Plot::Label)
-    std::map<uint8_t, TH1*> scaleHists;  // the frame histograms with a z axis, also in 3D views (owned by their pads)
+    std::map<uint8_t, TH1*> scaleHists;  // the frame histograms with a z axis, also in 3d views (owned by their pads)
     std::set<uint8_t> scalesInCells;     // pads whose colour scale a ColorScale() cell shows instead of the pad
     // axes labelled with SetLabels: the tick length of their pieces (the frame axis has none), for the placement of boxes
     std::map<std::pair<const TVirtualPad*, char>, double_t> labelTickLengths;
