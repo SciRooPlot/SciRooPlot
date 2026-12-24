@@ -107,6 +107,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A plot window of mode `show` did not say that there are more plots | A run of several plots says how many there are, and the keys to browse them (`srp verbosity warning` leaves it out) | CLI | Nothing. |
 | `srp set <project> program <path>` for a project folder that moved said nothing about its output folder, which stayed at the old place | A warning names the output folder | CLI | Nothing. |
 | `srp add` needed the name a program gives to its project, its path and an output folder | `srp add <folder>` also takes the folder of a project alone: the name is read from its program, the plots go to `output/` in it | CLI | Nothing. |
+| `srp clean` and `srp reset` said `deleting project <name>`, as if code were deleted | `srp clean` names the program that is gone (a project that moved can be registered again), `srp reset` says that the code is kept | CLI | Nothing. |
 
 ## 4.1.0 → 4.2.0
 

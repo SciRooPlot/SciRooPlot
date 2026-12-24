@@ -327,7 +327,7 @@ config = setup()
 out = run(SRP, "reset", config=config)
 check(
     "reset removes every project and its folder, programs stay, one line per project",
-    out.rc == 0 and project_names(config) == [] and not os.path.exists(os.path.join(config, "A")) and os.path.exists(program("A")) and "- deleting project A" in out.stdout and "- deleting project B" in out.stdout,
+    out.rc == 0 and project_names(config) == [] and not os.path.exists(os.path.join(config, "A")) and os.path.exists(program("A")) and "- removed project A (its code is kept)" in out.stdout and "- removed project B (its code is kept)" in out.stdout,
     out.tail(),
 )
 config = setup()
@@ -337,6 +337,7 @@ config = setup()
 shutil.rmtree(os.path.join(PROGRAMS, "B"))
 out = run(SRP, "clean", config=config)
 check("clean removes the projects whose program folder is gone, and only those", out.rc == 0 and project_names(config) == ["A"], out.tail())
+check("clean names the program that is gone and how to register the project again", "- removed project B: there is no " in out.stdout and "srp add registers it again" in out.stdout, out.tail())
 program("B")
 # a C++ project whose build folder was deleted: its sources (the CMakeLists.txt above the build folder) are still there
 config = setup()

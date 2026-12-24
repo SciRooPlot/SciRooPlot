@@ -702,7 +702,7 @@ bool Config::Reset()
   }
   const auto removed = RemoveProjects(projectNames, "");
   for (const auto& projectName : removed) {
-    logger::print("- deleting project {}", projectName);
+    logger::print("- removed project {} (its code is kept)", projectName);
   }
   return removed.size() == projectNames.size();
 }
@@ -721,6 +721,7 @@ bool Config::Clean()
   }
   string firstProject;
   vector<string> inactiveProjects;
+  std::map<string, string> gonePrograms;
   for (const auto& [projectName, project] : mProjects) {
     const string rawProgram = project.Property("program");
     bool isStale = false;
@@ -745,13 +746,15 @@ bool Config::Clean()
     }
     if (isStale) {
       inactiveProjects.push_back(projectName);
+      gonePrograms[projectName] = rawProgram;
     } else if (firstProject.empty()) {
       firstProject = projectName;
     }
   }
   const auto removed = RemoveProjects(inactiveProjects, firstProject);
   for (const auto& projectName : removed) {
-    logger::print("- deleting project {}", projectName);
+    const string& program = gonePrograms[projectName];
+    logger::print("- removed project {}: {} (srp add registers it again)", projectName, program.empty() ? "it has no program" : "there is no " + program + " any more");
   }
   return removed.size() == inactiveProjects.size();
 }
