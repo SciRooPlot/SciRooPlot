@@ -193,7 +193,8 @@ void BoxPlacer::FindBoxPosition(TPad* pad, double_t width, double_t height, box_
   // find box position that does not collide with any of the drawn objects
   const double_t freeWidthNDC = freeArea[2] - freeArea[0];
   const double_t freeHeightNDC = freeArea[3] - freeArea[1];
-  const bool fitsIntoFrame = (width <= freeWidthNDC && height <= freeHeightNDC);
+  // (a size below zero: a pad whose range is too narrow for ROOT to convert to pixels)
+  const bool fitsIntoFrame = (width >= 0. && height >= 0. && width <= freeWidthNDC && height <= freeHeightNDC);
   bool coversData{};
   const bool found = fitsIntoFrame && FindFreeSpace(pad, freeArea, width, height, placement, lowerLeftX, lowerLeftY, coversData);
   if (found && !coversData) return;

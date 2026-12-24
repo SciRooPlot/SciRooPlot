@@ -15,16 +15,18 @@ steps, lines and bands of histograms through the bin centres, graphs without err
 by their largest errors, the edges of bands between the cells of the placement, 2d graphs and functions drawn as maps, the frame of 3d
 views of functions, boxes on top of each other when there is no room, a box asked for a corner placed before one taking the best corner, the
 hint for a box placed by hand on the data or on another box (covering more than half of the smaller one; neighbours touching get none),
-the same room on both sides of a contour line, the distance from long ticks in a frame of horizontal bars, the same with ticks pointing out of the frame, room beside the angle labels of a polar grid, turned along the radius (O) and as values of an angle range (the label ink from the grid
+the same room on both sides of a contour line, the distance from long ticks in a frame of horizontal bars, the same with ticks pointing out of the frame, a statistics box on an axis of tiny numbers, room beside the angle labels of a polar grid, turned along the radius (O) and as values of an angle range (the label ink from the grid
 painted with and without labels), the line down from the end of steps ending inside the frame, an ellipse on a log axis, the thick outlines of hollow bars and error boxes, and the named cases.
 """
 
 import math
+import os
 import re
+import subprocess
 
 import numpy as np
 
-from srptest import DATA_KINDS, ROOT, WORK, Project, S, add_data, axis_range, base_of, cases, check, describe, drawn_type, finish, has_variant, in_chunks, is_box, is_data, pixels, ratio_input, source_of
+from srptest import DATA_KINDS, ROOT, WORK, Project, S, add_data, axis_range, base_of, cases, check, describe, drawn_type, finish, has_variant, in_chunks, is_box, is_data, pixels, python, ratio_input, source_of
 
 OPTIONS = {
     "hist1d": ["default", "hist", "area", "area_smooth", "bars", "hbars", "band", "boxes", "line"],
@@ -624,4 +626,21 @@ for name, (_, nBoxes) in FOREIGN.items():
     drawn = [(str(o.GetName()), o.GetX1NDC(), o.GetY1NDC(), o.GetX2NDC(), o.GetY2NDC()) for o in foreignRun.pad(name, "foreign").GetListOfPrimitives() if is_box(o)]
     onto = [(a[0], b[0]) for i, a in enumerate(drawn) for b in drawn[:i] if min(a[3], b[3]) > max(a[1], b[1]) and min(a[4], b[4]) > max(a[2], b[2])]
     check(f"automatic boxes beside a {name.split('_')[0]} at a position naming data of another pad ({name})", len(drawn) == nBoxes and not onto, f"{len(drawn)} boxes, overlapping {onto}")
+# on an axis too narrow for ROOT to convert to pixels a statistics box has no size to place it by: a program killed when it does not finish
+program = f"""import ROOT
+from SciRooPlot import *
+pm = PlotManager()
+pm.AddBasePlot(PlotManager.MakeBasePlot("2d"))
+pm.SetOutputDirectory({os.path.join(WORK, "tiny")!r})
+pm.AddDataSource("s", ROOT.TH2D("tiny", "", 4, 0.0, 1.0, 4, 1e-310, 2e-310))
+plot = Plot("tiny", "g", "2d")
+plot[1].AddData("tiny", "s").SetShowStats()
+pm.AddPlot(plot)
+pm.GeneratePlots("png")"""
+try:
+    python(program, timeout=60)
+    problem = ""
+except subprocess.TimeoutExpired:
+    problem = "not finished after a minute"
+check("a statistics box on an axis of tiny numbers: the placement comes to an end", not problem, problem)
 finish()
