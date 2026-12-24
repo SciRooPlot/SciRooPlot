@@ -973,15 +973,24 @@ void PlotHints::HintMarkers(TPad* pad) const
     logger::hint({"small-markers", pad->GetNumber()}, "The markers of data {} of pad {} cover {:.0f}% of the area of those of data {} (ROOT draws this marker style smaller): SetMarkerSize({:.2g}) evens them.", data.number, pad->GetNumber(), 100. * data.ink / largest->ink, largest->number,
                  data.size * std::sqrt(largest->ink / data.ink));
   }
-  // the same marker or line style in colours close to each other (equal looks have their own hint)
+  // the same marker or line style in colours close to each other (equal looks have their own hint): the first pair, and how many more there
+  // are (a gradient over the data of a pad gives nearly as many pairs as there are, all with the same remedy)
+  optional<std::pair<const drawn_t*, const drawn_t*>> closePair;
+  size_t nClosePairs{};
   for (size_t i = 0; i < drawn.size(); ++i) {
     for (size_t j = i + 1; j < drawn.size(); ++j) {
       if (drawn[i].hasMarker != drawn[j].hasMarker || drawn[i].style != drawn[j].style) continue;
       const double_t distance = std::hypot(drawn[i].color[0] - drawn[j].color[0], drawn[i].color[1] - drawn[j].color[1], drawn[i].color[2] - drawn[j].color[2]);
       if (distance < kEqualColors || distance >= kCloseColors) continue;
-      logger::hint({"close-colours", pad->GetNumber()}, "Data {} and data {} of pad {} have the same {} style and colours hard to tell apart: {} or a colour further away (SetColor) on data {} separates them.", drawn[i].number, drawn[j].number, pad->GetNumber(), (drawn[i].hasMarker) ? "marker" : "line",
-                   (drawn[i].hasMarker) ? "another marker (SetMarkerStyle)" : "another line style (SetLineStyle)", drawn[j].number);
+      if (!closePair) closePair = {&drawn[i], &drawn[j]};
+      ++nClosePairs;
     }
+  }
+  if (closePair) {
+    const auto [first, second] = *closePair;
+    const string more = (nClosePairs > 1) ? fmt::format(" (and {} more pair{})", nClosePairs - 1, (nClosePairs > 2) ? "s" : "") : "";
+    logger::hint({"close-colours", pad->GetNumber()}, "Data {} and data {} of pad {}{} have the same {} style and colours hard to tell apart: {} or a colour further away (SetColor) on data {} separates them.", first->number, second->number, pad->GetNumber(), more,
+                 (first->hasMarker) ? "marker" : "line", (first->hasMarker) ? "another marker (SetMarkerStyle)" : "another line style (SetLineStyle)", second->number);
   }
 }
 

@@ -399,6 +399,9 @@ for name, (hintID, _, system) in POSITIONS.items():
     if found:
         named[name] = (float(found.group(1)), float(found.group(2)))
         text_at(name, "positions_set", named[name], system)
+plot = S.Plot("many_close", "hints", "1d")
+labelled(plot, ["low"] * 6, [(0.6 + 0.02 * i, 0.0, 0.0) for i in range(6)])
+p.pm.AddPlot(plot)
 p.pm.SaveProject()
 moved = p.plot("^positions_set$") if named else None
 for name, (hintID, _, _) in POSITIONS.items():
@@ -434,6 +437,8 @@ for apart, size in re.findall(r"lie ([0-9.]+) pixels apart .*?SetMarkerSize\(([0
     check(f"merging markers: SetMarkerSize({size}) no longer merges at {apart} pixels apart", 0.33 * 8 * float(size) <= float(apart) + 0.05, f"{0.33 * 8 * float(size):.2f} pixels")
 check("an input drawn as area and as band with the same fill: no hint across plots", not run.hints("Input mid_band:own is drawn"), " | ".join(run.hints("Input mid_band:own")))
 check("the black reference line of the base plot beside a denominator in a default colour: no hint", not [line for line in run.hints("The reference line") if "Plot ratio_to_second " in line], " | ".join(run.hints("The reference line")))
+gradient = run.hints("Plot many_close from group ")
+check("data of a pad in the colours of a gradient: one hint for all pairs of close colours", sum("[close-colours]" in line for line in gradient) == 1 and any("Data 1 and data 2 of pad 1 (and 14 more pairs)" in line for line in gradient), " | ".join(gradient))
 check("an input with default colours only: no hint across plots", not run.hints("Input decades_y:own is drawn"), " | ".join(run.hints("Input decades_y:own")))
 
 # values cut off at the top are a warning where no hints are shown and the plot chose no y range: not with a range set for the pad or for
