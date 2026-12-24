@@ -38,11 +38,11 @@
 #include <algorithm>
 #include <any>
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <deque>
 #include <functional>
 #include <limits>
-#include <math.h>
 #include <memory>
 #include <numeric>
 #include <optional>
@@ -99,7 +99,7 @@ void export_shape(py::module_& m);
 
 // a Python integer of any size, also a numpy one (anything with __index__ but bool), for the integer settings
 struct setting_int_t {
-  pybind11::int_ value;
+  py::int_ value;
 };
 // a bool, also numpy's (not anything with __bool__, such as a numpy float), for the switch settings
 struct setting_bool_t {
@@ -115,7 +115,6 @@ struct type_caster<setting_int_t> {
 
   bool load(handle src, bool)
   {
-    namespace py = pybind11;
     // without conversion, so that a numpy integer is not taken by the bool overload (it converts anything with __bool__)
     if (py::isinstance<py::bool_>(src) || !py::hasattr(src, "__index__")) return false;
     if (PyObject* index = PyNumber_Index(src.ptr())) {
@@ -142,7 +141,7 @@ struct type_caster<setting_bool_t> {
     return true;
   }
 
-  static handle cast(const setting_bool_t& src, return_value_policy, handle) { return pybind11::bool_(src.value).release(); }
+  static handle cast(const setting_bool_t& src, return_value_policy, handle) { return py::bool_(src.value).release(); }
 };
 
 // custom caster for Data::data_dim_t: accepts "var", (var, nBins), (var, edges), (var, nBins, range)
@@ -153,7 +152,6 @@ struct type_caster<Data::data_dim_t> {
 
   bool load(handle src, bool)
   {
-    namespace py = pybind11;
     try {
       if (py::isinstance<py::str>(src)) {
         value = T(src.cast<string>());
@@ -196,7 +194,6 @@ struct type_caster<color_t> {
 
   bool load(handle src, bool)
   {
-    namespace py = pybind11;
     // an invalid hex string or out-of-range components throw (a ValueError with the reason) instead of failing the match
     if (py::isinstance<py::str>(src)) {
       value = color_t(src.cast<string>());
@@ -312,7 +309,7 @@ void export_logging(py::module_& m)
 
 //**************************************************************************************************
 /**
- * The draw options, box placements and coordinate systems as Python enums.
+ * The draw options, box placements, coordinate systems and ratio errors as Python enums.
  */
 //**************************************************************************************************
 void export_draw_options(py::module_& m)
@@ -454,8 +451,8 @@ void export_plot_manager(py::module_& m)
           return defaultValue.value;
         }
         return py::int_(pm.Setting(name, static_cast<int>(value), description)); }, arg("name"), arg("defaultValue"), arg("description") = "")
-    .def("Setting", py::overload_cast<const string&, double, const string&>(&PlotManager::Setting), arg("name"), arg("defaultValue"), arg("description") = "")
-    .def("Setting", py::overload_cast<const string&, const string&, const string&, const vector<string>&>(&PlotManager::Setting), arg("name"), arg("defaultValue"), arg("description") = "", arg("choices") = vector<string>{})
+    .def("Setting", overload_cast<const string&, double, const string&>(&PlotManager::Setting), arg("name"), arg("defaultValue"), arg("description") = "")
+    .def("Setting", overload_cast<const string&, const string&, const string&, const vector<string>&>(&PlotManager::Setting), arg("name"), arg("defaultValue"), arg("description") = "", arg("choices") = vector<string>{})
     .def_static("MakeBasePlot", &PlotManager::MakeBasePlot, arg("name") = "1d", py::arg_v("sizes", PanelLayout(), "PanelLayout()"), py::arg_v("shape", BasePlotShape(), "BasePlotShape()"));
 }
 
@@ -754,12 +751,10 @@ void export_pad(py::module_& m)
     .def("GetData", overload_cast<uint16_t>(&Pad::GetData), arg("dataID"), ref_int);
 }
 
-// the setters of Data, which Ratio forwards: through a lambda per setter, so that each class returns itself to Python (and a setter
-// Ratio does not forward, which would return the Data part, does not compile); the modifiers of a Ratio act on numerator, denominator or result
-
 //**************************************************************************************************
 /**
- * The setters of Data, shared by Data and Ratio so that each returns its own type (as def_marker_setters).
+ * The setters of Data, shared by Data and Ratio so that each returns its own type (as def_marker_setters): a setter Ratio does not forward
+ * would return the Data part and does not compile. The modifiers of a Ratio act on numerator, denominator or result.
  */
 //**************************************************************************************************
 template <class Self, class... Options>
@@ -1141,7 +1136,7 @@ auto bind_owned(std::uintptr_t addr, const char* className)
 
 // the numbers of an argument: a numpy array is read in place (any numeric type), any other sequence is converted;
 // numpy is only used when the program has loaded it, so plain lists work without numpy installed
-struct Values {
+struct values_t {
   py::array_t<double, py::array::c_style | py::array::forcecast> array;
   vector<double> list;
   const double* data() const { return array ? array.data() : list.data(); }
@@ -1163,7 +1158,7 @@ auto withoutMask(py::handle input) -> py::object
 
 auto values(py::handle input, const string& what)
 {
-  Values v;
+  values_t v;
   if (py::module_::import("sys").attr("modules").contains("numpy")) {
     v.array = py::array_t<double, py::array::c_style | py::array::forcecast>::ensure(withoutMask(input));
     if (!v.array || v.array.ndim() != 1) {
@@ -1179,24 +1174,30 @@ auto values(py::handle input, const string& what)
   return v;
 }
 
-auto weightsFor(py::handle weights, size_t n) -> optional<Values>
+auto weights_for(py::handle weights, size_t n) -> optional<values_t>
 {
   if (weights.is_none()) return nullopt;
-  Values w = values(weights, "weights");
+  values_t w = values(weights, "weights");
   if (w.size() != n) {
     throw py::value_error("The weights must have as many entries as the values.");
   }
   return w;
 }
 
+// whether bins are given one by one: no string and, as numpy, no 0-d array (np.array(4) is a number)
+auto is_sequence(py::handle bins) -> bool
+{
+  const bool isScalarArray = py::hasattr(bins, "ndim") && bins.attr("ndim").cast<int>() == 0;
+  return py::isinstance<py::sequence>(bins) && !py::isinstance<py::str>(bins) && !isScalarArray;
+}
+
 // bins as for numpy.histogram: a number of bins or the bin edges
 auto binning(py::handle bins, const string& what) -> std::variant<int32_t, vector<double>>
 {
-  // as numpy: a 0-d array (np.array(4)) is a number of bins; True is no number of bins (pybind11 would take it as 1)
+  // True is no number of bins (pybind11 would take it as 1)
   if (py::isinstance<py::bool_>(bins)) throw py::type_error("The " + what + " must be a number of bins or a sequence of bin edges.");
-  const bool isScalarArray = py::hasattr(bins, "ndim") && bins.attr("ndim").cast<int>() == 0;
-  if (py::isinstance<py::sequence>(bins) && !py::isinstance<py::str>(bins) && !isScalarArray) {
-    const Values v = values(bins, what);
+  if (is_sequence(bins)) {
+    const values_t v = values(bins, what);
     vector<double> edges(v.data(), v.data() + v.size());
     if (edges.size() < 2 || std::adjacent_find(edges.begin(), edges.end(), std::greater_equal<>()) != edges.end() ||
         !std::all_of(edges.begin(), edges.end(), [](double edge) { return std::isfinite(edge); })) {
@@ -1217,7 +1218,7 @@ auto binning(py::handle bins, const string& what) -> std::variant<int32_t, vecto
 }
 
 // the range of a number of bins: as given, or from the values
-auto rangeFor(const optional<pair<double, double>>& range, const Values& v, const string& what)
+auto range_for(const optional<pair<double, double>>& range, const values_t& v, const string& what)
 {
   if (range) {
     if (!(range->first < range->second) || !std::isfinite(range->first) || !std::isfinite(range->second)) {
@@ -1237,7 +1238,7 @@ auto rangeFor(const optional<pair<double, double>>& range, const Values& v, cons
 
 // as numpy.histogram, the last bin includes its upper edge (ROOT fills the overflow): such values are moved below it, as little
 // as the bin lookup allows (with even bins one step can still round into the overflow), in a copy made only if there are any
-auto fillValues(const double* v, size_t n, const TAxis* axis, vector<double>& moved) -> const double*
+auto fill_values(const double* v, size_t n, const TAxis* axis, vector<double>& moved) -> const double*
 {
   const double upper = axis->GetXmax();
   if (std::find(v, v + n, upper) == v + n) return v;
@@ -1251,7 +1252,7 @@ auto fillValues(const double* v, size_t n, const TAxis* axis, vector<double>& mo
 
 // NaN belongs to no bin (ROOT's FillN would put it into the overflow and count it as an entry): such entries are left out with a
 // warning, infinite values go into the flows as ROOT fills them; returns the entries kept (the columns of all of them in kept)
-auto withoutNaN(const string& name, const vector<const double*>& columns, size_t n, vector<vector<double>>& kept) -> size_t
+auto without_nan(const string& name, const vector<const double*>& columns, size_t n, vector<vector<double>>& kept) -> size_t
 {
   vector<char> isNaN(n, 0);
   size_t nNaN{};
@@ -1278,15 +1279,15 @@ auto withoutNaN(const string& name, const vector<const double*>& columns, size_t
 
 auto graph(const string& name, py::object xValues, py::object yValues, py::object xErrors, py::object yErrors)
 {
-  const Values x = values(xValues, "x values");
-  const Values y = values(yValues, "y values");
+  const values_t x = values(xValues, "x values");
+  const values_t y = values(yValues, "y values");
   const auto n = x.size();
   if (y.size() != n) {
     throw py::value_error("The x and y values must have the same length.");
   }
-  auto errors = [&](py::handle e, const string& what) -> optional<Values> {
+  auto errors = [&](py::handle e, const string& what) -> optional<values_t> {
     if (e.is_none()) return nullopt;
-    Values v = values(e, what);
+    values_t v = values(e, what);
     if (v.size() != n) {
       throw py::value_error("The " + what + " must have as many entries as the points.");
     }
@@ -1303,14 +1304,14 @@ auto graph(const string& name, py::object xValues, py::object yValues, py::objec
 auto binned(const string& name, py::handle countValues, py::handle edgeValues, py::handle errorValues)
 {
   if (edgeValues.is_none()) throw py::value_error("Counts need the bin edges: histo(name, counts=..., edges=...).");
-  const Values counts = values(countValues, "counts");
+  const values_t counts = values(countValues, "counts");
   const auto spec = binning(edgeValues, "edges");
   const auto* edges = std::get_if<vector<double>>(&spec);
   if (!edges) throw py::type_error("The edges must be a sequence of bin edges.");
   if (edges->size() != counts.size() + 1) {
     throw py::value_error("The edges must have one entry more than the counts (" + std::to_string(counts.size()) + " counts, " + std::to_string(edges->size()) + " edges).");
   }
-  optional<Values> errors;
+  optional<values_t> errors;
   if (!errorValues.is_none()) {
     errors = values(errorValues, "errors");
     if (errors->size() != counts.size()) throw py::value_error("The errors must have as many entries as the counts.");
@@ -1341,8 +1342,8 @@ auto histo(const string& name, py::object xValues, py::object bins, py::object r
   }
   if (!edges.is_none() || !errors.is_none()) throw py::value_error("Edges and errors belong to counts: histo(name, counts=..., edges=..., errors=...); values to fill take bins.");
   if (xValues.is_none()) throw py::value_error("Give the values to fill, or the counts of the bins with their edges.");
-  const Values x = values(xValues, "values");
-  const auto w = weightsFor(weights, x.size());
+  const values_t x = values(xValues, "values");
+  const auto w = weights_for(weights, x.size());
   const auto spec = binning(bins, "bins");
   optional<pair<double, double>> givenRange;
   if (!range.is_none()) {
@@ -1358,35 +1359,33 @@ auto histo(const string& name, py::object xValues, py::object bins, py::object r
     if (givenRange) logger::warning("Histogram {}: the range is not used, since bin edges are given.", name);
     h = new TH1D(name.data(), "", static_cast<int>(edges->size()) - 1, edges->data());
   } else {
-    const auto [min, max] = rangeFor(givenRange, x, "x");
+    const auto [min, max] = range_for(givenRange, x, "x");
     h = new TH1D(name.data(), "", std::get<int32_t>(spec), min, max);
   }
   h->SetDirectory(nullptr);
   if (w) h->Sumw2();
   vector<vector<double>> kept;
-  const size_t n = withoutNaN(name, {x.data(), w ? w->data() : nullptr}, x.size(), kept);
+  const size_t n = without_nan(name, {x.data(), w ? w->data() : nullptr}, x.size(), kept);
   const double* xs = kept.empty() ? x.data() : kept[0].data();
   const double* ws = !w ? nullptr : (kept.empty() ? w->data() : kept[1].data());
   vector<double> xMoved;
-  if (n) h->FillN(static_cast<int>(n), fillValues(xs, n, h->GetXaxis(), xMoved), ws);
+  if (n) h->FillN(static_cast<int>(n), fill_values(xs, n, h->GetXaxis(), xMoved), ws);
   return bind_owned(reinterpret_cast<std::uintptr_t>(h), "TH1D");
 }
 
 auto histo2d(const string& name, py::object xValues, py::object yValues, py::object bins, py::object range, py::object weights)
 {
-  const Values x = values(xValues, "x values");
-  const Values y = values(yValues, "y values");
+  const values_t x = values(xValues, "x values");
+  const values_t y = values(yValues, "y values");
   if (x.size() != y.size()) {
     throw py::value_error("The x and y values must have the same length.");
   }
-  const auto w = weightsFor(weights, x.size());
+  const auto w = weights_for(weights, x.size());
   // bins: 50 x 50 by default, one number for both axes, or one entry per axis (a number of bins or the edges)
   py::object binsX = py::int_(50);
   py::object binsY = py::int_(50);
   if (!bins.is_none()) {
-    // a 0-d array (np.array(4)) is one number for both axes, as in binning
-    const bool isScalarArray = py::hasattr(bins, "ndim") && bins.attr("ndim").cast<int>() == 0;
-    if (py::isinstance<py::sequence>(bins) && !py::isinstance<py::str>(bins) && !isScalarArray) {
+    if (is_sequence(bins)) {
       auto perAxis = py::reinterpret_borrow<py::sequence>(bins);
       if (perAxis.size() != 2) {
         throw py::value_error("The bins must be a number, (nx, ny) or (x edges, y edges).");
@@ -1411,17 +1410,17 @@ auto histo2d(const string& name, py::object xValues, py::object yValues, py::obj
   TDirectory::TContext noDirectory(nullptr);  // keeps a same-named object in the caller's open file
   TH2D* h = nullptr;
   if (std::holds_alternative<int32_t>(specX) && std::holds_alternative<int32_t>(specY)) {
-    const auto [xMin, xMax] = rangeFor(rangeX, x, "x");
-    const auto [yMin, yMax] = rangeFor(rangeY, y, "y");
+    const auto [xMin, xMax] = range_for(rangeX, x, "x");
+    const auto [yMin, yMax] = range_for(rangeY, y, "y");
     h = new TH2D(name.data(), "", std::get<int32_t>(specX), xMin, xMax, std::get<int32_t>(specY), yMin, yMax);
   } else {
     // an axis given by a number of bins gets evenly spaced edges
-    auto edgesOf = [&](const std::variant<int32_t, vector<double>>& spec, const optional<pair<double, double>>& axisRange, const Values& v, const string& axis) {
+    auto edgesOf = [&](const std::variant<int32_t, vector<double>>& spec, const optional<pair<double, double>>& axisRange, const values_t& v, const string& axis) {
       if (const auto* edges = std::get_if<vector<double>>(&spec)) {
         if (axisRange) logger::warning("Histogram {}: the {} range is not used, since {} bin edges are given.", name, axis, axis);
         return *edges;
       }
-      const auto [min, max] = rangeFor(axisRange, v, axis);
+      const auto [min, max] = range_for(axisRange, v, axis);
       const int32_t n = std::get<int32_t>(spec);
       vector<double> edges(n + 1);
       for (int32_t i = 0; i < n; ++i) {
@@ -1437,12 +1436,12 @@ auto histo2d(const string& name, py::object xValues, py::object yValues, py::obj
   h->SetDirectory(nullptr);
   if (w) h->Sumw2();
   vector<vector<double>> kept;
-  const size_t n = withoutNaN(name, {x.data(), y.data(), w ? w->data() : nullptr}, x.size(), kept);
+  const size_t n = without_nan(name, {x.data(), y.data(), w ? w->data() : nullptr}, x.size(), kept);
   const double* xs = kept.empty() ? x.data() : kept[0].data();
   const double* ys = kept.empty() ? y.data() : kept[1].data();
   const double* ws = !w ? nullptr : (kept.empty() ? w->data() : kept[2].data());
   vector<double> xMoved, yMoved;
-  if (n) h->FillN(static_cast<int>(n), fillValues(xs, n, h->GetXaxis(), xMoved), fillValues(ys, n, h->GetYaxis(), yMoved), ws);
+  if (n) h->FillN(static_cast<int>(n), fill_values(xs, n, h->GetXaxis(), xMoved), fill_values(ys, n, h->GetYaxis(), yMoved), ws);
   return bind_owned(reinterpret_cast<std::uintptr_t>(h), "TH2D");
 }
 
