@@ -8,8 +8,8 @@ replace only the new inputs are left; objects and files can be mixed in one data
 (found by its name as a path, as objects in files).
 Trees in lists, from memory or read from a file, are copied with all their entries. Two PlotManagers of one project keep the objects of
 both (in UserData.root of the project once one of them saves it). The objects reach the plot program through the project (UserData.root); GeneratePlots in the defining process draws the same
-(without an output directory, or with its parent missing, one error for every mode that writes files, before painting; print, which
-writes none, shows the definitions; list, a mode of the plot command, is refused naming ListPlots).
+(without an output directory, or with one that cannot be created, one error for every mode that writes files, before painting; a missing
+one is created with the folders above it; print, which writes no files, shows the definitions; list, a mode of the plot command, is refused naming ListPlots).
 A PlotManager without project keeps them only while the program runs: its file is removed at the end of the process and SaveDataSources leaves them out, with a warning.
 Covers: a missing base plot reported by every GeneratePlots call of a program; lists, directories and files handed over; trees in lists copied; same-name folders merged; the replace warning also across
 calls; the caller's lists and files unchanged, two PlotManagers of one project keep both in-memory sources; an object whose name has a
@@ -263,8 +263,11 @@ for name, data, source in (("a", "named", "nameless"), ("b", "h", "twice"), ("c"
     pm.AddPlot(plot)
 print("PRINTED", pm.GeneratePlots("print"))  # no output directory needed
 pm.GeneratePlots("root+")  # no output directory yet: said once for all plots
-pm.SetOutputDirectory({p.path("no_parent", "out")!r})
-pm.GeneratePlots("png")  # the parent of the output directory missing: said once, before painting
+open({p.path("no_folder")!r}, "w").close()
+pm.SetOutputDirectory({p.path("no_folder", "out")!r})
+pm.GeneratePlots("png")  # a file in place of a folder above the output directory: said once, before painting
+pm.SetOutputDirectory({p.path("new_folder", "deep", "out")!r})
+pm.GeneratePlots("png", "a")  # the folders above the output directory missing: created
 print("LIST", pm.GeneratePlots("list"))  # a mode of the plot command
 pm.SetOutputDirectory({p.path("defining")!r})
 pm.GeneratePlots("root+")
@@ -283,7 +286,8 @@ check("an object whose name is a path (pt/central) is found by it", drawnHere.ge
 check("an object named like a folder of slashed names (pt beside pt/central): not stored, with a warning, the folder kept", "Data source slashed: pt cannot be stored, a folder of that name is stored there already" in out.text and "receives a second object named pt" not in out.text, out.tail())
 check("a second object of the same name replaces the first, with a warning", drawnHere.get("b") == "4.0" and "Data source twice receives a second object named h" in out.text, out.tail())
 check("GeneratePlots without an output directory: one error for all plots, naming SetOutputDirectory", out.text.count("No output directory was specified") == 1 and "SetOutputDirectory" in out.text, out.tail())
-check("GeneratePlots with the parent of the output directory missing: one error for all plots, before painting", out.text.count("of output directory does not exist") == 1 and "could not be created" not in out.text, out.tail())
+check("GeneratePlots with an output directory that cannot be created: one error for all plots, before painting", out.text.count("Could not create output directory") == 1 and "could not be created" not in out.text, out.tail())
+check("GeneratePlots with the folders above the output directory missing: they are created", os.path.exists(p.path("new_folder", "deep", "out", "g", "a.png")), out.tail())
 check("GeneratePlots list in a program: refused, naming ListPlots", "LIST False" in out.stdout and "Mode 'list' exists only for the plot command: in a program, ListPlots() lists the plots" in out.text, out.tail())
 check("GeneratePlots print without an output directory shows the definitions", "PRINTED True" in out.stdout and "Settings of plot" in out.text, out.tail())
 check("a sub-list named like an object beside it: one warning in SciRooPlot's words, no ROOT error", "the list clash/x cannot be stored beside the object of the same name" in out.text and "mkdir" not in out.text and "Could not create folder" not in out.text, out.tail())

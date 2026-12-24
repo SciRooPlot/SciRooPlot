@@ -723,7 +723,7 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
     logger::error("No output directory was specified: set one with {} before writing plots in mode '{}'.", mWriter.HowToSetOutputDirectory(), mode);
     return false;
   }
-  // likewise a missing parent of the output directory, before anything is painted
+  // likewise an output directory that cannot be created, before anything is painted
   if (!isInteractiveMode && plotMode != plot_mode_t::print && !mWriter.CreateOutputDirectory()) return false;
   // plotting uses multi-threading, the classic canvas and fewer ROOT messages; the settings of the calling program are restored afterwards
   const bool wasMTEnabled = ROOT::IsImplicitMTEnabled();

@@ -342,7 +342,7 @@ bool PlotManager::OutputWriter::ReplaceOutputFile(const string& tmpPath, const s
 
 //**************************************************************************************************
 /**
- * Create the output directory if needed; like for the other output modes, its parent must already exist.
+ * Create the output directory if needed, with the folders above it.
  */
 //**************************************************************************************************
 bool PlotManager::OutputWriter::CreateOutputDirectory() const
@@ -361,17 +361,7 @@ bool PlotManager::OutputWriter::CreateOutputDirectory() const
   }
   std::filesystem::path outputDir = std::filesystem::path(OutputFolder()).lexically_normal();
   if (!outputDir.has_filename()) outputDir = outputDir.parent_path();  // strip trailing slash
-  std::error_code ec;
-  if (!std::filesystem::exists(outputDir.parent_path(), ec)) {
-    logger::error("Parent path {} of output directory does not exist{}.", outputDir.parent_path().string(), ec ? " or cannot be read (" + ec.message() + ")" : "");
-    return false;
-  }
-  std::filesystem::create_directory(outputDir, ec);
-  if (ec) {
-    logger::error("Could not create output directory {}: {}.", outputDir.string(), ec.message());
-    return false;
-  }
-  return true;
+  return CreateFolder(outputDir.string());
 }
 
 //**************************************************************************************************
