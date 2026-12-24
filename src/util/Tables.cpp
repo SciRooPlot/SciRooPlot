@@ -236,8 +236,12 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
     const string before = trim(value.substr(0, hash));
     if (!before.empty() && isNumber(before)) commentAfterValue = {number, column, value};
   };
+  // a cell of spaces only is a value for ROOT, not an empty cell: a column of numbers cannot be read with it (the first such line per column)
+  vector<size_t> blankCell(columnNames.size(), 0);
+  vector<bool> isText(columnNames.size(), false);
   auto checkTypes = [&](const vector<string>& fields, size_t number) {
     for (size_t column = 0; column < std::min(fields.size(), columnKinds.size()); ++column) {
+      if (!blankCell[column] && !fields[column].empty() && is_blank(fields[column])) blankCell[column] = number;
       column_kind_t& kind = columnKinds[column];
       if (kind == column_kind_t::done) continue;
       const string value = trim(fields[column]);
@@ -251,7 +255,8 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
         if (isInteger(value) && fitsInteger(value)) {
           kind = column_kind_t::integer;
         } else if (std::regex_match(value, decimal) || !isNumber(value)) {
-          if (!isNumber(value)) noteCommentAfterValue(value, column, number);
+          isText[column] = !isNumber(value);
+          if (isText[column]) noteCommentAfterValue(value, column, number);
           kind = column_kind_t::done;
         } else {
           kind = column_kind_t::text_like;
@@ -265,6 +270,7 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
         }
       } else if (!isNumber(value)) {  // text-like numbers: a column with real text stays text
         noteCommentAfterValue(value, column, number);
+        isText[column] = true;
         forceDouble[column] = false;
         kind = column_kind_t::done;
       }
@@ -299,17 +305,24 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
   }
 
   // ROOT does not trim the fields: names and values with surrounding spaces end up as such (values as text)
+  bool spacesReported = false;
   if (delimiter != ' ' && delimiter != '\t') {
     for (const auto& [number, content] : {lines[0], lines[std::min<size_t>(1, lines.size() - 1)]}) {
       const auto fields = split(content, delimiter);
       if (std::any_of(fields.begin(), fields.end(),
                       [&](const string& field) { return field != trim(field); })) {
         logger::warning("Table {} has spaces around its delimiters (line {}), which become part of the column names and values (read as text); remove them.", inputFileName, number);
+        spacesReported = true;
         break;
       }
     }
   }
 
+  for (size_t column = 0; column < columnNames.size() && !spacesReported; ++column) {
+    if (!blankCell[column] || isText[column] || columnKinds[column] == column_kind_t::open) continue;
+    logger::warning("Table {} has a cell of spaces in column {} (line {}), which is not read as an empty cell (a column of numbers cannot be read with it); remove the spaces.", inputFileName,
+                    trim(columnNames[column]), blankCell[column]);
+  }
   if (blankBesideTab.line) {
     logger::warning("Table {} has spaces {} line {}, which are not read as an empty cell (a column of numbers cannot be read with them); remove them.", inputFileName,
                     (blankBesideTab.atStart) ? "before the tab starting" : "after the tab ending", blankBesideTab.line);

@@ -8,7 +8,7 @@ integers beyond 64 bits make it floating point, an empty cell of a numeric colum
 tab-separated tables too); a header starting or ending with a delimiter (a tab as well) names a column without name; a column with text is text (usable in filters). Column names that are no C++
 identifiers can be requested as they are. A table that cannot be read is reported with the reason, and only its plots are lost: lines
 with another number of fields (with a hint for columns aligned by several spaces, also in the header), no data, a value not matching its column (for each
-request); spaces around the delimiters, spaces beyond the tab that starts or ends a line with an empty cell (ROOT reads them as a value), decimal commas and a comment after a number in the first row (the column is text, since # starts a comment only on a line of its own) are warned about. A program that set a locale with a decimal comma reads
+request); spaces around the delimiters, a cell of spaces in a column of numbers and spaces beyond the tab that starts or ends a line with an empty cell (ROOT reads them as a value), decimal commas and a comment after a number in the first row (the column is text, since # starts a comment only on a line of its own) are warned about. A program that set a locale with a decimal comma reads
 tables and writes numbers into its plots as any other, and keeps its locale.
 Covers: decimals after integer rows, inf and a BOM in CSV files, the type inference of CSV columns,
 a value not matching its column reported for each request, a bad CSV value (only its plot lost), the ROOT error for a graph of points with x values that
@@ -83,6 +83,7 @@ TEXT = {  # file: (content, filter on its text column, the values of column a it
     "text.csv": ("a,c\n1,ab\n2,cd\n3,ab\n", 'c == "ab"', [1, 3]),
     "text_exponent.csv": ("a,c\n1,1e-3\n2,abc\n3,1e-3\n", 'c == "1e-3"', [1, 3]),
     "quoted_text.csv": ('a,c\n1,"x, y"\n2,z\n', 'c == "x, y"', [1]),
+    "blank_text.csv": ("a,c\n1,ab\n2,  \n3,ab\n", 'c == "ab"', [1, 3]),  # a cell of spaces in a column of text is a text
     "hash_text.csv": ("# runs\na,c\n1,run#3\n2,B\n3,run#3\n", 'c == "run#3"', [1, 3]),
     "text_beyond_integer.csv": ("a,c\n1,12345678901234567890\n2,abc\n3,abc\n", 'c == "abc"', [2, 3]),
 }
@@ -102,6 +103,8 @@ FAILING = {  # file: (content, the error, it is a warning)
     "spaces_around.csv": ("a ,b\n1 ,2.5\n", "has spaces around its delimiters (line 1)", True),
     "tabs_space_first.tsv": ("a\tb\n1\t2\n \t3\n3\t4\n", "has spaces before the tab starting line 3, which are not read as an empty cell", True),
     "tabs_space_last.tsv": ("b\ta\n1\t2\n3\t \n5\t6\n", "has spaces after the tab ending line 3, which are not read as an empty cell", True),
+    "tabs_space_cell.tsv": ("b\ta\tc\n1\t2\t3\n3\t \t4\n5\t6\t5\n", "has a cell of spaces in column a (line 3), which is not read as an empty cell", True),
+    "space_cell_late.csv": ("b,a,c\n" + "".join(f"{i},{i},{i}\n" for i in range(200)) + "1.5,,2\n2.5,  ,2\n", "has a cell of spaces in column a (line 203), which is not read as an empty cell", True),
     "decimal_comma.csv": ("a;b\n1,5;2,5\n", "seems to use decimal commas (e.g. '1,5')", True),  # the values are text, the plot of them lost
 }
 for file_name, (text, _, _) in FAILING.items():
