@@ -239,6 +239,7 @@ struct BoxPlacer::occupancy_marker_t {
   double_t cellsPerX;  // conversion from pad coordinates to (fractional) grid cells
   double_t cellsPerY;
   vector<uint8_t> blocked;
+  const PlotPainter& painter;
 
   double_t CellX(double_t x) const { return (x - pad->GetX1()) * cellsPerX; }
   double_t CellY(double_t y) const { return (y - pad->GetY1()) * cellsPerY; }
@@ -737,8 +738,24 @@ struct BoxPlacer::occupancy_marker_t {
         SetRect(CellX(PadX(graph2d->GetXmin())), CellY(PadY(graph2d->GetYmin())), CellX(PadX(graph2d->GetXmax())), CellY(PadY(graph2d->GetYmax())), kMap);
       } else if (auto* func = dynamic_cast<TF1*>(obj)) {
         MarkFunc(func);
+      } else if (auto* latex = dynamic_cast<TLatex*>(obj); latex && !latex->TestBit(TText::kTextNDC)) {
+        MarkText(latex);  // the values at the points (points_text)
       }
     }
+  }
+  // a text at a position in axis values, tilted around it
+  void MarkText(TLatex* latex)
+  {
+    const auto [wPixel, hPixel] = painter.GetTextDimensions(*latex, pad);
+    const double_t w = wPixel, h = hPixel, angle = latex->GetTextAngle() * TMath::DegToRad();
+    const double_t left = -0.5 * (latex->GetTextAlign() / 10 - 1) * w, bottom = -0.5 * (latex->GetTextAlign() % 10 - 1) * h;
+    const double_t userPerPixelX = (pad->GetX2() - pad->GetX1()) / padWidthPixel;
+    const double_t userPerPixelY = (pad->GetY2() - pad->GetY1()) / padHeightPixel;
+    vector<std::pair<double_t, double_t>> corners;
+    for (const auto& [x, y] : {std::pair{left, bottom}, {left + w, bottom}, {left + w, bottom + h}, {left, bottom + h}}) {
+      corners.emplace_back(PadX(latex->GetX()) + (x * std::cos(angle) - y * std::sin(angle)) * userPerPixelX, PadY(latex->GetY()) + (x * std::sin(angle) + y * std::cos(angle)) * userPerPixelY);
+    }
+    MarkOutline(corners, 1., true);
   }
   // the labels of a polar grid (TGraphPolargram::PaintPolarDivisions): at radius 1 + offset, aligned so that each reaches away from the
   // disc (FindAlign); made and measured as ROOT writes them (fractions of pi in radian mode, else the angle with %5.3g, own labels set with
@@ -832,7 +849,7 @@ BoxPlacer::occupancy_t BoxPlacer::OccupiedCells(TPad* pad) const
   const int32_t ny = static_cast<int32_t>(padHeightPixel / cellSize);
   if (nx <= 0 || ny <= 0) return {};
   occupancy_marker_t marker{pad, mPainter.mScale, cellSize, padWidthPixel, padHeightPixel, nx, ny, nx / (pad->GetX2() - pad->GetX1()), ny / (pad->GetY2() - pad->GetY1()),
-                            vector<uint8_t>(static_cast<size_t>(nx) * ny, 0u)};
+                            vector<uint8_t>(static_cast<size_t>(nx) * ny, 0u), mPainter};
   marker.MarkPad();
   return {nx, ny, std::move(marker.blocked)};
 }

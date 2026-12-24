@@ -8198,7 +8198,7 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
  * Width and height in pixels of a text as painted in the pad (with its latex).
  */
 //**************************************************************************************************
-tuple<uint32_t, uint32_t> PlotPainter::GetTextDimensions(TLatex& text, TPad* pad)
+tuple<uint32_t, uint32_t> PlotPainter::GetTextDimensions(TLatex& text, TPad* pad) const
 {
   // measured in the mode the plot is painted in: in batch mode the bounding box is the one of the rendered text
   // (switching batch mode off for the measurement, with a canvas created in batch mode, gives nothing or, for texts

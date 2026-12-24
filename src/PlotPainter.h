@@ -550,7 +550,7 @@ class PlotPainter
   std::optional<data_ptr_t> GetProjection(TObject* obj, Plot::Pad::Data::proj_info_t projInfo);
 
   void CheckFontSizes(TList* list) const;
-  std::tuple<uint32_t, uint32_t> GetTextDimensions(TLatex& text, TPad* pad);
+  std::tuple<uint32_t, uint32_t> GetTextDimensions(TLatex& text, TPad* pad) const;
   std::pair<double_t, double_t> GetTextExtentPixel(TLatex& text, TPad* pad);
   void HideClippedLabels(TPad* pad, TAxis* axis, char axisLabel);
   void DrawAxisLabels(pad_state_t& padState);

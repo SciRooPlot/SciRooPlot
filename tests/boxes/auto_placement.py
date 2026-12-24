@@ -565,4 +565,29 @@ def corner(name):
 for option in ("bars", "hbars"):
     (x0, y0), (xX, yX), (xY, yY) = (corner(f"{option}_{ticks}") for ticks in ("none", "X", "Y"))
     check(f"long ticks of the x axis move an automatically placed box down, those of the y axis sideways ({option})", xX == x0 and yX < y0 - 0.05 and yY == y0 and abs(xY - x0) > 0.05, f"default {x0, y0}, long x ticks {xX, yX}, long y ticks {xY, yY}")
+
+# the values written at points (points_text) are avoided by automatically placed boxes, upright and tilted ones
+values = Project("point_values")
+graph = ROOT.TGraph(5)
+graph.SetName("graph")
+for i, (x, y) in enumerate(((1.0, 1.0), (2.0, 1.0), (3.0, 1.0), (3.5, 5.0), (5.0, 1.0))):
+    graph.SetPoint(i, x, y)
+values.source("s", {"graph": graph})
+for name, angle, lines in (("upright", 0.0, 9), ("tilted", 60.0, 6)):
+    plot = S.Plot(name, "values", "1d")
+    plot[1].AddData("graph", "s").SetDrawOption(S.points_text).SetTextFormat(".6f").SetTextAngle(angle)
+    plot[1]["Y"].SetRange(0.0, 12.0)
+    plot[1].AddText(S.top_right, ["wide text here"] * lines)
+    values.pm.AddPlot(plot)
+valuesRun = values.plot("values")
+for name in ("upright", "tilted"):
+    pad = valuesRun.pad(name, "values")
+    box = next(o for o in pad.GetListOfPrimitives() if o.InheritsFrom("TPaveText"))
+    corners = (box.GetX1NDC(), box.GetY1NDC(), box.GetX2NDC(), box.GetY2NDC())
+    background = pixels(valuesRun.canvas(name, "values"), lambda obj: not obj.InheritsFrom("TPaveText") and not obj.InheritsFrom("TLatex"))[0]
+    written, toPixel = pixels(valuesRun.canvas(name, "values"), lambda obj: not obj.InheritsFrom("TPaveText"))
+    (c1, r2), (c2, r1) = toPixel(corners[0], corners[1]), toPixel(corners[2], corners[3])
+    ink = written != background
+    under = int(ink[int(r1) : int(r2), int(c1) : int(c2)].sum())
+    check(f"an automatically placed text beside the values at the points ({name})", ink.any() and under == 0, f"{under} of {int(ink.sum())} pixels of the values under the text")
 finish()
