@@ -5,7 +5,7 @@ file globbing works again afterwards, also after plot in a pipeline (in bash als
 front of plot (SCIROOPLOT_PROJECT=p plot ..., any other name) is used for that plot and its program only (also in a pipeline); with
 an invalid SCIROOPLOT_VERBOSITY, plot says so once; with
 SCIROOPLOT_REPORT, plot removes the report of an earlier run before the program of the project runs, and a relative path names the file
-below the folder of the caller for that program too (plot runs it in its own folder); a folder beside a Python program
+below the folder of the caller for that program too (plot runs it in its own folder), as a relative SCIROOPLOT_OUTDIR; a folder beside a Python program
 that cannot be read gives no message. srp leaves no variables of its own in the shell (zsh: none of its pattern matches). srp makes relative program and output paths absolute (add, set),
 keeps other values and paths starting with ~ or a variable as written; srp cd goes to the program folder; srp edit opens the sources of
 the program (a C++ program: of its CMake source folder, also after its build folder was deleted, else of its own folder), and fails with a message without any; srp cd and srp out of an
@@ -76,6 +76,7 @@ with open(reporting, "w") as f:
     f.write("""import os
 from SciRooPlot import *
 print("REPORTS TO", os.path.abspath(os.environ.get("SCIROOPLOT_REPORT", "")))
+print("WRITES TO", os.environ.get("SCIROOPLOT_OUTDIR"))
 pm = PlotManager("reporting")
 pm.AddBasePlot(PlotManager.MakeBasePlot("1d"))
 plot = Plot("s", "g", "1d")
@@ -122,6 +123,10 @@ for sh in SHELLS:
     # a relative report file is the one below the folder plot is called from, also for the program plot runs in the folder of the program
     out = shell(f'rm -f "$(srp confdir reporting)/plots.info"; SCIROOPLOT_REPORT=report_{sh}_relative.json SCIROOPLOT_PROJECT=reporting plot g s list', sh, config=config, cwd=folder)
     check(f"{sh}: a relative SCIROOPLOT_REPORT names the file below the folder of the caller for the program of the project too", f"REPORTS TO {os.path.join(folder, f'report_{sh}_relative.json')}\n" in out.stdout + "\n", out.tail())
+    # a relative output folder likewise; one starting with ~ or a variable stays as it is (the program expands it)
+    for given, seen in (("out", os.path.join(folder, "out")), ("/tmp/out", "/tmp/out"), ("~/out", "~/out"), ("$HOME/out", "$HOME/out"), ("", "")):
+        out = shell(f'rm -f "$(srp confdir reporting)/plots.info"; SCIROOPLOT_OUTDIR=\'{given}\' SCIROOPLOT_PROJECT=reporting plot g s list', sh, config=config, cwd=folder)
+        check(f"{sh}: SCIROOPLOT_OUTDIR={given!r} is {seen!r} for the program of the project", f"WRITES TO {seen}\n" in out.stdout + "\n", out.tail())
     if sh == "zsh":
         # zsh fills match, mbegin and mend at a =~ that matches (srp add, here refused): they stay in the function (warn_create_global tells otherwise)
         out = shell(f'setopt warn_create_global; srp add proj "{program}"; echo "left ${{+match}}${{+mbegin}}${{+mend}}${{+MATCH}}"', sh, config=config, cwd=folder)
