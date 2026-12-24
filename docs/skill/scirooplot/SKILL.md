@@ -118,7 +118,7 @@ plot[1].AddText(17., 38., "dead sector").SetUserCoordinates()                  #
 plot[1].AddArrow((27., 32.), (22., 18.)).SetArrowHead("|>")
 ```
 
-**Trees and tables** (`.csv` too): `AddData(Data("events", "data").Project1D(("pt", 100, [0., 10.])).Filter("abs(eta) < 0.8"), "label")`, `.Efficiency1D(("pt", 50), "isGood")` for the fraction passing, `.Profile1D(("eta", 40), "pt")` for a mean, `.Scatter("x", "y")` for points. **Efficiency from counts**: `AddRatio(["hPass", "data"], ["hAll", "data"], "label").SetCorrelated().SetDrawOption(points_xerr)` in pad 1.
+**Trees and tables** (`.csv` too): `AddData(Data("events", "data").Project1D(("pt", 100, [0., 10.])).Filter("abs(eta) < 0.8"), "label")`, `.Efficiency1D(("pt", 50), "isGood")` for the fraction passing, `.Profile1D(("eta", 40), "pt")` for a mean, `.Scatter("x", "y")` with `.SetDrawOption(points)` for one point per row (a line through them without it). **Efficiency from counts**: `AddRatio(["hPass", "data"], ["hAll", "data"], "label").SetCorrelated().SetDrawOption(points_xerr)` in pad 1.
 
 **Lines, regions, marks**: `AddHorizontalLine(1.)`, `AddVerticalLine(x)`, `AddRegionX(a, b).SetBehindData()`; tick labels of your own `['X'].SetLabels([(0., "0"), (3.14159, "#pi")])`; a time axis `['X'].SetTimeFormat("%H:%M")`.
 
