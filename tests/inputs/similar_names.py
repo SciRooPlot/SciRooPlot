@@ -4,9 +4,10 @@ neighbours swapped; case ignored; one typo for names of up to 4 characters, two 
 whose whole path is closer first, e.g. in the same folder), searched in every input of the
 data source, in directories and in collections (lists, stacks, multigraphs, folders, maps), in tables, RNTuples included, and for a
 data source or an input restricted to a folder (src:folder, file.root:folder; a directory or a list) only in that folder. A name nothing is close to gets no suggestion. A data source that is not defined gets the
-defined data sources like its name, one whose name is refused the illegal character in it.
+defined data sources like its name, one whose name is refused the illegal character in it. Where a file of the data source does not exist,
+the file is named instead of a suggestion.
 Covers: case, folder, insertion, deletion, replacement, swap, too many typos, the limit of three, the order, collections, a second input,
-tables, an RNTuple, restricted data sources and inputs (directory, list), an undefined data source.
+tables, an RNTuple, restricted data sources and inputs (directory, list), an undefined data source, a file that does not exist.
 """
 
 import os
@@ -88,6 +89,10 @@ for i, (name, source, _, _) in enumerate(CASES):
     plot = S.Plot(f"n{i}", "names", "1d")
     plot[1].AddData(name, source)
     p.pm.AddPlot(plot)
+p.pm.AddDataSource("notthere", p.path("hPtt.csv"))
+plot = S.Plot("notthere", "sources", "1d")
+plot[1].AddData("hPt", "notthere")
+p.pm.AddPlot(plot)
 for i, source in enumerate(("dta", "xyz", "dat.a")):
     plot = S.Plot(f"s{i}", "sources", "1d")
     plot[1].AddData("hPt", source)
@@ -108,6 +113,8 @@ for name, source, expected, what in CASES:
     want = f"not found in the inputs of {source}" + (f"; did you mean {', '.join(expected)}?" if expected else "")
     got = reason(location)
     check(f"{what}: {location}", got == want, f"{got}, expected {want}")
+got = reason("notthere:hPt")
+check("a name like that of a file that does not exist: the file, no suggestion", got == f"not found in the inputs of notthere: file {p.path('hPtt.csv')} does not exist", got)
 check("an undefined data source: the defined ones like it", reason("dta:hPt") == "data source not defined; did you mean data?", reason("dta:hPt"))
 check("a data source whose name is refused: the illegal character, no suggestion", reason("dat.a:hPt") == "data source not defined: its name contains illegal character '.'", reason("dat.a:hPt"))
 check("an undefined data source like none: no suggestion", reason("xyz:hPt") == "data source not defined", reason("xyz:hPt"))

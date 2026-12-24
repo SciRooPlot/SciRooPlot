@@ -1089,6 +1089,14 @@ string PlotManager::DataReader::MissingReason(const string& dataSource, const st
     return (similar.empty()) ? " (data source not defined)" : " (data source not defined; did you mean " + join_strings(similar, ", ") + "?)";
   }
   if (auto it = mNotFoundData.find(dataSource); it != mNotFoundData.end() && it->second.count(name)) {
+    // data named after a file that is not there: the name is not the mistake
+    if (auto inputs = mExpandedInputs.find(BaseSource(dataSource)); inputs != mExpandedInputs.end()) {
+      for (const auto& input : inputs->second) {
+        std::error_code ec;
+        const string fileName = split_input_path(expand_path(input).value_or(""))[0];
+        if (!fileName.empty() && is_missing_local_file(fileName, ec)) return fmt::format(" (not found in the inputs of {}: file {} does not exist)", dataSource, fileName);
+      }
+    }
     string suggestion;
     if (auto similar = mSimilarNames.find(dataSource); similar != mSimilarNames.end()) {
       if (auto names = similar->second.find(name); names != similar->second.end()) {
