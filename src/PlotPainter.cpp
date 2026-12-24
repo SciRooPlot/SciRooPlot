@@ -4884,6 +4884,10 @@ bool PlotPainter::DivideByBinWidth(item_state_t& state, PtrT ptr, const Plot::Pa
       ptr->GetStats(stats);
       const double_t entries = ptr->GetEntries();
       ptr->Scale(1., "width");
+      // Poisson errors are those of counts: ROOT leaves them out for scaled contents, which it tells by the statistics
+      double_t scaled[TH1::kNstat] = {};
+      ptr->GetStats(scaled);
+      if (scaled[0] != scaled[1]) ptr->SetBinErrorOption(TH1::kNormal);
       ptr->PutStats(stats);
       ptr->SetEntries(entries);
     };

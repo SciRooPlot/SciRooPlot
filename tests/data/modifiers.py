@@ -203,6 +203,7 @@ edgeInputs = {
     "ep1": ROOT.TProfile("ep1", "", 10, 0.0, 10.0),
     "ep2": ROOT.TProfile2D("ep2", "", 4, 0.0, 4.0, 4, 0.0, 4.0),
     "ep3": ROOT.TProfile3D("ep3", "", 4, 0.0, 4.0, 4, 0.0, 4.0, 4, 0.0, 4.0),
+    "ewp": ROOT.TH1D("ewp", "", 5, 0.0, 10.0),  # counts with Poisson errors
     "epoly": ROOT.TH2Poly("epoly", "", 0.0, 4.0, 0.0, 4.0),
     "eg": ROOT.TGraph(3, np.array([1.0, 2.0, 3.0]), np.array([1.0, 4.0, 9.0])),
 }
@@ -217,6 +218,11 @@ for name, h in edgeInputs.items():
         if not name.endswith("n"):
             h.SetBinError(c, 0.1 + 0.05 * (c % 5))
     h.SetEntries(100)
+edgeInputs["ewp"].Reset("ICES")
+edgeInputs["ewp"].SetBinErrorOption(ROOT.TH1.kPoisson)
+for b, count in enumerate((0, 1, 4, 10, 25), 1):
+    for _ in range(count):
+        edgeInputs["ewp"].Fill(2 * b - 1)
 for i in range(10):
     edgeInputs["ep1"].Fill(i + 0.5, 2.0 + i)
     edgeInputs["ep1"].Fill(i + 0.5, 3.0 + 2 * i)
@@ -264,6 +270,10 @@ for name, (data, base, modify, _, _) in edgeCases.items():
 widthPlot = S.Plot("poly_width", "edges", "2d")  # each polygon divided by its area, the error with it
 widthPlot[1].AddData("epoly", "ed").DivideBinWidth()
 v.pm.AddPlot(widthPlot)
+for name, modify in {"poisson": lambda d: d, "poisson_width": lambda d: d.DivideBinWidth(), "poisson_scale": lambda d: d.Scale(0.5)}.items():
+    poissonPlot = S.Plot(name, "edges", "1d")
+    modify(poissonPlot[1].AddData("ewp", "ed"))
+    v.pm.AddPlot(poissonPlot)
 ratioPlot = S.Plot("ratio", "edges", "1d")  # both inputs rebinned to the same edges: divided bin by bin
 ratioPlot[1].AddRatio(S.Data("e1", "ed"), S.Data("e1", "ed")).Both().RebinX([0.0, 3.0, 10.0])
 v.pm.AddPlot(ratioPlot)
@@ -328,6 +338,10 @@ check("rebinning to edges, both ratio inputs: divided bin by bin", ratioContents
 polys = [o for o in edgeRun.objects("poly_width", "edges") if o.InheritsFrom("TH2Poly")]
 density = [(polys[0].GetBinContent(b), polys[0].GetBinError(b)) for b in range(1, 5)] if polys else None
 check("DivideBinWidth of a TH2Poly whose polygons have another area than 1: contents and errors (the root of the counts) by the area", density == [(4.0, 1.0)] * 4, str(density))
+# Poisson errors belong to counts: a histogram divided by its bin widths (all 2) is the one scaled by a half, errors above and below included
+withErrors = {n: [(h.GetBinContent(b), h.GetBinErrorLow(b), h.GetBinErrorUp(b)) for b in range(1, 6)] for n in ("poisson", "poisson_width", "poisson_scale") for h in edgeRun.objects(n, "edges")[:1]}
+check("DivideBinWidth of a histogram with Poisson errors: contents and errors as scaled", withErrors.get("poisson_width") == withErrors.get("poisson_scale") and len(withErrors) == 3, str(withErrors))
+check("a histogram with Poisson errors drawn as it is keeps them", withErrors.get("poisson", [(0, 0, 0)])[0][2] > 1.8, str(withErrors.get("poisson")))
 expectedEdgeWarnings = [w for case in edgeCases.values() for w in case[4]]
 unexpectedEdgeWarnings = [line for line in edgeRun.warnings() if not any(w in line for w in expectedEdgeWarnings)]
 check("rebinning to edges: every warning expected", not unexpectedEdgeWarnings, " | ".join(unexpectedEdgeWarnings[:3]))
