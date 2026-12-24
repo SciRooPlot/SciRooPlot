@@ -5696,11 +5696,11 @@ void PlotPainter::DivideRatio(item_state_t& state, T& data_ptr)
   auto& dataIndex = padState.dataIndex;
 
   using data_type = std::decay_t<decltype(data_ptr)>;
-  auto data_as_ratio = std::dynamic_pointer_cast<Plot::Pad::Ratio>(data);
-  if (!data_as_ratio) return;
-  bool binomialErrors = data_as_ratio->GetCorrelated();
+  auto ratio = std::dynamic_pointer_cast<Plot::Pad::Ratio>(data);
+  if (!ratio) return;
+  bool binomialErrors = ratio->GetCorrelated();
   // whose errors the ratio carries: the other side divides as exact values
-  const ratio_errors_t ratioErrors = data_as_ratio->GetErrors().value_or(both_errors);
+  const ratio_errors_t ratioErrors = ratio->GetErrors().value_or(both_errors);
   auto dropErrors = [](auto* ptr) {
     using operand_type = std::remove_pointer_t<decltype(ptr)>;
     if constexpr (std::is_base_of_v<TH1, operand_type>) {
@@ -5728,32 +5728,32 @@ void PlotPainter::DivideRatio(item_state_t& state, T& data_ptr)
     if (shown.max) shown.max = data_ptr->GetXaxis()->GetBinUpEdge(last);
   }
   StoreDoubles(data_ptr);
-  auto processDenominator = [&](auto&& denom_data_ptr) {
-    using denom_data_type = std::decay_t<decltype(denom_data_ptr)>;
-    if (ratioErrors == numer_errors) dropErrors(denom_data_ptr);
+  auto processDenominator = [&](auto&& denom) {
+    using denom_type = std::decay_t<decltype(denom)>;
+    if (ratioErrors == numer_errors) dropErrors(denom);
     if (ratioErrors == denom_errors) dropErrors(data_ptr);
-    if constexpr (is_func<denom_data_type>()) {
+    if constexpr (is_func<denom_type>()) {
       // a formula of the plot definition has no range of its own (only ROOT's default [0, 1]): it divides the whole numerator
-      if (data_as_ratio->GetDenomDataSource() == kUserFunctions) {
+      if (ratio->GetDenomDataSource() == kUserFunctions) {
         if constexpr (is_hist<data_type>()) {
           const TAxis* x = data_ptr->GetXaxis();
           const TAxis* y = data_ptr->GetYaxis();
           const TAxis* z = data_ptr->GetZaxis();
-          denom_data_ptr->SetRange(x->GetXmin(), y->GetXmin(), z->GetXmin(), x->GetXmax(), y->GetXmax(), z->GetXmax());
+          denom->SetRange(x->GetXmin(), y->GetXmin(), z->GetXmin(), x->GetXmax(), y->GetXmax(), z->GetXmax());
         } else if constexpr (is_graph_1d<data_type>()) {
           if (data_ptr->GetN() > 0) {
-            denom_data_ptr->SetRange(TMath::MinElement(data_ptr->GetN(), data_ptr->GetX()), TMath::MaxElement(data_ptr->GetN(), data_ptr->GetX()));
+            denom->SetRange(TMath::MinElement(data_ptr->GetN(), data_ptr->GetX()), TMath::MaxElement(data_ptr->GetN(), data_ptr->GetX()));
           }
         }
       }
     }
     auto unsupported = [&]() {
-      logger::error("Cannot divide {} ({}) by {} ({}): not supported.", data_ptr->GetName(), data_ptr->ClassName(), denom_data_ptr->GetName(), denom_data_ptr->ClassName());
+      logger::error("Cannot divide {} ({}) by {} ({}): not supported.", data_ptr->GetName(), data_ptr->ClassName(), denom->GetName(), denom->ClassName());
       fail = true;
     };
     if constexpr (is_hist<data_type>()) {
-      if constexpr (is_func<denom_data_type>() || is_hist<denom_data_type>() || (is_hist_1d<data_type>() && is_graph_1d<denom_data_type>())) {
-        if (!Divide(data_ptr, denom_data_ptr, binomialErrors, dataIndex != 0, padState.padID, shown)) fail = true;
+      if constexpr (is_func<denom_type>() || is_hist<denom_type>() || (is_hist_1d<data_type>() && is_graph_1d<denom_type>())) {
+        if (!Divide(data_ptr, denom, binomialErrors, dataIndex != 0, padState.padID, shown)) fail = true;
         if constexpr (is_hist_2d<data_type>()) {
           data_ptr->SetContour(0);  // colour levels stored with the numerator are none of the ratio
           data_ptr->GetZaxis()->SetTitle("ratio");
@@ -5764,14 +5764,14 @@ void PlotPainter::DivideRatio(item_state_t& state, T& data_ptr)
         unsupported();
       }
     } else if constexpr (is_graph_1d<data_type>()) {
-      if constexpr (is_graph_1d<denom_data_type>() || is_hist_1d<denom_data_type>() || is_func_1d<denom_data_type>()) {
+      if constexpr (is_graph_1d<denom_type>() || is_hist_1d<denom_type>() || is_func_1d<denom_type>()) {
         // a numerator without errors gets the errors of the denominator (as TH1::Divide): a copy with errors of the same kind
-        if constexpr (is_graph_1d<denom_data_type>() || is_hist_1d<denom_data_type>()) {
+        if constexpr (is_graph_1d<denom_type>() || is_hist_1d<denom_type>()) {
           bool asymmetric = false;
           bool denomErrors = true;  // histograms always have errors
-          if constexpr (is_graph_1d<denom_data_type>()) {
-            asymmetric = denom_data_ptr->GetEYlow() && denom_data_ptr->GetEYhigh();
-            denomErrors = asymmetric || denom_data_ptr->GetEY();
+          if constexpr (is_graph_1d<denom_type>()) {
+            asymmetric = denom->GetEYlow() && denom->GetEYhigh();
+            denomErrors = asymmetric || denom->GetEY();
           }
           if (denomErrors && data_ptr->IsA() == TGraph::Class()) {
             TGraph* withErrors = (asymmetric) ? static_cast<TGraph*>(new TGraphAsymmErrors(data_ptr->GetN(), data_ptr->GetX(), data_ptr->GetY()))
@@ -5785,7 +5785,7 @@ void PlotPainter::DivideRatio(item_state_t& state, T& data_ptr)
             data_ptr = withErrors;
           }
         }
-        if (!Divide(data_ptr, denom_data_ptr, binomialErrors, dataIndex != 0, padState.padID, shown)) fail = true;
+        if (!Divide(data_ptr, denom, binomialErrors, dataIndex != 0, padState.padID, shown)) fail = true;
         data_ptr->GetHistogram()->GetYaxis()->SetTitle("ratio");
       } else {
         unsupported();
@@ -5793,11 +5793,11 @@ void PlotPainter::DivideRatio(item_state_t& state, T& data_ptr)
     } else {
       unsupported();
     }
-    DropData(denom_data_ptr);
+    DropData(denom);
   };
 
-  if (optional<data_ptr_t> rawDenomData = DenominatorClone(*data_as_ratio, dataBuffer)) {
-    const bool denominatorMeans = PrepareOperand(state, *rawDenomData, data_as_ratio->GetDenomModify(), DataName(data_as_ratio->GetDenomName(), data_as_ratio->GetDenomDataSource()));
+  if (optional<data_ptr_t> denomData = DenominatorClone(*ratio, dataBuffer)) {
+    const bool denominatorMeans = PrepareOperand(state, *denomData, ratio->GetDenomModify(), DataName(ratio->GetDenomName(), ratio->GetDenomDataSource()));
     if (binomialErrors && ratioErrors != both_errors) {
       ReportIgnored(state, fmt::format("SetCorrelated of ratio {}", DataName(*data)), "binomial errors need the errors of numerator and denominator (SetErrors)");
       binomialErrors = false;
@@ -5806,7 +5806,7 @@ void PlotPainter::DivideRatio(item_state_t& state, T& data_ptr)
       ReportIgnored(state, fmt::format("SetCorrelated of ratio {}", DataName(*data)), "binomial errors are not defined for the mean values of a profile");
       binomialErrors = false;
     }
-    std::visit(processDenominator, *rawDenomData);
+    std::visit(processDenominator, *denomData);
   } else {
     fail = true;
   }
