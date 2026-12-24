@@ -2939,6 +2939,7 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
   }
   if constexpr (is_func<data_type>()) {
     if (data->GetNpx()) data_ptr->SetNpx(*data->GetNpx());
+    if constexpr (is_func_1d<data_type>()) AvoidPoles(data_ptr);
     if constexpr (is_func_2d<data_type>() || is_func_3d<data_type>()) {
       if (data->GetNpy()) data_ptr->SetNpy(*data->GetNpy());
     } else if (data->GetNpy()) {
@@ -3376,6 +3377,7 @@ void PlotPainter::FrameOfFunction(item_state_t& state, T data_ptr)
     } else {
       std::tie(rangeMinX, rangeMaxX) = FiniteRange(state, data_ptr, rangeMinX, rangeMaxX, true);
       data_ptr->SetRange(rangeMinX, rangeMaxX);
+      AvoidPoles(data_ptr);
       frameFuncRange = {rangeMinX, rangeMaxX, 0., 0.};
     }
   }
@@ -4496,10 +4498,10 @@ std::pair<double_t, double_t> PlotPainter::FuncRange(const item_state_t& state, 
 
 //**************************************************************************************************
 /**
- * A function that is NaN over part of [min, max] (sqrt(x) over negative x) cannot be painted by ROOT: the pad range becomes NaN, or
- * the curve runs along the frame edge. It is drawn over the part where it is a number (its ends found by bisection), if that is one
- * piece; infinities (log(x) at 0) are painted by ROOT and kept. Reported once: for a function giving the frame when the frame is made
- * (the function is then drawn over the frame's range).
+ * A function that is NaN (sqrt(x) over negative x) or infinite (exp(x*x) from x = 27) over part of [min, max] cannot be painted by
+ * ROOT: the pad range becomes NaN, or the curve runs along the frame edge. It is drawn over the part where it is a number (its ends
+ * found by bisection), if that is one piece; a single infinite point (log(x) at 0) is kept (see AvoidPoles). Reported once: for a
+ * function giving the frame when the frame is made (the function is then drawn over the frame's range).
  */
 //**************************************************************************************************
 std::pair<double_t, double_t> PlotPainter::FiniteRange(const item_state_t& state, TF1* func, double_t min, double_t max, bool forFrame)
@@ -4507,42 +4509,79 @@ std::pair<double_t, double_t> PlotPainter::FiniteRange(const item_state_t& state
   const warn_at_t at{forFrame};
   const int32_t nSamples = std::max(func->GetNpx(), 2) + 1;
   const double_t step = (max - min) / (nSamples - 1);
-  auto isNaN = [&](double_t x) { return std::isnan(func->Eval(x)); };
-  // a single NaN sample between numbers is a point ROOT draws over (sin(x)/x at 0), a longer run of them a gap it cannot draw
+  constexpr double_t kLargest = 1e300;  // beyond it the margins of the axis range become infinite
+  bool nan{}, infinite{};
+  auto isUndefined = [&](double_t x) {
+    const double_t value = func->Eval(x);
+    nan |= std::isnan(value);
+    infinite |= std::abs(value) > kLargest;
+    return std::isnan(value) || std::abs(value) > kLargest;
+  };
+  // a single such sample between numbers is a point ROOT draws over (sin(x)/x at 0), a longer run of them a gap it cannot draw
   int32_t first{-1}, last{-1};
   bool gap{};
   for (int32_t i = 0; i < nSamples; ++i) {
-    if (isNaN(min + i * step)) continue;
+    if (isUndefined(min + i * step)) continue;
     if (last >= 0 && last < i - 2) gap = true;
     if (first < 0) first = i;
     last = i;
   }
-  // an end that alone is NaN (sin(x)/x from 0, a number right beside it) is such a point as well: the range stays as given
-  if (first == 1 && !isNaN(std::nextafter(min, max))) first = 0;
-  if (last == nSamples - 2 && !isNaN(std::nextafter(max, min))) last = nSamples - 1;
+  // an end that alone is NaN (sin(x)/x from 0, a number right beside it) or infinite (1/x from 0, a number at the first value ROOT takes,
+  // half a step inside) is such a point as well: the range stays as given
+  auto isPoint = [&](double_t end, double_t inside) {
+    return !isUndefined((std::isnan(func->Eval(end))) ? std::nextafter(end, inside) : 0.5 * (end + inside));
+  };
+  if (first == 1 && isPoint(min, min + step)) first = 0;
+  if (last == nSamples - 2 && isPoint(max, max - step)) last = nSamples - 1;
   if (first == 0 && last == nSamples - 1 && !gap) return {min, max};
+  const char* what = (infinite) ? "infinite" : "NaN";
+  if (infinite && nan) what = "NaN or infinite";
   if (first < 0) {
-    Warn(at, state, "Function {} is NaN in all of [{:g}, {:g}]: ROOT cannot draw it, give it a range where it is a number (SetRangeX).",
-         DataName(*state.data), min, max);
+    Warn(at, state, "Function {} is {} in all of [{:g}, {:g}]: ROOT cannot draw it, give it a range where it is a number (SetRangeX).",
+         DataName(*state.data), what, min, max);
     return {min, max};
   }
   if (gap) {
-    Warn(at, state, "Function {} is NaN in parts of [{:g}, {:g}] that are not one piece: ROOT cannot draw it, give it a range where it is a number (SetRangeX).",
-         DataName(*state.data), min, max);
+    Warn(at, state, "Function {} is {} in parts of [{:g}, {:g}] that are not one piece: ROOT cannot draw it, give it a range where it is a number (SetRangeX).",
+         DataName(*state.data), what, min, max);
     return {min, max};
   }
   // the end between a sample giving NaN (outside) and one giving a number (inside)
   auto bisect = [&](double_t outside, double_t inside) {
     for (int32_t k = 0; k < 60; ++k) {
       const double_t middle = 0.5 * (outside + inside);
-      (isNaN(middle) ? outside : inside) = middle;
+      (isUndefined(middle) ? outside : inside) = middle;
     }
     return inside;
   };
   const double_t newMin = (first > 0) ? bisect(min + (first - 1) * step, min + first * step) : min;
   const double_t newMax = (last < nSamples - 1) ? bisect(min + (last + 1) * step, min + last * step) : max;
-  Warn(at, state, "Function {} is NaN in parts of [{:g}, {:g}]: drawn over [{:g}, {:g}], where it is a number.", DataName(*state.data), min, max, newMin, newMax);
+  Warn(at, state, "Function {} is {} in parts of [{:g}, {:g}]: drawn over [{:g}, {:g}], where it is a number.", DataName(*state.data), what, min, max, newMin, newMax);
   return {newMin, newMax};
+}
+
+//**************************************************************************************************
+/**
+ * ROOT paints a function from its values at the middle of the Npx steps of its range: one of them hitting a pole (1/(x-5) over [0, 10]
+ * with 101 steps) makes the axis range NaN, and nothing is drawn. A few steps more pass beside it.
+ */
+//**************************************************************************************************
+void PlotPainter::AvoidPoles(TF1* func)
+{
+  const int32_t npx = func->GetNpx();
+  const double_t min = func->GetXmin();
+  const double_t max = func->GetXmax();
+  auto hitsPole = [&](int32_t n) {
+    for (int32_t i = 0; i < n; ++i) {
+      if (std::isinf(func->Eval(min + (i + 0.5) * (max - min) / n))) return true;
+    }
+    return false;
+  };
+  for (int32_t n = npx; n < npx + 10; ++n) {
+    if (hitsPole(n)) continue;
+    if (n != npx) func->SetNpx(n);
+    return;
+  }
 }
 
 //**************************************************************************************************

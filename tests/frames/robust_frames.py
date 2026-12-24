@@ -76,6 +76,14 @@ for name, (text, low, high) in REMOVABLE_ENDS.items():
         plot[1].AddFunction(text).SetRangeX(low, high)
         p.pm.AddPlot(plot)
 
+# a function infinite where ROOT samples it (a pole in the middle of a step), and one infinite from about x = 26.3 on: alone the axis
+# range became NaN and nothing was drawn, not even the axes; 1/x from 0 is infinite only where ROOT does not look
+INFINITE = {"pole": ("1/(x-50.5)", 100.0), "overflow": ("exp(x*x)", 100.0), "start": ("1/x", 100.0)}
+for name, (text, high) in INFINITE.items():
+    plot = S.Plot(f"a_infinite_{name}", "robust", "1d")
+    plot[1].AddFunction(text).SetRangeX(0.0, high).SetNpx(100)
+    p.pm.AddPlot(plot)
+
 # a function that is NaN everywhere in its range, and an efficiency of three dimensions: not drawn, each with the reason
 plot = S.Plot("a_nowhere", "robust", "1d")
 plot[1].AddFunction("sqrt(-1-x*x)").SetRangeX(0.0, 2.0)
@@ -210,6 +218,17 @@ for name, (text, low, high) in REMOVABLE_ENDS.items():
             ranges == [(low, high)] and bool(frame) and frame["X"] == (low, high) and not said,
             f"drawn over {ranges}, frame {frame and frame['X']} | " + " | ".join(said),
         )
+for name, (text, high) in INFINITE.items():
+    frame = run.frame(f"a_infinite_{name}", "robust")
+    said = [line for line in run.warnings() if text in line]
+    end = 26.28 if name == "overflow" else high  # exp(x*x) reaches 1e300 there
+    check(
+        f"a function with infinite values has a finite frame up to its last finite value: {name}",
+        bool(frame) and all(map(math.isfinite, frame["Y"])) and frame["Y"][1] > frame["Y"][0] and math.isclose(frame["X"][1], end, rel_tol=1e-3),
+        f"frame {frame}",
+    )
+    reported = len(said) == 1 and "is infinite in parts of [0, 100]: drawn over [0, 26.2" in said[0]
+    check(f"a function is reported as infinite only if a part of its range is lost: {name}", reported if name == "overflow" else not said, " | ".join(said))
 named = {message_name(case["kind"], case["variant"], source_of(case["variant"], case["storage"])) for case in todo if holds_nonfinite(case["kind"], case["variant"], case["storage"])}
 unreported = sorted(name for name in named if not any(message_text(line).startswith(f"{name} ") and "NaN" in line for line in run.warnings()))
 check("data with a NaN or infinite value is reported by name", not unreported, ", ".join(unreported))
