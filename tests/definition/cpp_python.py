@@ -8,7 +8,7 @@ type each call returns): a C++ program saves them as Python does. Reference: the
 Cases written only in Python (a list for a Data) are left out. The invalid values of definition/setter_checks.py are reported alike in
 both languages (but values Python's conversion of the argument refuses, which C++ converts itself).
 Covers: braced lists of projections, of contour levels and of hex colours, a ratio reached again after selecting a side, invalid values
-reported alike in both languages, plots saved by a program with a decimal-comma locale.
+reported alike in both languages, an axis assigned from another one, plots saved by a program with a decimal-comma locale.
 """
 
 import os
@@ -87,6 +87,22 @@ for side in ("Numer()", "Denom()", "Both()"):
             "why": "modifiers of a ratio reached again",
             "py": f'p = Plot("{{name}}", "g", "1d")\np[1].AddRatio("h", "s", "h2", "s2").{side}.Normalize()\np[1](1).Scale(2.0)\npm.AddPlot(p)',
             "cpp": f'{{\n  Plot p("{{name}}", "g", "1d");\n  p[1].AddRatio("h", "s", "h2", "s2").{side}.Normalize();\n  p[1](1).Scale(2.);\n  pm.AddPlot(p);\n}}',
+        }
+    )
+
+# an axis assigned in C++ (Python has no assignment of axes) takes the settings of the other one and stays the axis of its place
+for source, how in (("p[1]['X']", "from the X axis"), ("axis", "from an axis of no pad")):
+    settings = '.SetTitle("title").SetRange(1., 2.).SetLabels({{1., "one"}})'
+    cases.append(
+        {
+            "cls": "C++",
+            "method": f"p[1]['Y'] = {source}",
+            "params": (),
+            "host": "pad",
+            "variant": "assigned",
+            "why": f"an axis assigned {how}",
+            "py": 'p = Plot("{name}", "g", "1d")\n' + "".join(f'p[1]["{axis}"].SetTitle("title").SetRange(1.0, 2.0).SetLabels([(1.0, "one")])\n' for axis in ("XY" if source != "axis" else "Y")) + "pm.AddPlot(p)",
+            "cpp": '{\n  Plot p("{name}", "g", "1d");\n  ' + ("Plot::Pad::Axis axis;\n  " if source == "axis" else "") + f"{source}{settings};\n  p[1]['Y'] = {source};\n  pm.AddPlot(p);\n}}",
         }
     )
 

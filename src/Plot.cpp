@@ -1877,7 +1877,9 @@ ptree Plot::Pad::GetPropertyTree() const
 
   for (const auto& axis : {'X', 'Y', 'Z', 'C'}) {
     if (mAxes.find(axis) != mAxes.end()) {
-      padTree.put_child(string("AXIS_") + axis, mAxes.at(axis).GetPropertyTree());
+      auto axisTree = mAxes.at(axis).GetPropertyTree();
+      axisTree.put("name", axis);  // that of its place: an axis assigned from another one (pad['Y'] = pad['X']) holds the name of that one
+      padTree.put_child(string("AXIS_") + axis, axisTree);
     }
   }
 
@@ -2011,10 +2013,9 @@ Plot::Pad::Axis& Plot::Pad::GetAxis(const char axis)
   if (std::find(allowedAxes.begin(), allowedAxes.end(), axis) == allowedAxes.end()) {
     logger::throw_invalid_argument("Axis '{}' does not exist: use 'X', 'Y', 'Z' or 'C' (the content of a 3d histogram).", axis);
   }
-  if (mAxes.find(axis) == mAxes.end()) {
-    mAxes[axis] = Axis(axis);
-  }
-  return mAxes[axis];
+  Axis& padAxis = mAxes[axis];
+  padAxis.mName = axis;  // also of an axis assigned from another one
+  return padAxis;
 }
 
 //**************************************************************************************************
@@ -4249,7 +4250,7 @@ auto Plot::Pad::Axis::SetTimeFormat(const string& timeFormat) -> decltype(*this)
 }
 auto Plot::Pad::Axis::SetLabels(const vector<pair<double_t, string>>& labels) -> decltype(*this)
 {
-  if (mName != 'X' && mName != 'Y') {
+  if (mName && mName != 'X' && mName != 'Y') {  // no name: an axis not of a pad (yet)
     logger::warning("The labels set for axis {} are ignored: values of choice are labelled on the X and Y axis.", mName);
     return *this;
   }
