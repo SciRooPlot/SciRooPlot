@@ -302,9 +302,10 @@ EXPLICIT = {  # layouts of past bugs and of the documentation
     "scale cells per row": [[panel(), panel(), scale_cell()], [panel(), panel(), scale_cell()]],
     "own scale before a scale cell": [[panel(scale=True), scale_cell()]],
     "own scales with a gap": [[panel(scale=True), gap(), panel(scale=True)]],
+    "hole below a scale cell narrower than the margin": [[panel(), scale_cell()], [panel(), empty(hole=True)]],
     "gap next to a cell from above": [[panel(span=(1, 2)), gap(), panel()], [panel()]],
 }
-EXPLICIT_LENGTHS = {"no space at one boundary, global elsewhere": dict(DEFAULT, spacing=20.0)}
+EXPLICIT_LENGTHS = {"no space at one boundary, global elsewhere": dict(DEFAULT, spacing=20.0), "hole below a scale cell narrower than the margin": dict(DEFAULT, scale=20.0)}
 
 INVALID = {  # rows: the part of the message naming the problem
     "a cell beyond the last row": ([[S.Panel().Span(1, 2), S.Panel()]], "spans below the last row"),

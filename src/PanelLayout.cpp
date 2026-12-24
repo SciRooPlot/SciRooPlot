@@ -581,7 +581,7 @@ void PanelLayout::ApplyGeometry(Plot& plot, grid_t& grid) const
       y1 = (r1 + 1 == nRows) ? canvasHeight : (below.panel ? frameTop[r1 + 1] - mMarginTop : boundaryY[r1]);
     } else {
       x0 = (c0 == 0) ? 0. : (!left.panel && !left.scale ? frameLeft[c0] - mMarginLeft : boundaryX[c0 - 1]);
-      x1 = (c1 + 1 == nCols) ? canvasWidth : (!right.panel && !right.scale ? frameRight[c1] + rightMargin(c1) : boundaryX[c1]);
+      x1 = (c1 + 1 == nCols) ? canvasWidth : (!right.panel && !right.scale ? std::min(frameRight[c1] + rightMargin(c1), canvasWidth) : boundaryX[c1]);
       y0 = (r0 == 0) ? 0. : (!above.panel ? frameTop[r0] - mMarginTop : boundaryY[r0 - 1]);
       y1 = (r1 + 1 == nRows) ? canvasHeight : (!below.panel ? frameBottom[r1] + mMarginBottom : boundaryY[r1]);
     }
