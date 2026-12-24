@@ -5,7 +5,7 @@ palette for the whole canvas (its default, e.g. for images made by the web canva
 exists once per canvas there: it gets the text format of the first data setting one and the candle ranges of the first pad not using
 ROOT's (0.5 and 1), else ROOT's defaults. The canvas keeps the size it was painted with instead of being fitted into the browser window
 (a fixed canvas size), set once: a size chosen later in the browser stays. The y range of a 1d frame stays when the browser reports the
-ranges it drew without a zoom (as after every drawing). The browser (JSROOT) gets what it needs to draw as ROOT does: the z range of each
+ranges it drew without a zoom (as after every drawing); a frame without a range of its own gets the one painted. The browser (JSROOT) gets what it needs to draw as ROOT does: the z range of each
 2d frame and colour scale in their options (HMIN, HMAX) and only for ranges beginning below zero the option leaving out the empty bins of
 the frame (01, with which it paints the empty bins of the data in the lowest colour), also after the browser reported its options, one colour scale per frame, data
 with levels of its own drawn SAME0, x errors left out with X0 right after E, the x divisions of a pad as ROOT scales them by its width,
@@ -47,6 +47,11 @@ def snapshot(canvas, delivery):
 def specials(snap, kind):
     """the snapshots of a kind (4: colours and palette, 5: gStyle) of a pad snapshot, not of its sub-pads"""
     return [prim["fSnapshot"] for prim in snap.get("fPrimitives", []) if prim.get("fKind") == kind]
+
+
+def prims(snap):
+    """(option, object) of the primitives of a pad snapshot that are objects"""
+    return [(prim.get("fOption", ""), prim["fSnapshot"]) for prim in snap.get("fPrimitives", []) if prim.get("fKind") == 1 and isinstance(prim.get("fSnapshot"), dict)]
 
 
 def sub_pad(snap, name):
@@ -153,6 +158,17 @@ for name, (kind, setup) in RANGES.items():
     add_data(plot[1], kind)
     setup(plot)
     p.pm.AddPlot(plot)
+# frames whose range ROOT finds: (data, setup, value axis is x)
+AUTOMATIC = {
+    "auto_hist": ("hist", lambda pl, d: None, False),
+    "auto_log": ("hist", lambda pl, d: pl[1]["Y"].SetLog(), False),
+    "auto_min": ("hist", lambda pl, d: pl[1]["Y"].SetMinRange(1.0), False),
+    "auto_hbar": ("hist", lambda pl, d: d.SetDrawOption(S.hbars), True),
+}
+for name, (kind, setup, _) in AUTOMATIC.items():
+    plot = S.Plot(name, "automatic", "1d")
+    setup(plot, add_data(plot[1], kind))
+    p.pm.AddPlot(plot)
 
 # what the browser needs to draw as ROOT does (see the docstring)
 plot = S.Plot("map", "browser", "2d")
@@ -242,6 +258,15 @@ for name in RANGES:
         painted[1] != -1111 and all(close(a, b, 1e-6) for a, b in zip(got, painted)),
         f"{got}, painted {painted}",
     )
+for name, (_, _, frameIsX) in AUTOMATIC.items():
+    canvas = run.canvas(name, "automatic")
+    pad = canvas.GetPad(1)  # with the ranges as painted
+    painted = (pad.GetUxmin(), pad.GetUxmax()) if frameIsX else (pad.GetUymin(), pad.GetUymax())
+    painted = tuple(10**end for end in painted) if (pad.GetLogx() if frameIsX else pad.GetLogy()) else painted
+    canvas.Draw()
+    frames = [obj for _, obj in prims(sub_pad(snapshot(canvas, 1), "Pad_1")) if obj.get("fName", "").startswith("axis_hist_pad_")]
+    got = [(frame["fMinimum"], frame["fMaximum"]) for frame in frames]
+    check(f"a frame without a range gives the browser the range painted ({name})", got and all(close(a, b, 1e-6) for ends in got for a, b in zip(ends, painted)), f"{got}, painted {painted}")
 for name, size in SIZES.items():
     canvas = run.canvas(name, "sizes")
     painted = (canvas.GetWw(), canvas.GetWh())  # as written
@@ -255,11 +280,6 @@ for name, size in SIZES.items():
     snapshot(canvas, 1)
     got = (canvas.GetWw(), canvas.GetWh())
     check(f"a canvas size chosen in the browser stays ({name})", got == (300, 200), f"{got}")
-
-
-def prims(snap):
-    """(option, object) of the primitives of a pad snapshot that are objects"""
-    return [(prim.get("fOption", ""), prim["fSnapshot"]) for prim in snap.get("fPrimitives", []) if prim.get("fKind") == 1 and isinstance(prim.get("fSnapshot"), dict)]
 
 
 def ndivisions(n):
