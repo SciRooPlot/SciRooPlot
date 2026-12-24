@@ -10,9 +10,8 @@ Covers: titles of colour scales and 3d views placed by their widest label, the p
 labels (estimated other than TGaxis does it: titles on top of the labels or far from them).
 """
 
-import numpy as np
 
-from srptest import DATA_KINDS, ROOT, WORK, Project, S, add_data, cases, check, close, describe, finish
+from srptest import DATA_KINDS, ROOT, WORK, Project, S, add_data, bitmap, cases, check, close, describe, finish, quiet
 
 KINDS = tuple(k for k, (dim, cls, props) in DATA_KINDS.items() if dim == 2 and not cls.startswith("TF") or dim == 3 and "binned" in props)
 LABELS = {"short": None, "long": (0.0012345, 123.456), "exponent": (0.0, 123456.0), "small": (0.00012, 0.00016)}  # ranges of the value axis
@@ -72,12 +71,10 @@ check("the plots are made without errors", not run.errors(), " | ".join(run.erro
 def painted(name, group):
     canvas = run.canvas(name, group)
     ROOT.SetOwnership(canvas, True)
-    level, ROOT.gErrorIgnoreLevel = ROOT.gErrorIgnoreLevel, ROOT.kWarning
-    canvas.Print(f"{WORK}/titles.png")
-    ROOT.gErrorIgnoreLevel = level
-    image = ROOT.TASImage.Open(f"{WORK}/titles.png")
-    W, H = image.GetWidth(), image.GetHeight()
-    argb = np.frombuffer(image.GetArgbArray(), dtype=np.uint32, count=W * H).reshape(H, W)
+    with quiet():
+        canvas.Print(f"{WORK}/titles.png")
+    argb = bitmap(f"{WORK}/titles.png")
+    H, W = argb.shape
     return (((argb >> 16) & 0xFF) < 100) & (((argb >> 8) & 0xFF) < 100) & ((argb & 0xFF) < 100), W, H
 
 

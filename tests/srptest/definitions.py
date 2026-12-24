@@ -1,14 +1,18 @@
 """The plot definition: the interface in both languages, the test values of its setters and random plot definitions."""
 
+import ctypes
+import json
 import math
 import os
 import random
 import re
+import shlex
 import sys
+import tempfile
 
 import numpy as np
 
-from .framework import SOURCE, PREFIX, ROOT, S
+from .framework import SOURCE, PREFIX, ROOT, S, without_colours
 from .data import DATA_1D, DATA_2D, DATA_3D, DATA_KINDS, DATA_POLAR, VARIANTS, data_objects, formula, has_variant, points_name, source_of, write_objects, write_tree
 from .project import run
 
@@ -191,14 +195,14 @@ def info_plots(path):
     return {key: info_values(children) for key, _, children in read_info(path)}
 
 
-_libc = __import__("ctypes").CDLL(None)
+_libc = ctypes.CDLL(None)
 
 
 def captured(func):
     """runs func and returns (its result or the exception, everything printed meanwhile, also by C++ code)"""
     sys.stdout.flush()
     sys.stderr.flush()
-    with __import__("tempfile").TemporaryFile() as tmp:
+    with tempfile.TemporaryFile() as tmp:
         saved = os.dup(1), os.dup(2)
         os.dup2(tmp.fileno(), 1)
         os.dup2(tmp.fileno(), 2)
@@ -215,7 +219,7 @@ def captured(func):
             os.close(saved[0])
             os.close(saved[1])
         tmp.seek(0)
-        text = re.sub(r"\x1b\[[0-9;]*m", "", tmp.read().decode(errors="replace"))
+        text = without_colours(tmp.read().decode(errors="replace"))
     return result, text
 
 
@@ -931,9 +935,6 @@ def random_definition(seed, nPlots, sources, project):
 def cpp_program(folder, source, name="definePlots"):
     """builds a C++ program of the plot definition with the CMake file of the templates (ROOT found through CMAKE_PREFIX_PATH);
     returns (the program or None, the output of the build, the compile command of the source and its folder)"""
-    import json
-    import shlex
-
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, "DefinePlots.cpp"), "w") as f:
         f.write(source)

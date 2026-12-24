@@ -1,6 +1,8 @@
 """The framework of the tests: the work folder and the modules under test, checks, case lists and the files written by the
 output modes."""
 
+import atexit
+import contextlib
 import glob
 import itertools
 import os
@@ -184,8 +186,6 @@ def display(own=False, screen="3200x2400"):
         return True
     if not shutil.which("Xvfb"):
         return False
-    import atexit
-
     # a display number of its own, picked at random: with -displayfd two servers starting at the same moment can take the same number,
     # and the one that has to move on writes its number a second time and ends
     for _ in range(10):
@@ -203,6 +203,21 @@ def display(own=False, screen="3200x2400"):
             return True
         server.terminate()
     return False
+
+
+def without_colours(text):
+    """a printed text without the escape sequences of colours"""
+    return re.sub(r"\x1b\[[0-9;]*m", "", text)
+
+
+@contextlib.contextmanager
+def quiet():
+    """without the infos of ROOT (canvas printed, file written)"""
+    level, ROOT.gErrorIgnoreLevel = ROOT.gErrorIgnoreLevel, ROOT.kWarning
+    try:
+        yield
+    finally:
+        ROOT.gErrorIgnoreLevel = level
 
 
 def bitmap(path):

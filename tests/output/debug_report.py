@@ -99,10 +99,15 @@ def colour(text):
     return rgba(m.group(1), float(m.group(2)) if m.group(2) else None) if m else None
 
 
+def report(name):
+    """the report lines of a plot, without the plot label"""
+    lines = [line for line in run.messages(name, "report") if "[ DEBU" in line]
+    return [line.split(f"Plot {name} from group report: ", 1)[1] for line in lines if f"Plot {name} from group report: " in line]
+
+
 for i, case in enumerate(todo):
     what = describe(case)
-    lines = [re.sub(r"\x1b\[[0-9;]*m", "", line) for line in run.messages(f"r{i}", "report") if "[ DEBU" in line]
-    lines = [line.split(f"Plot r{i} from group report: ", 1)[1] for line in lines if f"Plot r{i} from group report: " in line]
+    lines = report(f"r{i}")
     canvas = run.canvas(f"r{i}", "report")
     if not canvas:
         check(f"plot made: {what}", False, " | ".join(run.errors()[:2]))
@@ -187,12 +192,6 @@ zeros = [line for line in run.messages("zeros", "report") if "Pad 1, data 1 (" i
 frameHist = next(pad for pad in run.canvas("zeros", "report").GetListOfPrimitives() if pad.GetName().startswith("Pad_")).GetPrimitive("axis_hist_pad_1")
 want = f"z {frameHist.GetMinimum():.4g} to {frameHist.GetMaximum():.4g} (log)"
 check("a map with empty cells on log z: the colour range of the frame, above zero", len(zeros) == 1 and want in zeros[0] and frameHist.GetMinimum() > 0, f"{' | '.join(zeros)}; expected {want}")
-
-
-def report(name):
-    """the report lines of a plot, without colours and the plot label"""
-    lines = [re.sub(r"\x1b\[[0-9;]*m", "", line) for line in run.messages(name, "report") if "[ DEBU" in line]
-    return [line.split(f"Plot {name} from group report: ", 1)[1] for line in lines if f"Plot {name} from group report: " in line]
 
 
 # values 1 to 10 along x, an x range up to 6: four bars reach beyond the frame on the right

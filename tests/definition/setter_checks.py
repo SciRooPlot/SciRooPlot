@@ -369,8 +369,7 @@ NAMED = {
 }
 for what, (call, text) in NAMED.items():
     _, printed = S.captured(call)
-    plain = re.sub(r"\x1b\[[0-9;]*m", "", printed)
-    S.check(f"the message names what it refers to: {what}", text in plain, plain.strip())
+    S.check(f"the message names what it refers to: {what}", text in printed, printed.strip())
 # a normalization range without isDensity would be taken as isDensity and minimum: refused by the conversion (in C++ a deleted overload)
 result, _ = S.captured(lambda: S.S.Data("h", "s").Normalize(2.0, 6.0))
 S.check("Normalize(min, max) without isDensity is refused", isinstance(result, TypeError), repr(result))
@@ -411,6 +410,6 @@ _, printed = S.captured(iterated.Print)
 S.check("iterating over a plot is refused and makes no pads", isinstance(result, TypeError) and "not iterable" in str(result) and "Pad " not in printed, f"{result!r} | {printed[:200]}")
 # a base plot that cannot be made is reported once: adding what MakeBasePlot returned for it says nothing more
 _, printed = S.captured(lambda: S.S.PlotManager().AddBasePlot(S.S.PlotManager.MakeBasePlot("1d_16x16")))
-errorLines = [line for line in re.sub(r"\x1b\[[0-9;]*m", "", printed).splitlines() if "ERR" in line]
+errorLines = [line for line in printed.splitlines() if "ERR" in line]
 S.check("a base plot with too many pads: one error", len(errorLines) == 1 and "more than 255 pads" in errorLines[0], printed)
 S.finish()

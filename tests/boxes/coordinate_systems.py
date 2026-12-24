@@ -364,7 +364,7 @@ plot[1].AddEllipse((0.7, 0.4), 0.15, 0.05).SetPadCoordinates().SetRotation(30.0)
 plot[1].AddArrow((2.0, 5.0), (20.0, 50.0))
 q.pm.AddPlot(plot)
 reported = q.plot("reports", env={"SCIROOPLOT_VERBOSITY": "debug"})
-said = [re.sub(r"\x1b\[[0-9;]*m", "", line) for line in reported.lines("DEBU") if "Plot reports" in line]
+said = [line for line in reported.lines("DEBU") if "Plot reports" in line]
 for what, want in (
     ("a text of one line aligned at its position: that position", 'Pad 1, text 1 "aligned text": (0.3, 0.6)'),
     ("a text of several lines: its upper left corner", 'Pad 1, text 2 "upper left…": (0.1, 0.9)'),

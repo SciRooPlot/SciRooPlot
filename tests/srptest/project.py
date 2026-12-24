@@ -14,9 +14,8 @@ import sys
 import time
 import traceback
 
-import numpy as np
 
-from .framework import PREFIX, ROOT, S, WORK, check
+from .framework import PREFIX, ROOT, S, WORK, bitmap, check, quiet, without_colours
 from .data import DATA_KINDS, STORED_KINDS, data_objects, option, rgba, source_of, stored, write_objects
 
 
@@ -25,12 +24,13 @@ from .data import DATA_KINDS, STORED_KINDS, data_objects, option, rgba, source_o
 # ---------------------------------------------------------------------------------------------
 # how a sanitizer build reports what it found: the program ends with it, often after all its plots are made
 SANITIZER_MARKS = ("ERROR: AddressSanitizer", "ERROR: LeakSanitizer", "runtime error:")
+STOPPED = "*** stopped: the program did not end"
 
 
 def saved_file(log, ending=".root"):
     """the file a run of a mode joining plots (root+, pdf+, gif+) names when it saved them, as it names it: by its path within the output
     directory (None if it saved none)"""
-    named = re.findall(r"Saved \d+ plots? to (.+%s)\.\s*$" % re.escape(ending), re.sub(r"\x1b\[[0-9;]*m", "", log), re.M)
+    named = re.findall(r"Saved \d+ plots? to (.+%s)\.\s*$" % re.escape(ending), without_colours(log), re.M)
     return named[-1] if named else None
 
 
@@ -67,7 +67,7 @@ class Run:
 
     def __init__(self, proc, outdir, snapshot):
         self.rc = proc.returncode
-        self.log = attributed(re.sub(r"\x1b\[[0-9;]*m", "", proc.stdout).replace("\r\n", "\n")) + attributed(re.sub(r"\x1b\[[0-9;]*m", "", proc.stderr).replace("\r\n", "\n"))
+        self.log = attributed(without_colours(proc.stdout).replace("\r\n", "\n")) + attributed(without_colours(proc.stderr).replace("\r\n", "\n"))
         self._held, self._colours = None, True
         self.file = None
         written = [os.path.join(folder, name) for folder, _, names in os.walk(outdir) for name in names if name.endswith(".root")]
@@ -240,14 +240,12 @@ def pixels(canvas, keep, pad=1):
     for obj in list(primitives):
         if not keep(obj) or obj.InheritsFrom("TExec"):
             primitives.Remove(obj)
-    level, ROOT.gErrorIgnoreLevel = ROOT.gErrorIgnoreLevel, ROOT.kWarning
-    canvas.Print(_PNG)
-    ROOT.gErrorIgnoreLevel = level
-    image = ROOT.TASImage.Open(_PNG)
-    width, height = image.GetWidth(), image.GetHeight()
-    argb = np.frombuffer(image.GetArgbArray(), dtype=np.uint32, count=width * height).reshape(height, width).copy()
+    with quiet():
+        canvas.Print(_PNG)
+    argb = bitmap(_PNG)
+    height, width = argb.shape
     x0, y0, w, h = padObj.GetAbsXlowNDC(), padObj.GetAbsYlowNDC(), padObj.GetAbsWNDC(), padObj.GetAbsHNDC()
-    del image, canvas
+    del canvas
     return argb, lambda x, y: ((x0 + x * w) * width, (1.0 - (y0 + y * h)) * height)
 
 
@@ -277,9 +275,6 @@ def in_chunks(todo, compare, size=500):
             check(f"comparison of cases {chunk.start} to {chunk.stop - 1} ran", False, f"the process comparing them ended with status {os.waitpid(pid, 0)[1]}")
             continue
         os.waitpid(pid, 0)
-
-
-STOPPED = "*** stopped: the program did not end"
 
 
 def run_in_terminal(command, timeout, env=None):
@@ -438,8 +433,8 @@ class Output:
     def __init__(self, proc, seconds=0.0):
         self.rc = proc.returncode
         # without colours and without the margin of printed lines ("       | ")
-        self.stdout = re.sub(r"(?m)^ {7}\| ", "", attributed(re.sub(r"\x1b\[[0-9;]*m", "", proc.stdout)))
-        self.stderr = re.sub(r"(?m)^ {7}\| ", "", attributed(re.sub(r"\x1b\[[0-9;]*m", "", proc.stderr)))
+        self.stdout = re.sub(r"(?m)^ {7}\| ", "", attributed(without_colours(proc.stdout)))
+        self.stderr = re.sub(r"(?m)^ {7}\| ", "", attributed(without_colours(proc.stderr)))
         self.text = self.stdout + self.stderr
         self.seconds = seconds
 

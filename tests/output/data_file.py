@@ -13,7 +13,6 @@ named as that file, a picture that cannot be written over an earlier one (report
 same second on a file system with timestamps in seconds (written, not reported; only where an ext2 image can be mounted, as root)."""
 
 import os
-import re
 import subprocess
 
 from srptest import DATA_KINDS, ROOT, VARIANTS, Project, S, add_data, base_of, captured, cases, check, data_objects, describe, finish, func_diff, graph_diff, has_variant, hist_diff, left_out, points_name, source_of
@@ -184,7 +183,7 @@ pm.GeneratePlots("root+", "b")
 pm.GeneratePlots("root+", "b")
 """)
 left = [line for line in out.text.splitlines() if "is left out of g.root: ROOT deleted its canvas" in line]
-check("a plot whose canvas ROOT deleted is left out of the file, said once", len(left) == 1 and "Plot a from group g" in re.sub(r"\x1b\[[0-9;]*m", "", left[0]) and out.text.count("Saved 1 plot") == 2, out.text[-600:])
+check("a plot whose canvas ROOT deleted is left out of the file, said once", len(left) == 1 and "Plot a from group g" in left[0] and out.text.count("Saved 1 plot") == 2, out.text[-600:])
 
 # a name of the data file outside of the output directory: refused where set; plots of a group named as that file; a picture whose earlier file cannot be
 # written over (immutable for root, read-only otherwise) is reported, not logged as created

@@ -21,7 +21,7 @@ decades as 10^{n} or as numbers without exponent).
 
 import numpy as np
 
-from srptest import ROOT, WORK, Project, S, bitmap, cases, check, describe, finish
+from srptest import ROOT, WORK, Project, S, bitmap, cases, check, describe, finish, quiet
 
 p = Project("axis_labels", bases=("1d", "1d_ratio", "1d_2x1", "1d_3x1", "2d", "2d_2x1"))
 h = ROOT.TH1D("h", ";;", 50, 0.0, 10.0)
@@ -237,12 +237,10 @@ def edge_pixels(name, group, padID, side):
         if obj.InheritsFrom("TPad") and obj.GetName() != f"Pad_{padID}":
             obj.GetListOfPrimitives().Clear()
     pad = canvas.GetPrimitive(f"Pad_{padID}")
-    level, ROOT.gErrorIgnoreLevel = ROOT.gErrorIgnoreLevel, ROOT.kWarning
-    canvas.Print(f"{WORK}/edge.png")
-    ROOT.gErrorIgnoreLevel = level
-    image = ROOT.TASImage.Open(f"{WORK}/edge.png")
-    W, H = image.GetWidth(), image.GetHeight()
-    argb = np.frombuffer(image.GetArgbArray(), dtype=np.uint32, count=W * H).reshape(H, W)
+    with quiet():
+        canvas.Print(f"{WORK}/edge.png")
+    argb = bitmap(f"{WORK}/edge.png")
+    H, W = argb.shape
     dark = (((argb >> 16) & 0xFF) < 128) & (((argb >> 8) & 0xFF) < 128) & ((argb & 0xFF) < 128)
     x0, x1 = int(round(pad.GetAbsXlowNDC() * W)), int(round((pad.GetAbsXlowNDC() + pad.GetAbsWNDC()) * W)) - 1
     y0, y1 = int(round((1.0 - pad.GetAbsYlowNDC() - pad.GetAbsHNDC()) * H)), int(round((1.0 - pad.GetAbsYlowNDC()) * H)) - 1

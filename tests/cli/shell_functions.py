@@ -328,7 +328,7 @@ version = re.search(r"^\s*VERSION (\S+)", open(os.path.join(SOURCE, "CMakeLists.
 infoConfig = config_folder("info_config")
 for sh in SHELLS:
     out = shell("srp info; echo prefix=$SCIROOPLOT_ROOT", sh, config=infoConfig)
-    text = re.sub(r"\x1b\[[0-9;]*m", "", out.stdout)
+    text = out.stdout
     rows = {m.group(1): m.group(2).strip() for m in re.finditer(r"^\s*\|?\s+(prefix|folder|current project|ROOT)\s{2,}(.*)$", text, re.MULTILINE)}
     sourced = re.search(r"^prefix=(.*)$", text, re.MULTILINE)
     ok = out.rc == 0 and f"SciRooPlot {version}" in text and sourced and rows.get("prefix") == sourced.group(1) and rows.get("folder") == f"{infoConfig}  (SCIROOPLOT_CONFIG_PATH)"

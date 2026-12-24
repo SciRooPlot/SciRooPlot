@@ -244,6 +244,13 @@ def start(mode, group="g", env=None):
     return proc, log
 
 
+def log_text(log):
+    """what a run started with start printed, without colours"""
+    log.close()
+    with open(log.name) as f:
+        return S.without_colours(f.read())
+
+
 def ended(proc, seconds=10):
     try:
         return proc.wait(seconds)
@@ -288,8 +295,7 @@ step("q in the browsing window ends browsing, the window of its own stays", titl
 key("p2:g", "q")
 step("q in the last window", set())
 check("show ends normally once every window is closed", ended(proc) == 0, f"exit status {proc.returncode}")
-log.close()
-text = open(p.path("show.log")).read()
+text = log_text(log)
 check("show waits for the windows of their own after browsing ends, and says so once", text.count("Waiting until all windows are closed") == 1, text[-400:])
 
 proc, log = start("show")
@@ -297,8 +303,7 @@ key("p1:g", "d")
 key("p2:g", "x")
 step("x closes every window", set())
 check("show ends normally after x", ended(proc) == 0, f"exit status {proc.returncode}")
-log.close()
-check("no waiting message when no window is left", "Waiting until all windows are closed" not in open(p.path("show.log")).read())
+check("no waiting message when no window is left", "Waiting until all windows are closed" not in log_text(log))
 
 
 # show: c copies the plot as shown to the clipboard
@@ -336,9 +341,7 @@ key("p1:g", "c")
 copied("c in a window of its own", "p1")
 key("p2:g", "x")
 check("show ends normally after c", ended(proc) == 0, f"exit status {proc.returncode}")
-log.close()
-text = open(p.path("show.log")).read()
-text = re.sub(r"\x1b\[\d+m", "", text)  # without colours
+text = log_text(log)
 copies = (text.count("Copied plot p1 from group g to the clipboard"), text.count("Copied plot p2 from group g to the clipboard"))
 check("c says which plot was copied, each time the key is pressed", copies == (2, 2), f"p1 {copies[0]} times, p2 {copies[1]} times: {text[-600:]}")
 
@@ -362,8 +365,7 @@ key("p1:g", "c")
 copied("l in a window of its own: the plot is painted as with SetLog on that axis", "p1_log")
 key("p2:g", "x")
 check("show ends normally after l", ended(proc) == 0, f"exit status {proc.returncode}")
-log.close()
-text = re.sub(r"\x1b\[\d+m", "", open(p.path("show.log")).read())  # without colours
+text = log_text(log)
 setters = (text.count("Pad 1, y axis: plot[1]['Y'].SetLog()"), text.count("Pad 1, y axis: plot[1]['Y'].SetLog(False)"))
 check("l prints the line setting the scale shown, to be copied into the code", setters == (2, 1), f"SetLog() {setters[0]} times, SetLog(False) {setters[1]} times: {text[-600:]}")
 check("l with the pointer on no axis says what the key is for", text.count(NO_AXIS) == 1 + missed, text[-600:])
@@ -374,8 +376,7 @@ key("p1:g", "p")
 step("p: the plot stays in its window", titles("p1"))
 key("p1:g", "x")
 check("show ends normally after p", ended(proc) == 0, f"exit status {proc.returncode}")
-log.close()
-text = re.sub(r"\x1b\[\d+m", "", open(p.path("show.log")).read())  # without colours
+text = log_text(log)
 pdf = p.path("out", "g", "p1.pdf")
 check("p with srp plotmode show saves a pdf in the folder of the group", os.path.isfile(pdf), text[-600:])
 check("p says where the plot went (its path in the output directory)", "Saved plot p1 from group g to g/p1.pdf." in text, text[-600:])
@@ -395,9 +396,8 @@ key("p1:g", "p")
 same_picture("p in a window of its own", picture(png) if os.path.isfile(png) else None, REFERENCE["p1_log"], "ref/p1_log.png")
 key("p2:g", "x")
 check("show ends normally after p in the modes of srp plotmode", ended(proc) == 0, f"exit status {proc.returncode}")
-log.close()
 p.srp("plotmode", "show")
-text = re.sub(r"\x1b\[\d+m", "", open(p.path("show.log")).read())
+text = log_text(log)
 check("p names every file written", text.count("Saved plot p1 from group g to g/p1.png, g/p1.svg.") == 3, text[-600:])
 # the window keeps the dashes of its lines while the plot is painted for the file
 proc, log = start("show", "dash")
@@ -435,8 +435,7 @@ drag("p1:g", (300, X_AXIS[1]), (600, X_AXIS[1]))
 double_click("p1:g", X_AXIS, log.name)
 key("p1:g", "x")
 check("show ends normally after double-clicks on axes", ended(proc) == 0, f"exit status {proc.returncode}")
-log.close()
-text = re.sub(r"\x1b\[\d+m", "", open(p.path("show.log")).read())
+text = log_text(log)
 yRanges, xRanges = ranges(text, "Y"), ranges(text, "X")
 check("a double-click on an axis prints its range, once per double-click", len(yRanges) == 2 and len(xRanges) == 2, text[-800:])
 same_range("double-click on the y axis: the range of the frame", yRanges[0] if yRanges else None, FRAMES["p1"]["Y"])
@@ -449,8 +448,7 @@ proc, log = start("show", "map")
 double_click("m:map", SCALE, log.name)
 key("m:map", "x")
 check("show ends normally after a double-click on a colour scale", ended(proc) == 0, f"exit status {proc.returncode}")
-log.close()
-zRanges = ranges(re.sub(r"\x1b\[\d+m", "", open(p.path("show.log")).read()), "Z")
+zRanges = ranges(log_text(log), "Z")
 same_range("double-click on a colour scale: its range", zRanges[0] if zRanges else None, SCALE_RANGE)
 
 # horizontal bars: the vertical axis is Y and the horizontal one X, for the range printed and for the axis l switches
@@ -460,8 +458,7 @@ double_click("hb:bars", X_AXIS, log.name)
 switch_log("hb:bars", X_AXIS, log.name)
 key("hb:bars", "x")
 check("show ends normally after double-clicks and l on the axes of horizontal bars", ended(proc) == 0, f"exit status {proc.returncode}")
-log.close()
-text = re.sub(r"\x1b\[\d+m", "", open(p.path("show.log")).read())
+text = log_text(log)
 yRanges, xRanges = ranges(text, "Y"), ranges(text, "X")
 check("horizontal bars: the ranges of the frame differ (else the axes could not be told apart)", BARS_FRAME is not None and BARS_FRAME["X"] != BARS_FRAME["Y"], f"{BARS_FRAME}")
 same_range("horizontal bars, double-click on the vertical axis: the range of Y", yRanges[0] if yRanges else None, BARS_FRAME["Y"] if BARS_FRAME else (0, 0))
@@ -537,8 +534,7 @@ key("seen:again", "s")
 step("s past a plot that cannot be made: the plot made before is shown again", {"seen:again"})
 key("seen:again", "x")
 ended(proc)
-log.close()
-text = re.sub(r"\x1b\[[0-9;]*m", "", open(log.name).read())
+text = log_text(log)
 said = {what: text.count(mark) for what, mark in (("created", "Created plot seen from group again"), ("warnings", "is ignored: its minimum is not below its maximum"), ("hints", "[untitled-axis]"))}
 check("show: a plot painted again after l and shown again after s is created once, its warning and hint said once", said == {"created": 1, "warnings": 1, "hints": 1}, str(said))
 summary = json.load(open(report)) if os.path.isfile(report) else {}
@@ -553,8 +549,7 @@ for _ in range(3):
     switch_log("lower:scale", Y_AXIS, log.name)
 key("lower:scale", "x")
 ended(proc)
-log.close()
-text = re.sub(r"\x1b\[[0-9;]*m", "", open(log.name).read())
+text = log_text(log)
 said = {what: text.count(mark) for what, mark in (("when made", "is ignored: its minimum is not below its maximum"), ("on the log scale", "a log scale shows only positive values"), ("switched", "['Y'].SetLog("))}
 check("show: a warning that only the log scale switched with l brings is given once, the warning of the plot as made not again", said == {"when made": 1, "on the log scale": 1, "switched": 3}, str(said))
 summary = json.load(open(report)) if os.path.isfile(report) else {}
@@ -567,8 +562,7 @@ for _ in range(2):
 switch_log("apart:shared", APART_Y, log.name)
 key("apart:shared", "x")
 ended(proc)
-log.close()
-text = re.sub(r"\x1b\[[0-9;]*m", "", open(log.name).read())
+text = log_text(log)
 said = {"warnings": text.count("ShareAxis no longer lets them share it"), "ranges": len(ranges(text, "Y")), "switched": text.count("['Y'].SetLog(")}
 check("show: the warning about the shared axes of a plot is given once, not again at each double-click on an axis or l", said == {"warnings": 1, "ranges": 2, "switched": 1}, f"{said}: {text[-600:]}")
 finish()

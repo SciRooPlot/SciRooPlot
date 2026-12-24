@@ -62,7 +62,7 @@ definition = "\n".join(line for line in lines if line)
 sources = "".join(f"pm.AddDataSource({source!r}, {path!r})\n" for source, path in inputs.items())
 
 namespace = dict(vars(S.S), pm=p.pm)
-exec(sources.replace("pm.AddDataSource", "pm.AddDataSource") + definition, namespace)  # noqa: S102  the plots of the test
+exec(sources + definition, namespace)  # noqa: S102  the plots of the test
 own = os.path.join(S.WORK, "own.info")
 p.pm.SavePlots(file=own)
 with open(own, "rb") as f:
@@ -81,7 +81,8 @@ reference = {name: S.fingerprint(first, name, "g") for name in names}
 S.check("every plot is made", all(reference.values()), str([n for n, f in reference.items() if not f]))
 again = p.plot("g")
 for name in names:
-    S.check(f"plot {name} is drawn the same by a second run", not S.fingerprint_diff(reference[name], S.fingerprint(again, name, "g")), S.fingerprint_diff(reference[name], S.fingerprint(again, name, "g")))
+    diff = S.fingerprint_diff(reference[name], S.fingerprint(again, name, "g"))
+    S.check(f"plot {name} is drawn the same by a second run", not diff, diff)
 for half, pattern in (("odd", r"p\d\d[13579]"), ("even", r"p\d\d[02468]")):
     run = p.plot("g", pattern)
     for name in names:
