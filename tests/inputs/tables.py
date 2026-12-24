@@ -1,5 +1,5 @@
 """Table files (.csv, .tsv, .dat, .txt, .tab; the data name is the file name without its ending) give the values written in them: the delimiter
-is the one of , ; tab | space that splits every line into as many fields as the header (in quotes it does not count); quoted column names,
+is the one of , ; tab | space that splits every line into as many fields as the header (in quotes it does not count); quoted column names, values of any length,
 a byte order mark (also on a comment line), comment lines starting with # anywhere (a # within a value is kept; with comment lines among the
 rows, where ROOT would cut the value there, it is reported), blank lines, Windows line ends, spaces around the
 line and a missing last line end are read as intended. A column is numeric when all its values are numbers: integers stay integers
@@ -45,6 +45,7 @@ TABLES = {  # file: (content, raw prefix, {column: values})
     "aligned_equally.txt": ("a  b\n1  2.5\n2  3.5\n", b"", {"a": [1, 2], "b": [2.5, 3.5]}),
     "quoted.csv": ('"a","b"\n1,2.5\n2,3.5\n', b"", {"a": [1, 2], "b": [2.5, 3.5]}),
     "quoted_delimiter.csv": ('a,b,c\n1,2.5,"x, y"\n2,3.5,z\n', b"", {"a": [1, 2], "b": [2.5, 3.5]}),
+    "long_value.csv": (f"a,b,c\n1,2.5,{'1' * 100000}x\n2,3.5,y\n", b"", {"a": [1, 2], "b": [2.5, 3.5]}),
     "bom.csv": ("a,b\n1,2\n2,3.5\n", b"\xef\xbb\xbf", {"a": [1, 2], "b": [2.0, 3.5]}),
     "bom_comment.csv": ("# a comment\na,b\n1,2\n2,3.5\n", b"\xef\xbb\xbf", {"a": [1, 2], "b": [2.0, 3.5]}),
     "bom_quoted.csv": ('"a","b"\n1,2\n2,3\n', b"\xef\xbb\xbf", {"a": [1, 2], "b": [2, 3]}),

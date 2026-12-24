@@ -27,7 +27,6 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
-#include <regex>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -222,6 +221,11 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
     std::strtod(value.data(), &end);
     return end == value.data() + value.size();
   };
+  // as ROOT: integers and numbers with a decimal point are numeric, everything else text (no regular expression: it cannot match a value of
+  // 100000 characters)
+  auto isDecimal = [&](const string& value) {
+    return value.find('.') != string::npos && value.find_first_not_of("+-.0123456789eE") == string::npos && isNumber(value);
+  };
   // a number followed by a comment ("2 # first") where ROOT takes the column type from it (the first value) or where it ends a column of
   // text-like numbers makes the column text: '#' starts a comment only on a line of its own (it is kept within values)
   struct comment_after_value_t {
@@ -250,11 +254,9 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
         continue;
       }
       if (kind == column_kind_t::open) {
-        // as ROOT: integers and numbers with a decimal point are numeric, everything else text
-        static const std::regex decimal(R"([+-]?(\d+\.\d*|\d*\.\d+)([eE][+-]?\d+)?)");
         if (isInteger(value) && fitsInteger(value)) {
           kind = column_kind_t::integer;
-        } else if (std::regex_match(value, decimal) || !isNumber(value)) {
+        } else if (isDecimal(value) || !isNumber(value)) {
           isText[column] = !isNumber(value);
           if (isText[column]) noteCommentAfterValue(value, column, number);
           kind = column_kind_t::done;
@@ -330,10 +332,11 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
 
   // numbers with decimal commas cannot be read by ROOT (they end up as text)
   if (delimiter != ',' && lines.size() > 1) {
-    static const std::regex decimalComma(R"(\s*[+-]?\d+,\d+\s*)");
     for (const auto& field : split(lines[1].second, delimiter)) {
-      if (std::regex_match(field, decimalComma)) {
-        logger::warning("Table {} seems to use decimal commas (e.g. '{}'), which are not read as numbers; use decimal points instead.", inputFileName, trim(field));
+      const string value = trim(field);
+      const size_t comma = value.find(',');
+      if (comma != string::npos && comma + 1 < value.size() && isInteger(value.substr(0, comma)) && value.find_first_not_of("0123456789", comma + 1) == string::npos) {
+        logger::warning("Table {} seems to use decimal commas (e.g. '{}'), which are not read as numbers; use decimal points instead.", inputFileName, value);
         break;
       }
     }
