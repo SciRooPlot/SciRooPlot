@@ -2916,7 +2916,7 @@ function panelGeometry(G, S) {
   const colW = G.cols.map((c, i) => colScale[i] ? S.z : c.w * S.panel), rowH = G.rows.map(r => r.h * S.panel);
   const touching = space => { const half = (space ?? S.spacing) / 2; return [half, half, true] };  // Panel::SpacingLeft/SpacingAbove, else SetPanelSpacing
   const colZ = G.cols.map((c, i) => !colScale[i] && c.z && cells.some(k => k.c1 === i && !k.empty && !G.rows[k.r].kind));  // ColorScale() is written on the panels of rows of normal height
-  const colSep = G.cols.slice(0, -1).map((c, i) => c.gapAfter ? [S.right, S.left, false] : colScale[i + 1] ? [0, 0, false] : colScale[i] ? [0, S.left, false]
+  const colSep = G.cols.slice(0, -1).map((c, i) => c.gapAfter ? [colZ[i] ? S.z : S.right, S.left, false] : colScale[i + 1] ? [colZ[i] ? S.z : 0, 0, false] : colScale[i] ? [0, S.left, false]
     : colZ[i] ? [S.z, S.left, false] : touching(c.spaceAfter));
   const rowSep = G.rows.slice(0, -1).map(r => r.gapAfter ? [S.bottom, S.top, false] : touching(r.spaceAfter));
   const edges = (lowMargin, sizes, seps, highMargin) => {
