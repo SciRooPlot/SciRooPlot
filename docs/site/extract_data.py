@@ -131,7 +131,6 @@ ANIMATIONS = set(re.findall(r"plot (\S+) \.\+ gif\+", open(EXAMPLE).read()))
 # objects used by the example plots: (data source, name) -> plots
 uses = {}
 for plot_key, plot in read_info(f"{CFG}/plots.info"):
-    plot_name = plot_key.replace(":", " in ")
     name, group = plot_key.split(":", 1)
     plot_ref = group if group in ANIMATIONS else f"{group}/{name}"  # an animation is one example, not one per frame
 
