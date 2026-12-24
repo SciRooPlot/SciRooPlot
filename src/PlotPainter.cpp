@@ -4865,6 +4865,10 @@ void PlotPainter::RebinHist(item_state_t& state, PtrT ptr, const Plot::Pad::Data
       WarnUnsupported(state, ptr, rebinsZ, "RebinZ");
     }
   }
+  // ROOT leaves the number of the last bin as it was, which a macro sets as the range of the axis: it would show the overflow bin
+  for (auto* axis : {ptr->GetXaxis(), ptr->GetYaxis(), ptr->GetZaxis()}) {
+    if (!axis->TestBit(TAxis::kAxisRange)) axis->SetRange();
+  }
 }
 
 //**************************************************************************************************
