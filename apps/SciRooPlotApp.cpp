@@ -369,6 +369,7 @@ int command_help(const vector<string>&)
   row("SCIROOPLOT_VERBOSITY", "<level> of one command, the setting kept");
   row("SCIROOPLOT_STRICT", "1: a run that gives a hint fails (exit status 1)");
   row("SCIROOPLOT_REPORT", "json file a run writes its plots and messages to");
+  row("SCIROOPLOT_HEPDATA_SERVER", "server of hepdata:<record> inputs (default https://www.hepdata.net)");
   heading("Arguments");
   row("<project>", "a project name (@current: selected project)");
   row("<property>", "program | outdir | <setting>");

@@ -569,7 +569,7 @@ std::optional<string> hepdata_file(const string& recordId, const std::filesystem
   const string record = (pinned) ? match[1].str() : recordId;
   // downloaded with curl (ROOT opens https only when built with Davix); the server can be replaced (tests, mirrors)
   const char* server = std::getenv("SCIROOPLOT_HEPDATA_SERVER");
-  const string recordUrl = string((server) ? server : "https://www.hepdata.net") + "/record/" + record;
+  const string recordUrl = string((server && *server) ? server : "https://www.hepdata.net") + "/record/" + record;
   auto curl = [](const string& arguments, const string& url, string& output) {
     Int_t status{};
     {

@@ -214,7 +214,7 @@ values = {"color": re.search(r"srp color \(([^)]*)\)", helpText).group(1), "matc
 values = {k: set(v.split(" | ")) for k, v in values.items()}
 values["plotmode"] = modes
 # the variables that set something for one command without storing it, and the config folder
-variables = ("SCIROOPLOT_CONFIG_PATH", "SCIROOPLOT_PROJECT", "SCIROOPLOT_OUTDIR", "SCIROOPLOT_VERBOSITY", "SCIROOPLOT_STRICT", "SCIROOPLOT_REPORT")
+variables = ("SCIROOPLOT_CONFIG_PATH", "SCIROOPLOT_PROJECT", "SCIROOPLOT_OUTDIR", "SCIROOPLOT_VERBOSITY", "SCIROOPLOT_STRICT", "SCIROOPLOT_REPORT", "SCIROOPLOT_HEPDATA_SERVER")
 documented = set(re.findall(r"SCIROOPLOT_[A-Z_]+", re.search(r"Environment\n(.*?)\n\S", helpText, re.DOTALL).group(1)))
 check("srp help names the environment variables the commands read", documented == set(variables), f"documented {sorted(documented)}")
 got, out = bash_complete("srp", "")

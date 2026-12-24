@@ -577,5 +577,18 @@ check(
 beyond = p.srp("print", "hepdata:ins12345v99999999999:Table 1")
 said = beyond.stdout + beyond.stderr
 check("a version beyond any number of versions is reported as a record that cannot be read", "stoi" not in said and "xception" not in said and "ins12345v99999999999" in said, said)
+
+# an empty server is the shell's way of not setting it for one command: a program curl in front of the real one shows the address asked
+folder = p.path("curl")
+os.makedirs(folder, exist_ok=True)
+with open(os.path.join(folder, "curl"), "w") as f:
+    f.write(f'#!/bin/sh\necho "$@" >> "{folder}/asked"\nexit 1\n')
+os.chmod(os.path.join(folder, "curl"), 0o755)
+os.environ["SCIROOPLOT_HEPDATA_SERVER"] = ""
+os.environ["PATH"] = folder + os.pathsep + os.environ["PATH"]
+p.srp("print", "hepdata:ins777:Table 1")
+with open(os.path.join(folder, "asked")) as f:
+    asked = f.read()
+check("an empty SCIROOPLOT_HEPDATA_SERVER is hepdata.net", "https://www.hepdata.net/record/ins777" in asked, asked)
 server.shutdown()
 finish()

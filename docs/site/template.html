@@ -1866,6 +1866,7 @@ const REF = [
 <tr><td><code>SCIROOPLOT_VERBOSITY=&lt;level&gt;</code></td><td>the verbosity of this command, whatever <code>srp verbosity</code> stores: <code>debug</code> <code>hint</code> <code>log</code> <code>info</code> <code>warning</code> <code>error</code> <code>silent</code></td></tr>
 <tr><td><code>SCIROOPLOT_STRICT=1</code></td><td>a run that gives a <a href="#ref-hints">hint</a> fails (exit status 1), and the hints are shown at any verbosity; <code>0</code> or empty leaves it off</td></tr>
 <tr><td><code>SCIROOPLOT_REPORT=&lt;file&gt;.json</code></td><td>the run writes what it made to this file: every plot with the file written, what its pads show (ranges, data as drawn, boxes, legend rows) and its hints, warnings and errors (also those the verbosity does not show), and how many there were. A plotting run removes the file when it starts, so a run that fails early leaves none</td></tr>
+<tr><td><code>SCIROOPLOT_HEPDATA_SERVER=&lt;url&gt;</code></td><td>the server the <code>hepdata:</code> inputs are downloaded from, e.g. a mirror, instead of <code>https://www.hepdata.net</code>; empty counts as not set</td></tr>
 </tbody></table></div>` },
   { id: "settings", g: "basics", t: "Settings: what srp changes", body: `<p>Three places decide how things turn out, and it helps to keep them apart:</p>
 <div class="tablewrap"><table><thead><tr><th>What</th><th>Where</th><th>Applies to</th></tr></thead><tbody>
