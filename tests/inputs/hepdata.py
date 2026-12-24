@@ -2,7 +2,7 @@
 errors, y<i>_<label> with one error source; a histogram where the table has one point per bin and every error is symmetric (a 1d and a
 2d table, bin labels kept), a graph otherwise (an asymmetric error source, a table of points without bins). HEPData's own objects stay
 readable, a data source restricted to a table works. What the record's ROOT file does not hold is reported: the error sources of tables
-without bins and of bins that overlap, tables with three independent variables. The record is downloaded once per version into the
+without bins and of bins that overlap, tables with three independent variables, points that are not at the centres of their bins. The record is downloaded once per version into the
 cache folder (hepdata:<record>v<n> reads version n; without a version the latest one the server tells, asked once per run, and when that
 cannot be found out the newest copy, with a warning), also with srp cache off: the one of the config folder, or the folder SciRooPlot
 inside the folder of srp cache on <folder>, marked as cache
@@ -78,11 +78,12 @@ keep = []
 DOI = "doi:10.17182/hepdata.12345.v3/t{}"
 
 
-def write_table(out, index, values, errors, edges=None, labels=None, variable=1, bins=None, name=None, fixed=False):
+def write_table(out, index, values, errors, edges=None, labels=None, variable=1, bins=None, name=None, fixed=False, at=None):
     """dependent variable y<variable> of a 1d table as hepdata.net writes it: errors [(label, symmetric errors or (up, down))] per point;
     edges None: points without bins; a value None: a bin without value (left out of the graph, an empty bin of the histograms); bins
     [(low, high)] per point where they overlap (the histograms then have the edges of all bins, each point filled at its centre); fixed:
-    histograms with bins of fixed width (equal edges given), as a file not written by hepdata.net may have"""
+    histograms with bins of fixed width (equal edges given), as a file not written by hepdata.net may have; at: the x of the points where
+    they are not the bin centres (a table with a value beside the edges of its bins)"""
     name = name or f"Table {index}"
     (out.GetDirectory(name) or out.mkdir(name)).cd()
     n = len(values)
@@ -92,6 +93,7 @@ def write_table(out, index, values, errors, edges=None, labels=None, variable=1,
     else:
         xs = [0.5 * (a + b) for a, b in itertools.pairwise(edges)] if edges else [float(i + 1) for i in range(n)]
         widths = [0.5 * (b - a) for a, b in itertools.pairwise(edges)] if edges else [0.0] * n
+    xs = at or xs
     kept = [i for i in range(n) if values[i] is not None]
 
     def hist(name, title, contents):
@@ -223,6 +225,7 @@ write_points2d(out, 7, [1.0, 2.0, 3.0], [0.5, 0.25, 0.125])
 write_table(out, 8, [3.0, 7.0, 11.0], [("stat", [0.125, 0.25, 0.5])], bins=[(-0.5, 0.5), (-1.0, 1.0), (-1.5, 1.5)])
 write_table(out, 9, [1.0, None, 3.0], [("stat", [0.125, 0.0, 0.25])], edges=[0.5, 1.5, 2.5, 3.5], labels=["a", "b", "c"])
 write_table3d(out, 10)
+write_table(out, 20, [6.0, 2.0], [("stat", [0.5, 0.25])], edges=[0, 1, 4], at=[0.4375, 1.75])  # e.g. the mean pT of the bins
 write_table(out, 11, [2.0, 4.0], [("stat", [0.25, 0.5])], edges=[0, 1, 2], name="Table 11: left")
 # 2d tables with an asymmetric error source: without HEPData's graph, and with it beside a symmetric source
 write_map_asymmetric(out, 12, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0], [("sys", ([0.5] * 6, [-0.25] * 6))], graph=None)
@@ -405,6 +408,7 @@ own = f"in file {p.path('table1.root')} (data source ownnotable) (its tables: sr
 check("a table missing in a downloaded file names that file and points to the listing of its tables, once", len([f for f in found if f.endswith(own)]) == 1 and len(found) == 2, f"{found}")
 infos = run.lines("INFO")
 for what, text in (
+    ("a binned table whose points are not at the bin centres is named with the object that has them", "HEPData record ins12345: the points of Table 20 (y1) are not at the centres of their bins: the histogram y<i> has the bins, HEPData's graph (Graph1D_y<i> or Graph2D_y<i>) the points."),
     ("tables without bins are named: no error sources", "HEPData record ins12345: Table 4, Table 7 have no bins"),
     ("a table name with a colon is named with its data name", "HEPData record ins12345: table 'Table 11: left' is 'Table 11_ left'"),
 ):

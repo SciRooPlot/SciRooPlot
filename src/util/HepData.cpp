@@ -88,6 +88,7 @@ using variants_t = vector<std::pair<string, vector<std::pair<double, double>>>>;
 struct record_notes_t {
   vector<string> withoutBins;  // tables of points: HEPData writes their total errors only
   vector<string> overlapping;  // "<table> (y<i>)": bins that overlap, the error of a point per source is lost
+  vector<string> offCentre;    // "<table> (y<i>)": a histogram whose points are not at the centres of their bins
   vector<string> threeD;       // tables with three independent variables: 3d histograms only
 };
 
@@ -280,6 +281,19 @@ void add_variables(TDirectory* table, TDirectory* out, const string& tableName, 
     const bool onePerBin = bins && static_cast<int>(pointBins.size()) == n;
     const bool labelledSubset = onePerBin && !is2d && bins->GetXaxis()->GetLabels() && n > 0 && n < bins->GetNbinsX();
     const bool binned = (onePerBin && n == bins->GetNbinsX() * ((is2d) ? bins->GetNbinsY() : 1)) || labelledSubset;
+
+    // the x (and y) of the points are lost in a histogram (a rounded bin centre is none of its own)
+    if (binned && symmetric && !fromBins && !labelledSubset) {
+      auto isOff = [](const TAxis* axis, double value) {
+        const int bin = axis->FindFixBin(value);
+        return !axis->GetLabels() && std::abs(value - axis->GetBinCenter(bin)) > 0.01 * axis->GetBinWidth(bin);
+      };
+      for (int i = 0; i < n; ++i) {
+        if (!isOff(bins->GetXaxis(), x[i]) && !(is2d && isOff(bins->GetYaxis(), y[i]))) continue;
+        notes.offCentre.push_back(tableName + " (" + name + ")");
+        break;
+      }
+    }
 
     // the axis titles of the graph, else of HEPData's histogram (the graph of a 2d table has none)
     auto axisTitle = [&](int axis) -> string {
@@ -514,6 +528,9 @@ bool make_hepdata_copy(const string& source, const string& file, const string& l
   if (!notes.overlapping.empty()) {
     logger::warning("{}: no objects per error source for {}: the bins overlap, so HEPData's ROOT file does not hold the error of each point (y<i> has the total errors).",
                     label, listed(notes.overlapping));
+  }
+  if (!notes.offCentre.empty()) {
+    logger::info("{}: the points of {} are not at the centres of their bins: the histogram y<i> has the bins, HEPData's graph (Graph1D_y<i> or Graph2D_y<i>) the points.", label, listed(notes.offCentre));
   }
   if (!notes.withoutBins.empty()) {
     const bool one = (notes.withoutBins.size() == 1);
