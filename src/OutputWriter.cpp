@@ -35,6 +35,7 @@
 #include <TLegend.h>
 #include <TLegendEntry.h>
 #include <TNamed.h>
+#include <TPave.h>
 #include <TPaveText.h>
 #include <TROOT.h>
 #include <TStyle.h>
@@ -669,6 +670,27 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     // a macro sets every colour by its rgb value, for which ROOT makes indices of its own in the session running it: the definitions by the
     // indices of this session, kept for a canvas read from a file, would change those colours
     if (auto colors = canvas->GetListOfPrimitives()->FindObject("define_colors")) delete canvas->GetListOfPrimitives()->Remove(colors);
+    // a colour scale is written at its place in pad coordinates, which on a log axis are decades, but a pave made by a macro is given in the
+    // values of the axes
+    set<TObject*> placed;  // (a frame drawn twice is one object)
+    std::function<void(TPad*)> placeScales;
+    placeScales = [&](TPad* pad) {
+      for (TObject* object : *pad->GetListOfPrimitives()) {
+        if (auto subPad = dynamic_cast<TPad*>(object)) placeScales(subPad);
+        auto hist = dynamic_cast<TH1*>(object);
+        auto palette = (hist) ? dynamic_cast<TPave*>(hist->GetListOfFunctions()->FindObject("palette")) : nullptr;
+        if (!palette || !placed.insert(palette).second) continue;
+        if (pad->GetLogx()) {
+          palette->SetX1(std::pow(10., palette->GetX1()));
+          palette->SetX2(std::pow(10., palette->GetX2()));
+        }
+        if (pad->GetLogy()) {
+          palette->SetY1(std::pow(10., palette->GetY1()));
+          palette->SetY2(std::pow(10., palette->GetY2()));
+        }
+      }
+    };
+    placeScales(canvas.get());
     // ROOT writes the title of a function as its formula: the function gets the formula as title
     std::function<void(TPad*)> restoreFormulas;
     restoreFormulas = [&](TPad* pad) {

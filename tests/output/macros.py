@@ -90,6 +90,12 @@ p.source("titled", {"titled": titled})
 plot = S.Plot("titled", "macros", "1d")
 plot[1].AddData("titled", "titled")
 p.pm.AddPlot(plot)
+# a colour scale beside a map with log axes
+plot = S.Plot("logscale", "macros", "2d")
+add_data(plot[1], "hist2d").SetDrawOption(S.colz)
+plot[1]["X"].SetLog()
+plot[1]["Y"].SetLog()
+p.pm.AddPlot(plot)
 plot = S.Plot("image", "macros", "1d")
 add_data(plot[1], "hist")
 plot[1].AddImage(0.3, 0.8, logo)
@@ -142,8 +148,19 @@ void replay(const char* macro) {
   auto* canvas = static_cast<TCanvas*>(gROOT->GetListOfCanvases()->Last());
   if (!canvas) { printf("NO CANVAS\\n"); return; }
   tree(canvas, 0);
+  // the colour scale of the first pad, where it is painted
+  auto* pad = dynamic_cast<TPad*>(canvas->GetPrimitive("Pad_1"));
+  canvas->Update();
+  if (pad) for (auto* obj : *pad->GetListOfPrimitives()) {
+    auto* hist = dynamic_cast<TH1*>(obj);
+    auto* scale = hist ? dynamic_cast<TPave*>(hist->GetListOfFunctions()->FindObject("palette")) : nullptr;
+    if (scale) printf("SCALE|%.2f|%.2f|%.2f|%.2f\\n", scale->GetX1NDC(), scale->GetY1NDC(), scale->GetX2NDC(), scale->GetY2NDC());
+  }
 }
 """)
+
+
+scales = {}  # macro: the places (NDC) of the colour scales of its first pad
 
 
 def replay(path):
@@ -153,6 +170,7 @@ def replay(path):
     tree = [(int(depth), cls, obj, opt) for depth, cls, obj, opt in (line[5:].split("|", 3) for line in lines if line.startswith("TREE|"))]
     rows = sorted(tuple(line[4:].split("|", 3)) for line in lines if line.startswith("ROW|"))
     hists = sorted(tuple(line[5:].split("|")) for line in lines if line.startswith("LOOK|"))
+    scales[path] = [line[6:].split("|") for line in lines if line.startswith("SCALE|")]
     errors = [line for line in lines if re.search(r"error:|Error in <|Fatal|\*\*\* Break", line)]
     if proc.returncode:
         errors.append(f"exit status {proc.returncode}")
@@ -223,6 +241,7 @@ jobs += [(f"macro runs in ROOT and makes the canvas: {describe(case)}", p.path("
 jobs.append(("macro runs in ROOT and makes the canvas: plot with an image", p.path("out", "macros", "image.C"), "image", "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: colours given as hex codes", p.path("out", "macros", "colours.C"), "colours", "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: a function with a title of its own", p.path("out", "macros", "titled.C"), "titled", "macros"))
+jobs.append(("macro runs in ROOT and makes the canvas: a colour scale beside log axes", p.path("out", "macros", "logscale.C"), "logscale", "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: legend rows with end caps and arrows", p.path("out", "macros", "ends.C"), "ends", "macros"))
 for name, file in NAMES.items():
     jobs.append((f"plot {name!r}: macro {file}.C runs in ROOT and makes the canvas", p.path("out", "names", "a-b", f"{file}.C"), name, "names/a-b"))
@@ -253,6 +272,17 @@ for title, path, _, _ in jobs:
     if not diff and hists != want[3]:
         diff = f"histograms {[h for h in hists if h not in want[3]][:2]}, in mode root+ {[h for h in want[3] if h not in hists][:2]}"
     check(title, not errors and not diff, " | ".join(errors[:2]) or diff)
+canvas = reference.canvas("logscale", "macros")
+canvas.Draw()
+canvas.Update()
+wantedScales = []
+for obj in canvas.GetPrimitive("Pad_1").GetListOfPrimitives():
+    scale = obj.GetListOfFunctions().FindObject("palette") if obj.InheritsFrom("TH1") else None
+    if scale:
+        wantedScales.append([f"{v:.2f}" for v in (scale.GetX1NDC(), scale.GetY1NDC(), scale.GetX2NDC(), scale.GetY2NDC())])
+del canvas
+found = scales.get(p.path("out", "macros", "logscale.C"))
+check("a macro draws the colour scale beside log axes where the plot has it", wantedScales and found == wantedScales, f"{found}, in mode root+ {wantedScales}")
 written = sorted(f[:-2] for f in os.listdir(p.path("out", "names", "a-b")) if f.endswith(".C")) if os.path.isdir(p.path("out", "names", "a-b")) else []
 check("macros named after the plots as C++ identifiers", written == sorted(NAMES.values()), f"{written}")
 collision = [line for line in run.warnings() if "eff_pi" in line and "eff_pi_2.C" in line]
