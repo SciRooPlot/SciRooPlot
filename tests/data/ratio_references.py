@@ -60,6 +60,8 @@ CASES = {
         THREE.format(".RebinX(2)", ".RebinX(2).Scale(3.0)", "") + "p[2].AddRatio((1, 2), (1, 1)).SetColor(kOrange).SetCorrelated().Both().RebinX([0.0, 4.0, 12.0]).Numer().Scale(2.0).Result().Scale(0.5)\n",
         THREE.format(".RebinX(2)", ".RebinX(2).Scale(3.0)", "") + 'p[2].AddRatio(("h1", "s"), ("h0", "s"), "b").SetColor(kOrange).SetCorrelated().Both().RebinX([0.0, 4.0, 12.0]).Numer().Scale(2.0).Result().Scale(0.5)\n',
     ),
+    "shifted": (THREE.format("", ".SetShiftX(0.2)", "") + "p[2].AddRatio((1, 2), (1, 1))\n", THREE.format("", ".SetShiftX(0.2)", "") + f'p[2].AddRatio(("h1", "s"), ("h0", "s"), "b").SetColor({BLUE}).SetShiftX(0.2)\n'),
+    "shifted_back": (THREE.format("", ".SetShiftX(0.2)", "") + "p[2].AddRatio((1, 2), (1, 1)).SetShiftX(-0.1)\n", THREE.format("", ".SetShiftX(0.2)", "") + f'p[2].AddRatio(("h1", "s"), ("h0", "s"), "b").SetColor({BLUE}).SetShiftX(-0.1)\n'),
     "named_denominator": (THREE.format("", ".RebinX(2)", "") + 'p[2].AddRatio((1, 2), Data("h0", "other").RebinX(2))\n', THREE.format("", ".RebinX(2)", "") + f'p[2].AddRatio(("h1", "s"), ("h0", "other"), "b").SetColor({BLUE}).Both().RebinX(2)\n'),
     "denominator_without_source": (THREE + 'p[2].AddRatio((1, 2), ["h0"])\n', THREE + f'p[2].AddRatio(("h1", "s"), ("h0", "s"), "b").SetColor({BLUE})\n'),
     "named_numerator": (

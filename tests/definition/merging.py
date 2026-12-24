@@ -28,7 +28,7 @@ STYLE = {
     "SetLineStyle", "SetLineWidth", "SetFill", "SetFillColor", "SetFillAlpha", "SetFillStyle", "SetColor", "SetAlpha", "SetContours", "SetNpx",
 }  # fmt: skip
 NOT_STYLE = {
-    "SetDataSource", "SetLegendLabel", "SetLegend", "SetDefinesFrame", "SetShowStats", "SetStatsBox", "ApplyStyle",
+    "SetDataSource", "SetLegendLabel", "SetLegend", "SetDefinesFrame", "SetShiftX", "SetShowStats", "SetStatsBox", "ApplyStyle",
     "Normalize", "NormalizeArea", "NormalizeToMaximum", "NormalizeColumns", "NormalizeRows", "Scale", "ScaleX", "ScaleY", "ScaleZ", "DivideBinWidth", "Density", "RebinX", "RebinY", "RebinZ", "RebinXY", "RebinXYZ",
     "Smooth", "Cumulative", *S.SELECTIONS, *S.TREE_SELECTIONS,
 }  # fmt: skip

@@ -136,6 +136,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | `band_smooth` was ROOT's own smoothing (`E6`, `4`): the band flared out over its last interval, far beyond the errors, and fell apart where an axis range cut it | Smooth through the ends of the errors up to its last point; drawn with `3`, for histograms as graph, with points on the smooth curve between the given ones | behaviour | Nothing. The raw options `E6` and `4` still give ROOT's band. |
 | A ratio of drawn data had to repeat their names, data sources, modifiers and look | `AddRatio({1, 2}, {1, 1})` (Python: `((1, 2), (1, 1))`) divides data given by `{pad, data}` as they are drawn; names and numbers can be mixed | signature | Nothing. |
 | The result of a fit in a label or text had to be typed in | `<par(Sigma)>` or `<par(2)>` (a parameter by name or number), `<parerr(Sigma)>`, `<chi2>` and `<ndf>` of the function drawn or of the last one fitted to the histogram or graph | behaviour | Nothing. |
+| Points of several data at the same x lay on top of each other | `Data::SetShiftX(0.1)` draws the points beside their x position, by a fraction of the bin width (graphs: of the distance to the nearest point); on a log axis of the width seen | behaviour | Nothing. |
 
 ### Input validation
 

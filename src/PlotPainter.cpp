@@ -141,6 +141,7 @@ using transforms::ScaleAxis;
 using transforms::ScaleFunc;
 using transforms::ScaleGraphAxis;
 using transforms::SetBinRange;
+using transforms::ShiftPoints;
 using transforms::shown_range_t;
 using transforms::SortGraph;
 using transforms::ToClippedGraph;
@@ -6403,6 +6404,27 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
         return;
       }
     }
+  }
+
+  // points drawn beside their x position: a histogram as the graph of its points, which can be moved
+  if (const auto& shift = data->GetShiftX(); shift && *shift != 0.) {
+    static const std::set<draw_option_t> shiftable{points, points_endcaps, points_xerr, points_xerr_endcaps, points_line, points_text, points_arrows, boxes, boxes_nomarkers, brackets, line, curve};
+    if constexpr (is_hist_1d<data_type>()) {
+      if (optionAlias && shiftable.count(*optionAlias) && defaultDrawOptions_Graph.count(*optionAlias)) {
+        TGraph* graph = ToGraph(data_ptr);
+        ShiftPoints(graph, *shift, data_ptr->GetXaxis(), pad_ptr->GetLogx());
+        mPaint.sourceHists[graph].reset(data_ptr);
+        DrawItem(state, graph, optionAlias);
+        return;
+      }
+    } else if constexpr (is_graph_1d<data_type>()) {
+      if (optionAlias && shiftable.count(*optionAlias) && defaultDrawOptions_Graph.count(*optionAlias) && !data_ptr->InheritsFrom(TGraphPolar::Class())) {
+        ShiftPoints(data_ptr, *shift, nullptr, pad_ptr->GetLogx());
+        DrawItem(state, data_ptr, optionAlias);
+        return;
+      }
+    }
+    Warn(state, "SetShiftX has no effect on {}: only the points, lines, boxes and brackets of 1d histograms and graphs can be moved.", DataName(*data));
   }
 
   // histograms and graphs can be drawn with the same aliases: where ROOT has no option for one of them, it is drawn as the other

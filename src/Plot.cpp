@@ -2608,6 +2608,7 @@ Plot::Pad::Data::Data(const ptree& dataTree) : Data()
   ReadNamed(dataTree, mDrawOptionAlias, "draw_option_alias");
   read_from_tree(dataTree, mTextFormat, "text_format");
   read_from_tree(dataTree, mTextAngle, "text_angle");
+  read_from_tree(dataTree, mShiftX, "shift_x");
   read_from_tree(dataTree, mStats.format, "stats_format");
   read_from_tree(dataTree, mStats.title, "stats_title");
   if (const auto statsBoxTree = dataTree.get_child_optional("stats_box")) mStats.box = std::make_shared<const StatsBox>(*statsBoxTree);
@@ -2828,6 +2829,7 @@ ptree Plot::Pad::Data::GetPropertyTree() const
   PutNamed(dataTree, mDrawOptionAlias, "draw_option_alias");
   put_in_tree(dataTree, mTextFormat, "text_format");
   put_in_tree(dataTree, mTextAngle, "text_angle");
+  put_in_tree(dataTree, mShiftX, "shift_x");
   put_in_tree(dataTree, mStats.format, "stats_format");
   put_in_tree(dataTree, mStats.title, "stats_title");
   if (mStats.box) dataTree.put_child("stats_box", mStats.box->GetPropertyTree());
@@ -3006,6 +3008,15 @@ auto Plot::Pad::Data::SetTextFormat(const string& textFormat) -> decltype(*this)
 auto Plot::Pad::Data::SetTextAngle(float_t angle) -> decltype(*this)
 {
   if (CheckFinite(angle, "text angle of " + GetName())) mTextAngle = angle;
+  return *this;
+}
+auto Plot::Pad::Data::SetShiftX(double_t shift) -> decltype(*this)
+{
+  if (!(std::abs(shift) <= 0.5)) {
+    logger::warning("The shift {} of {} in x is ignored: it is a fraction of the bin width from -0.5 to 0.5.", shift, GetName());
+    return *this;
+  }
+  mShiftX = shift;
   return *this;
 }
 auto Plot::Pad::Data::SetShowStats(const string& format, const optional<string>& title) -> decltype(*this)
@@ -4101,6 +4112,7 @@ Plot::Pad::Ratio Plot::Pad::Ratio::WithInputs(const Data* numerator, const Data*
       ratio.mStats.title = mStats.title;
     }
     if (mStats.box) ratio.mStats.box = mStats.box;
+    if (mShiftX) ratio.mShiftX = mShiftX;
     ratio.Modify() = Modify();
     ratio.mNumerModify = numerator->mModify;
     UpdateModify(ratio.mNumerModify, mNumerModify);

@@ -1066,6 +1066,7 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   Data& SetDrawOption();                                 // removes the option set before, the default fits the data
   Data& SetTextFormat(const std::string& textFormat);    // format of values written by text and points_text, e.g. ".2f" (default: "g")
   Data& SetTextAngle(float_t angle);                     // angle of values written by text and points_text, 0 to 90 degrees
+  Data& SetShiftX(double_t shift);                       // draws the points beside their x position, by this fraction of the bin width (graphs: of the distance to the nearest point), e.g. 0.1
   // statistics box of a histogram; letters of TStyle::SetOptStat, e.g. e entries, m mean, r standard deviation; title: its first line
   Data& SetShowStats(const std::string& format = "emr", const std::optional<std::string>& title = {});
   Data& SetStatsBox(const StatsBox& statsBox);               // place and look of the statistics box
@@ -1220,6 +1221,7 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   const auto& GetDrawOptionAlias() const { return mDrawOptionAlias; }
   const auto& GetTextFormat() const { return mTextFormat; }
   const auto& GetTextAngle() const { return mTextAngle; }
+  const auto& GetShiftX() const { return mShiftX; }
   const auto& GetStatsFormat() const { return mStats.format; }
   const auto& GetStatsTitle() const { return mStats.title; }
   const auto& GetStatsBox() const { return mStats.box; }
@@ -1343,6 +1345,7 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   std::optional<draw_option_t> mDrawOptionAlias;
   std::optional<std::string> mTextFormat;
   std::optional<float_t> mTextAngle;
+  std::optional<double_t> mShiftX;
 
   struct stats_t {
     std::optional<std::string> format;
@@ -1431,6 +1434,7 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   FORWARD_TO_DATA(SetDrawOption)
   FORWARD_TO_DATA(SetTextFormat)
   FORWARD_TO_DATA(SetTextAngle)
+  FORWARD_TO_DATA(SetShiftX)
   FORWARD_TO_DATA(SetShowStats)
   FORWARD_TO_DATA(SetStatsBox)
   FORWARD_TO_DATA(SetColor)

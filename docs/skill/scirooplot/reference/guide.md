@@ -149,6 +149,7 @@ plot[1].AddData(myTemplate("hist"), "label");               // Data template: Da
 .SetLegend(2).SetLegendLabel("l").SetDefinesFrame().SetContours(n).SetTextFormat("4.2f")
 .SetKeepInputStyle()               // line, marker, fill stored with the input win over the pad defaults (what the data sets still wins)
 .SetNpx(n[, ny])                   // points a function is drawn with (AddFunction: 1000 in 1d; inputs keep their own)
+.SetShiftX(0.1)                    // points of several series at the same x side by side: moved by a tenth of the bin width (drawing only; -0.5 to 0.5; series i of n: d * (i - (n - 1) / 2.))
 .SetTextAngle(45.)                 // angle of the values written by text / points_text
 .SetShowStats("eMR", "title")   // statistics box of a histogram (letters of TStyle::SetOptStat, u and o: under- and overflow; the optional title is its first line)
 .SetStatsBox(StatsBox().SetAutoPlacement(top_left).SetFill(1001, kWhite))   // its placement and appearance: all setters of legend and text boxes

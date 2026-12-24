@@ -103,6 +103,8 @@ bool Divide(TH1* numerator, TF1* denominator, bool binomialErrors = false, bool 
 bool Divide(TGraph* numerator, TF1* denominator, bool binomialErrors = false, bool verbose = true, int32_t hintPad = 0, const shown_range_t& shown = {});
 
 TGraph* ToGraph(const TH1* hist);
+// moves the points of a graph in x by a fraction of the width of their bins, or of the distance to the nearest point without bins (nullptr)
+void ShiftPoints(TGraph* graph, double_t shift, const TAxis* bins, bool logX);
 TH1* ToHist(TGraph* graph, draw_option_t option, draw_option_t fallback, bool warn, int32_t hintPad = 0);  // fallback: drawn with it without bins; hints for pad hintPad
 TH1* ToHist(TGraph2D* graph);
 TGraph* ToClippedGraph(const TH1* hist, draw_option_t alias, bool logY);

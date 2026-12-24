@@ -272,6 +272,35 @@ TGraph* ToGraph(const TH1* hist)
   graph->SetBit(kCanDelete);
   return graph;
 }
+
+//**************************************************************************************************
+/**
+ * Moves the points of a graph in x by a fraction of the width of their bins, or of the distance to the nearest other point without bins.
+ * On a log axis the widths are those seen, so all points move by the same part of their bin.
+ */
+//**************************************************************************************************
+void ShiftPoints(TGraph* graph, double_t shift, const TAxis* bins, bool logX)
+{
+  auto shown = [logX](double_t x) { return (logX) ? std::log(x) : x; };
+  const vector<double_t> x(graph->GetX(), graph->GetX() + graph->GetN());
+  // the axes stay those of the points where they are
+  graph->GetHistogram();
+  for (int32_t point = 0; point < graph->GetN(); ++point) {
+    if (logX && x[point] <= 0.) continue;  // not on the axis
+    double_t width = std::numeric_limits<double_t>::infinity();
+    if (const int32_t bin = (bins) ? bins->FindFixBin(x[point]) : 0; bins && (!logX || bins->GetBinLowEdge(bin) > 0.)) {
+      width = shown(bins->GetBinUpEdge(bin)) - shown(bins->GetBinLowEdge(bin));
+    } else {
+      for (const double_t other : x) {
+        if (other != x[point] && (!logX || other > 0.)) width = std::min(width, std::abs(shown(other) - shown(x[point])));
+      }
+    }
+    if (!std::isfinite(width)) continue;  // a single point
+    const double_t moved = shown(x[point]) + shift * width;
+    graph->GetX()[point] = (logX) ? std::exp(moved) : moved;
+  }
+}
+
 //**************************************************************************************************
 /**
  * Graph of a 1d histogram for the clipped aliases (only the bins in the range of its x axis):

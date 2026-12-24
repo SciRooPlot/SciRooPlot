@@ -2393,6 +2393,7 @@
         [#names("SetDrawOption(option) / SetDrawOption(alias)", "SetDrawOption()")], [Set a ROOT draw-option string or one of the #link(<appx-drawing-options>)[#text(fill: main-color)[predefined aliases]], or remove it.],
         [`SetTextFormat(fmt)`], [Number format of bin contents drawn with the `TEXT` option, e.g. `".0f"`.],
         [`SetTextAngle(angle)`], [Angle of those values, 0 to 90 degrees.],
+        [`SetShiftX(shift)`], [Draw the points beside their x position, by a fraction of the bin width.],
       ), text-size: 11.5pt)
     ],
     [

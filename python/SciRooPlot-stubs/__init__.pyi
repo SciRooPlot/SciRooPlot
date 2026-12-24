@@ -1413,6 +1413,10 @@ class Data:
         """
         removes the range set before
         """
+    def SetShiftX(self, shift: float) -> Data:
+        """
+        draws the points beside their x position, by this fraction of the bin width (graphs: of the distance to the nearest point), e.g. 0.1
+        """
     def SetShowStats(self, format: str = 'emr', title: str | None = None) -> Data:
         """
         statistics box of a histogram; letters of TStyle::SetOptStat, e.g. e entries, m mean, r standard deviation; title: its first line
@@ -1881,6 +1885,10 @@ class Ratio(Data):
     def SetRangeY(self) -> Ratio:
         """
         removes the range set before
+        """
+    def SetShiftX(self, shift: float) -> Ratio:
+        """
+        draws the points beside their x position, by this fraction of the bin width (graphs: of the distance to the nearest point), e.g. 0.1
         """
     def SetShowStats(self, format: str = 'emr', title: str | None = None) -> Ratio:
         """

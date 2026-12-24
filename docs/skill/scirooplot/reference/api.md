@@ -233,6 +233,7 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Data& SetDrawOption()` — removes the option set before, the default fits the data
 - `Data& SetTextFormat(const std::string& textFormat)` — format of values written by text and points_text, e.g. ".2f" (default: "g")
 - `Data& SetTextAngle(float_t angle)` — angle of values written by text and points_text, 0 to 90 degrees
+- `Data& SetShiftX(double_t shift)` — draws the points beside their x position, by this fraction of the bin width (graphs: of the distance to the nearest point), e.g. 0.1
 - `Data& SetShowStats(const std::string& format = "emr", const std::optional<std::string>& title = {})` — statistics box of a histogram; letters of TStyle::SetOptStat, e.g. e entries, m mean, r standard deviation; title: its first line
 - `Data& SetStatsBox(const StatsBox& statsBox)` — place and look of the statistics box
 - `Data& SetColor(color_t color)` — marker, line and fill
