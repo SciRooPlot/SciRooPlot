@@ -155,8 +155,9 @@ std::array<double_t, 4> BoxPlacer::FreeAreaInFrame(TPad* pad, double_t distanceT
   const bool hbar = axisHist && PlotPainter::IsHBarFrame(pad, axisHist);
   const TAxis* histX = (axisHist) ? axisHist->GetXaxis() : nullptr;
   const TAxis* histY = (axisHist) ? axisHist->GetYaxis() : nullptr;
-  const double_t tickLengthX = tickLength('X', (hbar) ? histY : histX);  // ticks on the x axis (vertical)
-  const double_t tickLengthY = tickLength('Y', (hbar) ? histX : histY);  // ticks on the y axis (horizontal)
+  // (below zero: ticks pointing out of the frame; a box keeps the same distance to the frame)
+  const double_t tickLengthX = std::abs(tickLength('X', (hbar) ? histY : histX));  // ticks on the x axis (vertical)
+  const double_t tickLengthY = std::abs(tickLength('Y', (hbar) ? histX : histY));  // ticks on the y axis (horizontal)
   const auto [frameX1, frameY1, frameX2, frameY2] = PlotPainter::FrameInPad(pad);
   constexpr double_t kDistanceToPadEdge{0.015};  // without ticks: a small gap to the edge of the pad
   const double_t distanceX = (polarGrid) ? kDistanceToPadEdge : distanceToFrame * tickLengthY * (frameX2 - frameX1);

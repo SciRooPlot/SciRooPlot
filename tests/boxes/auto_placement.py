@@ -15,7 +15,7 @@ steps, lines and bands of histograms through the bin centres, graphs without err
 by their largest errors, the edges of bands between the cells of the placement, 2d graphs and functions drawn as maps, the frame of 3d
 views of functions, boxes on top of each other when there is no room, a box asked for a corner placed before one taking the best corner, the
 hint for a box placed by hand on the data or on another box (covering more than half of the smaller one; neighbours touching get none),
-the same room on both sides of a contour line, the distance from long ticks in a frame of horizontal bars, room beside the angle labels of a polar grid, turned along the radius (O) and as values of an angle range (the label ink from the grid
+the same room on both sides of a contour line, the distance from long ticks in a frame of horizontal bars, the same with ticks pointing out of the frame, room beside the angle labels of a polar grid, turned along the radius (O) and as values of an angle range (the label ink from the grid
 painted with and without labels), the line down from the end of steps ending inside the frame, an ellipse on a log axis, the thick outlines of hollow bars and error boxes, and the named cases.
 """
 
@@ -554,6 +554,13 @@ for option, contents in (("bars", "Y"), ("hbars", "X")):
             plot[1][ticks].SetTickLength(0.15)
         plot[1].AddLegend()
         t.pm.AddPlot(plot)
+for name, length in (("inwards", 0.03), ("outwards", -0.03)):
+    plot = S.Plot(name, "ticks", "1d")
+    plot[1].AddData("bars", "s", "data").SetDrawOption(S.bars)
+    plot[1]["Y"].SetRange(0.0, 50.0).SetTickLength(length)
+    plot[1]["X"].SetTickLength(length)
+    plot[1].AddLegend()
+    t.pm.AddPlot(plot)
 ticked = t.plot("ticks")
 
 
@@ -565,6 +572,7 @@ def corner(name):
 for option in ("bars", "hbars"):
     (x0, y0), (xX, yX), (xY, yY) = (corner(f"{option}_{ticks}") for ticks in ("none", "X", "Y"))
     check(f"long ticks of the x axis move an automatically placed box down, those of the y axis sideways ({option})", xX == x0 and yX < y0 - 0.05 and yY == y0 and abs(xY - x0) > 0.05, f"default {x0, y0}, long x ticks {xX, yX}, long y ticks {xY, yY}")
+check("a box keeps the same distance to the frame from ticks pointing outwards as from those pointing inwards", corner("outwards") == corner("inwards"), f"inwards {corner('inwards')}, outwards {corner('outwards')}")
 
 # the values written at points (points_text) are avoided by automatically placed boxes, upright and tilted ones
 values = Project("point_values")
