@@ -35,7 +35,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/SciRooPlotHelpers.cmake")
 #
 #  add_plotting_executable(definePlots
 #    SOURCES
-#      src/DefinePlots.cxx
+#      src/DefinePlots.cpp
 #    INCLUDES
 #      include/
 #  )

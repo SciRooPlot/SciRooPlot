@@ -256,7 +256,7 @@ target_compile_definitions(SciRooPlot PRIVATE SCIROOPLOT_TABLE_ENDINGS="${SCIROO
 target_include_directories(SciRooPlot
   PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
@@ -435,7 +435,7 @@ configure_file(
 )
 install(
   FILES ${INSTALL_STAGE}/env.sh
-  DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/scirooplot
+  DESTINATION ${SCIROOPLOT_INSTALL_DATA_DIR}
 )
 install(
   DIRECTORY include/
