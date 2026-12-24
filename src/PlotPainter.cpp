@@ -1581,6 +1581,23 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
         logger::hint({"long-title", padID}, "The title of the {} axis of pad {} is longer than its room along the axis ({:.0f} of {:.0f} pixels) and cut off at the edge of the pad: a shorter title, or a title size of {:.2g} times the one set (SetTitleSize), shows it in full.", axisLabel, padID, length / mScale, room / mScale,
                      0.95 * room / length);
       }
+      // a y title further from its axis than its margin holds, cut off at the side of the pad: ROOT draws the middle of its line at 1.6 * offset *
+      // title size from the axis (offset 0: a title height beyond the widest label)
+      if (isX) continue;
+      const double_t unit = 1.6 * axis->GetTitleSize() * ((axis->GetTitleFont() % 10 == 3) ? mScale : padWidthPixel);
+      const double_t labels = MaxLabelWidth(pad_ptr, axis, LabelValues(pad_ptr, axis, axisLabel), IsLogAxis(pad_ptr, axisLabel)) + std::abs(axis->GetLabelOffset()) * padWidthPixel;
+      const double_t distance = (axis->GetTitleOffset() > 0.f) ? unit * axis->GetTitleOffset() : labels + TextHeightPixel(axis->GetTitleFont(), axis->GetTitleSize(), pad_ptr);
+      const auto [over, under] = GetTextExtentPixel(title, pad_ptr);
+      TLatex capital(title);
+      capital.SetTitle("N");
+      const double_t halfLine = 0.5 * GetTextExtentPixel(capital, pad_ptr).first, margin = frame[0] * padWidthPixel;  // half the height of a line, its scripts reach further
+      constexpr double_t kMeasured{2.};                                                                               // pixels at scale 1: how far measured and painted glyphs differ
+      if (axis->GetLabels() || distance + over - halfLine <= margin + kMeasured * mScale) continue;
+      const double_t closer = margin - (over - halfLine) - 0.01 * padWidthPixel;
+      const double_t wider = (distance + over - halfLine) / padWidthPixel + 0.01;
+      const string remedy = (closer > labels + halfLine + under) ? fmt::format("closer to the labels (plot[{}]['Y'].SetTitleOffset({:.2f})) it is shown in full", padID, closer / unit)
+                                                                 : fmt::format("a wider margin (plot[{}].SetLeftMargin({:.2f}), alike for pads above each other) or shorter labels make room for it", padID, wider);
+      logger::hint({"title-beyond-pad", padID}, "The title of the Y axis of pad {} reaches beyond the left edge of the pad and is cut off there: {}.", padID, remedy);
     }
   }
 }

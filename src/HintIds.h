@@ -90,6 +90,7 @@ inline constexpr std::array kHintIds{
   std::string_view{"small-text"},
   std::string_view{"squeezed-panel"},
   std::string_view{"title-across-plots"},
+  std::string_view{"title-beyond-pad"},
   std::string_view{"unsorted-graph"},
   std::string_view{"untitled-axis"},
   std::string_view{"y-range-cut"},

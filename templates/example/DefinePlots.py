@@ -281,6 +281,8 @@ def DefineSpectraPlots(pm: PlotManager):
     plot[3].AddHorizontalLine(1.0).SetLine(kDashed, 3.0, kBlack).SetBehindData()
     plot[3]['X'].SetTitle("#it{p}_{T} (GeV/#it{c})")
     plot[3]['Y'].SetRange(0.85, 1.15).SetTitle("model / data")
+    for pad in [1, 3]:
+        plot[pad].SetLeftMargin(0.17)  # room for the axis title
     pm.AddPlot(plot)
 
     # the same in a grid: three energies, each in its panel; the legend for all of them in the empty fourth cell (rows for the data of
@@ -1293,7 +1295,7 @@ def DefineAtomicPlots(pm: PlotManager):
             plot[n].AddData(f"orbitals/radial_{n}{orbital}", "atomic", f"{n}{orbital}").SetLine(kSolid, 3.0, colors[orbital])
         plot[n].AddLegend(0.56, 0.93, "hydrogen" if n == 1 else None)
         plot[n]['X'].SetRange(0.0, 10.0 * n).SetTitle("#it{r} (#it{a}_{0})")
-        plot[n]['Y'].SetTitle("#it{r}^{2}|#it{R}_{#it{nl}}|^{2} (#it{a}_{0}^{-1})").SetRange(0.0, [0.65, 0.21, 0.115][n - 1])
+        plot[n]['Y'].SetTitle("#it{r}^{2}|#it{R}_{#it{nl}}|^{2} (#it{a}_{0}^{-1})").SetRange(0.0, [0.65, 0.21, 0.115][n - 1]).SetTitleOffset(1.42)
     pm.AddPlot(plot)
 
     # Millikan's measurement of Planck's constant: the slope of the stopping voltage against the frequency is h/e ------
@@ -1457,6 +1459,7 @@ def DefineSearchPlots(pm: PlotManager):
     plot[1].AddLegend(0.28, 0.95, "90% CL upper limits")
     plot[1]['X'].SetLog().SetRange(1.0, 1.0e4).SetTitle("WIMP mass (GeV/#it{c}^{2})")
     plot[1]['Y'].SetLog().SetRange(3.0e-51, 1.0e-37).SetTitle("#sigma_{SI} (cm^{2})")
+    plot[1].SetLeftMargin(0.17)  # room for the axis title
     pm.AddPlot(plot)
 
     # the mass plane of a top-squark search: the upper limit as colour, the excluded region as contours ---------------
@@ -1473,6 +1476,7 @@ def DefineSearchPlots(pm: PlotManager):
     plot[1].AddLegend(0.04, 0.95)  # in the corner above the diagonal, where no decay is possible
     plot[1]['Y'].SetRoomAboveMax(0.25).SetNoExponent().SetTitleOffset(1.2)  # a quarter of the frame free above the data; labels with four digits
     plot[1]['Z'].SetTitle("95% CL upper limit on #sigma (pb)").SetRange(3.0e-3, 0.1)
+    plot[1].SetLeftMargin(0.13)  # room for the axis title
     pm.AddPlot(plot)
 
     # a bump hunt: the dijet mass spectrum with a smooth fit, below it the significance of each bin's deviation ----------
@@ -1875,6 +1879,7 @@ def DefineOtherSciencePlots(pm: PlotManager):
     plot[1].AddLegend(0.69, 0.93)
     plot[1]['X'].SetRange(0.0, 2520.0).SetTitle("multipole #it{l}")
     plot[1]['Y'].SetRange(0.0, 6900.0).SetNoExponent().SetTitle("#it{l}(#it{l}+1)#it{C}_{#it{l}} / 2#pi (#muK^{2})")
+    plot[1].SetLeftMargin(0.12)  # room for the axis title
     pm.AddPlot(plot)
 
     # the gamma-ray sky in galactic coordinates as all-sky maps show it: an Aitoff projection with the centre of the Milky Way in
