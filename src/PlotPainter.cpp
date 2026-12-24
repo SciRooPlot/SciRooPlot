@@ -2556,6 +2556,9 @@ void PlotPainter::DrawStatsBox(item_state_t& state, T data_ptr, TH1* statsHist)
       string titleText = *title;
       Placeholders(*this).Replace(titleText, statsHist);
       DropEmptyGroups(titleText);
+      for (size_t pos = 0; (pos = titleText.find('|', pos)) != string::npos;) {  // ROOT splits a line with | into three cells (under- and overflows)
+        titleText.replace(pos, 1, "#cbar");
+      }
       static_cast<TText*>(stats->GetListOfLines()->First())->SetTitle(titleText.data());  // instead of the name of the histogram
     }
     // without settings for the box: placed automatically, framed in the line colour of the data

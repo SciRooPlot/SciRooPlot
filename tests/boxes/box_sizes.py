@@ -293,4 +293,27 @@ for i, case in enumerate(todo):
         continue
     a, b = found[(i, 1)]["box"], found[(j, 1)]["box"]
     check(f"{describe(case)}: as large in a tall canvas as in a square one", abs((a[3] - a[2]) - (b[3] - b[2])) <= 2 and abs((a[1] - a[0]) - (b[1] - b[0])) <= 2, f"height, width square {(a[1] - a[0], a[3] - a[2])}, tall {(b[1] - b[0], b[3] - b[2])} pixels")
+
+# a title with | in a statistics box: one line across the box, as without it (ROOT splits a line with | into three cells with lines between)
+barred = Project("stats_title")
+gauss = ROOT.TH1D("gauss", "", 40, -4.0, 4.0)
+for b in range(1, 41):
+    gauss.SetBinContent(b, round(400 * np.exp(-0.5 * (0.2 * b - 4.1) ** 2)))
+barred.source("s", {"gauss": gauss})
+for name, title in (("bar", "|#it{#eta}| < 0.8"), ("plain", "#it{#eta} < 0.8")):
+    plot = S.Plot(name, "stats", "1d")
+    plot[1].AddData("gauss", "s").SetShowStats("emr", title)
+    barred.pm.AddPlot(plot)
+statsRun = barred.plot("stats")
+
+
+def stats_box(name):
+    return next((o for o in statsRun.pad(name, "stats").GetListOfPrimitives() if o.InheritsFrom("TPaveStats")), None)
+
+
+bar, plain = stats_box("bar"), stats_box("plain")
+title = str(bar.GetListOfLines().First().GetTitle()) if bar else ""
+check("a title with | is one text of the statistics box", bar and "|" not in title and "#eta" in title and "< 0.8" in title, title)
+heights = [round(box.GetY2NDC() - box.GetY1NDC(), 4) for box in (bar, plain)] if bar and plain else None
+check("a statistics box with | in its title is as high as without", heights and heights[0] == heights[1], str(heights))
 finish()
