@@ -582,6 +582,9 @@ class Plot : public FillSetters<Plot>
   static bool CheckMarkerStyle(int16_t style, const std::string& what);  // ROOT's markers and their thicker versions up to line width 10
   static void Quietly(bool quiet, const std::function<void()>& call);    // without messages if quiet
   static std::optional<float_t> RoundWidth(const std::optional<float_t>& width, const char* what);
+  // the value of a key, left unset (with a warning naming the key) if the check of its setter refuses it
+  template <typename T, typename Value>
+  static void ReadValid(const boost::property_tree::ptree& tree, std::optional<T>& target, const std::string& key, bool (*check)(Value value, const std::string& what));
   static void ReadWidthFromTree(const boost::property_tree::ptree& tree, std::optional<float_t>& target, const char* key);
   // keys <prefix>color, <prefix>alpha, <prefix><style> and <prefix><scale> (none without scale key, a width is rounded)
   static void ReadLayout(const boost::property_tree::ptree& tree, layout_t& layout, const std::string& prefix, const char* style, const char* scale = nullptr);

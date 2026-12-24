@@ -7,6 +7,7 @@ plot is loaded together with an unchanged one. Reference: what was written:
 - the value is read as written (a text), or loading reports it naming the key or the value and the plot is left out (also for an
   unknown name of a coordinate system, placement, drawing option, layer or shape kind), never read as something else or dropped;
 - a misspelt key, and a part under a changed key, are read as before (the key names its kind) or reported naming the key;
+- a value the setter of the key refuses (an alpha beyond 0 to 1) is reported naming the key and left out;
 - the unchanged plot loads in every case, and the file as written names no key as unknown (also where repeated parts, the rows of a
   legend, hold different keys).
 A file loaded group by group into one manager gives no messages (its base plots are read again with every call and replaced silently).
@@ -106,6 +107,16 @@ for (kind, isNode), (name, n, key, value) in sorted(places.items()):
             ok = readAsWritten or (reported and plotName not in plots)  # reported: the plot is left out
         S.check(f"{key} ({kind}) {change}: read as written or reported naming it", ok, f"{line.strip()!r}: {printed.strip()[:300]!r}")
         S.check(f"{key} ({kind}) {change}: the unchanged plot loads", "intact" in plots, printed.strip()[:300])
+# a value its setter refuses (a marker style ROOT crashes on, an alpha beyond 0 to 1 ...): reported naming the key and left out
+REFUSED = {r"alpha": "-1", r"marker_styles?": "9999", r"font": "9", r"margins_\w+": "-1", r"width|height": "100000", r"view_\w+|arrow_size|rotation": "nan", r"marker_size|text_size": "-1"}
+for (kind, isNode), (name, n, key, _) in sorted(places.items()):
+    refused = next((value for pattern, value in REFUSED.items() if not isNode and re.fullmatch(rf"(?:\w+_)?(?:{pattern})", key)), None)
+    if refused is None or "gradient" in key or (refused == "100000" and key not in ("width", "height")):
+        continue
+    first, last = blocks[name]
+    plots, printed = load([*lines[first:n], lines[n].replace(lines[n].strip(), f"{key} {refused}"), *lines[n + 1 : last + 1]])
+    plot = plots.get(name.split(":")[0], {})
+    S.check(f"{key} ({kind}) {refused}: reported naming it and left out", plot and f"The {key} (" in printed and not any(k.split("/")[-1] == key and v == refused for k, v in plot.items()), printed.strip()[:300])
 # a part is known by the start of its key: a key that holds the name of a part elsewhere is not read as that part, but named
 at = next(n for n, line in enumerate(intactBlock) if line.strip() == "DATA_1")
 dataBlock = intactBlock[at + 1 : intactBlock.index(intactBlock[at].replace("DATA_1", "}"), at)]

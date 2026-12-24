@@ -294,9 +294,15 @@ optional<float_t> Plot::RoundWidth(const optional<float_t>& width, const char* w
   if (!width) return nullopt;
   return RoundWidth(*width, what);
 }
-void Plot::ReadWidthFromTree(const ptree& tree, optional<float_t>& target, const char* key)
+template <typename T, typename Value>
+void Plot::ReadValid(const ptree& tree, optional<T>& target, const string& key, bool (*check)(Value value, const string& what))
 {
   read_from_tree(tree, target, key);
+  if (target && !check(*target, key)) target.reset();
+}
+void Plot::ReadWidthFromTree(const ptree& tree, optional<float_t>& target, const char* key)
+{
+  ReadValid(tree, target, key, CheckFinite);
   target = RoundWidth(target, key);
 }
 
@@ -307,16 +313,21 @@ void Plot::ReadWidthFromTree(const ptree& tree, optional<float_t>& target, const
 //**************************************************************************************************
 void Plot::ReadLayout(const ptree& tree, layout_t& layout, const string& prefix, const char* style, const char* scale)
 {
+  // (values the setters refuse, in a file changed by hand)
+  const string alphaKey = prefix + "alpha", styleKey = prefix + style;
   read_from_tree(tree, layout.color, prefix + "color");
-  read_from_tree(tree, layout.alpha, prefix + "alpha");
-  read_from_tree(tree, layout.style, prefix + style);
+  ReadValid(tree, layout.alpha, alphaKey, CheckAlpha);
+  if (std::string_view(style) == "font") {
+    ReadValid(tree, layout.style, styleKey, CheckFont);
+  } else if (prefix.find("marker_") != string::npos) {
+    ReadValid(tree, layout.style, styleKey, CheckMarkerStyle);
+  } else {
+    read_from_tree(tree, layout.style, styleKey);
+  }
   if (!scale) return;
   const string scaleKey = prefix + scale;
-  if (std::string_view(scale) == "width") {
-    ReadWidthFromTree(tree, layout.scale, scaleKey.c_str());
-  } else {
-    read_from_tree(tree, layout.scale, scaleKey);
-  }
+  ReadValid(tree, layout.scale, scaleKey, (prefix == "line_") ? CheckFinite : CheckNotNegative);
+  if (std::string_view(scale) == "width") layout.scale = RoundWidth(layout.scale, scaleKey.c_str());
 }
 void Plot::PutLayout(ptree& tree, const layout_t& layout, const string& prefix, const char* style, const char* scale)
 {
@@ -720,8 +731,8 @@ Plot::Plot(const ptree& plotTree)
   mGroup = NormalizeGroup(mGroup);
   read_from_tree(plotTree, mDescription, "description");
   read_from_tree(plotTree, mBasePlot, "base_plot");
-  read_from_tree(plotTree, mPlotDimensions.width, "width");
-  read_from_tree(plotTree, mPlotDimensions.height, "height");
+  ReadValid(plotTree, mPlotDimensions.width, "width", CheckPixels);
+  ReadValid(plotTree, mPlotDimensions.height, "height", CheckPixels);
   read_from_tree(plotTree, mPlotDimensions.fixAspectRatio, "fix_aspect_ratio");
   ReadFill(plotTree);
 
@@ -1680,27 +1691,31 @@ Plot::Pad::Pad(const ptree& padTree)
   read_from_tree(padTree, mPosition.ylow, "position_ylow");
   read_from_tree(padTree, mPosition.xup, "position_xup");
   read_from_tree(padTree, mPosition.yup, "position_yup");
-  read_from_tree(padTree, mMargins.top, "margins_top");
-  read_from_tree(padTree, mMargins.bottom, "margins_bottom");
-  read_from_tree(padTree, mMargins.left, "margins_left");
-  read_from_tree(padTree, mMargins.right, "margins_right");
-  read_from_tree(padTree, mView.theta, "view_theta");
-  read_from_tree(padTree, mView.phi, "view_phi");
+  ReadValid(padTree, mMargins.top, "margins_top", CheckFraction);
+  ReadValid(padTree, mMargins.bottom, "margins_bottom", CheckFraction);
+  ReadValid(padTree, mMargins.left, "margins_left", CheckFraction);
+  ReadValid(padTree, mMargins.right, "margins_right", CheckFraction);
+  ReadValid(padTree, mView.theta, "view_theta", CheckFinite);
+  ReadValid(padTree, mView.phi, "view_phi", CheckFinite);
   read_from_tree(padTree, mPalette.index, "palette_index");
   mPalette.colorGradient.Read(padTree, "palette_colors_gradient_");
   ReadFill(padTree);
   ReadLayout(padTree, mFrameFill, "frame_fill_", "style");
   ReadLayout(padTree, mFrameBorder, "frame_border_", "style", "width");
   ReadLayout(padTree, mText, "text_", "font", "size");
-  read_from_tree(padTree, mMarkerDefaults.alpha, "default_marker_alpha");
-  read_from_tree(padTree, mMarkerDefaults.scale, "default_marker_size");
+  ReadValid(padTree, mMarkerDefaults.alpha, "default_marker_alpha", CheckAlpha);
+  ReadValid(padTree, mMarkerDefaults.scale, "default_marker_size", CheckNotNegative);
   read_from_tree(padTree, mMarkerDefaults.styles, "default_marker_styles");
+  if (auto& styles = mMarkerDefaults.styles) {
+    const bool valid = std::all_of(styles->begin(), styles->end(), [](int16_t style) { return CheckMarkerStyle(style, "default_marker_styles"); });
+    if (!valid) styles.reset();
+  }
   mMarkerDefaults.ReadColors(padTree, "default_marker_colors");
-  read_from_tree(padTree, mLineDefaults.alpha, "default_line_alpha");
+  ReadValid(padTree, mLineDefaults.alpha, "default_line_alpha", CheckAlpha);
   ReadWidthFromTree(padTree, mLineDefaults.scale, "default_line_width");
   read_from_tree(padTree, mLineDefaults.styles, "default_line_styles");
   mLineDefaults.ReadColors(padTree, "default_line_colors");
-  read_from_tree(padTree, mFillDefaults.alpha, "default_fill_alpha");
+  ReadValid(padTree, mFillDefaults.alpha, "default_fill_alpha", CheckAlpha);
   read_from_tree(padTree, mFillDefaults.styles, "default_fill_styles");
   mFillDefaults.ReadColors(padTree, "default_fill_colors");
   read_from_tree(padTree, mCandleOptionDefaults.boxRange, "default_candle_option_box_range");
@@ -3937,7 +3952,7 @@ Plot::Pad::Axis::Axis(const ptree& axisTree) : Axis()
   read_from_tree(axisTree, mAxisFrame.maxDigits, "max_digits");
   read_from_tree(axisTree, mAxisFrame.scale, "tick_length");
   read_from_tree(axisTree, mAxisFrame.color, "axis_color");
-  read_from_tree(axisTree, mAxisFrame.alpha, "axis_alpha");
+  ReadValid(axisTree, mAxisFrame.alpha, "axis_alpha", CheckAlpha);
   ReadLayout(axisTree, mTitleLayout, "title_", "font", "size");
   read_from_tree(axisTree, mTitleLayout.offset, "title_offset");
   read_from_tree(axisTree, mTitleLayout.center, "title_center");
@@ -5239,13 +5254,13 @@ Plot::Pad::Shape::Shape(const ptree& shapeTree)
   ReadNamed(shapeTree, mCoordinateSystem, "coordinate_system");
   ReadNamed(shapeTree, mLayer, "layer");
   read_from_tree(shapeTree, mArrowHead, "arrow_head");
-  read_from_tree(shapeTree, mArrowSize, "arrow_size");
+  ReadValid(shapeTree, mArrowSize, "arrow_size", CheckNotNegative);
   optional<double_t> phiMin;
   optional<double_t> phiMax;
   read_from_tree(shapeTree, phiMin, "arc_min");
   read_from_tree(shapeTree, phiMax, "arc_max");
   if (phiMin && phiMax) mArc = {*phiMin, *phiMax};
-  read_from_tree(shapeTree, mRotation, "rotation");
+  ReadValid(shapeTree, mRotation, "rotation", CheckFinite);
   ReadLine(shapeTree);
   ReadFill(shapeTree);
 }
