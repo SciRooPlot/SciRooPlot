@@ -26,7 +26,9 @@
 
 #include <algorithm>
 #include <functional>
+#include <map>
 #include <mutex>
+#include <string>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -118,12 +120,31 @@ auto filter_root_messages(P drop)
   });
 }
 
+// ROOT's batch graphics, which draw nothing, with their answers to InheritsFrom kept: ROOT's painter asks at every change of a fill colour
+// (each cell of a map) whether they are those of macOS, and looks up that class among all it knows each time
+class BatchGraphics : public TVirtualX
+{
+ public:
+  BatchGraphics() : TVirtualX("Batch", "ROOT Interface to batch graphics") {}
+  using TVirtualX::InheritsFrom;
+  Bool_t InheritsFrom(const char* className) const override
+  {
+    auto known = mInherits.find(className);
+    if (known == mInherits.end()) known = mInherits.emplace(className, TVirtualX::InheritsFrom(className)).first;
+    return known->second;
+  }
+
+ private:
+  mutable std::map<std::string, bool, std::less<>> mInherits;
+};
+
 // ROOT paints through its batch graphics until the end of the scope (if on), as batch canvases need: once a window was opened, gVirtualX
 // is the interface to the display, and since ROOT 6.40 painting a batch canvas through it crashes
 inline auto use_batch_graphics(bool on = true)
 {
+  static BatchGraphics batchGraphics;
   auto guard = make_scope_guard([displayGraphics = gVirtualX]() { gVirtualX = displayGraphics; });
-  if (on) gVirtualX = gGXBatch;
+  if (on) gVirtualX = &batchGraphics;
   return guard;
 }
 
