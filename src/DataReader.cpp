@@ -2946,6 +2946,10 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
   using data_info_t = Plot::Pad::Data::data_info_t;
   auto start = std::chrono::steady_clock::now();
 
+  // ROOT keeps the profiles it fills in its current directory, and warns of each that it replaces the one before
+  auto directoryGuard = make_scope_guard([registers = TH1::AddDirectoryStatus()]() { TH1::AddDirectory(registers); });
+  TH1::AddDirectory(false);
+
   const auto getCompilerError = [](const string& rootOutput) { return first_error(rootOutput, false); };
 
   vector<const data_info_t*> parallelInfos;

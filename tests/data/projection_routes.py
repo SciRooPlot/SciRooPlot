@@ -256,6 +256,8 @@ except ValueError as e:
     refused = str(e)
 check("a named axis that is kept is refused", "Profile cannot average axis 0, which it profiles along" in refused, refused)
 check("no warnings", not run.warnings(), first_five(run.warnings()))
+of_root = [line for line in run.log.splitlines() if "Warning in <" in line]  # several profiles of one tree: booked under the same name
+check("no warnings of ROOT", not of_root, first_five(of_root))
 unmatched, unexpected = match_messages(run.errors(), expectedErrors, False)
 check("every error expected", not unexpected, first_five(unexpected))
 check("every expected error given", not unmatched, first_five(unmatched))
