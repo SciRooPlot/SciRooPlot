@@ -1506,7 +1506,8 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
         for (auto it = members.begin(); it != members.end(); ++it) {
           const auto& [padMin, padMax] = ranges.at({*it, axisLabel});
           if (!painter.GetLabelledAxes().count({*it, axisLabel}) || (TMath::AreEqualRel(padMin, unionMin, 1e-9) && TMath::AreEqualRel(padMax, unionMax, 1e-9))) continue;
-          if (!group.fromLayout) logger::warning("Pad {} is left out of the pads sharing the {} axis: its axis has bin labels, which cannot be widened to a common range.", *it, axisLabel);
+          logger::warning("Pad {} is left out of the pads sharing the {} axis: its axis has bin labels, which cannot be widened to a common range.{}", *it, axisLabel,
+                          (group.fromLayout) ? " The panels touch and show different ranges there: separate them with a Gap() to show both axes." : "");
           unsharedAxes.insert({*it, axisLabel});
           members.erase(it);
           changed = true;

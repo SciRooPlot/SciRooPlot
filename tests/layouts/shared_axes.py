@@ -260,9 +260,8 @@ def compare_pair(prefix, i, c, axis):
         check(f"an axis with bin labels shares nothing: both pads keep their own {axis} ranges: {what}", all(same(a, b) for a, b in zip(shared, alone)), f"{shared}, alone {alone}")
         sizes = [run.frame_hist(f"{prefix}{i}_True", pad).GetXaxis().GetLabelSize() for pad in labelled]
         check(f"an axis with bin labels shows them: {what}", all(size > 0 for size in sizes), str(sizes))
-        if c["group"] == "explicit":
-            said = [w for w in run.warnings("its axis has bin labels, which cannot be widened to a common range") if f"Plot {prefix}{i}_True from group " in w]
-            check(f"an explicit group says that it leaves the axis with bin labels out: {what}", len(said) == len(labelled), str(said))
+        said = [w for w in run.warnings("its axis has bin labels, which cannot be widened to a common range") if f"Plot {prefix}{i}_True from group " in w]
+        check(f"a warning says that the axis with bin labels is left out, for touching panels with the remedy: {what}", len(said) == len(labelled) and all(("Gap()" in w) == (c["group"] == "layout") for w in said), str(said))
         return
     want = union(*alone)
     check(f"both pads show the union of their own {axis} ranges: {what}", same(shared[0], want) and same(shared[1], want), f"{shared}, alone {alone}")
