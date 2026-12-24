@@ -508,6 +508,8 @@ class PlotPainter
   // whether the modifiers compute new contents from the old ones (normalising, scaling, rebinning, Cumulative, DivideBinWidth); not
   // Smooth, ScaleX or ShowOverflowBins
   static bool ChangesContents(const Plot::Pad::Data::modify_t& m);
+  template <typename PtrT>
+  void StoreDoubles(PtrT& ptr);
   static void MultiplyFactor(std::optional<double_t>& product, const std::optional<double_t>& factor);
   template <typename PtrT>
   void ScaleDataAxis(item_state_t& state, PtrT ptr, int16_t axisIndex, const std::optional<double_t>& factor);

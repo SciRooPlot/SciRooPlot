@@ -2,7 +2,8 @@
 as drawn without the modifier, or is reported as not supported for that kind and leaves the data as it is. The modifiers act in one
 order, whatever the order they are set in: ScaleX/Y/Z of the axes, Rebin, DivideBinWidth, Smooth, Normalize, NormalizeColumns or
 NormalizeRows (each column or row of a 2d histogram to a sum of 1, of a density to an integral of 1 along it), Cumulative,
-NormalizeToMaximum, Scale; for histograms also stored as float, integer and char (TH1F, TH1I, TH1C, ...: ROOT computes in their type).
+NormalizeToMaximum, Scale; for histograms also stored as float, integer and char (TH1F: ROOT computes in floats; TH1I, TH1C, ...: computed
+in doubles, as the fractions would be cut off).
 Histograms (also projected THn, TEfficiency 2d): ROOT's Rebin, Scale(1, "width") (a TH2Poly by bin area),
 Smooth (1d and 2d), Integral, GetCumulative (1d), GetMaximum; profiles: their means, smoothed over the filled bins; graphs (also TEfficiency
 1d): the integral is the sum of the values, the maximum the largest value, smoothing sorts the points (TGraphSmooth::SmoothSuper); 2d graphs:
@@ -204,6 +205,7 @@ edgeInputs = {
     "ep2": ROOT.TProfile2D("ep2", "", 4, 0.0, 4.0, 4, 0.0, 4.0),
     "ep3": ROOT.TProfile3D("ep3", "", 4, 0.0, 4.0, 4, 0.0, 4.0, 4, 0.0, 4.0),
     "ewp": ROOT.TH1D("ewp", "", 5, 0.0, 10.0),  # counts with Poisson errors
+    "ei": ROOT.TH1I("ei", "", 4, 0.0, 4.0),  # storing integers
     "epoly": ROOT.TH2Poly("epoly", "", 0.0, 4.0, 0.0, 4.0),
     "eg": ROOT.TGraph(3, np.array([1.0, 2.0, 3.0]), np.array([1.0, 4.0, 9.0])),
 }
@@ -286,6 +288,9 @@ for name, modify in {"buffer": lambda pad: pad.AddData("eb1", "ed").ScaleX(3.0),
     bufferPlot = S.Plot(name, "edges", "1d")
     modify(bufferPlot[1])
     v.pm.AddPlot(bufferPlot)
+integerRatio = S.Plot("integer_ratio", "edges", "1d")
+integerRatio[1].AddRatio(S.Data("ei", "ed"), S.Data("ei", "ed")).Denom().Scale(4.0)
+v.pm.AddPlot(integerRatio)
 edgeRun = v.plot("edges")
 
 
@@ -344,6 +349,9 @@ for name, (data, base, _, newEdges, warnings) in edgeCases.items():
 ratioObs = edgeRun.objects("ratio", "edges")
 ratioContents = [ratioObs[0].GetBinContent(b) for b in range(1, ratioObs[0].GetNbinsX() + 1)] if ratioObs else None
 check("rebinning to edges, both ratio inputs: divided bin by bin", ratioContents == [1.0, 1.0], str(ratioContents))
+ratioObs = edgeRun.objects("integer_ratio", "edges")
+ratioContents = [ratioObs[0].GetBinContent(b) for b in range(1, ratioObs[0].GetNbinsX() + 1)] if ratioObs else None
+check("the ratio of two histograms storing integers keeps its fractions", ratioContents == [0.25] * 4, str(ratioContents))
 for name, factor in (("buffer", 3.0), ("buffer_projected", 1.0)):
     ref = edgeInputs["eb1"].Clone("ref")
     ref.BufferEmpty(1)
@@ -507,4 +515,34 @@ for name in BUFFERED:
     got, ref = (next((o for o in bufferedRun.objects(n, "buffered") if o.InheritsFrom("TH1") and str(o.GetName()).startswith("1:")), None) for n in (name, f"{name}_ref"))
     diff = hist_diff(ref, got, 1e-9) if got and ref else "not drawn"
     check(f"a histogram with a fill buffer is modified as with the buffer emptied: {name}", not diff, diff)
+
+# integer histograms keep fractions: normalized or divided as the same contents in doubles
+INTEGERS = {"C": (ROOT.TH1C, ROOT.TH2C), "S": (ROOT.TH1S, ROOT.TH2S), "I": (ROOT.TH1I, ROOT.TH2I), "D": (ROOT.TH1D, ROOT.TH2D)}
+n = Project("integers")
+stored = []
+for letter, (one, two) in INTEGERS.items():
+    stored += [one(f"one{letter}", "", 5, 0.0, 5.0), two(f"two{letter}", "", 5, 0.0, 5.0, 5, 0.0, 5.0)]
+    for i in range(1, 6):
+        stored[-2].SetBinContent(i, 3 * i)
+        for j in range(1, 6):
+            stored[-1].SetBinContent(i, j, i + 2 * j)
+n.pm.AddDataSource("s", stored)
+FRACTIONS = {
+    "normalize": ("one", lambda pad, d: pad.AddData(d, "s").Normalize()),
+    "scale": ("one", lambda pad, d: pad.AddData(d, "s").Scale(0.1)),
+    "ratio": ("one", lambda pad, d: pad.AddRatio(S.Data(d, "s"), S.Function("7"))),
+    "normalize_2d": ("two", lambda pad, d: pad.AddData(d, "s").Normalize()),
+    "columns_2d": ("two", lambda pad, d: pad.AddData(d, "s").NormalizeColumns()),
+}
+for name, (data, add) in FRACTIONS.items():
+    for letter in INTEGERS:
+        plot = S.Plot(f"{name}_{letter}", "integers", "2d" if data == "two" else "1d")
+        add(plot[1], data + letter)
+        n.pm.AddPlot(plot)
+integerRun = n.plot("integers")
+for name in FRACTIONS:
+    drawn = {letter: next((o for o in integerRun.objects(f"{name}_{letter}", "integers") if o.InheritsFrom("TH1") and str(o.GetName()).startswith("1:")), None) for letter in INTEGERS}
+    for letter in "CSI":
+        diff = hist_diff(drawn["D"], drawn[letter], 1e-9) if drawn["D"] and drawn[letter] else "not drawn"
+        check(f"a histogram with integer bins ({letter}) keeps the fractions: {name}", not diff, diff)
 finish()

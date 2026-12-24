@@ -4546,6 +4546,7 @@ void PlotPainter::ApplyModifiers(item_state_t& state, PtrT& ptr, const Plot::Pad
   using ptr_type = std::decay_t<decltype(ptr)>;
   // only modifiers that change something drop the stored fits (not DivideBinWidth(false), Scale(1), Rebin(1))
   if (ChangesContents(m) || (m.scaleAxisX && *m.scaleAxisX != 1.) || (m.nIterSmooth && *m.nIterSmooth != 0)) DropStoredFunctions(state, ptr, "modifiers of the data");
+  if (ChangesContents(m) || m.nIterSmooth.value_or(0) != 0) StoreDoubles(ptr);
   ScaleDataAxis(state, ptr, 0, m.scaleAxisX);
   ScaleDataAxis(state, ptr, 1, m.scaleAxisY);
   ScaleDataAxis(state, ptr, 2, m.scaleAxisZ);
@@ -4567,6 +4568,28 @@ void PlotPainter::ApplyModifiers(item_state_t& state, PtrT& ptr, const Plot::Pad
     ApplyGraph2DModifiers(state, ptr, m);
   } else if constexpr (is_func<ptr_type>()) {
     ApplyFuncModifiers(state, ptr, m);
+  }
+}
+
+//**************************************************************************************************
+/**
+ * Replaces a histogram storing integers (TH1I, TH2S, ...) by one storing doubles, before its contents are computed anew: ROOT would cut
+ * their fractions off (all bins of a normalized histogram would be zero).
+ */
+//**************************************************************************************************
+template <typename PtrT>
+void PlotPainter::StoreDoubles(PtrT& ptr)
+{
+  using ptr_type = std::decay_t<decltype(ptr)>;
+  if constexpr (is_hist<ptr_type>() && !is_one_of_v<ptr_type, TProfile*, TProfile2D*>()) {
+    if (!dynamic_cast<TArrayI*>(ptr) && !dynamic_cast<TArrayS*>(ptr) && !dynamic_cast<TArrayC*>(ptr) && !dynamic_cast<TArrayL64*>(ptr)) return;
+    using doubles_t = std::conditional_t<is_hist_1d<ptr_type>(), TH1D, std::conditional_t<is_hist_2d<ptr_type>(), TH2D, TH3D>>;
+    auto* hist = new doubles_t();
+    ptr->Copy(*hist);
+    hist->SetDirectory(nullptr);
+    hist->SetBit(kCanDelete, ptr->TestBit(kCanDelete));  // owned by the pad as the histogram it replaces
+    ReplaceData(ptr, hist);
+    ptr = hist;
   }
 }
 
@@ -5574,6 +5597,7 @@ void PlotPainter::DivideRatio(item_state_t& state, T& data_ptr)
     if (shown.min) shown.min = data_ptr->GetXaxis()->GetBinLowEdge(first);
     if (shown.max) shown.max = data_ptr->GetXaxis()->GetBinUpEdge(last);
   }
+  StoreDoubles(data_ptr);
   auto processDenominator = [&](auto&& denom_data_ptr) {
     using denom_data_type = std::decay_t<decltype(denom_data_ptr)>;
     if (ratioErrors == numer_errors) dropErrors(denom_data_ptr);

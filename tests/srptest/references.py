@@ -428,7 +428,12 @@ def scale_hist_axis(h, axis, factor):
 
 
 def reference_hist(base, mods, exp):
-    """histograms and profiles (profiles as the histogram of their means): the operations of plain ROOT"""
+    """histograms and profiles (profiles as the histogram of their means): the operations of plain ROOT, on a histogram storing integers as
+    on one storing doubles"""
+    if base.ClassName() in ("TH1I", "TH1C", "TH2I", "TH2C") and mods - {"scale_x"}:
+        doubles = getattr(ROOT, base.ClassName()[:-1] + "D")()
+        base.Copy(doubles)
+        base = doubles
     h = base.Clone("reference")
     h.SetDirectory(0)
     cls, dim, fam = base.ClassName(), base.GetDimension(), family(base)
