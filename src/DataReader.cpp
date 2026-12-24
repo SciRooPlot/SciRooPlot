@@ -1076,6 +1076,8 @@ void PlotManager::DataReader::NoteInputTime(map<string, std::filesystem::file_ti
 string PlotManager::DataReader::MissingReason(const string& dataSource, const string& name) const
 {
   if (!IsDataSourceDefined(dataSource)) {
+    // AddDataSource refused such a name: another data source like it is not what was meant
+    if (auto illegal = find_illegal_name_char(BaseSource(dataSource))) return fmt::format(" (data source not defined: its name contains illegal character '{}')", *illegal);
     vector<string> sources;
     for (const auto& [source, inputs] : mInputs)
       sources.push_back(source);

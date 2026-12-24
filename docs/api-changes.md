@@ -28,6 +28,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A projection or profile range in axis units reaching beyond the axis (`Data::ProjectX(-100, 4, true)`, `Data::ProjectY`, `Data::Project`, `Data::Profile`, `Data::ProfileX`, `Data::ProfileY`) added the underflow or overflow of that axis | The range ends with the first and last bin of the axis; under- and overflow are selected by bin numbers only (`Data::ProjectX(0, 4)`) | behaviour | Give the range as bin numbers where the underflow or overflow should be added. |
 | Pads sharing an x axis (`Plot::ShareAxis`, touching panels, the ratio pad) with a range ending inside a bin (`Axis::SetRange(0.8, 400)`) showed different ranges if a graph gives the frame of one and a histogram that of another: the graph's pad began at 0.8, the histogram's at the edge of its bin | All of them show the range up to the bin edges; if the bins of the pads differ so that no common range exists, a warning says so | behaviour | Nothing. |
 | The warnings about a `Ratio` whose denominator does not reach all points of the numerator (extrapolated, wrong sign of the interpolation, left out or zero for a function) counted points that the range of the ratio (`SetRangeX`) cuts away | Only the points within the range of the ratio are counted | behaviour | Nothing. |
+| Data of a data source refused for an illegal character in its name (`Run3_pp13.6`) was reported missing with the suggestion of another data source | The report names the illegal character | behaviour | Nothing. |
 
 ### Input validation
 
