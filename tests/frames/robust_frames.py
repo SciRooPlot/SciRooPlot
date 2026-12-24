@@ -84,6 +84,13 @@ for name, (text, high) in INFINITE.items():
     plot[1].AddFunction(text).SetRangeX(0.0, high).SetNpx(100)
     p.pm.AddPlot(plot)
 
+# functions ROOT cannot draw (reported): the frame spans the values they have, with axes instead of an empty page
+UNDRAWABLE = {"gaps": ("3*sqrt(sin(x))", 2.0, 3.2), "infinite": ("1e308+x", 0.5, 1.2), "nowhere": ("sqrt(-2-x*x)", 0.5, 1.2)}
+for name, (text, _, _) in UNDRAWABLE.items():
+    plot = S.Plot(f"a_undrawable_{name}", "robust", "1d")
+    plot[1].AddFunction(text).SetRangeX(0.0, 20.0)
+    p.pm.AddPlot(plot)
+
 # a 2d function that is NaN or infinite somewhere: ROOT leaves its 3d view empty (one that is a number everywhere is not reported)
 UNDEFINED_2D = {"nan": "sqrt(x*y)", "infinite": "1/(x-0.5)+y", "none": "sqrt(x*x+y*y)"}
 for name, text in UNDEFINED_2D.items():
@@ -236,6 +243,11 @@ for name, (text, high) in INFINITE.items():
     )
     reported = len(said) == 1 and "is infinite in parts of [0, 100]: drawn over [0, 26.2" in said[0]
     check(f"a function is reported as infinite only if a part of its range is lost: {name}", reported if name == "overflow" else not said, " | ".join(said))
+for name, (text, low, high) in UNDRAWABLE.items():
+    frame = run.frame(f"a_undrawable_{name}", "robust")
+    check(f"a function ROOT cannot draw has a frame of the values it has: {name}", bool(frame) and frame["X"] == (0.0, 20.0) and low < frame["Y"][1] < high, f"frame {frame}")
+    said = [line for line in run.warnings() if text in line]
+    check(f"a function ROOT cannot draw is reported: {name}", len(said) == 1 and "ROOT cannot draw it" in said[0], " | ".join(said))
 for name, text in UNDEFINED_2D.items():
     said = [line for line in run.warnings() if text in line]
     reported = len(said) == 1 and "is NaN or infinite in parts of its range, e.g. at (" in said[0]

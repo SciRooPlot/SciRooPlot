@@ -67,6 +67,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | Powers of ten below 1e-6 on a log axis without exponent (`Axis::SetNoExponent()`, the x axis of the base plots) all read 0, without a word | A warning names `SetNoExponent(false)` | behaviour | Nothing. |
 | A line break in a legend label or title was swallowed | The lines are drawn on top of each other, as in texts | behaviour | Nothing. |
 | A function with an infinite value where ROOT samples it (`1/(x-50.5)` over 0 to 100, `exp(x*x)` up to 100) gave an empty page without axes, and never ended with a number of divisions below zero (`Axis::SetNumDivisions(-510)`) | A pole is drawn, sampled beside it; a function infinite over a part of its range is drawn over the rest, with a warning | behaviour | Nothing. |
+| A function reported as one ROOT cannot draw (NaN in several parts of its range, such as `sqrt(sin(x))`, or nowhere a number) gave an empty page if it was the first data of its pad, and never ended with some numbers of divisions (`Axis::SetNumDivisions(-505)`) | The frame spans the values the function has, with axes and the other data | behaviour | Nothing. |
 | A 2D function that is NaN or infinite in parts of its range gave an empty 3D view without a word | A warning names the function and such a point | behaviour | Nothing. |
 
 ### Input validation

@@ -3379,6 +3379,7 @@ void PlotPainter::FrameOfFunction(item_state_t& state, T data_ptr)
       std::tie(rangeMinX, rangeMaxX) = FiniteRange(state, data_ptr, rangeMinX, rangeMaxX, true);
       data_ptr->SetRange(rangeMinX, rangeMaxX);
       AvoidPoles(data_ptr);
+      LeaveOutUndefinedValues(data_ptr);
       frameFuncRange = {rangeMinX, rangeMaxX, 0., 0.};
     }
   }
@@ -4510,13 +4511,12 @@ std::pair<double_t, double_t> PlotPainter::FiniteRange(const item_state_t& state
   const warn_at_t at{forFrame};
   const int32_t nSamples = std::max(func->GetNpx(), 2) + 1;
   const double_t step = (max - min) / (nSamples - 1);
-  constexpr double_t kLargest = 1e300;  // beyond it the margins of the axis range become infinite
   bool nan{}, infinite{};
   auto isUndefined = [&](double_t x) {
     const double_t value = func->Eval(x);
     nan |= std::isnan(value);
-    infinite |= std::abs(value) > kLargest;
-    return std::isnan(value) || std::abs(value) > kLargest;
+    infinite |= std::abs(value) > kLargestFunctionValue;
+    return std::isnan(value) || std::abs(value) > kLargestFunctionValue;
   };
   // a single such sample between numbers is a point ROOT draws over (sin(x)/x at 0), a longer run of them a gap it cannot draw
   int32_t first{-1}, last{-1};
@@ -4583,6 +4583,44 @@ void PlotPainter::AvoidPoles(TF1* func)
     if (n != npx) func->SetNpx(n);
     return;
   }
+}
+
+//**************************************************************************************************
+/**
+ * The frame of a function that ROOT cannot draw (see FiniteRange) spans the values it has: with a NaN range, ROOT would paint no axes, or
+ * never end (some numbers of divisions). For the copy of the function giving the frame only.
+ */
+//**************************************************************************************************
+void PlotPainter::LeaveOutUndefinedValues(TF1* func)
+{
+  const int32_t npx = func->GetNpx();
+  const double_t step = (func->GetXmax() - func->GetXmin()) / npx;
+  int32_t nUndefined{};  // in a row: ROOT draws over a single NaN
+  bool drawable = true;
+  optional<double_t> defined;
+  for (int32_t i = 0; i < npx; ++i) {
+    const double_t value = func->Eval(func->GetXmin() + (i + 0.5) * step);
+    const bool isDefined = std::abs(value) <= kLargestFunctionValue;
+    nUndefined = (isDefined) ? 0 : nUndefined + 1;
+    if (nUndefined > 1 || std::abs(value) > kLargestFunctionValue) drawable = false;
+    if (isDefined && !defined) defined = value;
+  }
+  if (drawable) return;
+  const shared_ptr<TF1> original(static_cast<TF1*>(func->Clone()));
+  original->AddToGlobalList(false);  // ROOT deletes the functions of its list when the program ends
+  auto evaluate = [original, other = defined.value_or(0.)](const double_t* x, const double_t*) {
+    const double_t value = original->Eval(x[0]);
+    return (std::abs(value) <= kLargestFunctionValue) ? value : other;
+  };
+  TF1 finite(func->GetName(), evaluate, func->GetXmin(), func->GetXmax(), 0, 1, TF1::EAddToList::kNo);
+  finite.SetTitle(func->GetTitle());
+  finite.SetNpx(npx);
+  finite.SetMinimum(func->GetMinimumStored());
+  finite.SetMaximum(func->GetMaximumStored());
+  func->TAttLine::Copy(finite);
+  func->TAttFill::Copy(finite);
+  func->TAttMarker::Copy(finite);
+  finite.Copy(*func);
 }
 
 //**************************************************************************************************
