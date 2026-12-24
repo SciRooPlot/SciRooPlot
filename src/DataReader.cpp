@@ -490,7 +490,11 @@ void PlotManager::DataReader::AddDataSource(const string& dataSource, const vect
     object->Write(storedName.data(), TObject::kSingleKey | TObject::kWriteDelete);  // single key: a map stays one object
   };
   for (auto object : inputs) {
-    if (object) add(object, dir, "");
+    if (object) {
+      add(object, dir, "");
+    } else {
+      logger::warning("Data source {}: a ROOT object is null (a name not found by Get?), it is left out.", dataSource);
+    }
   }
   file.Close();
   AddDataSource(dataSource, {userDataFile + ":" + dataSource}, replace);

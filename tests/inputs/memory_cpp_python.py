@@ -1,6 +1,6 @@
 """In-memory inputs are the same handed over from C++ and from Python: a C++ program and a Python program define the same project
 (AddDataSource of a histogram, a second object of the same name replacing it, a named list holding a histogram and a tree, a nameless list,
-an open file, a vector of objects, a nameless object), each is plotted by the plot program, and both give the same drawn objects, the
+an open file, a vector of objects, a nameless object, in C++ also a null one), each is plotted by the plot program, and both give the same drawn objects, the
 values that were handed over, and the same messages while defining.
 """
 
@@ -77,6 +77,7 @@ int main()
   g2.SetPoint(0, 2., 3.);
   TH1D unnamed("", "", 2, 0., 2.);
   pm.AddDataSource("vec", std::vector<TObject*>{{&h2, &g2, &unnamed}});
+  pm.AddDataSource("vec", static_cast<TObject*>(file.Get("missing")));
   int plotNumber{{}};
   for (const auto& [name, source] : std::vector<std::pair<std::string, std::string>>{{{", ".join(f'{{"{n}", "{s}"}}' for n, s in PLOTS.items())}}}) {{
     Plot plot("p" + std::to_string(plotNumber++), "memory", "1d");
@@ -157,7 +158,12 @@ def messages(out):
     return sorted(line.split("]", 1)[1].strip() for line in out.text.splitlines() if "[ WARN" in line or "[ ERR" in line)
 
 
-check("C++ and Python give the same messages while defining", messages(defined["memory_cpp"]) == messages(defined["memory_py"]), f"{messages(defined['memory_cpp'])} vs {messages(defined['memory_py'])}")
+# Python raises a ValueError for a null object (inputs/memory_objects.py)
+cppMessages = messages(defined["memory_cpp"])
+null = [message for message in cppMessages if "object is null" in message]
+check("a null object handed over in C++ is reported once with its data source", len(null) == 1 and "Data source vec" in null[0], str(cppMessages))
+cppMessages = [message for message in cppMessages if message not in null]
+check("C++ and Python give the same messages while defining", cppMessages == messages(defined["memory_py"]), f"{cppMessages} vs {messages(defined['memory_py'])}")
 check("the replaced object and the nameless object are reported", len(messages(defined["memory_py"])) == 2, str(messages(defined["memory_py"])))
 runs = {}
 for name, prog in (("memory_cpp", program), ("memory_py", script)):
