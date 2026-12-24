@@ -62,13 +62,13 @@ class TAxis;
 namespace SciRooPlot
 {
 
-// supported input data types
 // data defined in the plots (functions, also reference functions, and graphs given by their points): nothing to read from inputs
 inline bool is_user_defined(const std::string& dataSource)
 {
   return dataSource == kUserFunctions || dataSource == kUserGraphs;
 }
 
+// the types of data that can be drawn
 using data_ptr_t = std::variant<TH1*, TH2*, TH3*, TGraph*, TGraph2D*, TProfile*, TProfile2D*, TF3*, TF2*, TF1*>;
 
 // ROOT drawing options behind the aliases, per data type (an alias missing here cannot be drawn for that type)
@@ -353,7 +353,7 @@ class PlotPainter
   friend class BoxPlacer;
   friend class PlotHints;
   friend class Placeholders;
-  struct pad_state_t;   // the locals of GeneratePlot for one pad (PlotPainter.cpp)
+  struct pad_state_t;   // what the steps drawing one pad share (PlotPainter.cpp)
   struct item_state_t;  // and those for the data item drawn
   void MakePad(pad_state_t& padState, TCanvas* canvas, const Plot& plot);
   std::string MakePadSetup(pad_state_t& padState, std::optional<std::pair<double_t, double_t>>& webCandleRanges);

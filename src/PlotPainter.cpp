@@ -565,7 +565,7 @@ void PlotPainter::DrawLegendsAndTexts(TCanvas* canvas, Plot& plot)
 {
   auto& padDefaults = plot[0];
   for (auto& [padID, pad] : plot.GetPads()) {
-    if (padID == 0 || pad.GetColorScaleOf()) continue;  // the boxes of a colour scale cell are not drawn (see above)
+    if (padID == 0 || pad.GetColorScaleOf()) continue;  // the boxes of a colour scale cell are not drawn
     auto* pad_ptr = dynamic_cast<TPad*>(canvas->GetPrimitive(("Pad_" + std::to_string(padID)).data()));
     if (!pad_ptr) continue;
     std::set<const void*> placedLast;  // asked before the rows below are resolved
@@ -978,7 +978,7 @@ string PlotPainter::WebOnceCommand() const
 //**************************************************************************************************
 string PlotPainter::WebEachPaintCommand(TCanvas* canvas)
 {
-  // and at every paint (the browser reports back the options it drew with, and the z range it found):
+  // (the browser reports back the options it drew with, and the z range it found)
   // - it colours the data of a pad by the z range of its frame only if the option of the frame gives it (HMIN, HMAX: JSROOT only),
   //   since the frame of 2d data is an empty histogram, and draws no colour scale for one without it
   // - it writes the labels of all axes with one number of digits before switching to x10^n (ROOT: per axis), the first frame's,
@@ -1036,8 +1036,6 @@ string PlotPainter::WebEachPaintCommand(TCanvas* canvas)
 //**************************************************************************************************
 string PlotPainter::WebGlobalsCommand(bool webTitles, const optional<string>& webTextFormat, const optional<std::pair<double_t, double_t>>& webCandleRanges) const
 {
-  // last primitive of the canvas: restores the global settings after the pads were painted; the web canvas instead gets the values for
-  // the whole canvas, since it sends gStyle (text format, candle ranges) and the palette of the canvas as they are after this primitive:
   // the palette of the first pad drawing a map (its setup, run in that pad), the first text format and candle ranges set
   string webGlobals;
   if (!mResult.mapPalettes.empty()) {
@@ -2104,13 +2102,13 @@ void PlotPainter::PrepareDrawnCopy(item_state_t& state, T& data_ptr, optional<dr
         logger::warning("The range of {} contains none of its points: all points are drawn.", DataName(*data));
       }
     }
-    // (the area of a polar graph is filled on its polar grid, see below)
+    // (the area of a polar graph is filled on its polar grid, see DrawFillBelow)
     if (alias == area && data_ptr->GetN() > 0 && !data_ptr->InheritsFrom(TGraphPolar::Class())) {
       // the area below the points needs them in the order of x: points in another order (a closed contour, a trajectory) would change their shape
       const double_t* x = data_ptr->GetX();
       if (!std::is_sorted(x, x + data_ptr->GetN())) Hint({"unsorted-graph"}, state, "The points of graph {} are not in the order of x: they are sorted to draw the area below them.", DataName(*data));
       SortGraph(data_ptr);
-      // the frame spans the area between the points and zero; the data is the line through the points, with its fill below (see below);
+      // the frame spans the area between the points and zero; the data is the line through the points, with its fill below it (DrawFillBelow);
       // without a fill only the line is drawn, and the frame is that of the line
       if (dataIndex == 0 && DrawnWithFill(state, data_ptr)) {
         auto* polygon = new TGraph(data_ptr->GetN() + 2);
@@ -3545,7 +3543,7 @@ string PlotPainter::FrameOption(item_state_t& state, T data_ptr)
     drawOption = option.Data();
   }
   if constexpr (is_2d<data_type>()) {
-    // the frame is emptied below (contents 0) and still painted with its option: a surface would put a plane at 0, or at the floor
+    // the frame is emptied later (EmptyMapFrame: contents 0) and still painted with its option: a surface would put a plane at 0, or at the floor
     // of the box if the minimum is above 0; as a lego plot without its empty bins (0) it gives the same box and axes and paints nothing
     if (pad_ptr->GetView()) {
       static const std::regex surface("SURF[0-9]?", std::regex::icase);
@@ -3955,8 +3953,6 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
     if (compensated > primary) axis_ptr->SetNdivisions(nDiv - nDiv % 100 + compensated);
   }
 
-  // ranges are only touched if the user set one: ROOT's bin edges are not exactly reproducible (e.g. 4.000000000000001 instead of 4),
-  // so feeding the drawn range back in through SetRangeUser would add the overflow bin
   // one side of the dependent axis set beyond the other end of the data (SetMinRange(50) for contents up to 10): ROOT would draw an
   // inverted range
   // (the frame of a graph stores its automatic range, which comes back; that of a histogram has none stored)
@@ -3970,6 +3966,8 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
       (rangeMin) ? axisHist_ptr->SetMinimum(automaticMin) : axisHist_ptr->SetMaximum(automaticMax);
     }
   };
+  // ranges are only touched if the user set one: ROOT's bin edges are not exactly reproducible (e.g. 4.000000000000001 instead of 4),
+  // so feeding the drawn range back in through SetRangeUser would add the overflow bin
   // a lower end set aside for a log scale may apply again once the scale is dropped (below): only then is an upper end alone checked
   auto applyUserRange = [&](optional<double_t> rangeMin, optional<double_t> rangeMax, bool checkEmpty) {
     if (!rangeMin && !rangeMax) return;
@@ -4208,7 +4206,7 @@ PlotPainter::merged_axis_t PlotPainter::MergeAxisSettings(pad_state_t& padState,
       axis_ptr->SetTicks((*axisLayout.GetTickOrientation()).data());
     }
 
-    // the ranges are applied below, once the default and pad-specific settings are merged
+    // the ranges are applied in ApplyAxisSettings, once the default and pad-specific settings are merged
     if (axisLayout.GetMinRange()) userRangeMin = axisLayout.GetMinRange();
     if (axisLayout.GetMaxRange()) userRangeMax = axisLayout.GetMaxRange();
 
@@ -4525,6 +4523,11 @@ string PlotPainter::DenominatorKey(const Plot::Pad::Ratio& ratio)
   return ratio.GetDenomName() + ratio.GetDenomDataInfo().GetNameSuffix() + ":" + ratio.GetDenomDataSource() + ((projInfo) ? projInfo->GetNameSuffix() : "");
 }
 
+bool PlotPainter::SetsLook(const Plot::Pad::Data& data)
+{
+  return data.GetMarkerColor() || data.GetLineColor() || data.GetFillColor() || data.GetMarkerStyle();
+}
+
 //**************************************************************************************************
 /**
  * The names of the objects drawn in a pad, read back: the number of drawn data (named <number>:<name>, the number of up to five digits),
@@ -4538,10 +4541,6 @@ optional<uint32_t> PlotPainter::DataNumber(const TObject* obj)
   const bool isNumber = colon != string::npos && colon != 0 && colon <= 5 && std::all_of(name.begin(), name.begin() + colon, [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
   if (!isNumber) return nullopt;
   return static_cast<uint32_t>(std::stoul(name.substr(0, colon)));
-}
-bool PlotPainter::SetsLook(const Plot::Pad::Data& data)
-{
-  return data.GetMarkerColor() || data.GetLineColor() || data.GetFillColor() || data.GetMarkerStyle();
 }
 string PlotPainter::DrawnName(const TObject* obj)
 {
@@ -5067,8 +5066,6 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
 {
   using ptr_type = std::decay_t<decltype(ptr)>;
   [[maybe_unused]] TH2Poly* poly = (is_hist_2d<ptr_type>()) ? dynamic_cast<TH2Poly*>(ptr) : nullptr;
-  // Normalize and NormalizeToMaximum within a range in x: the bins reaching into it, as for the drawn range
-  // (the axis range is set for the computation only; nullopt if the range contains no bins)
   // the integral or the maximum of the contents themselves: a range, minimum or maximum stored with the input (kept by the copy of
   // data marked SetDefinesFrame that draws the frame) must not enter, or the frame and the data drawn into it get different factors
   auto ofContents = [&](auto compute, bool inRangeOfX = false) -> double_t {
@@ -5094,6 +5091,8 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
       stored.axis->SetRange(stored.first, stored.last);
     return result;
   };
+  // Normalize and NormalizeToMaximum within a range in x: the bins reaching into it, as for the drawn range
+  // (the axis range is set for the computation only; nullopt if the range contains no bins)
   auto inRangeX = [&](const optional<double_t>& min, const optional<double_t>& max, const char* modifier, auto compute) -> optional<double_t> {
     if (!min && !max) return ofContents(compute);
     if constexpr (is_hist_2d<ptr_type>()) {
@@ -8865,20 +8864,6 @@ optional<double_t> PlotPainter::MinRange(const Plot::Pad& pad, const Plot::Pad& 
 
 //**************************************************************************************************
 /**
- * Whether an axis is set to log for the pad (or for all pads in pad 0); none if it is not set.
- */
-//**************************************************************************************************
-optional<bool> PlotPainter::IsLog(const Plot::Pad& pad, const Plot::Pad& padDefaults, char axisLabel)
-{
-  optional<bool> log;
-  for (const auto* axis : AxisSettings(pad, padDefaults, axisLabel)) {
-    if (axis->GetLog()) log = axis->GetLog();
-  }
-  return log;
-}
-
-//**************************************************************************************************
-/**
  * The upper end of the range of an axis as set for the pad (or for all pads in pad 0).
  */
 //**************************************************************************************************
@@ -8889,6 +8874,20 @@ optional<double_t> PlotPainter::MaxRange(const Plot::Pad& pad, const Plot::Pad& 
     if (axis->GetMaxRange()) max = axis->GetMaxRange();
   }
   return max;
+}
+
+//**************************************************************************************************
+/**
+ * Whether an axis is set to log for the pad (or for all pads in pad 0); none if it is not set.
+ */
+//**************************************************************************************************
+optional<bool> PlotPainter::IsLog(const Plot::Pad& pad, const Plot::Pad& padDefaults, char axisLabel)
+{
+  optional<bool> log;
+  for (const auto* axis : AxisSettings(pad, padDefaults, axisLabel)) {
+    if (axis->GetLog()) log = axis->GetLog();
+  }
+  return log;
 }
 
 //**************************************************************************************************
