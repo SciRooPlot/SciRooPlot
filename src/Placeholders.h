@@ -58,6 +58,7 @@ class Placeholders
   static void WarnInvalid(const std::string& str, const std::regex& placeholderRegex, const std::regex& wordRegex);
   std::string Text(const std::string& word, TNamed* drawn) const;  // <name>, <source>, <projection>, <selection>
   std::optional<double_t> HistValue(const placeholder_t& placeholder, TH1* hist) const;
+  std::optional<double_t> FitValue(const std::string& placeholder, const std::string& word, const std::string& parameter, TNamed* drawn) const;
   std::optional<double_t> GraphValue(const placeholder_t& placeholder, TGraph* graph) const;
   std::optional<double_t> Graph2DValue(const placeholder_t& placeholder, TGraph2D* graph2d) const;
   static std::string Formatted(double_t value, const std::string& given, const std::string& placeholder);

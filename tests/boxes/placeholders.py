@@ -7,6 +7,8 @@
 - <name>, <source>, <projection> and <selection> from the definition of the data (the name without request or projection, the data
   source, what is filled in the notation of TTree::Draw, which entries or bins with the axis titles of the input); <title> the title of the
   drawn object; an empty one takes one separating space with it
+- <par(0)> or <par(Sigma)> a parameter by number or name, <parerr(0)> its error, <chi2> and <ndf> of the function drawn or of the last one
+  fitted to the data drawn; without one (none stored, dropped by modifiers), without that parameter or fit left as it is, with a warning
 - in a legend label the data of its row, in a text, a legend title or a legend row without data (AddEntry) the data named by number (<mean:2>, <mean:1@2> for data 1 of pad 2), the format in
   brackets ([.2f], [>8.2f], [-8.2f] aligned to the left as by printf, [d], the last also for a value beyond the 64 bits of an integer); a placeholder without number in a text, a number without data, a malformed number or format and a word
   that is no placeholder are left as they are, with a warning (a known word followed by other text, <mean value>, is text); a format
@@ -112,6 +114,19 @@ p.source("s", {"hUnits": hUnits, "hLabels": hLabels, "hPtEta": h2, "hUntitled": 
 write_tree(p.path("t.root"), {"x": np.arange(100.0), "y": np.arange(100.0) % 7, "w": np.ones(100), "q": np.arange(100.0) % 2})
 p.pm.AddDataSource("t", p.path("t.root"))
 p.pm.AddDataSource("other", p.path("s.root"))
+hFit = ROOT.TH1D("hFit", ";x;y", 40, 0.0, 10.0)
+gFit = ROOT.TGraphErrors()
+for i in range(40):
+    hFit.SetBinContent(i + 1, 100 * math.exp(-0.5 * ((hFit.GetBinCenter(i + 1) - 4.7) / 1.2) ** 2) + i % 3)
+    hFit.SetBinError(i + 1, 2.0)
+    gFit.SetPoint(i, i, 2.0 * i + i % 2)
+    gFit.SetPointError(i, 0.0, 0.7)
+fitGaus, fitLine, freeLine = ROOT.TF1("fGaus", "gaus", 0, 10), ROOT.TF1("fLine", "pol1", 0, 40), ROOT.TF1("fFree", "[amp]*x", 0, 10)
+freeLine.SetParameter(0, 3.5)
+hFit.Fit(ROOT.TF1("fFirst", "pol0", 0, 10), "Q")
+hFit.Fit(fitGaus, "Q+")
+gFit.Fit(fitLine, "Q")
+p.source("fits", {"hFit": hFit, "gFit": gFit, "fGaus": fitGaus, "fFree": freeLine})
 L = "<name>|<source>|<projection>|<selection>"
 DESCRIPTIONS = {  # name: (definition, label, expected label)
     "hist": (lambda pad, lab: pad.AddData("h", "s", lab), L, "h|s||"),
@@ -274,6 +289,29 @@ p.pm.AddPlot(plot)
 plot = S.Plot("flows_2d", "texts", "2d")
 plot[1].AddData("hPtEta", "s")
 plot[1].AddText(0.2, 0.8, "<overflow:1> <median:1>")
+p.pm.AddPlot(plot)
+FIT = "<par(Sigma)[.6g]> <par(2)[.6g]> <parerr(Sigma)[.6g]> <chi2[.6g]> <ndf>"
+plot = S.Plot("fit", "texts", "1d")
+plot[1].AddData("hFit", "fits", FIT)
+plot[1].AddData("fGaus", "fits", FIT)
+plot[1].AddData("gFit", "fits", "<par(1)[.6g]> <chi2[.6g]>")
+plot[1].AddData("fFree", "fits", "<par(amp)>")
+plot[1].AddLegend()
+plot[1].AddText(0.2, 0.8, "<par(Mean)[.6g]:1>")
+p.pm.AddPlot(plot)
+plot = S.Plot("fit_added", "texts", "1d")
+other = S.Plot("fit_added", "texts", "1d")
+other[1].AddData("hFit", "fits")
+other[1].AddText(0.2, 0.8, "<par(Mean)[.6g]:1> <chi2[.6g]:1@1>")
+plot[1].AddData("h", "s")
+plot = plot + other
+p.pm.AddPlot(plot)
+plot = S.Plot("fit_missing", "texts", "1d")
+plot[1].AddData("hFit", "fits", "<par(7)> <par> <parerr(sigma)>")
+plot[1].AddData("h", "s", "<chi2>")
+plot[1].AddData("hFit", "fits", "<ndf>").Scale(2.0)
+plot[1].AddData("fFree", "fits", "<chi2>")
+plot[1].AddLegend()
 p.pm.AddPlot(plot)
 plot = S.Plot("date", "texts", "1d")
 plot[1].AddData("h", "s")
@@ -466,6 +504,17 @@ check("a graph in a frame of horizontal bars: the points along the contents coun
 check("<underflow>, <overflow>, <median> and <scale> of a scaled histogram", labels("flows", "texts") == ["2 24 6.6875 2"] and not warnings("flows"), f"{labels('flows', 'texts')} {warnings('flows')}")
 messages = [m for m in run.messages("flows_2d", "texts") if "is not available for TH2D" in m]
 check("<overflow> and <median> of a 2d histogram: left as they are, a warning each", labels("flows_2d", "texts") == ["<overflow:1> <median:1>"] and len(messages) == 2, f"{labels('flows_2d', 'texts')} {messages}")
+fitted = f"{fitGaus.GetParameter(2):.6g} {fitGaus.GetParameter(2):.6g} {fitGaus.GetParError(2):.6g} {fitGaus.GetChisquare():.6g} {fitGaus.GetNDF()}"
+mean = f"{fitGaus.GetParameter(1):.6g}"
+found = labels("fit", "texts")
+want = [mean, fitted, fitted, f"{fitLine.GetParameter(1):.6g} {fitLine.GetChisquare():.6g}", "3.5"]
+check("fit parameters by name and number, their errors, chi2 and ndf: the last fit of a histogram or graph, and a function drawn", found == want and not warnings("fit"), f"{found} {want} {warnings('fit')}")
+found = labels("fit_added", "texts")
+check("a parameter of data named by number follows its data when plots are added", found == [f"{mean} {fitGaus.GetChisquare():.6g}"], f"{found} {warnings('fit_added')}")
+found = labels("fit_missing", "texts")
+messages = warnings("fit_missing")
+check("no such parameter, no fit, modified data, a function not fitted: left as they are", found == ["<par(7)> <par> <parerr(sigma)>", "<chi2>", "<ndf>", "<chi2>"], f"{found}")
+check("each with a warning, which lists the parameters", len(messages) == 6 and sum("has the parameters 0 (Constant), 1 (Mean), 2 (Sigma)" in m for m in messages) == 3 and sum("was not fitted" in m for m in messages) == 1, " | ".join(messages))
 found = labels("date", "texts")
 want = [f"{day.isoformat()}|{day.year}|{day.isoformat()}|<date[]>" for day in today]
 check("<date>: the day the plot is made, in a format of strftime, without data; an empty format warned about", found[:1] in ([want[0]], [want[1]]) and sum("<date[]>: [] gives no date" in m for m in run.messages("date", "texts")) == 1, f"{found} {run.messages('date', 'texts')}")

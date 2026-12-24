@@ -310,7 +310,7 @@ void Plot::Quietly(bool quiet, const std::function<void()>& call)
 //**************************************************************************************************
 bool Plot::NamesOtherPads(const string& text)
 {
-  static const std::regex otherPadRegex(placeholder_pattern("[a-z]+", "\\d+", "\\d+"));
+  static const std::regex otherPadRegex(placeholder_pattern("[a-z]+2?", "\\d+", "\\d+"));
   return text.find('@') != string::npos && std::regex_search(text, otherPadRegex);
 }
 void Plot::ShiftPlaceholders(string& text, uint16_t offset)
@@ -337,8 +337,8 @@ void Plot::ShiftPlaceholdersOfPads(string& text, const std::map<uint8_t, uint16_
 void Plot::ShiftDataNumbers(string& text, bool ofPads, const std::function<uint16_t(uint16_t)>& offsetOf)
 {
   // the placeholders naming data of the pad (<mean:1>) or of a pad (<mean:1@2>): the number of the data gets the offset of the pad
-  static const std::regex ofPadRegex(placeholder_pattern("[a-z]+", "\\d{1,5}", "\\d{1,3}"));
-  static const std::regex inPadRegex(placeholder_pattern("[a-z]+", "\\d{1,5}", ""));
+  static const std::regex ofPadRegex(placeholder_pattern("[a-z]+2?", "\\d{1,5}", "\\d{1,3}"));
+  static const std::regex inPadRegex(placeholder_pattern("[a-z]+2?", "\\d{1,5}", ""));
   string shifted;
   auto last = text.cbegin();
   for (auto match = std::sregex_iterator(text.begin(), text.end(), (ofPads) ? ofPadRegex : inPadRegex); match != std::sregex_iterator(); ++match) {

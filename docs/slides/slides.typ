@@ -1743,7 +1743,7 @@
     [
       - Legend entries are generated automatically and look like their data by default.
 
-      - Labels can hold numbers of the data, filled in when the plot is drawn, e.g. `"mean <mean[.2f]> cm"`: `<name>`, `<title>`, `<entries>`, `<integral>`, `<maximum>`, `<minimum>`, `<mean>`, `<stddev>`, `<median>`, `<scale>`, `<date>` (printf formats: `<mean[.2f]>`; in an x range: `<integral(2,5)>`), `<source>`, `<projection>`, `<selection>`; texts: `<mean:2>`.
+      - Labels can hold numbers of the data, filled in when the plot is drawn, e.g. `"mean <mean[.2f]> cm"`: `<name>`, `<title>`, `<entries>`, `<integral>`, `<maximum>`, `<minimum>`, `<mean>`, `<stddev>`, `<median>`, `<scale>`, `<date>`, `<par(Sigma)>`, `<parerr(Sigma)>`, `<chi2>`, `<ndf>` (printf formats: `<mean[.2f]>`; in an x range: `<integral(2,5)>`), `<source>`, `<projection>`, `<selection>`; texts: `<mean:2>`.
 
       - Several legends can coexist, numbered from 1 in the order they're added; `SetLegend(n)` assigns data to one, e.g. `SetLegend(2)`.
 

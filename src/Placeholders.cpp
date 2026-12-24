@@ -65,7 +65,7 @@ void Placeholders::Replace(string& str, TNamed* rowData, const std::function<TNa
 {
   // <word>, with a range in x in parentheses, a format in brackets (which may contain '>', e.g. [>8.2f]) and a reference :data@pad,
   // the last two in either order: groups 1 word, 2 range, 3 format before the reference, 4 data, 5 pad, 6 format after the reference
-  static const string words = "name|title|source|projection|selection|entries|integral|mean|stddev|median|maximum|minimum|underflow|overflow|scale|date";
+  static const string words = "name|title|source|projection|selection|entries|integral|mean|stddev|median|maximum|minimum|underflow|overflow|scale|par|parerr|chi2|ndf|date";
   static const std::regex wordRegex(words);
   static const std::regex placeholderRegex(placeholder_pattern(words, "\\d{1,9}", "\\d{1,9}", true));
   WarnInvalid(str, placeholderRegex, wordRegex);
@@ -128,7 +128,10 @@ void Placeholders::Replace(string& str, TNamed* rowData, const std::function<TNa
     // a range in x, (min,max) with either end left out: the bins reaching into it, the points within it
     optional<double_t> rangeMin, rangeMax;
     bool hasRange = (*match)[2].matched;
-    if (hasRange) {
+    const bool isParameter = (word == "par" || word == "parerr");  // the parentheses name the parameter: <par(0)>, <parerr(Sigma)>
+    if (isParameter) {
+      hasRange = false;
+    } else if (hasRange) {
       const string range = (*match)[2].str();
       const size_t comma = range.find(',');
       auto end = [](const string& text, optional<double_t>& value) {
@@ -173,6 +176,8 @@ void Placeholders::Replace(string& str, TNamed* rowData, const std::function<TNa
         const auto& valueAxis = (dim == 1) ? modify.scaleAxisY : modify.scaleAxisZ;
         value = modify.scaleFactor.value_or(1.) * ((dim == 1 || dim == 2) ? valueAxis.value_or(1.) : 1.);
       }
+    } else if (isParameter || word == "chi2" || word == "ndf") {
+      value = FitValue(matchStr, word, (*match)[2].str(), data_ptr);
     } else if (auto* hist = dynamic_cast<TH1*>(data_ptr);
                hist && !((word == "mean" || word == "stddev" || word == "median") && hist->GetXaxis()->GetLabels()) &&
                !((word == "median" || word == "underflow" || word == "overflow") && hist->GetDimension() != 1) && !(hasRange && dynamic_cast<TH2Poly*>(hist))) {
@@ -216,7 +221,7 @@ void Placeholders::WarnInvalid(const string& str, const std::regex& placeholderR
 {
   // what may be meant as a placeholder but is none: a known word with a malformed reference or format (<mean:1@>, <mean: 1>), or an
   // unknown word with a reference, e.g. a typo as <meen:1> (an unknown word with brackets alone, e.g. <x[cm]>, may be text)
-  static const std::regex candidateRegex("<([A-Za-z]+)((?:\\[[^\\]]*\\]|[^<>\\[])*)>");
+  static const std::regex candidateRegex("<([A-Za-z]+2?)((?:\\[[^\\]]*\\]|[^<>\\[])*)>");
   static const std::regex referenceRegex("(?:\\[[^\\]]*\\])?:\\d+(?:@\\d+)?(?:\\[[^\\]]*\\])?");
   for (auto it = std::sregex_iterator(str.begin(), str.end(), candidateRegex); it != std::sregex_iterator(); ++it) {
     if (std::regex_match(it->str(), placeholderRegex)) continue;
@@ -227,7 +232,7 @@ void Placeholders::WarnInvalid(const string& str, const std::regex& placeholderR
         logger::warning("Placeholder {} is not valid: the data is named as <{}:1> or <{}:1@2> (data 1 of pad 2), a format in brackets as <{}[.2f]>, a range in x before both as <{}(2,5)>.", it->str(), word, word, word, word);
       }
     } else if (std::regex_match(suffix, referenceRegex)) {
-      logger::warning("Placeholder {} is not valid: known are <name>, <title>, <source>, <projection>, <selection>, <entries>, <integral>, <mean>, <stddev>, <median>, <maximum>, <minimum>, <underflow>, <overflow>, <scale>, <date>.", it->str());
+      logger::warning("Placeholder {} is not valid: known are <name>, <title>, <source>, <projection>, <selection>, <entries>, <integral>, <mean>, <stddev>, <median>, <maximum>, <minimum>, <underflow>, <overflow>, <scale>, <par(0)>, <parerr(0)>, <chi2>, <ndf>, <date>.", it->str());
     }
   }
 }
@@ -409,6 +414,48 @@ optional<double_t> Placeholders::HistValue(const placeholder_t& placeholder, TH1
     value = hist->GetBinContent((isMax) ? hist->GetMaximumBin() : hist->GetMinimumBin());
   }
   return value;
+}
+
+//**************************************************************************************************
+/**
+ * A parameter (by number or name, given in parentheses), its error, the chi2 or the number of degrees of freedom of the function drawn or
+ * of the last one fitted to the drawn histogram or graph (nullopt, with a warning, if there is none).
+ */
+//**************************************************************************************************
+optional<double_t> Placeholders::FitValue(const string& placeholder, const string& word, const string& parameter, TNamed* drawn) const
+{
+  auto* func = dynamic_cast<TF1*>(drawn);
+  if (!func) {
+    const auto* hist = dynamic_cast<TH1*>(drawn);
+    const auto* graph = dynamic_cast<TGraph*>(drawn);
+    const TList* functions = (hist) ? hist->GetListOfFunctions() : (graph) ? graph->GetListOfFunctions()
+                                                                           : nullptr;
+    for (TObjLink* link = (functions) ? functions->LastLink() : nullptr; link && !func; link = link->Prev()) {
+      func = dynamic_cast<TF1*>(link->GetObject());
+    }
+  }
+  if (!func) {
+    logger::warning("Placeholder {}: no fitted function is stored with {}, or modifiers changed the data it was fitted to.", placeholder, mPainter.NameOf(drawn));
+    return nullopt;
+  }
+  if (word == "chi2" || word == "ndf") {
+    if (func->GetNDF() == 0 && func->GetChisquare() == 0.) {
+      logger::warning("Placeholder {}: the function {} was not fitted.", placeholder, func->GetName());
+      return nullopt;
+    }
+    return (word == "chi2") ? func->GetChisquare() : func->GetNDF();
+  }
+  int32_t index = func->GetParNumber(parameter.data());
+  if (index < 0 && !parameter.empty() && parameter.size() < 6 && parameter.find_first_not_of("0123456789") == string::npos) index = std::stoi(parameter);
+  if (index < 0 || index >= func->GetNpar()) {
+    vector<string> known;
+    for (int32_t i = 0; i < func->GetNpar(); ++i) {
+      known.push_back(fmt::format("{} ({})", i, func->GetParName(i)));
+    }
+    logger::warning("Placeholder {}: the function {} has the parameters {}, named by number or name as <par(0)>.", placeholder, func->GetName(), (known.empty()) ? "none" : join_strings(known, ", "));
+    return nullopt;
+  }
+  return (word == "par") ? func->GetParameter(index) : func->GetParError(index);
 }
 
 //**************************************************************************************************
