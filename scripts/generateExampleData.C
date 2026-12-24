@@ -2684,7 +2684,7 @@ void WriteClimate()
     if (!tutorials.IsNull()) earth = std::string(tutorials.Data()) + "/visualisation/graphics/earth.dat";
   }
   std::ifstream in(earth);
-  if (!in) Error("WriteClimate", "%s (from the tutorials of ROOT) not found: the warming map has no continents", earth.data());
+  if (!in) Error("WriteClimate", "%s (from the tutorials of ROOT) not found: the warming map has no continents, the lightning map is empty", earth.data());
   double lon{}, lat{};
   while (in >> lon >> lat) landFraction.Fill(lon - 0.5, lat + 0.5, 0.25);
   TH2D warming("warmingMap", ";longitude (deg);latitude (deg);anomaly to 1951-1980 (K)", 180, -180., 180., 90, -90., 90.);

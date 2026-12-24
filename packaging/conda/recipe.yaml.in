@@ -28,6 +28,8 @@ requirements:
     - ${{ stdlib('c') }}
   host:
     - root_base
+    # ROOT's earth.dat, the land of the maps of the example data (in a package of its own since ROOT 6.42)
+    - root-tutorials
     - libboost-devel
     - fmt
     - pybind11 >=2.9
