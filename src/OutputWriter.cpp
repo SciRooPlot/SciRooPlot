@@ -700,21 +700,30 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     int32_t nSymbols{};
     std::function<void(TPad*)> drawSymbols;
     drawSymbols = [&](TPad* pad) {
+      // the list is filled anew, the symbols before their legends: ROOT before 6.38 cannot add before a link with a drawing option
+      std::vector<std::pair<TObject*, string>> primitives;
+      bool hasSymbols{};
       for (auto link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
         if (auto subPad = dynamic_cast<TPad*>(link->GetObject())) drawSymbols(subPad);
-        auto legend = dynamic_cast<TLegend*>(link->GetObject());
-        if (!legend) continue;
-        for (TObject* entry : *legend->GetListOfPrimitives()) {
-          auto holder = symbolHolders.find(static_cast<TLegendEntry*>(entry)->GetObject());
-          if (holder == symbolHolders.end()) continue;
-          auto symbol = static_cast<TGraph*>(holder->first);
-          holder->second->Remove(symbol);
-          symbol->SetName(("legend_symbol_" + std::to_string(++nSymbols)).data());
-          symbol->SetBit(kCanDelete);
-          pad->GetListOfPrimitives()->AddBefore(link, symbol, "P");
-          symbolHolders.erase(holder);
+        if (auto legend = dynamic_cast<TLegend*>(link->GetObject())) {
+          for (TObject* entry : *legend->GetListOfPrimitives()) {
+            auto holder = symbolHolders.find(static_cast<TLegendEntry*>(entry)->GetObject());
+            if (holder == symbolHolders.end()) continue;
+            auto symbol = static_cast<TGraph*>(holder->first);
+            holder->second->Remove(symbol);
+            symbol->SetName(("legend_symbol_" + std::to_string(++nSymbols)).data());
+            symbol->SetBit(kCanDelete);
+            primitives.emplace_back(symbol, "P");
+            hasSymbols = true;
+            symbolHolders.erase(holder);
+          }
         }
+        primitives.emplace_back(link->GetObject(), link->GetOption());
       }
+      if (!hasSymbols) return;
+      pad->GetListOfPrimitives()->Clear("nodelete");
+      for (auto& [object, option] : primitives)
+        pad->GetListOfPrimitives()->AddLast(object, option.data());
     };
     drawSymbols(canvas.get());
   }
