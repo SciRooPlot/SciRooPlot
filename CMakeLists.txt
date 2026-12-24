@@ -212,6 +212,7 @@ add_library(SciRooPlot SHARED
   src/util/Grid.cpp
   src/util/HepData.cpp
   src/util/Tables.cpp
+  src/util/PaintCommand.cpp
   include/SciRooPlot/Plot.h
   include/SciRooPlot/PlotManager.h
   include/SciRooPlot/PanelLayout.h
@@ -232,6 +233,7 @@ add_library(SciRooPlot SHARED
   src/util/Strings.h
   src/util/Paths.h
   src/util/PropertyTree.h
+  src/util/PaintCommand.h
   src/util/Regex.h
   src/util/RootContainers.h
   src/util/ScopeGuard.h

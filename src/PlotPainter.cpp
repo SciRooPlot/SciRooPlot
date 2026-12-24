@@ -104,6 +104,7 @@
 #include "PlotHints.h"
 #include "Validation.h"
 #include "util/Optional.h"
+#include "util/PaintCommand.h"
 #include "util/Paths.h"
 #include "util/ScopeGuard.h"
 #include "util/Strings.h"
@@ -459,7 +460,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   // painted, since each run of a setup goes through the interpreter, which keeps about 30 kB of memory per run; the pads
   // paint with their final setups at the last update
   for (auto& [setupPad, setup] : padSetups) {
-    TExec* padSetupExec = new TExec(fmt::format("setup_pad_{}", setupPad->GetNumber()).data(), setup.data());
+    TExec* padSetupExec = new util::PaintCommand(fmt::format("setup_pad_{}", setupPad->GetNumber()), setup);
     padSetupExec->SetBit(kCanDelete);
     setupPad->GetListOfPrimitives()->AddFirst(padSetupExec);
     setupPad->Modified();
@@ -529,7 +530,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   const string webCode =
     fmt::format("{{ gROOT->ProcessLine(Form(\"{{ auto* w = (TWebCanvas*)%p; w->SetPaletteDelivery(3); if (!w->IsFixedSize()) w->SetCanvasSize({}, {}); }}\", (void*)gPad->GetCanvas()->GetCanvasImp())); gStyle->SetOptTitle({});{}{} }}",
                 static_cast<uint32_t>(canvasWidth), static_cast<uint32_t>(canvasHeight), webTitles ? 1 : 0, webOnce, webEachPaint);
-  TExec* webExec = new TExec("web_canvas", fmt::format("if (gPad->GetCanvas()->IsWeb()) gROOT->ProcessLine({});", CppQuoted(webCode)).data());
+  TExec* webExec = new util::PaintCommand("web_canvas", fmt::format("if (gPad->GetCanvas()->IsWeb()) gROOT->ProcessLine({});", CppQuoted(webCode)));
   webExec->SetBit(kCanDelete);
   canvas_ptr->GetListOfPrimitives()->AddFirst(webExec);
   // the colours of the canvas that are not predefined by ROOT are defined by its first primitive, so that a canvas read from a file
@@ -538,17 +539,16 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   std::set<int32_t> customColors;
   CollectCustomColors(canvas_ptr.get(), customColors);
   if (!customColors.empty()) {
-    TExec* colorExec = new TExec("define_colors", ColorDefinitionCommand(customColors).data());
+    TExec* colorExec = new util::PaintCommand("define_colors", ColorDefinitionCommand(customColors));
     colorExec->SetBit(kCanDelete);
     canvas_ptr->GetListOfPrimitives()->AddFirst(colorExec);
   }
   // last primitive of the canvas: restores the global settings after the pads were painted (the web canvas gets those of the whole canvas)
   const string webGlobals = WebGlobalsCommand(webTitles, webTextFormat, webCandleRanges);
-  TExec* resetExec = new TExec(
+  TExec* resetExec = new util::PaintCommand(
     "reset_globals",
     fmt::format("if (gPad->GetCanvas()->IsWeb()) {{{} }} else {{ gStyle->SetOptTitle(1); gStyle->SetPalette({}); gStyle->SetPaintTextFormat(\"g\"); TCandle::SetBoxRange(0.5); TCandle::SetWhiskerRange(1.); }}",
-                webGlobals, static_cast<int32_t>(kBird))
-      .data());
+                webGlobals, static_cast<int32_t>(kBird)));
   resetExec->SetBit(kCanDelete);
   resetExec->Draw();
   canvas_ptr->Modified();
@@ -2221,7 +2221,7 @@ void PlotPainter::SetColorLevels(item_state_t& state, T data_ptr)
 //**************************************************************************************************
 void PlotPainter::DrawExec(const string& name, const string& command)
 {
-  TExec* exec = new TExec(name.data(), command.data());
+  TExec* exec = new util::PaintCommand(name, command);
   exec->SetBit(kCanDelete);
   exec->Draw();
 }
@@ -9054,7 +9054,7 @@ void PlotPainter::DrawColorScaleCell(TCanvas* canvas, Plot& plot, uint8_t padID)
   // the setup of the panel (its palette): put in front of the scale once it is drawn, since drawing it without SAME clears the pad
   TExec* cellSetup{nullptr};
   if (auto* setup = dynamic_cast<TExec*>(memberPad->GetListOfPrimitives()->FindObject(("setup_pad_" + std::to_string(memberPad->GetNumber())).data()))) {
-    cellSetup = new TExec(("setup_pad_" + std::to_string(padID)).data(), setup->GetTitle());
+    cellSetup = new util::PaintCommand("setup_pad_" + std::to_string(padID), setup->GetTitle());
     cellSetup->SetBit(kCanDelete);
     cellSetup->Exec();
   }

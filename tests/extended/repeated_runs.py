@@ -4,9 +4,12 @@ texts and shapes), clearing the data buffer and the canvases after each run, in 
 second run on the number of objects of every ROOT class stays the same (ROOT's object table, Root.ObjectStat).
 Not counted: what ROOT keeps of every directory written to a file (one identifier string and list entry per directory at most). Not
 covered: trees (ROOT's multi-threaded event loops over chains keep objects of every loop, about two of four classes per thread).
+The memory of the process stays the same too for a plot made 60 times (the commands run when a canvas is painted are compiled once).
 """
 
 import json
+import os
+import sys
 
 import srptest as S
 from srptest import ROOT, check, finish
@@ -114,4 +117,39 @@ made = sum(line.count("pm.AddPlot") for line in lines) * RUNS * (len(MODES) - 1)
 check("every plot made in every mode but data in every run", out.text.count("Created plot") == made, f"{out.text.count('Created plot')} of {made}")
 errors = [line for line in out.text.splitlines() if "[ ERR" in line or "Error in <" in line]
 check("no errors", not errors, " | ".join(errors[:5]))
+# the memory after giving free memory back to the system; ROOT's interpreter keeps about 30 kB of everything it compiles (Linux: read from /proc)
+MEMORY = """
+import ctypes
+import os
+import ROOT
+import SciRooPlot as S
+ROOT.gROOT.SetBatch(True)
+hist = ROOT.TH1D("hist", "", 10, 0.0, 1.0)
+hist.Fill(0.5)
+pm = S.PlotManager()
+pm.SetOutputDirectory(os.getcwd())
+pm.AddBasePlot(S.PlotManager.MakeBasePlot("1d"))
+pm.AddDataSource("inputs", [hist])
+plot = S.Plot("same", "memory", "1d")
+plot[1].AddData("hist", "inputs", "a histogram").SetColor("#123456")
+plot[1].AddLegend()
+pm.AddPlot(plot)
+
+
+def resident(times, mode):
+    for _ in range(times):
+        pm.GeneratePlots(mode)
+    ctypes.CDLL(None).malloc_trim(0)
+    return int(next(line for line in open("/proc/self/status") if line.startswith("VmRSS")).split()[1])
+
+
+for mode in ("root+", "pdf"):
+    before = resident(10, mode)
+    print("GROWN", mode, (resident(60, mode) - before) / 60)
+"""
+if sys.platform.startswith("linux") and "ASAN_OPTIONS" not in os.environ:  # a sanitizer keeps freed memory
+    grown = S.python(MEMORY, cwd=p.dir)
+    kept = {line.split()[1]: float(line.split()[2]) for line in grown.stdout.splitlines() if line.startswith("GROWN")}
+    for mode in ("root+", "pdf"):
+        check(f"mode {mode}: a plot made again and again keeps less than 20 kB each time", kept.get(mode, 1e9) < 20.0, f"{kept.get(mode)} kB" if kept else grown.tail())
 finish()
