@@ -610,6 +610,7 @@ class PlotPainter
   std::optional<data_ptr_t> GetDataClone(TObject* obj);
   template <typename T, typename Next, typename... Rest>
   std::optional<data_ptr_t> GetDataClone(TObject* obj);
+  static std::pair<int32_t, int32_t> ProjectedBins(const TAxis* axis, double_t start, double_t end, bool isUserCoord, bool isAveraged);
   std::optional<data_ptr_t> GetProjection(TObject* obj, Plot::Pad::Data::proj_info_t projInfo);
 
   void CheckFontSizes(TList* list) const;
@@ -737,8 +738,14 @@ class PlotPainter
     // definition of the drawn data (also for the histogram a graph is drawn from): for <name>, <source>, <projection> and <selection>
     std::unordered_map<const TObject*, std::shared_ptr<const Plot::Pad::Data>> dataDefinitions;
     std::vector<std::tuple<const TPad*, double_t, double_t>> boxesAtSetPosition;  // pad and upper left corner (NDC) of the boxes of the plot not placed automatically
-    // axis titles of the input a projection was made from, keyed by the projection: <projection> and <selection> name the axes by them
-    std::unordered_map<const TObject*, std::vector<std::string>> projectionAxisTitles;
+    // the input a projection was made from, keyed by the projection, for <projection> and <selection>: its axis titles and, per range of the
+    // projection, the lower and upper end of its bins (or their labels), empty where the range takes in the under- or overflow
+    struct projection_input_t {
+      std::vector<std::string> axisTitles;
+      std::vector<std::pair<std::string, std::string>> rangeEnds;
+      std::vector<bool> isLabelled;
+    };
+    std::unordered_map<const TObject*, projection_input_t> projectionInputs;
     // the pad with the flat frame a graph or 2d graph is drawn in: <maximum> and <minimum> take the points inside the frame as painted (room
     // added to an axis widens it after the graph is drawn, horizontal bars show the contents along x), as those of histograms the bins in it
     // (a polar graph by the bins of its frame histogram: the pad of a polar frame has no such axes)

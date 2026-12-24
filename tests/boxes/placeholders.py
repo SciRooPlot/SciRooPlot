@@ -102,7 +102,13 @@ gBeyond = ROOT.TGraph(7, np.array([1.0, 3.0, 5.0, 7.0, 9.0, 11.0, 13.0]), np.arr
 gBeyond.SetName("gBeyond")
 gAlong = ROOT.TGraph(5, np.array([5.0, 20.0, 40.0, 60.0, 80.0]), np.array([1.0, 2.0, 4.0, 6.0, 8.0]))
 gAlong.SetName("gAlong")
-p.source("s", {"hPtEta": h2, "hUntitled": h2u, "hPtEtaCent": h3, "hSparse": hs, "h": h1, "g": g, "hVar": hVar, "hNan": hNan, "hPoly": hPoly, "hFlow": hFlow, "hBars": hBars, "gBeyond": gBeyond, "gAlong": gAlong})
+hUnits = ROOT.TH2D("hUnits", ";#it{p}_{T} (GeV/#it{c});#it{t} [ns]", 10, 0.0, 5.0, 4, 0.0, 1.0)
+hUnits.Fill(1.0, 0.3)
+hLabels = ROOT.TH2D("hLabels", ";cut;x", 3, 0.0, 3.0, 4, 0.0, 1.0)
+for b, text in enumerate(("all", "vertex", "track"), 1):
+    hLabels.GetXaxis().SetBinLabel(b, text)
+    hLabels.Fill(b - 0.5, 0.3)
+p.source("s", {"hUnits": hUnits, "hLabels": hLabels, "hPtEta": h2, "hUntitled": h2u, "hPtEtaCent": h3, "hSparse": hs, "h": h1, "g": g, "hVar": hVar, "hNan": hNan, "hPoly": hPoly, "hFlow": hFlow, "hBars": hBars, "gBeyond": gBeyond, "gAlong": gAlong})
 write_tree(p.path("t.root"), {"x": np.arange(100.0), "y": np.arange(100.0) % 7, "w": np.ones(100), "q": np.arange(100.0) % 2})
 p.pm.AddDataSource("t", p.path("t.root"))
 p.pm.AddDataSource("other", p.path("s.root"))
@@ -123,17 +129,27 @@ DESCRIPTIONS = {  # name: (definition, label, expected label)
     "tree_filters": (lambda pad, lab: pad.AddData("t", "t", lab).Filter("x > 4").Filter("q == 1 || y < 2").Project1D("x"), L, "t|t|x|x > 4 && (q == 1 || y < 2)"),
     "tree_define_entries": (lambda pad, lab: pad.AddData("t", "t", lab).Define("z", "2 * x").Entries(10, 50).Project1D("z"), L, "t|t|z|entries [10, 50)"),
     "tree_entries_filter": (lambda pad, lab: pad.AddData("t", "t", lab).Filter("x > 4").Entries(30).Project1D("x"), L, "t|t|x|x > 4, entries [0, 30)"),
-    "tree2d_projection": (lambda pad, lab: pad.AddData("t", "t", lab).Project2D("x", "y").ProjectX(1, 3, S.bin_numbers), L, "t|t|x|bins 1-3 of y"),
-    "projection_bins": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProjectX(2, 5, S.bin_numbers), L, "hPtEta|s|#it{p}_{T}|bins 2-5 of #eta"),
-    "projection_open_end": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProjectX(2, -1, S.bin_numbers), L, "hPtEta|s|#it{p}_{T}|bins from 2 of #eta"),
+    "tree2d_projection": (lambda pad, lab: pad.AddData("t", "t", lab).Project2D("x", "y").ProjectX(1, 3, S.bin_numbers), L, "t|t|x|-0.06 < y < 0.1236"),
+    "projection_bins": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProjectX(2, 5, S.bin_numbers), L, "hPtEta|s|#it{p}_{T}|-0.8 < #eta < -0.4"),
+    "projection_user": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProjectY(2.0, 5.5), L, "hPtEta|s|#eta|2 < #it{p}_{T} < 5.6"),
+    "projection_untitled": (lambda pad, lab: pad.AddData("hUntitled", "s", lab).ProjectX(2, 5, S.bin_numbers), L, "hUntitled|s|x|-0.8 < y < -0.4"),
+    "projection_open_end": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProjectX(2, -1, S.bin_numbers), L, "hPtEta|s|#it{p}_{T}|#eta > -0.8"),
     "projection_whole_axis": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProjectX(0, 0, S.bin_numbers), L, "hPtEta|s|#it{p}_{T}|"),
-    "projection_user": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProjectY(2.0, 5.5), L, "hPtEta|s|#eta|2 < #it{p}_{T} < 5.5"),
-    "projection_user_sums": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProjectY(3 * 1.1, 0.7 + 4.1), L, "hPtEta|s|#eta|3.3 < #it{p}_{T} < 4.8"),  # limits calculated: 3.3000000000000003
-    "projection_untitled": (lambda pad, lab: pad.AddData("hUntitled", "s", lab).ProjectX(2, 5, S.bin_numbers), L, "hUntitled|s|x|bins 2-5 of y"),
+    "profile_open_end": (lambda pad, lab: pad.AddData("hUnits", "s", lab).ProfileY(3, -1, S.bin_numbers), "<selection>", "1 < #it{p}_{T} < 5 GeV/#it{c}"),
+    "projection_unit": (lambda pad, lab: pad.AddData("hUnits", "s", lab).ProjectY(2, 4, S.bin_numbers), "<selection>", "0.5 < #it{p}_{T} < 2 GeV/#it{c}"),
+    "projection_unit_in_brackets": (lambda pad, lab: pad.AddData("hUnits", "s", lab).ProjectX(0.3, 0.6), "<selection>", "0.25 < #it{t} < 0.75 ns"),
+    "projection_with_overflow": (lambda pad, lab: pad.AddData("hUnits", "s", lab).ProjectY(3, 11, S.bin_numbers), "<selection>", "#it{p}_{T} > 1 GeV/#it{c}"),
+    "projection_with_underflow": (lambda pad, lab: pad.AddData("hUnits", "s", lab).ProjectY(0, 3, S.bin_numbers), "<selection>", "#it{p}_{T} < 1.5 GeV/#it{c}"),
+    "projection_with_both_flows": (lambda pad, lab: pad.AddData("hUnits", "s", lab).ProjectY(0, 11, S.bin_numbers), "<selection>|", "|"),
+    "projection_bin_label": (lambda pad, lab: pad.AddData("hLabels", "s", lab).ProjectY(2, 2, S.bin_numbers), "<selection>", "vertex"),
+    "projection_bin_labels": (lambda pad, lab: pad.AddData("hLabels", "s", lab).ProjectY(1, 2, S.bin_numbers), "<selection>", "all to vertex"),
     "profile": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProfileX(), L, "hPtEta|s|prof. #it{p}_{T}|"),
     "profile_as_graph": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProfileX().SetDrawOption(S.points_line), L, "hPtEta|s|prof. #it{p}_{T}|"),
-    "h3_projection": (lambda pad, lab: pad.AddData("hPtEtaCent", "s", lab).Project([0, 1], [(2, 1, 3)], S.bin_numbers), L, "hPtEtaCent|s|#eta:#it{p}_{T}|bins 1-3 of centrality"),
-    "h3_projection_user": (lambda pad, lab: pad.AddData("hPtEtaCent", "s", lab).Project([0, 2], [(1, 0.5, 2.5)]), L, "hPtEtaCent|s|centrality:#it{p}_{T}|0.5 < #eta < 2.5"),
+    "h3_projection": (lambda pad, lab: pad.AddData("hPtEtaCent", "s", lab).Project([0, 1], [(2, 1, 3)], S.bin_numbers), L, "hPtEtaCent|s|#eta:#it{p}_{T}|0 < centrality < 30"),
+    "h3_projection_user": (lambda pad, lab: pad.AddData("hPtEtaCent", "s", lab).Project([0, 2], [(1, 0.5, 2.5)]), L, "hPtEtaCent|s|centrality:#it{p}_{T}|0.5 < #eta < 0.9"),
+    "projection_user_sums": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProjectY(3 * 1.1, 0.7 + 4.1), L, "hPtEta|s|#eta|3.2 < #it{p}_{T} < 4.8"),  # a limit within a bin takes in the whole bin
+    "projection_open_low": (lambda pad, lab: pad.AddData("hUnits", "s", lab).ProjectY(-math.inf, 1.5), "<selection>", "#it{p}_{T} < 1.5 GeV/#it{c}"),
+    "projection_open_high": (lambda pad, lab: pad.AddData("hUnits", "s", lab).ProjectY(1.0, math.inf), "<selection>", "#it{p}_{T} > 1 GeV/#it{c}"),
     "h3_profile": (lambda pad, lab: pad.AddData("hPtEtaCent", "s", lab).Profile([0, 1]), L, "hPtEtaCent|s|prof. #eta:#it{p}_{T}|"),
     "thn_untitled_axis": (lambda pad, lab: pad.AddData("hSparse", "s", lab).Project([0], [(1, -0.5, 0.5)]), L, "hSparse|s|pt|-0.5 < y < 0.5"),
     "thn_titled_axis": (lambda pad, lab: pad.AddData("hSparse", "s", lab).Project([1], [(2, 10.0, 50.0)]), L, "hSparse|s|y|10 < centrality < 50"),

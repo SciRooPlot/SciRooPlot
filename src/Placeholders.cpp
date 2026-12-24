@@ -254,13 +254,13 @@ string Placeholders::Text(const string& word, TNamed* drawn) const
     const auto& projInfo = PlotPainter::Describe(data).projInfo;
     // axes of the histogram before a projection: the variables of a tree request, else the axis titles of the input histogram,
     // and x, y, z and "axis 3", ... (THn) where there is no title
-    auto titles = mPainter.mPaint.projectionAxisTitles.find(drawn);
-    if (auto source = mPainter.mPaint.sourceHists.find(drawn); titles == mPainter.mPaint.projectionAxisTitles.end() && source != mPainter.mPaint.sourceHists.end()) {
-      titles = mPainter.mPaint.projectionAxisTitles.find(source->second.get());
+    auto titles = mPainter.mPaint.projectionInputs.find(drawn);
+    if (auto source = mPainter.mPaint.sourceHists.find(drawn); titles == mPainter.mPaint.projectionInputs.end() && source != mPainter.mPaint.sourceHists.end()) {
+      titles = mPainter.mPaint.projectionInputs.find(source->second.get());
     }
     auto axisName = [&](uint8_t axis) -> string {
       if (axis < dataInfo.dataDims.size()) return dataInfo.dataDims[axis].var;
-      if (titles != mPainter.mPaint.projectionAxisTitles.end() && axis < titles->second.size() && !titles->second[axis].empty()) return titles->second[axis];
+      if (titles != mPainter.mPaint.projectionInputs.end() && axis < titles->second.axisTitles.size() && !titles->second.axisTitles[axis].empty()) return titles->second.axisTitles[axis];
       return (axis < 3) ? string(1, static_cast<char>('x' + axis)) : "axis " + std::to_string(axis);
     };
     if (word == "projection") {
@@ -288,17 +288,24 @@ string Placeholders::Text(const string& word, TNamed* drawn) const
       if (!parts.empty()) parts = {join_strings(parts, " && ")};
       if (dataInfo.entries.max) parts.push_back(fmt::format("entries [{}, {})", dataInfo.entries.min.value_or(0), *dataInfo.entries.max));
       if (projInfo) {
-        for (const auto& [axis, low, high] : projInfo->ranges) {
-          if (projInfo->isUserCoord.value_or(false)) {
-            if (!std::isfinite(low) && !std::isfinite(high)) continue;  // all values
-            parts.push_back(((std::isfinite(low)) ? fmt::format("{:.10g} < ", low) : "") + axisName(axis) + ((std::isfinite(high)) ? fmt::format(" < {:.10g}", high) : ""));
-          } else if (low < 1. && high < 1.) {
-            continue;  // all bins (ProfileX() and the like)
-          } else if (high < 0.) {
-            parts.push_back(fmt::format("bins from {} of {}", static_cast<int32_t>(low), axisName(axis)));
-          } else {
-            parts.push_back(fmt::format("bins {}-{} of {}", static_cast<int32_t>(low), static_cast<int32_t>(high), axisName(axis)));
+        for (size_t i = 0; i < projInfo->ranges.size(); ++i) {
+          if (titles == mPainter.mPaint.projectionInputs.end() || i >= titles->second.rangeEnds.size()) break;
+          const auto& [low, high] = titles->second.rangeEnds[i];
+          if (low.empty() && high.empty()) continue;  // all bins (ProfileX() and the like)
+          string title = axisName(std::get<0>(projInfo->ranges[i]));
+          if (titles->second.isLabelled[i]) {
+            parts.push_back((low == high) ? low : low + " to " + high);
+            continue;
           }
+          // the unit of the axis title, in parentheses or brackets at its end, goes to the end: 0.6 < p_T < 1 GeV/c
+          static const std::regex titleWithUnit("(.*\\S)\\s+(?:\\(([^()]+)\\)|\\[([^\\[\\]]+)\\])\\s*");
+          string unit;
+          if (std::smatch match; std::regex_match(title, match, titleWithUnit)) {
+            unit = " " + ((match[2].matched) ? match[2].str() : match[3].str());
+            title = match[1].str();
+          }
+          parts.push_back((low.empty()) ? title + " < " + high + unit : (high.empty()) ? title + " > " + low + unit
+                                                                                       : low + " < " + title + " < " + high + unit);
         }
       }
       text = join_strings(parts, ", ");

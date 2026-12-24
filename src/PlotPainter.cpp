@@ -8512,18 +8512,33 @@ optional<data_ptr_t> PlotPainter::GetDataClone(TObject* obj, const optional<Plot
       if (returnPointer &&
           std::visit([](auto&& ptr) { return ptr != nullptr; }, *returnPointer)) {
         std::visit([&name](auto&& ptr) { ptr->SetName(name.data()); ptr->SetBit(kCanDelete); }, *returnPointer);
-        // the axis titles of the input, for the <projection> and <selection> placeholders of the projection
-        vector<string> axisTitles;
+        // the axis titles of the input and the ends of the bins projected, for the <projection> and <selection> placeholders
+        vector<const TAxis*> axes;
         if (obj->InheritsFrom(THnBase::Class())) {
           auto* histPtr = static_cast<THnBase*>(obj);
           for (int32_t i = 0; i < histPtr->GetNdimensions(); ++i)
-            axisTitles.emplace_back(histPtr->GetAxis(i)->GetTitle());
+            axes.push_back(histPtr->GetAxis(i));
         } else if (obj->InheritsFrom(TH1::Class())) {
           auto* histPtr = static_cast<TH1*>(obj);
-          for (TAxis* axis : {histPtr->GetXaxis(), histPtr->GetYaxis(), histPtr->GetZaxis()})
-            axisTitles.emplace_back(axis->GetTitle());
+          axes = {histPtr->GetXaxis(), histPtr->GetYaxis(), histPtr->GetZaxis()};
         }
-        mPaint.projectionAxisTitles[std::visit([](auto&& ptr) -> const TObject* { return ptr; }, *returnPointer)] = std::move(axisTitles);
+        decltype(mPaint)::projection_input_t input;
+        for (const TAxis* axis : axes)
+          input.axisTitles.emplace_back(axis->GetTitle());
+        for (const auto& [axisID, start, end] : projInfo->ranges) {
+          auto& [low, high] = input.rangeEnds.emplace_back();
+          input.isLabelled.push_back(axisID < axes.size() && axes[axisID]->GetLabels());
+          const bool isUserCoord = projInfo->isUserCoord.value_or(false);
+          const bool isOpenLow = isUserCoord && !std::isfinite(start), isOpenHigh = isUserCoord && !std::isfinite(end);
+          if (axisID >= axes.size() || (isOpenLow && isOpenHigh) || (!isUserCoord && start < 1. && end < 1.)) continue;  // all bins
+          const TAxis* axis = axes[axisID];
+          const bool isProfile = projInfo->isProfile.value_or(false) || obj->InheritsFrom(TProfile2D::Class()) || obj->InheritsFrom(TProfile3D::Class());
+          const bool isAveraged = isProfile && std::find(projInfo->dims.begin(), projInfo->dims.end(), axisID) == projInfo->dims.end() && projInfo->averagedAxis.value_or(axisID) == axisID;
+          const auto [first, last] = ProjectedBins(axis, start, end, isUserCoord, isAveraged);
+          if (first >= 1 && !isOpenLow) low = (input.isLabelled.back()) ? axis->GetBinLabel(first) : fmt::format("{:g}", axis->GetBinLowEdge(first));
+          if (last <= axis->GetNbins() && !isOpenHigh) high = (input.isLabelled.back()) ? axis->GetBinLabel(last) : fmt::format("{:g}", axis->GetBinUpEdge(last));
+        }
+        mPaint.projectionInputs[std::visit([](auto&& ptr) -> const TObject* { return ptr; }, *returnPointer)] = std::move(input);
         return returnPointer;
       } else if (returnPointer) {  // (a projection that is not possible is reported with its reason; here ROOT gave none)
         logger::error("Projection failed for {}.", obj->GetName());
@@ -8632,6 +8647,30 @@ optional<data_ptr_t> PlotPainter::GetDataClone(TObject* obj)
 {
   if (auto returnPointer = GetDataClone<T>(obj)) return returnPointer;
   return GetDataClone<Next, Rest...>(obj);
+}
+
+//**************************************************************************************************
+/**
+ * The bins of an axis a projection range takes in: first and last (first > last for a range in user coordinates beside the axis).
+ * In user coordinates the bins are selected as in TAxis::SetRangeUser: a bin is included if the range overlaps it,
+ * so an end on a bin edge does not include the neighbouring bin (FindFixBin, since FindBin would extend an extendable axis);
+ * "on a bin edge" with a tolerance, since ROOT computes the edges of fixed bins (e.g. 3 * 0.1 = 0.30000000000000004).
+ * A range reaching beyond the axis ends with its first and last bin: the flows are selected by bin numbers only.
+ * Of bin numbers a negative end is ROOT's open one (5, -1): with the overflow, which a profile averages only if it is named.
+ */
+//**************************************************************************************************
+std::pair<int32_t, int32_t> PlotPainter::ProjectedBins(const TAxis* axis, double_t start, double_t end, bool isUserCoord, bool isAveraged)
+{
+  if (!isUserCoord) {
+    const int32_t nBins = axis->GetNbins();
+    return {static_cast<int32_t>(std::clamp(start, 0., nBins + 2.)), (end <= -1.) ? nBins + ((isAveraged) ? 0 : 1) : static_cast<int32_t>(std::min(end, nBins + 1.))};
+  }
+  constexpr double_t relTol = 1e-9;
+  int32_t first = axis->FindFixBin(start);
+  int32_t last = axis->FindFixBin(end);
+  if (axis->GetBinUpEdge(first) - relTol * axis->GetBinWidth(first) <= start) ++first;
+  if (axis->GetBinLowEdge(last) + relTol * axis->GetBinWidth(last) >= end && last > first) --last;  // a range of zero width keeps the bin containing it
+  return {std::max(first, 1), std::min(last, axis->GetNbins())};
 }
 
 //**************************************************************************************************
@@ -8756,35 +8795,21 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
     }
     const auto& [dim, start, end] = range;
     const int32_t nBins = axis->GetNbins();
-    int32_t first{}, last{};
-    if (isUserCoord) {
-      constexpr double_t relTol = 1e-9;
-      first = axis->FindFixBin(start);
-      last = axis->FindFixBin(end);
-      if (axis->GetBinUpEdge(first) - relTol * axis->GetBinWidth(first) <= start) ++first;
-      if (axis->GetBinLowEdge(last) + relTol * axis->GetBinWidth(last) >= end && last > first) --last;  // a range of zero width keeps the bin containing it
-      // a range reaching beyond the axis ends with its first and last bin: the flows are selected by bin numbers only
-      first = std::max(first, 1);
-      last = std::min(last, nBins);
-      // an axis that is integrated out does not show that more than asked for is in the result (a limit a little beside an edge, as set to
-      // leave out the next bin, means the edge; limits at one place mean the bin there)
-      if (first <= last && start < end) {
-        constexpr double_t kBeside{0.05};
-        const double_t low = axis->GetBinLowEdge(first), high = axis->GetBinUpEdge(last);
-        // bins around whole numbers (56.5 to 57.5): the numbers named are in the range as a whole
-        auto isWhole = [](double_t value) { return std::abs(value - std::round(value)) < 1e-6; };
-        const double_t from = (isWhole(start) && isWhole(low + 0.5)) ? start - 0.5 : start;
-        const double_t to = (isWhole(end) && isWhole(high + 0.5)) ? end + 0.5 : end;
-        const bool isCut = from - low > kBeside * axis->GetBinWidth(first) || high - to > kBeside * axis->GetBinWidth(last);
-        if (isCut && mReportedCutBins.emplace(obj, dim, first, last).second) {
-          logger::warning("The range [{:g}, {:g}] on axis {} of the {} of {} ends within bins, which are taken as a whole: it is [{:g}, {:g}].", start, end, dim, (isProfile) ? "profile" : "projection", obj->GetName(), low, high);
-        }
+    const bool isAveraged = (isProfile || isInputProfile) && std::find(projInfo.dims.begin(), projInfo.dims.end(), dim) == projInfo.dims.end() && averagedAxis.value_or(dim) == dim;
+    const auto [first, last] = ProjectedBins(axis, start, end, isUserCoord, isAveraged);
+    // an axis that is integrated out does not show that more than asked for is in the result (a limit a little beside an edge, as set to
+    // leave out the next bin, means the edge; limits at one place mean the bin there)
+    if (isUserCoord && first <= last && start < end) {
+      constexpr double_t kBeside{0.05};
+      const double_t low = axis->GetBinLowEdge(first), high = axis->GetBinUpEdge(last);
+      // bins around whole numbers (56.5 to 57.5): the numbers named are in the range as a whole
+      auto isWhole = [](double_t value) { return std::abs(value - std::round(value)) < 1e-6; };
+      const double_t from = (isWhole(start) && isWhole(low + 0.5)) ? start - 0.5 : start;
+      const double_t to = (isWhole(end) && isWhole(high + 0.5)) ? end + 0.5 : end;
+      const bool isCut = from - low > kBeside * axis->GetBinWidth(first) || high - to > kBeside * axis->GetBinWidth(last);
+      if (isCut && mReportedCutBins.emplace(obj, dim, first, last).second) {
+        logger::warning("The range [{:g}, {:g}] on axis {} of the {} of {} ends within bins, which are taken as a whole: it is [{:g}, {:g}].", start, end, dim, (isProfile) ? "profile" : "projection", obj->GetName(), low, high);
       }
-    } else {
-      // a negative end is ROOT's open one (5, -1): with the overflow, which a profile averages only if it is named
-      const bool isAveraged = (isProfile || isInputProfile) && std::find(projInfo.dims.begin(), projInfo.dims.end(), dim) == projInfo.dims.end() && averagedAxis.value_or(dim) == dim;
-      first = static_cast<int32_t>(std::clamp(start, 0., nBins + 2.));
-      last = (end <= -1.) ? nBins + ((isAveraged) ? 0 : 1) : static_cast<int32_t>(std::min(end, nBins + 1.));
     }
     if (first > last) {
       // the projection fails, and with it the plot (as for missing data)
@@ -9491,13 +9516,13 @@ void PlotPainter::MoveRecords(const TObject* from, const TObject* to)
   };
   move(mPaint.sourceHists);
   move(mPaint.flowContents);
-  move(mPaint.projectionAxisTitles);
+  move(mPaint.projectionInputs);
 }
 void PlotPainter::DropRecords(const TObject* obj)
 {
   mPaint.sourceHists.erase(obj);
   mPaint.flowContents.erase(obj);
-  mPaint.projectionAxisTitles.erase(obj);
+  mPaint.projectionInputs.erase(obj);
 }
 // data replaced by another object, which takes its records, and data that is not needed any more: deleted
 void PlotPainter::ReplaceData(TObject* data, const TObject* replacement)
