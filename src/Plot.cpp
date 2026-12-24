@@ -285,8 +285,7 @@ bool Plot::CheckFont(int16_t font, const string& what)
 void Plot::Quietly(bool quiet, const std::function<void()>& call)
 {
   if (!quiet) return call();
-  const bool wasMuted = std::exchange(logger::muted(), true);
-  auto restore = util::make_scope_guard([wasMuted]() { logger::muted() = wasMuted; });
+  logger::mute_scope muted;
   call();
 }
 optional<float_t> Plot::RoundWidth(const optional<float_t>& width, const char* what)

@@ -181,6 +181,19 @@ inline bool& muted()
   return isMuted;
 }
 
+// while it exists, infos, hints and warnings are not printed (or are again, with mute false)
+class mute_scope
+{
+ public:
+  explicit mute_scope(bool mute = true) : mOuter(std::exchange(muted(), mute)) {}
+  ~mute_scope() { muted() = mOuter; }
+  mute_scope(const mute_scope&) = delete;
+  mute_scope& operator=(const mute_scope&) = delete;
+
+ private:
+  bool mOuter;
+};
+
 // the warnings given for a plot in its window, so that painting it again there (on another scale) gives only new ones: while it
 // is in use the warnings are recorded, and with givesNew those not recorded yet are printed though the messages are muted
 struct warning_memory_t {

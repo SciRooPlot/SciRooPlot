@@ -1599,8 +1599,7 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
   firstErrors.muteRecorded = true;
   std::unique_ptr<TCanvas> canvas;
   {
-    auto unmute = make_scope_guard([wasMuted = logger::muted()]() { logger::muted() = wasMuted; });
-    logger::muted() = true;
+    logger::mute_scope muted;
     canvas = Paint(painter, fullPlot);
   }
   if (!canvas) return nullptr;

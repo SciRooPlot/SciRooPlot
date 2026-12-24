@@ -537,7 +537,7 @@ optional<string> PlotManager::WindowBrowser::ClickReport(TCanvas* canvas)
   // the plot gave the warnings about the axes it shares when it was made
   std::map<char, vector<Plot::shared_group_t>> sharedAxes;
   {
-    auto unmute = make_scope_guard([wasMuted = std::exchange(logger::muted(), true)]() { logger::muted() = wasMuted; });
+    logger::mute_scope muted;
     sharedAxes = fullPlot->GetSharedAxes();
   }
   const uint8_t setterPad = Impl::RangeSetter(*fullPlot, sharedAxes, padID, axisLabel);
@@ -641,7 +641,7 @@ shared_ptr<TCanvas> PlotManager::WindowBrowser::SwitchLog(TCanvas* canvas)
   std::map<char, vector<Plot::shared_group_t>> sharedAxes;
   {
     // the plot gave the warnings about the axes it shares when it was made
-    auto unmute = make_scope_guard([wasMuted = std::exchange(logger::muted(), true)]() { logger::muted() = wasMuted; });
+    logger::mute_scope muted;
     sharedAxes = fullPlot->GetSharedAxes();
   }
   if (auto shared = sharedAxes.find(axisLabel); shared != sharedAxes.end()) {

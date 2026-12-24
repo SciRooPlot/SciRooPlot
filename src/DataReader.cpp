@@ -1328,7 +1328,7 @@ void PlotManager::DataReader::FindSimilarNames(const string& baseSource, const v
   constexpr size_t kMaxNames = 100000;
   // the inputs were read before: what cannot be opened or looked into has been reported
   auto quiet = ignore_root_messages_below(kFatal);
-  auto unmute = make_scope_guard([wasMuted = std::exchange(logger::muted(), true)]() { logger::muted() = wasMuted; });
+  logger::mute_scope muted;
   for (const auto& dataSource : dataSources) {
     auto notFound = mNotFoundData.find(dataSource);
     if (notFound == mNotFoundData.end()) continue;
