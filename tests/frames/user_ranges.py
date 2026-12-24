@@ -384,4 +384,36 @@ def empty_frame(_, item):
 
 in_chunks(mapFrames, empty_frame, size=150)  # two paints per plot
 check("no errors from the run", not run.errors(), " | ".join(run.errors()[:3]))
+
+# a graph with one end of its y axis set on the wrong side of its points: the range is empty, the automatic one is used as without it
+oneEnd = Project("one_end")
+line = ROOT.TGraph(5)
+line.SetName("line")
+for i in range(5):
+    line.SetPoint(i, 1 + 2.5 * i, 100 * (i + 1))
+steps = ROOT.TH1D("steps", "", 5, 0.0, 10.0)
+for i in range(1, 6):
+    steps.SetBinContent(i, 100 * i)
+oneEnd.source("s", {"line": line, "steps": steps})
+for name in ("line", "steps"):
+    for log in (False, True):
+        for end in ("none", "max", "min"):
+            plot = S.Plot(f"{name}_{log}_{end}", "ends", "1d")
+            plot[1].AddData(name, "s")
+            plot[1]["Y"].SetLog(log)
+            if end == "max":
+                plot[1]["Y"].SetMaxRange(20.0)
+            elif end == "min":
+                plot[1]["Y"].SetMinRange(5000.0)
+            oneEnd.pm.AddPlot(plot)
+ends = oneEnd.plot("ends")
+for name in ("line", "steps"):
+    for log in (False, True):
+        automatic = ends.frame(f"{name}_{log}_none", "ends")["Y"]
+        for end in ("max", "min"):
+            if end == "max" and name == "steps" and not log:
+                continue  # its automatic range starts at zero: not empty
+            got = ends.frame(f"{name}_{log}_{end}", "ends")["Y"]
+            said = [m for m in ends.messages(f"{name}_{log}_{end}", "ends") if "is empty: the automatic range is used" in m]
+            check(f"one end of the y axis beyond all values: the automatic range, as the warning says: {name}{' (log y)' * log}, {end}", close(got[0], automatic[0], 1e-6) and close(got[1], automatic[1], 1e-6) and len(said) == 1, f"{got}, automatic {automatic}, {said}")
 finish()

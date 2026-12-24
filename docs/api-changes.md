@@ -32,6 +32,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | An output directory whose parent does not exist was refused | It is created with the folders above it | behaviour | Nothing. |
 | `import SciRooPlot` with another Python than the one SciRooPlot was built with (`python3` of the system after sourcing `env.sh`) failed with "No module named 'SciRooPlot'" | The error names the Python to use (`$SCIROOPLOT_PYTHON_EXECUTABLE`) | behaviour | Nothing. |
 | The y range of a function on a log x axis over several decades was that of samples in equal steps of x: a peak at small x was cut off, room above the maximum (`Axis::SetRoomAboveMax()`) missing | It holds the maximum of the curve as it is drawn, sampled in steps of the log axis | behaviour | Nothing. |
+| The y axis of a graph with one end set beyond all its points (`Axis::SetMaxRange()` below them) ran from 0 to 1 or to the end set, while the warning said that the automatic range is used | It has the automatic range | behaviour | Nothing. |
 
 ### Input validation
 

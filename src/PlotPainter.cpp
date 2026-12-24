@@ -3860,13 +3860,15 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
   // so feeding the drawn range back in through SetRangeUser would add the overflow bin
   // one side of the dependent axis set beyond the other end of the data (SetMinRange(50) for contents up to 10): ROOT would draw an
   // inverted range
+  // (the frame of a graph stores its automatic range, which comes back; that of a histogram has none stored)
+  const double_t automaticMin = axisHist_ptr->GetMinimumStored(), automaticMax = axisHist_ptr->GetMaximumStored();
   auto checkEmptyRange = [&](optional<double_t> rangeMin, optional<double_t> rangeMax) {
     if (rangeMin.has_value() == rangeMax.has_value()) return;
     const double_t min = rangeMin.value_or(axisHist_ptr->GetMinimum());
     const double_t max = rangeMax.value_or(axisHist_ptr->GetMaximum());
     if (min >= max) {
       logger::warning("The range {} to {} of the {} axis in pad {} is empty: the automatic range is used.", min, max, axisLabel, padID);
-      (rangeMin) ? axisHist_ptr->SetMinimum() : axisHist_ptr->SetMaximum();
+      (rangeMin) ? axisHist_ptr->SetMinimum(automaticMin) : axisHist_ptr->SetMaximum(automaticMax);
     }
   };
   // a lower end set aside for a log scale may apply again once the scale is dropped (below): only then is an upper end alone checked
