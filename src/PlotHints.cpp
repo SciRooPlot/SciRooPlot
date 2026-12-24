@@ -1452,14 +1452,14 @@ void PlotHints::HintCutTails(TCanvas* canvas) const
 //**************************************************************************************************
 /**
  * Hints at a y range that ends far above the data although the boxes there leave room for a higher picture of it, with the range that uses
- * it. Pads with a reference line keep their range around it; the
+ * it, and at a reference line drawn on the upper or lower edge of the frame. Pads with a reference line keep their range around it; the
  * pads sharing the range are looked at together.
  */
 //**************************************************************************************************
 void PlotHints::HintHeadroom(TCanvas* canvas) const
 {
   if (logger::detail::hints_muted() || !logger::detail::hints_wanted()) return;
-  constexpr double_t kStretch{1.4};
+  constexpr double_t kStretch{1.4}, kOnFrame{0.06};
   for (const auto& pads : PadsByRange(canvas, 'Y')) {
     const int32_t padID = pads.front()->GetNumber();
     const bool log = pads.front()->GetLogy();
@@ -1469,7 +1469,17 @@ void PlotHints::HintHeadroom(TCanvas* canvas) const
     double_t height{}, stretch{std::numeric_limits<double_t>::max()};
     for (TPad* pad : pads) {
       for (const TObject* obj : *pad->GetListOfPrimitives()) {
-        if (PlotPainter::DataNumber(obj) == 0u) hasReferenceLine = true;
+        if (PlotPainter::DataNumber(obj) != 0u) continue;
+        hasReferenceLine = true;
+        const auto* line = dynamic_cast<const TF1*>(obj);
+        if (!line || line->GetNdim() != 1) continue;
+        const double_t start = line->Eval(PlotPainter::CountedFrame(pad)[0]), end = line->Eval(PlotPainter::CountedFrame(pad)[2]);
+        if (start != end || (log && start <= 0.)) continue;
+        const double_t position = (((log) ? std::log10(start) : start) - low) / (high - low);
+        const bool lower = position >= 0. && position < kOnFrame, upper = position <= 1. && position > 1. - kOnFrame;
+        if (!lower && !upper) continue;
+        logger::hint({"reference-line-on-frame", pad->GetNumber()}, "The reference line of pad {} at {:.3g} runs along the {} edge of the frame and looks like a part of it: {} keeps them apart, or plot[{}].SetRefFunc(\"\") leaves the line out.", pad->GetNumber(), start, (lower) ? "lower" : "upper",
+                     RangeCall(pad->GetNumber(), 'Y', (lower) ? value(low - 0.1 * (high - low)) : value(low), (upper) ? value(high + 0.1 * (high - low)) : value(high), log, false), pad->GetNumber());
       }
       const auto headroom = BoxPlacer(mPainter).Headroom(pad);
       if (!headroom) continue;

@@ -81,6 +81,7 @@ inline constexpr std::array kHintIds{
   std::string_view{"overlapping-x-errors"},
   std::string_view{"points-on-frame"},
   std::string_view{"reference-line-colour"},
+  std::string_view{"reference-line-on-frame"},
   std::string_view{"repeated-words"},
   std::string_view{"shape-at-log-edge"},
   std::string_view{"shapes-on-polar"},
