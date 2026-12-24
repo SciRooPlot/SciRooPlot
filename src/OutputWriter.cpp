@@ -50,12 +50,11 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
-#include <sstream>
-#include <functional>
 #include <map>
 #include <memory>
 #include <regex>
 #include <set>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -644,137 +643,21 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
   // entries in the pad: where the canvas itself is stored, each entry gets its own copy, since a macro would declare the object twice
   // (for 2d histograms this does not compile) and a canvas read back from a file and deleted without being drawn would delete it twice
   if (mode == plot_mode_t::root_joined || mode == plot_mode_t::macro || mode == plot_mode_t::root || mode == plot_mode_t::xml) {
-    std::function<void(TPad*)> cloneRedrawnHistograms;
-    cloneRedrawnHistograms = [&](TPad* pad) {
+    for (TPad* pad : PadsOf(canvas.get())) {
       set<TObject*> drawnObjects;
       int32_t nClones{};
       for (auto link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
         TObject* object = link->GetObject();
-        if (auto* subPad = dynamic_cast<TPad*>(object)) {
-          cloneRedrawnHistograms(subPad);
-        } else if (!drawnObjects.insert(object).second && object->InheritsFrom(TH1::Class())) {
-          auto* clone = static_cast<TH1*>(object->Clone((string(object->GetName()) + "_" + std::to_string(++nClones)).data()));
-          clone->SetDirectory(nullptr);
-          clone->SetBit(kCanDelete);
-          clone->SetBit(kCannotPick);  // only repaints axes or grid: a click goes to the objects below it
-          link->SetObject(clone);
-        }
+        if (object->InheritsFrom(TPad::Class()) || drawnObjects.insert(object).second || !object->InheritsFrom(TH1::Class())) continue;
+        auto* clone = static_cast<TH1*>(object->Clone((string(object->GetName()) + "_" + std::to_string(++nClones)).data()));
+        clone->SetDirectory(nullptr);
+        clone->SetBit(kCanDelete);
+        clone->SetBit(kCannotPick);  // only repaints axes or grid: a click goes to the objects below it
+        link->SetObject(clone);
       }
-    };
-    cloneRedrawnHistograms(canvas.get());
+    }
   }
-  // the setup of a pad (palette, text format, kept axis ranges ...) is a TExec before its frame; a macro draws them in that order, and the
-  // frame drawn without SAME clears the pad, setup included: a copy drawn right before the pad in the pad holding it runs before it is painted
-  if (isMacroMode) {
-    std::function<void(TPad*)> copySetups;
-    copySetups = [&](TPad* pad) {
-      for (auto link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
-        auto* subPad = dynamic_cast<TPad*>(link->GetObject());
-        if (!subPad) continue;
-        copySetups(subPad);
-        // not always the first primitive: a colour-scale cell gets it once its scale is drawn, and painting on a display puts the frame in front
-        TExec* setup{nullptr};
-        for (auto* primitive : *subPad->GetListOfPrimitives()) {
-          if (primitive->InheritsFrom(TExec::Class()) && str_starts_with(primitive->GetName(), PlotPainter::kPadSetupPrefix)) {
-            setup = static_cast<TExec*>(primitive);
-            break;
-          }
-        }
-        if (!setup) continue;
-        auto copy = new TExec(setup->GetName(), setup->GetTitle());
-        copy->SetBit(kCanDelete);
-        pad->GetListOfPrimitives()->AddBefore(link, copy);
-      }
-    };
-    copySetups(canvas.get());
-    // a macro sets every colour by its rgb value, for which ROOT makes indices of its own in the session running it: the definitions by the
-    // indices of this session, kept for a canvas read from a file, would change those colours
-    if (auto colors = canvas->GetListOfPrimitives()->FindObject("define_colors")) delete canvas->GetListOfPrimitives()->Remove(colors);
-    // a colour scale is written at its place in pad coordinates, which on a log axis are decades, but a pave made by a macro is given in the
-    // values of the axes
-    set<TObject*> placed;  // (a frame drawn twice is one object)
-    std::function<void(TPad*)> placeScales;
-    placeScales = [&](TPad* pad) {
-      for (TObject* object : *pad->GetListOfPrimitives()) {
-        if (auto* subPad = dynamic_cast<TPad*>(object)) placeScales(subPad);
-        auto* hist = dynamic_cast<TH1*>(object);
-        auto palette = (hist) ? dynamic_cast<TPave*>(hist->GetListOfFunctions()->FindObject("palette")) : nullptr;
-        if (!palette || !placed.insert(palette).second) continue;
-        if (pad->GetLogx()) {
-          palette->SetX1(std::pow(10., palette->GetX1()));
-          palette->SetX2(std::pow(10., palette->GetX2()));
-        }
-        if (pad->GetLogy()) {
-          palette->SetY1(std::pow(10., palette->GetY1()));
-          palette->SetY2(std::pow(10., palette->GetY2()));
-        }
-      }
-    };
-    placeScales(canvas.get());
-    // ROOT writes the title of a function as its formula: the function gets the formula as title
-    std::function<void(TPad*)> restoreFormulas;
-    restoreFormulas = [&](TPad* pad) {
-      for (TObject* object : *pad->GetListOfPrimitives()) {
-        if (auto* subPad = dynamic_cast<TPad*>(object)) {
-          restoreFormulas(subPad);
-        } else if (auto* func = dynamic_cast<TF1*>(object); func && func->GetFormula() && string(func->GetTitle()) != func->GetFormula()->GetTitle()) {
-          func->SetTitle(func->GetFormula()->GetTitle());
-        }
-      }
-    };
-    restoreFormulas(canvas.get());
-    // the graph a legend row takes the ends of its error bars from is kept with its data (in the list of functions), which a macro
-    // adds there by a name it does not declare, and finds for the row by a name all of them share: each is drawn in the pad of its
-    // legend, before it, under its own name (its single point lies far outside any frame)
-    map<TObject*, TList*> symbolHolders;
-    std::function<void(TPad*)> findSymbols;
-    findSymbols = [&](TPad* pad) {
-      for (TObject* object : *pad->GetListOfPrimitives()) {
-        TList* functions{nullptr};
-        if (auto* subPad = dynamic_cast<TPad*>(object)) {
-          findSymbols(subPad);
-        } else if (auto* hist = dynamic_cast<TH1*>(object)) {
-          functions = hist->GetListOfFunctions();
-        } else if (auto* graph = dynamic_cast<TGraph*>(object)) {
-          functions = graph->GetListOfFunctions();
-        }
-        if (!functions) continue;
-        for (TObject* function : *functions) {
-          if (function->IsA() == TGraph::Class() && string(function->GetName()) == "legend_symbol") symbolHolders[function] = functions;
-        }
-      }
-    };
-    findSymbols(canvas.get());
-    int32_t nSymbols{};
-    std::function<void(TPad*)> drawSymbols;
-    drawSymbols = [&](TPad* pad) {
-      // the list is filled anew, the symbols before their legends: ROOT before 6.38 cannot add before a link with a drawing option
-      std::vector<std::pair<TObject*, string>> primitives;
-      bool hasSymbols{};
-      for (auto link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
-        if (auto* subPad = dynamic_cast<TPad*>(link->GetObject())) drawSymbols(subPad);
-        if (auto* legend = dynamic_cast<TLegend*>(link->GetObject())) {
-          for (TObject* entry : *legend->GetListOfPrimitives()) {
-            auto holder = symbolHolders.find(static_cast<TLegendEntry*>(entry)->GetObject());
-            if (holder == symbolHolders.end()) continue;
-            auto* symbol = static_cast<TGraph*>(holder->first);
-            holder->second->Remove(symbol);
-            symbol->SetName(("legend_symbol_" + std::to_string(++nSymbols)).data());
-            symbol->SetBit(kCanDelete);
-            primitives.emplace_back(symbol, "P");
-            hasSymbols = true;
-            symbolHolders.erase(holder);
-          }
-        }
-        primitives.emplace_back(link->GetObject(), link->GetOption());
-      }
-      if (!hasSymbols) return;
-      pad->GetListOfPrimitives()->Clear("nodelete");
-      for (auto& [object, option] : primitives)
-        pad->GetListOfPrimitives()->AddLast(object, option.data());
-    };
-    drawSymbols(canvas.get());
-  }
+  if (isMacroMode) PrepareMacro(canvas.get());
 
   if (mode == plot_mode_t::root_joined) {
     mCanvasRegistry[fullPlot.GetUniqueName()] = canvas;
@@ -914,18 +797,13 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
   NoteWritten(fullName);
   if (isMacroMode) {
     vector<const TLegend*> legends;  // in the order they are written
-    std::function<void(TPad*)> findLegends;
-    findLegends = [&](TPad* pad) {
+    for (TPad* pad : PadsOf(canvas.get())) {
       for (TObject* object : *pad->GetListOfPrimitives()) {
-        if (auto* subPad = dynamic_cast<TPad*>(object)) findLegends(subPad);
         if (auto* legend = dynamic_cast<TLegend*>(object)) legends.push_back(legend);
       }
-    };
-    findLegends(canvas.get());
+    }
     map<string, string> polarGrids;  // the option of the polar grid drawn in a pad, by the name of the pad
-    for (TObject* object : *canvas->GetListOfPrimitives()) {
-      auto* pad = dynamic_cast<TPad*>(object);
-      if (!pad) continue;
+    for (TPad* pad : PadsOf(canvas.get())) {
       for (auto* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
         if (link->GetObject()->InheritsFrom(TGraphPolargram::Class())) polarGrids.emplace(pad->GetName(), link->GetOption());
       }
@@ -934,6 +812,106 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
   }
   mManager.LogCreated(fullPlot);
   return true;
+}
+
+//**************************************************************************************************
+/**
+ * The canvas and all pads in it, each before the pads it holds.
+ */
+//**************************************************************************************************
+vector<TPad*> PlotManager::OutputWriter::PadsOf(TPad* canvas)
+{
+  vector<TPad*> pads{canvas};
+  for (size_t i = 0; i < pads.size(); ++i) {
+    for (TObject* object : *pads[i]->GetListOfPrimitives()) {
+      if (auto* pad = dynamic_cast<TPad*>(object)) pads.push_back(pad);
+    }
+  }
+  return pads;
+}
+
+//**************************************************************************************************
+/**
+ * Changes what ROOT would write into a macro in a way that draws something else (see also RepairMacro).
+ */
+//**************************************************************************************************
+void PlotManager::OutputWriter::PrepareMacro(TCanvas* canvas)
+{
+  const vector<TPad*> pads = PadsOf(canvas);
+  // the setup of a pad (palette, text format, kept axis ranges ...) is a TExec before its frame; a macro draws them in that order, and the
+  // frame drawn without SAME clears the pad, setup included: a copy drawn right before the pad in the pad holding it runs before it is painted
+  for (TPad* pad : pads) {
+    for (auto link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
+      auto* subPad = dynamic_cast<TPad*>(link->GetObject());
+      if (!subPad) continue;
+      // not always the first primitive: a colour-scale cell gets it once its scale is drawn, and painting on a display puts the frame in front
+      for (auto* primitive : *subPad->GetListOfPrimitives()) {
+        if (!primitive->InheritsFrom(TExec::Class()) || !str_starts_with(primitive->GetName(), PlotPainter::kPadSetupPrefix)) continue;
+        auto* copy = new TExec(primitive->GetName(), primitive->GetTitle());
+        copy->SetBit(kCanDelete);
+        pad->GetListOfPrimitives()->AddBefore(link, copy);
+        break;
+      }
+    }
+  }
+  // a macro sets every colour by its rgb value, for which ROOT makes indices of its own in the session running it: the definitions by the
+  // indices of this session, kept for a canvas read from a file, would change those colours
+  if (auto* colors = canvas->GetListOfPrimitives()->FindObject("define_colors")) delete canvas->GetListOfPrimitives()->Remove(colors);
+  set<TObject*> placed;                // the colour scales (a frame drawn twice is one object)
+  map<TObject*, TList*> symbolHolders;  // the graphs of legend rows and the list holding them
+  for (TPad* pad : pads) {
+    for (TObject* object : *pad->GetListOfPrimitives()) {
+      TList* functions{nullptr};
+      if (auto* hist = dynamic_cast<TH1*>(object)) {
+        functions = hist->GetListOfFunctions();
+        // a colour scale is written at its place in pad coordinates, which on a log axis are decades, but a pave made by a macro is given
+        // in the values of the axes
+        if (auto* palette = dynamic_cast<TPave*>(functions->FindObject("palette")); palette && placed.insert(palette).second) {
+          palette->SetX1(PlotPainter::FromPad(palette->GetX1(), pad->GetLogx()));
+          palette->SetX2(PlotPainter::FromPad(palette->GetX2(), pad->GetLogx()));
+          palette->SetY1(PlotPainter::FromPad(palette->GetY1(), pad->GetLogy()));
+          palette->SetY2(PlotPainter::FromPad(palette->GetY2(), pad->GetLogy()));
+        }
+      } else if (auto* graph = dynamic_cast<TGraph*>(object)) {
+        functions = graph->GetListOfFunctions();
+      } else if (auto* func = dynamic_cast<TF1*>(object); func && func->GetFormula()) {
+        func->SetTitle(func->GetFormula()->GetTitle());  // ROOT writes the title of a function as its formula
+      }
+      if (!functions) continue;
+      for (TObject* function : *functions) {
+        if (function->IsA() == TGraph::Class() && string(function->GetName()) == "legend_symbol") symbolHolders[function] = functions;
+      }
+    }
+  }
+  // the graph a legend row takes the ends of its error bars from is kept with its data (in the list of functions), which a macro
+  // adds there by a name it does not declare, and finds for the row by a name all of them share: each is drawn in the pad of its
+  // legend, before it, under its own name (its single point lies far outside any frame)
+  int32_t nSymbols{};
+  for (TPad* pad : pads) {
+    // the list is filled anew, the symbols before their legends: ROOT before 6.38 cannot add before a link with a drawing option
+    vector<std::pair<TObject*, string>> primitives;
+    bool hasSymbols{};
+    for (auto link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
+      if (auto* legend = dynamic_cast<TLegend*>(link->GetObject())) {
+        for (TObject* entry : *legend->GetListOfPrimitives()) {
+          auto holder = symbolHolders.find(static_cast<TLegendEntry*>(entry)->GetObject());
+          if (holder == symbolHolders.end()) continue;
+          auto* symbol = static_cast<TGraph*>(holder->first);
+          holder->second->Remove(symbol);
+          symbol->SetName(("legend_symbol_" + std::to_string(++nSymbols)).data());
+          symbol->SetBit(kCanDelete);
+          primitives.emplace_back(symbol, "P");
+          hasSymbols = true;
+          symbolHolders.erase(holder);
+        }
+      }
+      primitives.emplace_back(link->GetObject(), link->GetOption());
+    }
+    if (!hasSymbols) continue;
+    pad->GetListOfPrimitives()->Clear("nodelete");
+    for (auto& [object, option] : primitives)
+      pad->GetListOfPrimitives()->AddLast(object, option.data());
+  }
 }
 
 //**************************************************************************************************
@@ -1032,19 +1010,17 @@ void PlotManager::OutputWriter::RepairMacro(const string& path, const vector<con
  * written (the guard returned) they have an invisible fill instead, with which it keeps their lines.
  */
 //**************************************************************************************************
-std::shared_ptr<void> PlotManager::OutputWriter::KeepCandleLines(TVirtualPad* pad)
+std::shared_ptr<void> PlotManager::OutputWriter::KeepCandleLines(TPad* pad)
 {
   vector<TH1*> hollow;
-  std::function<void(TVirtualPad*)> findHollow = [&](TVirtualPad* parent) {
+  for (TPad* parent : (pad) ? PadsOf(pad) : vector<TPad*>{}) {
     TIter next(parent->GetListOfPrimitives());
     while (TObject* obj = next()) {
-      if (auto* subPad = dynamic_cast<TVirtualPad*>(obj)) findHollow(subPad);
       const TString option = util::str_upper(next.GetOption());
       auto* hist = dynamic_cast<TH2*>(obj);
       if (hist && hist->GetFillStyle() == 0 && option.Contains("CANDLE")) hollow.push_back(hist);
     }
-  };
-  if (pad) findHollow(pad);
+  }
   vector<Color_t> colors;
   for (TH1* hist : hollow) {
     colors.push_back(hist->GetFillColor());

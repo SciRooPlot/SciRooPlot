@@ -360,6 +360,8 @@ class PlotPainter
     bool comparesLook{true};             // its look is compared with the other plots (its pad does not accept that hint)
   };
   const std::vector<input_look_t>& GetInputLooks() const { return mResult.inputLooks; }
+  static double_t FromPad(double_t padValue, bool isLog) { return (isLog) ? std::pow(10., padValue) : padValue; }  // pad coordinates of a log axis are decades
+  static double_t ToPad(double_t value, bool isLog) { return (isLog) ? std::log10(value) : value; }
 
  private:
   friend class BoxPlacer;
@@ -663,8 +665,6 @@ class PlotPainter
   static std::string HistCommand(const std::string& histName, const std::string& commands);
   static std::string CppQuoted(const std::string& text);
   static std::pair<double_t, double_t> PadSizePixel(const TVirtualPad* pad);
-  static double_t FromPad(double_t padValue, bool isLog) { return (isLog) ? std::pow(10., padValue) : padValue; }  // pad coordinates of a log axis are decades
-  static double_t ToPad(double_t value, bool isLog) { return (isLog) ? std::log10(value) : value; }
   static bool IsLogAxis(const TVirtualPad* pad, char axisLabel);  // X horizontal, Y vertical, Z
   static void SetLogAxis(TVirtualPad* pad, char axisLabel, bool log);
   static std::pair<double_t, double_t> FrameRange(const TVirtualPad* pad, char axisLabel);   // along X or Y, in pad coordinates
