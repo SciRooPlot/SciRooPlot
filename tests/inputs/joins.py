@@ -433,6 +433,7 @@ FAILING = {  # what: (setup, the reason)
     "a reshuffled tree joined row by row": (lambda pad: pad.AddData("events", "mt").Join("scores"), "were reshuffled when it was written (multi-threaded Snapshot), it can only be joined by key"),
     "a tree in a list": (lambda pad: pad.AddData("lst/inlist", "tl").Join("lst/inlist", [], "b"), "Cannot join trees to tree tl:lst/inlist"),
     "a table": (lambda pad: pad.AddData("table", "csv").Join("table", [], "t2"), "Cannot join trees to table csv:table"),
+    "a table of another data source": (lambda pad: pad.AddData("tracks", "trk").Join(["table", "csv"], ["run", "event"]), "is a table, only trees stored in files can be joined"),
     "an RNTuple": (lambda pad: pad.AddData("events", "rn").Join("scores"), "ROOT cannot join RNTuples"),
     "an undefined data source": (lambda pad: pad.AddData("events", "A").Join(["scores", "nosuchsource"]), "data source nosuchsource is not defined"),
     "an index column missing": (lambda pad: pad.AddData("O2track", "ao2d").JoinByIndex("O2collision", "fNope"), "O2track has no column fNope"),

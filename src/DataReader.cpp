@@ -2528,7 +2528,12 @@ struct PlotManager::DataReader::join_attach_t {
     } else {
       if (!reader.IsDataSourceDefined(join.dataSource)) return fmt::format("data source {} is not defined", join.dataSource);
       const auto joinedInputs = reader.FindTreeInputs(join.dataSource, join.tree);
-      if (joinedInputs.empty()) return fmt::format("it was not found in data source {}", join.dataSource);
+      if (joinedInputs.empty()) {
+        for (const auto& input : reader.mExpandedInputs[join.dataSource]) {
+          if (has_table_ending(input) && std::filesystem::path(input).stem() == join.tree) return fmt::format("{} is a table, only trees stored in files can be joined", input);
+        }
+        return fmt::format("it was not found in data source {}", join.dataSource);
+      }
       for (const auto& joinedInput : joinedInputs) {
         joinedChain->AddFile(joinedInput.file.data(), TTree::kMaxEntries, joinedInput.treePath.data());
         joinedFiles.push_back(joinedInput.file);
