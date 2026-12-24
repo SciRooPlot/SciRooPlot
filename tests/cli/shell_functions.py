@@ -265,6 +265,8 @@ grep note "$SCIROOPLOT_CONFIG_PATH/projects.info" """,
         f.write('#!/bin/sh\n[ $# = 1 ] && { echo /opt/nobrew; exit 0; }\necho "BREW $*" >&2\nexit 1\n')
     os.chmod(os.path.join(brew, "brew"), 0o755)
     out = shell(f"SCIROOPLOT_SOURCE_DIR={fake}; SCIROOPLOT_ROOT={fake}/prefix; cd {fake}/prefix; srp update; echo status $?", sh, config=config_folder(f"brew_update_{sh}"), env={"PATH": f"{brew}:{os.environ['PATH']}"})
+    same = shell(f"SCIROOPLOT_SOURCE_DIR={fake}; SCIROOPLOT_ROOT=/opt/nobrew; cd {fake}/prefix; srp update; echo status $?", sh, config=config_folder(f"brew_same_{sh}"), env={"PATH": f"{brew}:{os.environ['PATH']}"})
+    check(f"{sh}: srp update of a source installation in the prefix of a Homebrew without SciRooPlot runs the installer", "BREW" not in same.text and "configured for another install prefix" in same.text, same.tail())
     check(f"{sh}: srp update of a source installation beside a Homebrew without SciRooPlot runs the installer, no word of brew", "BREW" not in out.text and "configured for another install prefix" in out.text, out.tail())
     # an installation made by aliBuild (the module file of the alidist recipe in it) is left to aliBuild
     os.makedirs(os.path.join(fake, "alibuild", "etc", "modulefiles"))
