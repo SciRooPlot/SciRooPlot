@@ -329,7 +329,7 @@ check("points_text: the values turned by the text angle", latex and {t.GetTextAn
 check("a text angle on data that writes no values: one warning", sum("has no effect" in w for w in run.messages("no_text", "texts")) == 1, " | ".join(run.messages("no_text", "texts")))
 check("a text format on data that writes no values: one warning", sum("text format" in w and "has no effect" in w for w in run.messages("no_text_format", "texts")) == 1, " | ".join(run.messages("no_text_format", "texts")))
 said = [w for w in run.messages("wide_two_pads", "wide") if "run into each other" in w]
-check("labels running into each other in two pads: said once for each pad", len(said) == 2 and any("in pad 1 " in w for w in said) and any("in pad 2 " in w for w in said), " | ".join(said))
+check("labels running into each other in two pads: said once for each pad", len(said) == 2 and any("of pad 1 " in w for w in said) and any("of pad 2 " in w for w in said), " | ".join(said))
 
 # the dates of a time axis, at the edges shared by touching panels: left out where they would be cut, as numbers are; with the flag off ROOT
 # draws them cut (the reference). Exact divisions put one on the edge, the optimised ones fall on whole days or months of the calendar

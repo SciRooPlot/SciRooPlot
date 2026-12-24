@@ -1596,7 +1596,7 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
       const auto axis = pad.GetAxes().find(axisLabel);
       const bool ownLabels = axis != pad.GetAxes().end() && axis->second.GetLabelSize();
       if (unshared != touching.end() && !ownLabels) {
-        logger::hint({"hidden-labels", padID}, "The {} labels and title of pad {} are hidden beside pad {}, which shares no axis with it (a 3D view or a polar drawing); separate them with a Gap() to show them.",
+        logger::hint({"hidden-labels", padID}, "The {} labels and title of pad {} are hidden beside pad {}, which shares no axis with it (a 3d view or a polar drawing); separate them with a Gap() to show them.",
                      static_cast<char>(std::tolower(axisLabel)), padID, *unshared);
       }
     }

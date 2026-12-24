@@ -398,7 +398,7 @@ known = (
     "no pad 7",
     "is left out of the pads sharing",
     "but show different ranges of it",
-    "The range 5 to 1 of the Y axis in pad 1 is empty",  # the minimum above the data of one pad
+    "The range 5 to 1 of the Y axis of pad 1 is empty",  # the minimum above the data of one pad
     "whose boxes ROOT colours linearly",
     "with a log z axis: ROOT then paints its colour scale without colours",
     "implies a text size in pixel",

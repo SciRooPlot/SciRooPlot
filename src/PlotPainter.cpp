@@ -1569,7 +1569,7 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
       }
       if (overlap) {
         if (mReportedIgnored.insert("overlapping x labels " + std::to_string(padID)).second) {
-          logger::hint({"crowded-labels", padID}, "The labels of the X axis in pad {} run into each other: fewer divisions (plot[{}]['X'].SetNumDivisions(505)), or SetNoExponent(false) for ROOT's power of ten (with room for it at the end of the axis, e.g. a right margin).", padID, padID);
+          logger::hint({"crowded-labels", padID}, "The labels of the X axis of pad {} run into each other: fewer divisions (plot[{}]['X'].SetNumDivisions(505)), or SetNoExponent(false) for ROOT's power of ten (with room for it at the end of the axis, e.g. a right margin).", padID, padID);
         }
       }
     }
@@ -4043,7 +4043,7 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
     const double_t min = rangeMin.value_or(axisHist_ptr->GetMinimum());
     const double_t max = rangeMax.value_or(axisHist_ptr->GetMaximum());
     if (min >= max) {
-      warnEmptyRange(fmt::format("The range {} to {} of the {} axis in pad {} is empty: the automatic range is used.", min, max, axisLabel, padID), true);
+      warnEmptyRange(fmt::format("The range {} to {} of the {} axis of pad {} is empty: the automatic range is used.", min, max, axisLabel, padID), true);
       (rangeMin) ? axisHist_ptr->SetMinimum(automaticMin) : axisHist_ptr->SetMaximum(automaticMax);
     }
   };
@@ -4067,14 +4067,14 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
         axis_ptr->SetRange();
       } else {
         // one side set beyond the other end of the data (SetMinRange(20) for points up to 10)
-        warnEmptyRange(fmt::format("The range {} to {} of the {} axis in pad {} is empty: the whole axis is shown.", min, max, axisLabel, padID), !rangeMin || !rangeMax);
+        warnEmptyRange(fmt::format("The range {} to {} of the {} axis of pad {} is empty: the whole axis is shown.", min, max, axisLabel, padID), !rangeMin || !rangeMax);
       }
     } else if (isBinnedAxis) {
       // bin selection as in TAxis::SetRangeUser, but a side the user did not set keeps its current bin
       const auto [first, last] = BinRange(axis_ptr, rangeMin, rangeMax);
       if (std::max(first, 1) > std::min(last, axis_ptr->GetNbins())) {
         // ROOT shows the whole axis for an empty bin range (one side set beyond the other end of the data, SetMinRange(20) for bins up to 10)
-        warnEmptyRange(fmt::format("The range {} to {} of the {} axis in pad {} contains no bins of the data ({} to {}): the whole axis is shown.",
+        warnEmptyRange(fmt::format("The range {} to {} of the {} axis of pad {} contains no bins of the data ({} to {}): the whole axis is shown.",
                                    rangeMin ? fmt::format("{}", *rangeMin) : "its start", rangeMax ? fmt::format("{}", *rangeMax) : "its end", axisLabel, padID, axis_ptr->GetXmin(), axis_ptr->GetXmax()),
                        !rangeMin || !rangeMax);
       }
