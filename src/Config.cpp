@@ -607,8 +607,11 @@ bool Config::Rename(const string& projectName, const string& newProjectName)
 
   const std::filesystem::path projectPath = ProjectPath(projectName);
   const std::filesystem::path newProjectPath = ProjectPath(newProjectName);
+  // definitions a program saved under the new name before the project got it (changed and run first, or renamed back): replaced
   std::error_code newPathError;
-  if (std::filesystem::exists(newProjectPath, newPathError) || newPathError) {
+  const auto newPathStatus = std::filesystem::symlink_status(newProjectPath, newPathError);
+  const bool replaces = newPathStatus.type() == std::filesystem::file_type::directory && ForeignEntries(newProjectPath).empty();
+  if (!replaces && newPathStatus.type() != std::filesystem::file_type::not_found) {
     logger::error("Cannot rename {} to {}: {} already exists.", projectName, newProjectName, newProjectPath.string());
     return false;
   }
@@ -642,6 +645,7 @@ bool Config::Rename(const string& projectName, const string& newProjectName)
   }
   std::error_code existsError;
   if (std::filesystem::exists(projectPath, existsError)) {
+    if (replaces) DeleteProjectDir(newProjectName);
     std::error_code ec;
     std::filesystem::rename(projectPath, newProjectPath, ec);
     if (ec) {

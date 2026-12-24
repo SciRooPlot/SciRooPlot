@@ -424,6 +424,21 @@ sources = open(os.path.join(config, "moved", "dataSources.info")).read()
 made = run(os.path.join(os.path.dirname(SRP), "plot"), "g", "p", "root+", config=config)
 check("rename says what to change in which program", 'PlotManager("moved")' in out.text and get(config, "moved", "program") in out.text, out.tail())
 check("rename: the in-memory data moves with the project", out.rc == 0 and os.path.join(config, "moved", "UserData.root") in sources and made.rc == 0 and not made.errors(), sources + made.tail())
+# the program changed and run before srp rename: the definitions it saved under the new name are no other project; a folder with files of
+# someone else is left alone
+config = config_folder("renamed_after_run")
+for name in ("early", "late"):
+    python(f"from SciRooPlot import *\npm = PlotManager('{name}')\npm.SaveProject()", config=config)
+run(SRP, "add", "early", program("A"), config=config)
+out = run(SRP, "rename", "early", "late", config=config)
+check("rename to a name the program saved its definitions under before: done", out.rc == 0 and project_names(config) == ["late"] and os.path.isfile(os.path.join(config, "late", "plots.info")) and not os.path.exists(os.path.join(config, "early")), out.tail())
+os.makedirs(os.path.join(config, "own"))
+with open(os.path.join(config, "own", "notes.txt"), "w") as notes:
+    notes.write("mine")
+out = run(SRP, "rename", "late", "own", config=config)
+check(
+    "rename to a name whose folder holds other files: refused, nothing changed", out.rc == 1 and "already exists" in out.text and project_names(config) == ["late"] and os.path.isfile(os.path.join(config, "own", "notes.txt")) and os.path.isfile(os.path.join(config, "late", "plots.info")), out.tail()
+)
 unregistered = config_folder("unregistered")
 saved = python("from SciRooPlot import *\npm = PlotManager('unreg')\npm.SaveProject()", config=unregistered)
 selected = run(SRP, "select", "unreg", config=unregistered)
