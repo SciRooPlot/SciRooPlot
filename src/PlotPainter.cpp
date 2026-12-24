@@ -6963,22 +6963,30 @@ TH1* PlotPainter::ExtendFrameAxis(const TH1* frame, char axisLabel, optional<dou
 //**************************************************************************************************
 /**
  * Warns about the first text (also of a legend, or an axis of a frame) whose size does not fit its font: a relative size of 1 or more
- * for a font of precision 0 to 2, a pixel size of at most 1 for precision 3.
+ * for a font of precision 0 to 2, a pixel size of at most 1 for precision 3. A relative size above 2 is lowered to 2, twice the
+ * height of the pad: nothing is seen of letters many times larger, but painting them into an image takes gigabytes of memory.
  */
 //**************************************************************************************************
 void PlotPainter::CheckFontSizes(TList* list) const
 {
-  auto compatible = [](int16_t textFont, float_t textSize, const string& what) {
-    if (!textSize) return true;
+  // only the first incompatible setting is reported (one wrong default would otherwise warn for every text)
+  bool isReported{};
+  auto warn = [&isReported](int16_t textFont, float_t textSize, const string& what) {
+    if (!textSize || isReported) return;
     if (textFont % 10 <= 2 && textSize >= 1.f) {
       logger::warning("Though text font {} implies a relative text size it is set to {} for {}.", textFont, textSize, what);
-      return false;
+      isReported = true;
     }
     if (textFont % 10 > 2 && textSize <= 1.f) {
       logger::warning("Though text font {} implies a text size in pixel it is set to {} for {}.", textFont, textSize, what);
-      return false;
+      isReported = true;
     }
-    return true;
+  };
+  constexpr float_t kLargestTextSize{2.f};
+  auto isTooLarge = [](int16_t textFont, float_t textSize) { return textFont % 10 <= 2 && textSize > kLargestTextSize; };
+  auto limitSize = [&](TObject* obj) {
+    auto* text = dynamic_cast<TAttText*>(obj);
+    if (text && isTooLarge(text->GetTextFont(), text->GetTextSize())) text->SetTextSize(kLargestTextSize);
   };
   // what the user set the size on, as named in show mode (pad 0: the canvas, e.g. common titles)
   auto describe = [](TObject* obj, int32_t padID) -> string {
@@ -6990,27 +6998,35 @@ void PlotPainter::CheckFontSizes(TList* list) const
     if (obj->InheritsFrom(TPave::Class())) return ((str_starts_with(name, kTextBoxPrefix)) ? "text " + BoxLabel(name) : "a text box") + where;
     return fmt::format("a text '{}'{}", obj->GetTitle(), where);
   };
-  // stops at the first incompatible setting (one wrong default would otherwise warn for every text)
-  std::function<bool(TList*, TPad*, int32_t)> check = [&](TList* primitives, TPad* inPad, int32_t padID) {
-    if (!primitives) return true;
+  std::function<void(TList*, TPad*, int32_t)> check = [&](TList* primitives, TPad* inPad, int32_t padID) {
+    if (!primitives) return;
     for (TObject* obj : *primitives) {
       auto* pad = dynamic_cast<TPad*>(obj);
       auto* leg = dynamic_cast<TLegend*>(obj);
       auto* txt = dynamic_cast<TAttText*>(obj);
       auto* h = dynamic_cast<TH1*>(obj);
-      if (pad && !check(pad->GetListOfPrimitives(), pad, pad->GetNumber())) return false;
-      if (leg && !check(leg->GetListOfPrimitives(), inPad, padID)) return false;
-      if (txt && !compatible(txt->GetTextFont(), txt->GetTextSize(), describe(obj, padID))) return false;
+      if (pad) check(pad->GetListOfPrimitives(), pad, pad->GetNumber());
+      if (leg) check(leg->GetListOfPrimitives(), inPad, padID);
+      if (txt) {
+        warn(txt->GetTextFont(), txt->GetTextSize(), describe(obj, padID));
+        limitSize(obj);
+        if (auto* box = dynamic_cast<TPaveText*>(obj)) {
+          for (TObject* line : *box->GetListOfLines())
+            limitSize(line);
+        }
+      }
       if (h && str_starts_with(h->GetName(), kAxisHistPrefix)) {
         // named as the user set it: a frame drawn with HBAR shows its x axis as the y axis of the pad
         const bool hbar = inPad && IsHBarFrame(inPad, h);
         for (TAxis* ax : {h->GetXaxis(), h->GetYaxis(), h->GetZaxis()}) {
           const string axis = fmt::format("the {} axis of pad {}", HBarAxis(static_cast<char>(std::toupper(ax->GetName()[0])), hbar), padID);
-          if (!compatible(ax->GetLabelFont(), ax->GetLabelSize(), "the labels of " + axis) || !compatible(ax->GetTitleFont(), ax->GetTitleSize(), "the title of " + axis)) return false;
+          warn(ax->GetLabelFont(), ax->GetLabelSize(), "the labels of " + axis);
+          warn(ax->GetTitleFont(), ax->GetTitleSize(), "the title of " + axis);
+          if (isTooLarge(ax->GetLabelFont(), ax->GetLabelSize())) ax->SetLabelSize(kLargestTextSize);
+          if (isTooLarge(ax->GetTitleFont(), ax->GetTitleSize())) ax->SetTitleSize(kLargestTextSize);
         }
       }
     }
-    return true;
   };
   check(list, nullptr, 0);
 }

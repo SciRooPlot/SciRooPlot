@@ -6,7 +6,7 @@ everything of a box is s times as large in pixels (within the few % rendered tex
 reported as a hint, so is a box at a position set for it that reaches beyond its pad (drawn, cut off at the pad); the hints name the plot,
 the box and its pad as show mode does (legend 1 of pad 1), and are printed only from verbosity hint on (not at the default verbosity); a box
 wholly outside of its pad is reported as a warning (also at the default verbosity); a text size not fitting its font is warned about naming
-the plot and the box or axis as show mode does (text 2, legend 1; the axis of an HBAR frame as the user set it). A legend title growing past
+the plot and the box or axis as show mode does (text 2, legend 1; the axis of an HBAR frame as the user set it), and a relative one above 2 is lowered to 2. A legend title growing past
 the width of the rows widens the box step by step, with a margin on its right as on its left.
 Cases: legends (one column, two columns, a title wider than the rows), texts and statistics boxes (also with the under- and overflow cells of a 2d histogram) × a font sized relative to the pad (42) or in pixels (43) × plain
 text, TLatex with drawn parts (#sqrt, #frac), unicode, three rows × a wide, square and tall canvas × bitmapscale 1, 2 and 3; at every
@@ -166,6 +166,7 @@ FONT_SIZES = {  # plot: (definition, what the warning names)
     "font_legend": (lambda pad, data: (data.SetLegendLabel("row"), pad.AddLegend(0.2, 0.9).SetText(42, 30.0, ROOT.kBlack)), "legend 1 of pad 1"),
     "font_axis": (lambda pad, data: pad["X"].SetTitleFont(43).SetTitleSize(0.04), "the title of the X axis of pad 1"),
     "font_axis_hbar": (lambda pad, data: (data.SetDrawOption(S.hbars), pad["X"].SetTitleFont(43).SetTitleSize(0.04)), "the title of the X axis of pad 1"),
+    "font_axis_relative": (lambda pad, data: pad["X"].SetTitle("a title").SetTitleFont(42).SetTitleSize(30.0), "the title of the X axis of pad 1"),
 }
 for name, (define, _) in FONT_SIZES.items():
     plot = S.Plot(name, "fonts", "1d")
@@ -281,6 +282,15 @@ fonts = p.plot("fonts")
 for name, (_, what) in FONT_SIZES.items():
     said = fonts.warnings("Though text font")
     check(f"a text size not fitting its font is named with its plot and element: {name}", any(f"Plot {name} from group fonts:" in m and m.rstrip().endswith(f"for {what}.") for m in said), " | ".join(said))
+# painting letters 30 times as high as the pad takes gigabytes of memory: they are lowered to twice its height
+sizes = {}
+for name in ("font_text", "font_legend", "font_axis_relative"):
+    for obj in fonts.pad(name, "fonts").GetListOfPrimitives():
+        if obj.InheritsFrom("TPaveText") or obj.InheritsFrom("TLegend"):
+            sizes[f"{name}, box"] = max(float(o.GetTextSize()) for o in (obj, *(obj.GetListOfLines() if obj.InheritsFrom("TPaveText") else obj.GetListOfPrimitives())))
+        elif obj.InheritsFrom("TH1") and str(obj.GetName()).startswith("axis_hist"):
+            sizes[f"{name}, axis"] = float(obj.GetXaxis().GetTitleSize())
+check("no text is higher than twice its pad", len(sizes) == 5 and sizes["font_axis_relative, axis"] == sizes["font_text, box"] == sizes["font_legend, box"] == 2.0, str(sizes))
 
 titles = p.plot("titles", mode="png")
 widths = []
