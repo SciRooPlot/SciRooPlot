@@ -125,6 +125,8 @@ DESCRIPTIONS = {  # name: (definition, label, expected label)
     "tree_entries_filter": (lambda pad, lab: pad.AddData("t", "t", lab).Filter("x > 4").Entries(30).Project1D("x"), L, "t|t|x|x > 4, entries [0, 30)"),
     "tree2d_projection": (lambda pad, lab: pad.AddData("t", "t", lab).Project2D("x", "y").ProjectX(1, 3), L, "t|t|x|bins 1-3 of y"),
     "projection_bins": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProjectX(2, 5), L, "hPtEta|s|#it{p}_{T}|bins 2-5 of #eta"),
+    "projection_open_end": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProjectX(2, -1), L, "hPtEta|s|#it{p}_{T}|bins from 2 of #eta"),
+    "projection_whole_axis": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProjectX(0, 0), L, "hPtEta|s|#it{p}_{T}|"),
     "projection_user": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProjectY(2.0, 5.5, True), L, "hPtEta|s|#eta|2 < #it{p}_{T} < 5.5"),
     "projection_untitled": (lambda pad, lab: pad.AddData("hUntitled", "s", lab).ProjectX(2, 5), L, "hUntitled|s|x|bins 2-5 of y"),
     "profile": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProfileX(), L, "hPtEta|s|prof. #it{p}_{T}|"),

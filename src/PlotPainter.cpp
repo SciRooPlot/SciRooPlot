@@ -8081,6 +8081,12 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
     for (int16_t i = 0; i < histPtr->GetDimension(); ++i)
       axes.push_back(GetAxis(histPtr, i));
   }
+  // in user coordinates the bins are selected as in TAxis::SetRangeUser: a bin is included if the range overlaps it,
+  // so an end on a bin edge does not include the neighbouring bin (FindFixBin, since FindBin would extend an extendable axis);
+  // "on a bin edge" with a tolerance, since ROOT computes the edges of fixed bins (e.g. 3 * 0.1 = 0.30000000000000004)
+  const bool isUserCoord = projInfo.isUserCoord.value_or(false);
+  // bin numbers follow ROOT: 0, -1 (ProjectX() etc. without arguments) is the whole axis, as is 0, 0
+  auto isWholeAxis = [isUserCoord](const auto& range) { return !isUserCoord && std::get<1>(range) < 1. && std::get<2>(range) < 1.; };
   // a range stored with the input is not applied (as for drawn data, the definition sets the ranges): it is visible in the result
   // for an axis that is kept, but not for one that is integrated out, so that case is reported
   vector<std::pair<int32_t, int32_t>> storedRanges;  // (first, last) bin; (0, 0) for none
@@ -8091,8 +8097,7 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
     if (!hasRange) continue;
     const bool isRestricted = axis->GetFirst() > 1 || axis->GetLast() < axis->GetNbins();
     const bool isKept = std::find(projInfo.dims.begin(), projInfo.dims.end(), i) != projInfo.dims.end();
-    // ProjectX() etc. without arguments pass (0, -1), ROOT's "all bins": only a range with start <= end is set by the definition
-    const bool isSetByDefinition = std::any_of(projInfo.ranges.begin(), projInfo.ranges.end(), [i](const auto& range) { return std::get<0>(range) == i && std::get<1>(range) <= std::get<2>(range); });
+    const bool isSetByDefinition = std::any_of(projInfo.ranges.begin(), projInfo.ranges.end(), [&](const auto& range) { return std::get<0>(range) == i && !isWholeAxis(range); });
     // reported once per plot (the frame of a pad is a second copy of its data)
     if (isRestricted && !isKept && !isSetByDefinition && mReportedStoredRanges.emplace(obj, i).second) {
       logger::warning("The range [{:g}, {:g}] stored on axis {} of {} is not applied to its {}: set it in the plot definition if wanted.", axis->GetBinLowEdge(axis->GetFirst()), axis->GetBinUpEdge(axis->GetLast()), i,
@@ -8109,30 +8114,36 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
       }
     }
   });
-  // in user coordinates the bins are selected as in TAxis::SetRangeUser: a bin is included if the range overlaps it,
-  // so an end on a bin edge does not include the neighbouring bin (FindFixBin, since FindBin would extend an extendable axis);
-  // "on a bin edge" with a tolerance, since ROOT computes the edges of fixed bins (e.g. 3 * 0.1 = 0.30000000000000004)
-  const bool isUserCoord = projInfo.isUserCoord.value_or(false);
-  // bin numbers follow ROOT (e.g. 0, -1 for the whole axis); a range in axis units outside of the axis or reversed would make ROOT
-  // reset it to the whole axis: the data is then left out
-  auto setRange = [isUserCoord, obj](TAxis* axis, double_t start, double_t end) {
-    if (!isUserCoord) {
-      axis->SetRange(static_cast<int32_t>(start), static_cast<int32_t>(end));
+  // a range outside of the axis or reversed would make ROOT reset it to the whole axis: the data is then left out
+  auto setRange = [&](TAxis* axis, const tuple<uint8_t, double_t, double_t>& range) {
+    if (isWholeAxis(range)) {
+      axis->SetRange();
       return true;
     }
-    constexpr double_t relTol = 1e-9;
-    int32_t first = axis->FindFixBin(start);
-    int32_t last = axis->FindFixBin(end);
-    if (axis->GetBinUpEdge(first) - relTol * axis->GetBinWidth(first) <= start) ++first;
-    if (axis->GetBinLowEdge(last) + relTol * axis->GetBinWidth(last) >= end && last > first) --last;  // a range of zero width keeps the bin containing it
-    if (first > last || last < 1 || first > axis->GetNbins()) {
+    const auto& [dim, start, end] = range;
+    const int32_t nBins = axis->GetNbins();
+    int32_t first{}, last{};
+    if (isUserCoord) {
+      constexpr double_t relTol = 1e-9;
+      first = axis->FindFixBin(start);
+      last = axis->FindFixBin(end);
+      if (axis->GetBinUpEdge(first) - relTol * axis->GetBinWidth(first) <= start) ++first;
+      if (axis->GetBinLowEdge(last) + relTol * axis->GetBinWidth(last) >= end && last > first) --last;  // a range of zero width keeps the bin containing it
+      // a range reaching beyond the axis ends with its first and last bin: the flows are selected by bin numbers only
+      first = std::max(first, 1);
+      last = std::min(last, nBins);
+    } else {
+      // a negative end is ROOT's open one (5, -1): with the overflow, which a profile averages only if it is named
+      const bool isAveraged = (isProfile || isInputProfile) && std::find(projInfo.dims.begin(), projInfo.dims.end(), dim) == projInfo.dims.end() && averagedAxis.value_or(dim) == dim;
+      first = static_cast<int32_t>(std::clamp(start, 0., nBins + 2.));
+      last = (end <= -1.) ? nBins + ((isAveraged) ? 0 : 1) : static_cast<int32_t>(std::min(end, nBins + 1.));
+    }
+    if (first > last) {
       // the projection fails, and with it the plot (as for missing data)
-      logger::error("The projection range [{}, {}] of {} selects no bins of an axis with {} bins from {} to {}.", start, end, obj->GetName(),
-                    axis->GetNbins(), axis->GetXmin(), axis->GetXmax());
+      logger::error("The projection range [{}, {}] of {} selects no bins of an axis with {} bins from {} to {}.", start, end, obj->GetName(), nBins, axis->GetXmin(), axis->GetXmax());
       return false;
     }
-    // a range reaching beyond the axis ends with its first and last bin: the flows are selected by bin numbers only
-    axis->SetRange(std::max(first, 1), std::min(last, axis->GetNbins()));
+    axis->SetRange(first, last);
     return true;
   };
 
@@ -8150,7 +8161,7 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
       const uint8_t rangeDim = std::get<0>(rangeTuple);
       if (rangeDim == *averagedAxis) {
         averagedRanges.push_back(rangeTuple);
-      } else if (!setRange(axes[rangeDim], std::get<1>(rangeTuple), std::get<2>(rangeTuple))) {
+      } else if (!setRange(axes[rangeDim], rangeTuple)) {
         return nullopt;
       }
     }
@@ -8168,7 +8179,7 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
     projected->SetDirectory(nullptr);
     TAxis* averaged = GetAxis(projected.get(), static_cast<int16_t>(projInfo.dims.size()));
     for (const auto& rangeTuple : averagedRanges) {
-      if (!setRange(averaged, std::get<1>(rangeTuple), std::get<2>(rangeTuple))) return nullopt;
+      if (!setRange(averaged, rangeTuple)) return nullopt;
     }
     if (projInfo.dims.size() == 1) return static_cast<TH2*>(projected.get())->ProfileX("_px");
     return static_cast<TH3*>(projected.get())->Project3DProfile("yx");
@@ -8176,8 +8187,8 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
 
   if (isTHn && !isProfile) {
     THnBase* histPtr = static_cast<THnBase*>(obj);
-    for (const auto& [rangeDim, start, end] : projInfo.ranges) {
-      if (!setRange(histPtr->GetAxis(rangeDim), start, end)) return nullopt;
+    for (const auto& range : projInfo.ranges) {
+      if (!setRange(histPtr->GetAxis(std::get<0>(range)), range)) return nullopt;
     }
     if (projInfo.dims.size() == 3) {
       return histPtr->Projection(projInfo.dims[0], projInfo.dims[1], projInfo.dims[2]);
@@ -8188,8 +8199,8 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
     }
   } else if (obj->InheritsFrom(TH3::Class())) {
     TH3* histPtr = static_cast<TH3*>(obj);
-    for (const auto& [rangeDim, start, end] : projInfo.ranges) {
-      if (!setRange(GetAxis(histPtr, rangeDim), start, end)) return nullopt;
+    for (const auto& range : projInfo.ranges) {
+      if (!setRange(GetAxis(histPtr, std::get<0>(range)), range)) return nullopt;
     }
     if (auto* profile = dynamic_cast<TProfile3D*>(histPtr)) {
       // a projection of a profile is the profile of the merged bins (TH3::Project3D would add up their means); Profile alike
@@ -8219,8 +8230,8 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
     return nullopt;
   } else if (obj->InheritsFrom(TH2::Class())) {
     TH2* histPtr = static_cast<TH2*>(obj);
-    for (const auto& [rangeDim, start, end] : projInfo.ranges) {
-      if (!setRange(GetAxis(histPtr, rangeDim), start, end)) return nullopt;
+    for (const auto& range : projInfo.ranges) {
+      if (!setRange(GetAxis(histPtr, std::get<0>(range)), range)) return nullopt;
     }
     // one axis kept (two are refused above)
     if (auto* profile = dynamic_cast<TProfile2D*>(histPtr)) {

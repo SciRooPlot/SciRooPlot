@@ -4,7 +4,7 @@ projected onto x, y, (x, y) and (y, x), or profiled (the averaged axis named, or
 under- and overflow, ranges on bin edges, inside bins and reaching beyond the axis in axis units), as a projection of the stored histogram or as a tree request
 with a filter, and must give the contents and errors of the histogram filled directly with the selected events. A selection by bin
 numbers (0, -1: ROOT's whole axis, flows included) and in axis units (the bins the range reaches into) selects the same events in
-every route: a range in axis units reaching beyond the axis ends with its first or last bin, the flows are selected by bin numbers only; a THn (also sparse) and a tree are projected onto all three axes as well (a TH3D, in the order given). A profile of a histogram averages the centres of the bins of the profiled axis (a tree the values), its under- and overflow
+every route (an open end, 5, -1: from bin 5 on, overflow included; bins reversed or beyond the axis select nothing: an error): a range in axis units reaching beyond the axis ends with its first or last bin, the flows are selected by bin numbers only; a THn (also sparse) and a tree are projected onto all three axes as well (a TH3D, in the order given). A profile of a histogram averages the centres of the bins of the profiled axis (a tree the values), its under- and overflow
 only when a selection names them by number: ROOT's ProfileX leaves them out for 0, -1, where ProjectionX counts them. Entries are not compared: ROOT counts them differently per class (a THn all fills, a TH3 projection the effective entries).
 Covers: projected axes named by the axis titles of the input, the projections (ProjectX by bins and in user coordinates, a single bin, the last bin, ProfileX,
 THnSparse with a range), profiles of a THn and THnSparse and of a TH3 onto one axis, the axis titles of projections and profiles of TProfile2D and TProfile3D, and the errors for a profile whose averaged axis is not clear, a dimension the input does not have and a type without projections (the reason, said once).
@@ -28,6 +28,8 @@ SELECTIONS = {
     "last_bin": [(1, NBINS, NBINS, False)],
     "with_flows": [(1, 0, NBINS + 1, False)],
     "whole_axis": [(1, 0, -1, False)],
+    "open_end": [(1, 5, -1, False)],  # ROOT's way to say from bin 5 on, with the overflow
+    "below_zero": [(1, -3, 4, False)],  # from the underflow
     "edges": [(1, 3.0, 6.0, True), (2, 2.0, 8.0, True)],
     "inside": [(1, 2.5, 6.5, True), (2, 4.2, 4.3, True)],
     "edges_y": [(1, 3.0, 6.0, True)],  # y alone: what a 2d histogram can select
@@ -43,7 +45,7 @@ def bins(sel):
     """the bins (0 underflow to NBINS + 1 overflow) a selection keeps on its axis"""
     _, start, end, user = sel
     if not user:
-        return range(0, NBINS + 2) if (start, end) == (0, -1) else range(int(start), int(end) + 1)
+        return range(max(start, 0), (NBINS + 1 if end < 0 else end) + 1)
     width = (HIGH - LOW) / NBINS
     return [b for b in range(1, NBINS + 1) if LOW + (b - 1) * width < end and LOW + b * width > start] or [round((start - LOW) / width) + 1]
 
@@ -70,6 +72,8 @@ def reference(target, selection, binned):
     width = (HIGH - LOW) / NBINS
     named = [sel for sel in SELECTIONS[selection] if sel[0] == len(dims) and not sel[3] and (sel[1], sel[2]) != (0, -1)]
     profiled = set(bins(named[0])) if named else set(range(1, NBINS + 1))
+    if named and named[0][2] < 0:
+        profiled.discard(NBINS + 1)  # an open end does not name it
     for i in np.nonzero(keep)[0]:
         coords = [EVENTS[AXES[d]][i] for d in dims]
         if profile:
@@ -209,6 +213,10 @@ UNCLEAR = [
     ("THnD", lambda d: d.Profile([0, 1, 2]), "Cannot profile THnD:hists onto 3 axes: a profile keeps one or two axes"),
     ("THnD", lambda d: d.Project([3]), "Cannot project THnD:hists onto dimension 3: it only has 3 dimensions"),
     ("TGraph", lambda d: d.Project([0]), "Cannot do projections for type TGraph (TGraph:hists)"),
+    ("TH2D", lambda d: d.ProjectX(5, 3), "The projection range [5, 3] of TH2D:hists selects no bins of an axis with 9 bins from 1 to 10"),
+    ("THnSparseD", lambda d: d.Project([0], [(1, 20, 30)]), "The projection range [20, 30] of THnSparseD:hists selects no bins of an axis with 9 bins from 1 to 10"),
+    ("TH3D", lambda d: d.Project([0], [(1, 12, -1)]), "The projection range [12, -1] of TH3D:hists selects no bins of an axis with 9 bins from 1 to 10"),
+    ("TH2D", lambda d: d.ProfileX(4, 0), "The projection range [4, 0] of TH2D:hists selects no bins of an axis with 9 bins from 1 to 10"),
 ]
 for i, (name, select, _) in enumerate(UNCLEAR):
     plot = S.Plot(f"u{i}", "routes", "2d" if "TH3D" in name else "1d")

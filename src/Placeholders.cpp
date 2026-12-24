@@ -285,9 +285,12 @@ string Placeholders::Text(const string& word, TNamed* drawn) const
       if (dataInfo.entries.max) parts.push_back(fmt::format("entries [{}, {})", dataInfo.entries.min.value_or(0), *dataInfo.entries.max));
       if (projInfo) {
         for (const auto& [axis, low, high] : projInfo->ranges) {
-          if (high < low) continue;  // all bins (ProfileX() and the like)
           if (projInfo->isUserCoord.value_or(false)) {
             parts.push_back(fmt::format("{} < {} < {}", low, axisName(axis), high));
+          } else if (low < 1. && high < 1.) {
+            continue;  // all bins (ProfileX() and the like)
+          } else if (high < 0.) {
+            parts.push_back(fmt::format("bins from {} of {}", static_cast<int32_t>(low), axisName(axis)));
           } else {
             parts.push_back(fmt::format("bins {}-{} of {}", static_cast<int32_t>(low), static_cast<int32_t>(high), axisName(axis)));
           }
