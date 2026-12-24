@@ -4,7 +4,8 @@ filled; vector files (svg, pdf, eps) do not depend on it. screenscale s does the
 shows the dashes and markers as the png at bitmapscale s (X11 has fixed patterns for styles 2 to 4, which SciRooPlot replaces by styles of
 its own). The screen part needs Xvfb and ImageMagick's import for the screenshot; it is left out without them. A program drawing on
 after GeneratePlots wrote files gets its own gStyle sizes back; a scale that makes a plot smaller than a pixel is named in the error.
-Covers: dashes of line styles 2 to 4 and outlines of open markers scaled, the screen of mode show, gStyle after writing files, tiny scales."""
+Thick sloped lines of every dashed style are drawn at scales that make their dashes shorter than a pixel or longer than ROOT can draw.
+Covers: dashes of line styles 2 to 4 and outlines of open markers scaled, the screen of mode show, gStyle after writing files, tiny scales, a plot never finished for its dashes."""
 
 import os
 import re
@@ -175,5 +176,25 @@ check("gStyle after GeneratePlots with bitmapscale 2: the sizes of the program",
 p.srp("bitmapscale", "0.0001")
 tiny = p.plot(mode="png")
 check("a bitmapscale making a plot smaller than a pixel: the error names the scale", any("invalid dimensions" in e and "bitmapscale" in e for e in tiny.errors()), " | ".join(tiny.errors()[:2]))
+# dashes shorter than a pixel, and longer than ROOT's 127 pixels: a program killed when it does not finish
+program = f"""from SciRooPlot import *
+pm = PlotManager()
+pm.SetOutputDirectory({os.path.join(WORK, "sloped")!r})
+plot = Plot("sloped", "g")
+plot.SetDimensions(300, 300)
+for style in range(2, 11):
+    plot[1].AddLine((0.0, 0.0), (1.0, 0.1 * style)).SetLine(style, 5.0, kRed)
+plot[1]["X"].SetRange(0, 1)
+plot[1]["Y"].SetRange(0, 1)
+pm.AddPlot(plot)
+pm.GeneratePlots("png")"""
+for scale in ("0.3", "14"):
+    p.srp("bitmapscale", scale)
+    try:
+        problem = python(program, timeout=60).tail()
+    except subprocess.TimeoutExpired:
+        problem = "not finished after a minute"
+    check(f"bitmapscale {scale}: thick sloped lines of the dashed styles are drawn", os.path.isfile(os.path.join(WORK, "sloped", "g", "sloped.png")), problem)
+    shutil.rmtree(os.path.join(WORK, "sloped"), ignore_errors=True)
 p.srp("bitmapscale", "1")
 finish()

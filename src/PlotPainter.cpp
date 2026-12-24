@@ -493,13 +493,15 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
     gStyle->SetLineWidth(ScaleLineWidth(gStyle->GetLineWidth()));
     gStyle->SetHatchesLineWidth(ScaleLineWidth(static_cast<Width_t>(gStyle->GetHatchesLineWidth())));
     gStyle->SetEndErrorSize(gStyle->GetEndErrorSize() * mScale);
-    // line styles are lists of dash and gap lengths (see TStyle::SetLineStyleString)
+    // line styles are lists of dash and gap lengths (see TStyle::SetLineStyleString), which ROOT draws on pictures as a quarter of it in
+    // whole pixels up to 127: with lengths of 0 or beyond that range it never gets to the end of a sloped line
+    constexpr int64_t kMinDash{4}, kMaxDash{4 * 127};
     for (int32_t style = 1; style < 30; ++style) {
       const string& dashes = sUnscaledStyle->lineStyles[style - 1];
       string scaledDashes;
       std::istringstream stream(dashes);
       for (int32_t length{}; stream >> length;) {
-        scaledDashes += std::to_string(std::lround(length * mScale)) + " ";
+        scaledDashes += std::to_string(std::clamp<int64_t>(std::lround(length * mScale), kMinDash, kMaxDash)) + " ";
       }
       if (!scaledDashes.empty()) gStyle->SetLineStyleString(style, scaledDashes.data());
     }
