@@ -28,7 +28,7 @@ deleted, the positive TH2Poly bins of a widened frame, a function drawn with the
 
 import math
 
-from srptest import DATA_KINDS, ROOT, Project, S, add_data, axis_range, base_of, cases, check, close, describe, finish, has_variant, source_of
+from srptest import DATA_KINDS, ROOT, Project, S, add_data, axis_range, base_of, cases, check, close, describe, finish, has_variant, pixels, source_of
 
 KINDS = tuple(k for k, (_, _, props) in DATA_KINDS.items() if "polar" not in props)
 VARIANTS = ("normal", "negative", "single", "crossing")
@@ -487,4 +487,22 @@ functions = narrow.plot("functions")
 for name, low, high in (("peak", 1.0, 1.2), ("falling", 1.0, 1.2), ("peak_room", 1.0 / 0.9 - 0.01, 1.0 / 0.9 + 0.01), ("peak_on_graph", 1.0 / 0.9 - 0.01, 1.0 / 0.9 + 0.01)):
     frame = functions.frame(name, "functions")
     check(f"the y range of a function on a log x axis holds its maximum: {name}", bool(frame) and low <= frame["Y"][1] <= high, f"y {frame and frame['Y']}, maximum 1")
+
+# a function drawn as curve that falls out of a log frame ends at the frame, as one drawn as line (ROOT's smooth curve goes on along the edge)
+leaving = Project("leaving_functions")
+for alias in ("line", "curve", "area_smooth"):
+    for side, limits in (("below", (0.01, 20.0)), ("both", (0.01, 2.0)), ("inside", (1e-5, 100.0))):
+        plot = S.Plot(f"{alias}_{side}", "leaving", "1d")
+        plot[1].AddFunction("20*exp(-1.2*x)").SetRangeX(0.0, 10.0).SetDrawOption(getattr(S, alias))
+        plot[1]["Y"].SetLog().SetRange(*limits)
+        leaving.pm.AddPlot(plot)
+leavingRun = leaving.plot("leaving")
+for side in ("below", "both"):
+    line = pixels(leavingRun.canvas(f"line_{side}", "leaving"), lambda obj: True)[0]
+    for alias in ("curve", "area_smooth"):
+        differ = int((pixels(leavingRun.canvas(f"{alias}_{side}", "leaving"), lambda obj: True)[0] != line).sum())
+        check(f"a function drawn as {alias} that leaves a log frame looks as one drawn as line ({side})", differ == 0, f"{differ} pixels differ")
+for alias in ("curve", "area_smooth"):
+    options = [option.upper() for obj, option in leavingRun.links(f"{alias}_inside", "leaving") if obj.InheritsFrom("TF1")]
+    check(f"a function drawn as {alias} inside a log frame stays smooth", options and all("C" in option for option in options), f"{options}")
 finish()

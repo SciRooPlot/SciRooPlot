@@ -222,6 +222,7 @@ struct PlotPainter::pad_state_t {
   // filled by ROOT while drawing the data, placed after all data are drawn
   vector<std::pair<unique_ptr<TPaveStats>, shared_ptr<const Plot::Pad::StatsBox>>> statsBoxes;
   vector<std::pair<TGraph*, bool>> clippedSteps;  // drawn hist_clipped (false) or hist_open_clipped (true): ROOT's steps cut at the frame once it is final
+  vector<TF1*> functionCurves;                    // drawn smooth (curve, area_smooth): see FinishFunctionCurves
   string drawOption;
   uint16_t dataIndex{};
   bool mapDrawn{};                       // a 2d or 3d histogram of the pad is drawn (the first one gives the frame its colour levels)
@@ -1117,6 +1118,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   // the pad is painted once for all data, since every paint repaints everything drawn in it so far
   pad_ptr->PaintModified();
   FinishClippedSteps(padState);
+  FinishFunctionCurves(padState);
   // z titles with offset 0 next to their labels: the z axis of a 3D view and the colour scales (the range of the frame is final now)
   if (axisHist_ptr && axisHist_ptr->GetDimension() == 3) {
     StyleContentScale(padState);
@@ -1212,6 +1214,39 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   }
   hints.HintAlikeData(pad_ptr);
   hints.HintInvisibleData(pad_ptr);
+}
+
+//**************************************************************************************************
+/**
+ * A function drawn as smooth curve that leaves a log frame, which is known now, is drawn straight between its samples: ROOT moves the
+ * samples of a smooth curve beyond a log frame onto its edge, where the curve would go on as a line.
+ */
+//**************************************************************************************************
+void PlotPainter::FinishFunctionCurves(pad_state_t& padState)
+{
+  TPad* pad_ptr = padState.pad_ptr;
+  if (padState.functionCurves.empty() || !pad_ptr->GetLogy()) return;
+  const bool logX = pad_ptr->GetLogx();
+  const double_t bottom = FromPad(pad_ptr->GetUymin(), true), top = FromPad(pad_ptr->GetUymax(), true);
+  for (TObjLink* link = pad_ptr->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
+    const auto found = std::find(padState.functionCurves.begin(), padState.functionCurves.end(), link->GetObject());
+    if (found == padState.functionCurves.end()) continue;
+    double_t low{}, high{};
+    (*found)->GetRange(low, high);
+    low = std::max(low, FromPad(pad_ptr->GetUxmin(), logX));
+    high = std::min(high, FromPad(pad_ptr->GetUxmax(), logX));
+    const int32_t nPoints = std::max((*found)->GetNpx(), 2);
+    bool leaves{};
+    for (int32_t i = 0; i <= nPoints && !leaves; ++i) {
+      const double_t y = (*found)->Eval(FromPad(ToPad(low, logX) + (ToPad(high, logX) - ToPad(low, logX)) * i / nPoints, logX));
+      leaves = y < bottom || y > top;
+    }
+    if (!leaves) continue;
+    TString option = link->GetOption();
+    option.ReplaceAll("C", "L");
+    link->SetOption(option);
+    pad_ptr->Modified();
+  }
 }
 
 //**************************************************************************************************
@@ -1850,6 +1885,9 @@ void PlotPainter::DrawItem(item_state_t& state, T data_ptr, optional<draw_option
   const bool projected = !projection.empty();
   if (dataIndex == 0) padProjection = projection;
   PrepareDrawnCopy(state, data_ptr, alias);
+  if constexpr (is_func_1d<data_type>()) {
+    if (optionAlias && (*optionAlias == curve || *optionAlias == area_smooth) && dataIndex != 0) padState.functionCurves.push_back(data_ptr);
+  }
 
   // first data is only used to define the axes
   if (dataIndex == 0) {

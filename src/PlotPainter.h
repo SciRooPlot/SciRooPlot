@@ -370,6 +370,7 @@ class PlotPainter
   std::string WebGlobalsCommand(bool webTitles, const std::optional<std::string>& webTextFormat, const std::optional<std::pair<double_t, double_t>>& webCandleRanges) const;
   void FinishPad(pad_state_t& padState);
   void FinishClippedSteps(pad_state_t& padState);
+  static void FinishFunctionCurves(pad_state_t& padState);
   void MoveColorScale(pad_state_t& padState);
   void RedrawAxes(pad_state_t& padState);
   enum class box_pass_t : uint8_t {
