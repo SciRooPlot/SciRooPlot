@@ -103,6 +103,18 @@ for sh in SHELLS:
     other = "import sys; from importlib.machinery import FileFinder, SourceFileLoader; sys.path_hooks[:] = [FileFinder.path_hook((SourceFileLoader, ['.py']))]; sys.path_importer_cache.clear(); import SciRooPlot"
     out = shell(f'python3 -c "{other}"', sh, config=config)
     check(f"{sh}: importing SciRooPlot with another Python names the one to use", out.rc != 0 and "SciRooPlot was built for Python" in out.text and "No module named" not in out.text, out.tail())
+    # after another installation, one without its sources (a package) does not take those of the other for its own (srp info, srp update)
+    package = config_folder(f"package_{sh}")
+    os.makedirs(os.path.join(package, "bin"))
+    os.makedirs(os.path.join(package, "share", "scirooplot"))
+    for name in ("srp", "plot"):
+        open(os.path.join(package, "bin", name), "w").close()
+    with open(ENV_SCRIPT) as f:
+        text = f.read()
+    with open(os.path.join(package, "share", "scirooplot", "env.sh"), "w") as f:
+        f.write(re.sub(r'(\[\[ -d )"[^"]*"( \]\]; then\n +export SCIROOPLOT_SOURCE_DIR)', r'\1"/none"\2', text))
+    out = shell(f'source "{package}/share/scirooplot/env.sh"; echo "root=$SCIROOPLOT_ROOT source=${{SCIROOPLOT_SOURCE_DIR-none}}"', sh, config=config, env={"SCIROOPLOT_SOURCE_DIR": "/tmp"})
+    check(f"{sh}: env.sh of a package sourced after that of a source installation: no source directory", f"root={package} source=none" in out.stdout, out.tail())
     # a cd that prints: bash and zsh name a folder found through CDPATH, zsh also runs the chpwd hook (e.g. one listing the new folder)
     envDir = os.path.dirname(ENV_SCRIPT)
     printing = f'CDPATH=.; source "{os.path.basename(envDir)}/env.sh"; echo "root=$SCIROOPLOT_ROOT cdpath=$CDPATH"; plot g p list'
