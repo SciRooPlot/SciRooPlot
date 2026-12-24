@@ -83,9 +83,7 @@ std::pair<double_t, double_t> BoxPlacer::SizeUnit(coordinates_t coordinates, con
 std::pair<double_t, double_t> BoxPlacer::PlaceBox(const optional<box_placement_t>& placement, double_t x, double_t y, coordinates_t coordinates, TPad* pad, double_t widthNDC, double_t heightNDC, double_t borderX, double_t borderY, const string& boxType) const
 {
   if (placement) {
-    double_t lowerLeftX{};
-    double_t lowerLeftY{};
-    FindBoxPosition(pad, widthNDC + borderX, heightNDC + borderY, *placement, boxType, lowerLeftX, lowerLeftY);
+    const auto [lowerLeftX, lowerLeftY] = FindBoxPosition(pad, widthNDC + borderX, heightNDC + borderY, *placement, boxType);
     return {lowerLeftX + 0.5 * borderX, lowerLeftY + 0.5 * borderY + heightNDC};
   }
   // a 3d view has no user coordinates in the pad (ROOT's would be those of its internal view)
@@ -220,7 +218,7 @@ bool BoxPlacer::BeyondPad(double_t upperLeftX, double_t upperLeftY, double_t wid
  * Returns the lower left corner of the box in NDC.
  */
 //**************************************************************************************************
-void BoxPlacer::FindBoxPosition(TPad* pad, double_t width, double_t height, box_placement_t placement, const string& boxType, double_t& lowerLeftX, double_t& lowerLeftY) const
+std::pair<double_t, double_t> BoxPlacer::FindBoxPosition(TPad* pad, double_t width, double_t height, box_placement_t placement, const string& boxType) const
 {
   pad->cd();
 
@@ -231,9 +229,11 @@ void BoxPlacer::FindBoxPosition(TPad* pad, double_t width, double_t height, box_
   const double_t freeHeightNDC = freeArea[3] - freeArea[1];
   // (a size below zero: a pad whose range is too narrow for ROOT to convert to pixels)
   const bool fitsIntoFrame = (width >= 0. && height >= 0. && width <= freeWidthNDC && height <= freeHeightNDC);
+  double_t lowerLeftX{};
+  double_t lowerLeftY{};
   bool coversData{};
   const bool found = fitsIntoFrame && FindFreeSpace(pad, freeArea, width, height, placement, lowerLeftX, lowerLeftY, coversData);
-  if (found && !coversData) return;
+  if (found && !coversData) return {lowerLeftX, lowerLeftY};
   if (found) {
     // the share of the frame that holds the box above the data, with the gap of the placement on both sides: named as the remedy while
     // it is small; a box that needs a third of the frame or more is better made smaller than given an emptied frame
@@ -247,17 +247,16 @@ void BoxPlacer::FindBoxPosition(TPad* pad, double_t width, double_t height, box_
       remedy = fmt::format(" It needs {:.0f}% of the height of the frame: fewer or shorter rows or lines, or columns in a legend, make it smaller; room for it as it is (SetRoomAboveMax({:.2f}) on the Y axis) leaves the frame half empty.", 100. * room, room);
     }
     logger::hint({"no-free-space", pad->GetNumber()}, "There is no free space for the {} inside the frame: it lies on the data, beside the other boxes (lower left corner ({:.3g}, {:.3g}), in units of the pad).{}", boxType, lowerLeftX, lowerLeftY, remedy);
-    return;
+    return {lowerLeftX, lowerLeftY};
   }
   // just place it in the top left corner of the frame
-  lowerLeftX = freeArea[0];
-  lowerLeftY = freeArea[3] - height;
   if (fitsIntoFrame) {
     logger::hint({"no-free-space", pad->GetNumber()}, "There is no free space for the {} inside the frame, not even beside the other boxes: it lies on the data and the other boxes in the top left corner of the frame.", boxType);
   } else {
     logger::hint({"box-too-large", pad->GetNumber()}, "The {} ({:.2f} x {:.2f}) is larger than the space inside the frame ({:.2f} x {:.2f}, in units of the pad size): it lies in the top left corner of the frame, on the data; use fewer lines, more columns or a smaller text size.",
                  boxType, width, height, freeWidthNDC, freeHeightNDC);
   }
+  return {freeArea[0], freeArea[3] - height};
 }
 
 //**************************************************************************************************
@@ -301,6 +300,7 @@ struct BoxPlacer::occupancy_marker_t {
       }
     }
   }
+  void MarkRect(double_t x1, double_t y1, double_t x2, double_t y2, uint8_t value) { SetRect(CellX(PadX(x1)), CellY(PadY(y1)), CellX(PadX(x2)), CellY(PadY(y2)), value); }  // in user coordinates
   // a point, with a marker of that size: ROOT draws 8 pixels per unit of the size, times mPainter.mScale (ApplyScale, after the placement)
   void MarkPoint(double_t x, double_t y, float_t markerSize = 0.f)
   {
@@ -464,7 +464,7 @@ struct BoxPlacer::occupancy_marker_t {
       if (auto* poly = dynamic_cast<TH2Poly*>(hist)) {
         for (auto* obj : transforms::PolyBins(poly)) {
           auto* bin = static_cast<TH2PolyBin*>(obj);
-          if (bin->GetContent() != 0.) SetRect(CellX(PadX(bin->GetXMin())), CellY(PadY(bin->GetYMin())), CellX(PadX(bin->GetXMax())), CellY(PadY(bin->GetYMax())), kMap);
+          if (bin->GetContent() != 0.) MarkRect(bin->GetXMin(), bin->GetYMin(), bin->GetXMax(), bin->GetYMax(), kMap);
         }
         return;
       }
@@ -500,7 +500,7 @@ struct BoxPlacer::occupancy_marker_t {
       for (int32_t binX = xAxis->GetFirst(); binX <= xAxis->GetLast(); ++binX) {
         for (int32_t binY = yAxis->GetFirst(); binY <= yAxis->GetLast(); ++binY) {
           if (hist->GetBinContent(binX, binY) == 0.) continue;
-          SetRect(CellX(PadX(xAxis->GetBinLowEdge(binX))), CellY(PadY(yAxis->GetBinLowEdge(binY))), CellX(PadX(xAxis->GetBinUpEdge(binX))), CellY(PadY(yAxis->GetBinUpEdge(binY))), kMap);
+          MarkRect(xAxis->GetBinLowEdge(binX), yAxis->GetBinLowEdge(binY), xAxis->GetBinUpEdge(binX), yAxis->GetBinUpEdge(binY), kMap);
         }
       }
       return;
@@ -680,7 +680,7 @@ struct BoxPlacer::occupancy_marker_t {
       func->GetRange(xMin, yMin, xMax, yMax);
       const auto value = [func](double_t x, double_t y) { return func->Eval(x, y); };
       if (IsLineContour(func) && MarkContourLines(func->GetHistogram(), value, xMin, yMin, xMax, yMax)) return;
-      SetRect(CellX(PadX(xMin)), CellY(PadY(yMin)), CellX(PadX(xMax)), CellY(PadY(yMax)), kMap);
+      MarkRect(xMin, yMin, xMax, yMax, kMap);
       return;
     }
     if (func->GetNdim() != 1) return;
@@ -727,7 +727,7 @@ struct BoxPlacer::occupancy_marker_t {
         // legends and texts placed before (coordinates in NDC)
         SetRect(pave->GetX1NDC() * nx, pave->GetY1NDC() * ny, pave->GetX2NDC() * nx, pave->GetY2NDC() * ny, kBox);
       } else if (auto* box = dynamic_cast<TBox*>(obj)) {  // regions (shapes), in axis values like lines and ellipses
-        SetRect(CellX(PadX(box->GetX1())), CellY(PadY(box->GetY1())), CellX(PadX(box->GetX2())), CellY(PadY(box->GetY2())), kShape);
+        MarkRect(box->GetX1(), box->GetY1(), box->GetX2(), box->GetY2(), kShape);
       } else if (auto* line = dynamic_cast<TLine*>(obj)) {
         // lines and arrows
         if (!line->TestBit(TLine::kLineNDC)) MarkLine(PadX(line->GetX1()), PadY(line->GetY1()), PadX(line->GetX2()), PadY(line->GetY2()), line->GetLineWidth(), kShape);
@@ -753,9 +753,7 @@ struct BoxPlacer::occupancy_marker_t {
       } else if (auto* hist = dynamic_cast<TH1*>(obj)) {
         if (!str_starts_with(hist->GetName(), PlotPainter::kAxisHistPrefix) && !TString(hist->GetName()).Contains("hframe")) MarkHist(hist);
       } else if (auto* grid = dynamic_cast<TGraphPolargram*>(obj)) {
-        // the polar grid (TGraphPolargram::PaintPolarDivisions): a disc of radius 1 around the origin of the pad, and the label of each major
-        // division of the angle at radius 1 + offset, aligned so that it reaches away from the disc (FindAlign); the labels are made and
-        // measured as ROOT writes them (fractions of pi in radian mode, else the angle with %5.3g, own labels set with SetPolarLabel unknown)
+        // the polar grid (TGraphPolargram::PaintPolarDivisions): a disc of radius 1 around the origin of the pad, and its labels
         vector<std::pair<double_t, double_t>> disc;
         for (int32_t i = 0; i < 72; ++i) {
           const double_t phi = TMath::TwoPi() * i / 72.;
@@ -773,7 +771,7 @@ struct BoxPlacer::occupancy_marker_t {
         MarkGraph(graph);
       } else if (auto* graph2d = dynamic_cast<TGraph2D*>(obj); graph2d && !pad->GetView() && graph2d->GetN() > 0) {
         // a 2d graph drawn into the frame (colours, contours): a map over the range of its points
-        SetRect(CellX(PadX(graph2d->GetXmin())), CellY(PadY(graph2d->GetYmin())), CellX(PadX(graph2d->GetXmax())), CellY(PadY(graph2d->GetYmax())), kMap);
+        MarkRect(graph2d->GetXmin(), graph2d->GetYmin(), graph2d->GetXmax(), graph2d->GetYmax(), kMap);
       } else if (auto* func = dynamic_cast<TF1*>(obj)) {
         MarkFunc(func);
       } else if (auto* latex = dynamic_cast<TLatex*>(obj); latex && !latex->TestBit(TText::kTextNDC)) {
@@ -803,7 +801,6 @@ struct BoxPlacer::occupancy_marker_t {
     const double_t userPerPixelX = (pad->GetX2() - pad->GetX1()) / padWidthPixel;
     const double_t userPerPixelY = (pad->GetY2() - pad->GetY1()) / padHeightPixel;
     const bool ortho = grid->TestBit(TGraphPolargram::kLabelOrtho);
-    auto markLabel = [&](double_t x1, double_t y1, double_t x2, double_t y2) { SetRect(CellX(PadX(x1)), CellY(PadY(y1)), CellX(PadX(x2)), CellY(PadY(y2)), kShape); };
     TLatex measure;
     measure.SetTextFont(grid->GetPolarLabelFont());
     measure.SetTextSize(grid->GetPolarLabelSize());
@@ -841,7 +838,7 @@ struct BoxPlacer::occupancy_marker_t {
         y += 0.5 * length * userPerPixelY * std::sin(theta);
         x1 = x - 0.5 * length * userPerPixelX;
         y1 = y - 0.5 * length * userPerPixelY;
-        markLabel(x1, y1, x1 + length * userPerPixelX, y1 + length * userPerPixelY);
+        MarkRect(x1, y1, x1 + length * userPerPixelX, y1 + length * userPerPixelY, kShape);
         continue;
       }
       y += (theta >= 3 * TMath::Pi() / 12. && theta < 2 * TMath::Pi() / 3.) ? 0.04 : 0.01;  // ROOT lifts the labels a bit
@@ -865,7 +862,7 @@ struct BoxPlacer::occupancy_marker_t {
       }
       x1 = x - 0.5 * (align / 10 - 1) * w;
       y1 = y - 0.5 * (align % 10 - 1) * h;
-      markLabel(x1, y1, x1 + w, y1 + h);
+      MarkRect(x1, y1, x1 + w, y1 + h, kShape);
     }
   }
 };

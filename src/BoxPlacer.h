@@ -70,7 +70,7 @@ class BoxPlacer
   };
   struct occupancy_marker_t;  // the grid of OccupiedCells and how it is marked (BoxPlacer.cpp)
   occupancy_t OccupiedCells(TPad* pad) const;
-  void FindBoxPosition(TPad* pad, double_t width, double_t height, box_placement_t placement, const std::string& boxType, double_t& lowerLeftX, double_t& lowerLeftY) const;
+  std::pair<double_t, double_t> FindBoxPosition(TPad* pad, double_t width, double_t height, box_placement_t placement, const std::string& boxType) const;
 
   const PlotPainter& mPainter;
 };
