@@ -6,7 +6,8 @@ exists once per canvas there: it gets the text format of the first data setting 
 ROOT's (0.5 and 1), else ROOT's defaults. The canvas keeps the size it was painted with instead of being fitted into the browser window
 (a fixed canvas size), set once: a size chosen later in the browser stays. The y range of a 1d frame stays when the browser reports the
 ranges it drew without a zoom (as after every drawing). The browser (JSROOT) gets what it needs to draw as ROOT does: the z range of each
-2d frame and colour scale in their options (HMIN, HMAX), also after the browser reported its options, one colour scale per frame, data
+2d frame and colour scale in their options (HMIN, HMAX) and only for ranges beginning below zero the option leaving out the empty bins of
+the frame (01, with which it paints the empty bins of the data in the lowest colour), also after the browser reported its options, one colour scale per frame, data
 with levels of its own drawn SAME0, x errors left out with X0 right after E, the x divisions of a pad as ROOT scales them by its width,
 the divisions of a colour scale those of the z axis, the max digits of the axes (one more where a negative label has as many digits),
 no titles where a polar graph switches them off, sampled values for functions, drawn for those without a formula (also after the
@@ -158,6 +159,10 @@ plot = S.Plot("map", "browser", "2d")
 add_data(plot[1], "hist2d").SetDrawOption(S.colz)
 add_data(plot[1], "hist2d").SetDrawOption(S.cont).SetContours([2.0, 5.0])
 p.pm.AddPlot(plot)
+plot = S.Plot("below_zero", "browser", "2d")
+add_data(plot[1], "hist2d").SetDrawOption(S.colz)
+plot[1]["Z"].SetRange(-5.0, 50.0)
+p.pm.AddPlot(plot)
 plot = S.Plot("panels", "browser", "2d_2x1_gap")
 for padID in (1, 2):
     add_data(plot[padID], "hist2d").SetDrawOption(S.col)
@@ -262,7 +267,7 @@ def ndivisions(n):
     return lambda w: (n % 1000000 - n % 100 + int(max(1, n % 100) * w)) if n > 1000 else n
 
 
-for name in ("map", "panels", "narrow", "positive", "polar", "shapes", "legos", "functions"):
+for name in ("map", "below_zero", "panels", "narrow", "positive", "polar", "shapes", "legos", "functions"):
     canvas = run.canvas(name, "browser")
     canvas.Draw()
     pads = {f"Pad_{i}": canvas.GetPad(i) for i in range(1, 4) if canvas.GetPad(i)}
@@ -305,6 +310,12 @@ for name in ("map", "panels", "narrow", "positive", "polar", "shapes", "legos", 
                     low, high, xDivisions, zDivisions, width = written[key]
                     if obj["_typename"].startswith("TH2") and low != -1111 and high != -1111:
                         check(f"the first drawing of {key[1]} gives its z range ({name}, {which})", f";HMIN:{low:.17g};HMAX:{high:.17g}" in option, option)
+                    if "COL" in option.upper():
+                        check(
+                            f"the frame {'leaves out its empty bins' if low < 0 else 'has no option painting the empty bins of the data'} ({name}, {which})",
+                            ("01" in option.split(";")[0]) == (low < 0),
+                            option,
+                        )
                     check(
                         f"the x divisions of {key[1]} are those ROOT paints ({name}, {which})",
                         obj["fXaxis"]["fNdivisions"] % 1000000 == ndivisions(xDivisions)(width),

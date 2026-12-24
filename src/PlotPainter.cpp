@@ -921,6 +921,8 @@ string PlotPainter::WebOnceCommand() const
   // - it leaves out the x errors of a histogram only for X0 written right after the E option (ROOT: anywhere)
   // - it colours 2d data drawn SAME with the levels of the first histogram of the pad (the frame), also data with levels of its own
   //   (ROOT: each its own), unless drawn SAME0
+  // - it paints the empty bins of the data in the lowest colour when the frame leaves out its own (COL01, see FrameOption): only needed
+  //   where the z range begins below zero (elsewhere the frame, with contents 0, paints nothing)
   // - it evaluates a formula function itself, but not all that ROOT can (TMath::DegToRad): the values of a function sampled by ROOT
   //   are used instead (the web canvas only samples functions it has compiled, which one read from a file is not before its first use)
   // - it draws a lego of fill colour 0 or 1 (none set) white with red sides, ROOT white or light grey (17 for 1) with darker sides
@@ -940,7 +942,9 @@ string PlotPainter::WebOnceCommand() const
     R"code( TPRegexp same("(^|\\s)SAME(\\s|$)"); if (hist->GetDimension() == 2 && hist->TestBit(TH1::kUserContour) && same.Match(option)) { same.Substitute(option, "$1SAME0$2"); link->SetOption(option); })code"
     " if (!(TString(hist->GetName()).BeginsWith(\"axis_hist_pad_\") || TString(hist->GetName()).BeginsWith(\"color_scale_pad_\") || TString(hist->GetName()).BeginsWith(\"content_scale_pad_\"))) continue;"
     " if (const Int_t n = hist->GetXaxis()->GetNdivisions(); n > 1000) hist->GetXaxis()->SetNdivisions(n % 1000000 - n % 100 + Int_t(std::max(1, n % 100) * pad->GetAbsWNDC()), kTRUE);"
-    " if (hist->GetDimension() != 2) continue; if (option.Contains(\"AXIG\") || option.Contains(\"AXIS\")) { option.ReplaceAll(\"Z\", \"\"); link->SetOption(option); }"
+    " if (hist->GetDimension() != 2) continue;"
+    R"code( if (const Double_t low = hist->GetMinimumStored(); low >= 0. || low == -1111.) { TPRegexp("(COLZ?)01").Substitute(option, "$1"); link->SetOption(option); })code"
+    " if (option.Contains(\"AXIG\") || option.Contains(\"AXIS\")) { option.ReplaceAll(\"Z\", \"\"); link->SetOption(option); }"
     " if (auto* palette = dynamic_cast<TPaletteAxis*>(hist->GetListOfFunctions()->FindObject(\"palette\"))) palette->GetAxis()->SetNdivisions(hist->GetZaxis()->GetNdivisions() % 1000000); } }";
   if (!mPaint.webBehindShapes.empty()) {
     // the primitives of the pad are added anew with their options (a link made without option takes the one of its object)
