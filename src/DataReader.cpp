@@ -3015,7 +3015,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
       return true;
     });
     vector<DataFrameRequest<data_info_t>> requests;  // successfully booked requests
-    vector<const data_info_t*> rejected;             // requests already reported as invalid while preparing them
+    vector<const data_info_t*> rejected;             // requests already reported as invalid while preparing or booking them
     try {
       auto* cerrBuffer = std::cerr.rdbuf(&rootOutput);  // capture ROOT output, only shown if something goes wrong
       auto cerrGuard = make_scope_guard([cerrBuffer]() { std::cerr.rdbuf(cerrBuffer); });
@@ -3093,6 +3093,8 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
         if (request.Book(rangesReported.insert(request.GetInfo()).second)) {
           for (auto& handle : request.GetHandles())
             handles.push_back(handle);
+        } else {
+          rejected.push_back(request.GetInfo());
         }
       }
       if (handles.empty()) return;
@@ -3127,7 +3129,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
       } else if (requests.size() > 1) {
         // an invalid expression only shows up when the event loop starts and then spoils all requests of this data frame: process them one by one
         for (auto& request : requests) {
-          processGroup({request.GetInfo()}, sequential);
+          if (std::find(rejected.begin(), rejected.end(), request.GetInfo()) == rejected.end()) processGroup({request.GetInfo()}, sequential);
         }
       } else if (requests.size() == 1) {
         logger::error("Invalid query for {} {} ({}): {}{}.", type, DataLocation(dataSource, name), requests[0].GetInfo()->GetDescription(), error_reason(e, rootOutput.Text()), chainHint);

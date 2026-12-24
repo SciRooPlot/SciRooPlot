@@ -11,7 +11,7 @@ in the order of their filters give the same. C strings also as members of a leaf
 Aliases stored with a tree (also naming other aliases, in a file and chained) can be used in every expression; a column keeps its name.
 Weighted profiles read in parallel, where some inputs hold weights of 1 only, have the errors of the profile filled directly. An invalid request (a column that is a string, unknown columns, an expression throwing while
 the rows are read, a scatter in 3d of a collection, a profile with too many axes, a tree without request) loses only its own plot, with
-the reason; the others of the same tree are read as usual, their warnings given once. A binning ROOT cannot make (an end or edge that is not finite, edges
+the reason (once); the others of the same tree are read as usual, their warnings given once. A binning ROOT cannot make (an end or edge that is not finite, edges
 not increasing, an inverted range) is refused where it is defined, with the reason. The reading summary names the rows, the inputs a tree is chained from and
 the loops over the rows (at most two per group of requests: the automatic ranges, then the results).
 Covers: tree aliases, typed requests: the column types, 'return' in identifiers, function bodies, C-string columns in filters,
@@ -569,7 +569,7 @@ invalid("tree: an alias RDataFrame cannot read", "aliases", "t", lambda d: d.Pro
 invalid("tree: a C-string column as axis", "tree", "t", lambda d: d.Project1D(("cstr", 10, [0.0, 1.0])), "Expression cstr for tree tree:t is not numeric.")
 invalid("tree: an efficiency of a collection", "tree", "t", lambda d: d.Efficiency1D(("vec", 10, [0.0, 1.0]), "y > 0"), "An efficiency needs one value per row")
 invalid("tree: an efficiency with weights that are not all positive", "tree", "t", lambda d: d.Efficiency1D(("x", 10, [-3.0, 3.0]), "y > 0", "y"), "No efficiency for tree tree:t")
-invalid("tree: an efficiency of an unknown column", "tree", "t", lambda d: d.Efficiency2D(("x", 2, [0.0, 1.0]), ("y", 2, [0.0, 1.0]), "nope"), "Illegal expression nope for tree tree:t")
+invalid("tree: an efficiency of an unknown column", "tree", "t", lambda d: d.Efficiency2D(("x", 2, [0.0, 1.0]), ("y", 2, [0.0, 1.0]), "missing"), "Illegal expression missing for tree tree:t")
 invalid("tree: a scatter in 3d of a collection", "tree", "t", lambda d: d.Scatter("vec", "y", "z"), "A scatter plot in 3d needs scalar values: tree tree:t")
 valids = {}
 for source in ("tree", "csv", "rntuple", "table"):
@@ -662,8 +662,8 @@ for plotName, (_, ref) in merged.items():
 errorRun = p.plot("errors")
 for plotName, (what, text) in errors.items():
     lost = not errorRun.canvas(plotName, "errors")
-    reason = any(text in line for line in errorRun.errors())
-    check(f"an invalid request loses only its plot, with the reason: {what}", lost and reason, f"plot {'lost' if lost else 'made'}, '{text}' {'given' if reason else 'not given'}: {[e for e in errorRun.errors()][:3]}")
+    reasons = [line for line in errorRun.errors() if text in line]
+    check(f"an invalid request loses only its plot, with the reason given once: {what}", lost and len(reasons) == 1, f"plot {'lost' if lost else 'made'}, '{text}' given {len(reasons)} times: {errorRun.errors()[:3]}")
 for plotName, source in valids.items():
     obs = errorRun.objects(plotName, "errors")
     ref = filled(ROOT.TH1D("ref", "", 20, -3.0, 3.0), [xs], np.ones(N))
