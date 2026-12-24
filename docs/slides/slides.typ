@@ -2378,7 +2378,7 @@
       #api-section("Shape (also the line and fill setters)", (
         [#names("SetPadCoordinates()", "SetFrameCoordinates()", "SetUserCoordinates()")], [Positions as fractions of the pad or the frame, or as axis values (default).],
         [`SetBehindData()` / `SetOnTop()`], [Draw it behind the data, or over legends and texts.],
-        [`SetArrowHead(style)` / `SetArrowSize(size)`], [Head of an arrow as in ROOT (default `"|>"`), its length as fraction of the pad height.],
+        [`SetArrowHead(style)` / `SetArrowSize(size)`], [Head of an arrow as in ROOT (default `"|>"`), its size as fraction of the longer canvas side.],
         [`SetArc(phiMin, phiMax)` / `SetRotation(theta)`], [Part and rotation of an ellipse, in degrees.],
       ), text-size: 11.5pt)
     ],

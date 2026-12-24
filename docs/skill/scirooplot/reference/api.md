@@ -134,8 +134,8 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Pad& SetDefaultFillColors(const std::vector<std::tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})`
 - `Pad& SetDefaultFillColors(const std::vector<std::pair<color_t, float_t>>& gradient, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})`
 - `Pad& SetDefaultFillStyles(const std::vector<int16_t>& styles)`
-- `Pad& SetDefaultCandleBoxRange(float_t range)`
-- `Pad& SetDefaultCandleWhiskerRange(float_t range)`
+- `Pad& SetDefaultCandleBoxRange(float_t range)` — fraction of the entries within the box of a candle (ROOT: 0.5); whiskers of 1.5 box lengths change with it
+- `Pad& SetDefaultCandleWhiskerRange(float_t range)` — fraction of the entries within whiskers reaching to the extremes (candle_minmax, candle_meanline; ROOT: 1), no others
 - `Pad& SetDefaultBoxCoordinates(coordinates_t coordinates)` — of the legends, texts, statistics boxes and images that set none (default: frame_coordinates)
 - `Pad& SetDefaultShapeCoordinates(coordinates_t coordinates)` — of the shapes that set none (default: user_coordinates)
 - `Pad& SetTransparent()`
@@ -387,7 +387,7 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Shape& SetBehindData()` — drawn after the frame and before the data (default: after the data)
 - `Shape& SetOnTop()` — drawn after the legends and texts (default: before them, so that they avoid it)
 - `Shape& SetArrowHead(const std::string& style)` — the option of TArrow: "|>" (default), ">", "<|>", "<>", "-|>-", ...
-- `Shape& SetArrowSize(float_t size)` — length of the arrow head as fraction of the pad height (default 0.03)
+- `Shape& SetArrowSize(float_t size)` — size of the arrow head as in ROOT: its length is 0.7 times this fraction of the longer side of the canvas (default 0.03)
 - `Shape& SetArc(double_t phiMin, double_t phiMax)` — part of an ellipse, in degrees (default: 0 to 360)
 - `Shape& SetRotation(double_t theta)` — rotation of an ellipse, in degrees
 
@@ -489,8 +489,8 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `PanelLayout& SetTitleSize(double_t pixel)` — 39.4: axis titles
 - `PanelLayout& SetTickLength(double_t pixel)` — 19.15
 - `PanelLayout& SetLabelOffset(double_t pixel)` — 3.94: distance of the labels from the axis
-- `PanelLayout& SetXTitleOffset(double_t pixel)` — 63.04: distance of the x title from the axis
-- `PanelLayout& SetYTitleOffset(double_t pixel)` — 0: automatic, next to the widest label (otherwise the distance from the axis)
+- `PanelLayout& SetXTitleOffset(double_t pixel)` — 63.04: distance of the middle of the x title from the axis
+- `PanelLayout& SetYTitleOffset(double_t pixel)` — 0: automatic, next to the widest label (otherwise the distance of its middle from the axis)
 - `PanelLayout& SetZTitleOffset(double_t pixel)` — 0: automatic, next to the widest label of the colour scale (otherwise its distance from it; 3D views: always next to the labels)
 - `PanelLayout& SetLineWidth(float_t width)` — 5 (ROOT line width in pixel)
 - `PanelLayout& SetMarkerSize(float_t size)` — 1.4 (ROOT marker size, 1 = 8 pixel)

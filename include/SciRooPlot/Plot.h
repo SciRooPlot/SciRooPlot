@@ -672,7 +672,7 @@ class Plot::Pad : public FillSetters<Pad>
   LegendBox& AddLegend(double_t xPos, double_t yPos, const std::optional<std::string>& title = {});
   LegendBox& AddLegend(const std::optional<std::string>& title = {});
   LegendBox& AddLegend(box_placement_t placement, const std::optional<std::string>& title = {});
-  // image file (png, jpg, ...) drawn at the given upper left corner or placed automatically; by default 0.2 of the frame width wide
+  // image file (png, jpg, ...) drawn at the given upper left corner or placed automatically; by default 0.2 of the frame width wide (of the pad width in pad and user coordinates)
   ImageBox& AddImage(double_t xPos, double_t yPos, const std::string& path);
   ImageBox& AddImage(const std::string& path);
   ImageBox& AddImage(box_placement_t placement, const std::string& path);
@@ -739,8 +739,8 @@ class Plot::Pad : public FillSetters<Pad>
   Pad& SetDefaultFillColors(const std::vector<std::tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {});
   Pad& SetDefaultFillColors(const std::vector<std::pair<color_t, float_t>>& gradient, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {});
   Pad& SetDefaultFillStyles(const std::vector<int16_t>& styles);
-  Pad& SetDefaultCandleBoxRange(float_t range);
-  Pad& SetDefaultCandleWhiskerRange(float_t range);
+  Pad& SetDefaultCandleBoxRange(float_t range);                // fraction of the entries within the box of a candle (ROOT: 0.5); whiskers of 1.5 box lengths change with it
+  Pad& SetDefaultCandleWhiskerRange(float_t range);            // fraction of the entries within whiskers reaching to the extremes (candle_minmax, candle_meanline; ROOT: 1), no others
   Pad& SetDefaultBoxCoordinates(coordinates_t coordinates);    // of the legends, texts, statistics boxes and images that set none (default: frame_coordinates)
   Pad& SetDefaultShapeCoordinates(coordinates_t coordinates);  // of the shapes that set none (default: user_coordinates)
   Pad& SetTransparent();
@@ -1848,7 +1848,7 @@ class Plot::Pad::Shape : public LineSetters<Shape>, public FillSetters<Shape>
   Shape& SetBehindData();                           // drawn after the frame and before the data (default: after the data)
   Shape& SetOnTop();                                // drawn after the legends and texts (default: before them, so that they avoid it)
   Shape& SetArrowHead(const std::string& style);    // the option of TArrow: "|>" (default), ">", "<|>", "<>", "-|>-", ...
-  Shape& SetArrowSize(float_t size);                // length of the arrow head as fraction of the pad height (default 0.03)
+  Shape& SetArrowSize(float_t size);                // size of the arrow head as in ROOT: its length is 0.7 times this fraction of the longer side of the canvas (default 0.03)
   Shape& SetArc(double_t phiMin, double_t phiMax);  // part of an ellipse, in degrees (default: 0 to 360)
   Shape& SetRotation(double_t theta);               // rotation of an ellipse, in degrees
 

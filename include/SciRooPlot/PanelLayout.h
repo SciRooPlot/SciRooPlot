@@ -107,7 +107,7 @@ Panel ColorScale(uint8_t padID);
  * The pads of the resulting plot are numbered in reading order, gaps and holes have no pad.
  * Lengths are floating-point pixels of the canvas (the unit of ROOT's line widths and pixel fonts), the defaults are
  * the proportions of the standard 788 x 788 pixel plot: text 0.04 x 788 = 31.52 pixel, axis titles 0.05 x 788 = 39.4, ...
- * Note that ROOT renders text with whole-pixel font sizes (0.934 x size, rounded), so text sizes that differ by less
+ * Note that ROOT renders text with whole-pixel font sizes (0.92 x size, rounded), so text sizes that differ by less
  * than a pixel can render identically or jump by one pixel.
  */
 //**************************************************************************************************
@@ -127,8 +127,8 @@ class PanelLayout
   PanelLayout& SetTitleSize(double_t pixel);                                              // 39.4: axis titles
   PanelLayout& SetTickLength(double_t pixel);                                             // 19.15
   PanelLayout& SetLabelOffset(double_t pixel);                                            // 3.94: distance of the labels from the axis
-  PanelLayout& SetXTitleOffset(double_t pixel);                                           // 63.04: distance of the x title from the axis
-  PanelLayout& SetYTitleOffset(double_t pixel);                                           // 0: automatic, next to the widest label (otherwise the distance from the axis)
+  PanelLayout& SetXTitleOffset(double_t pixel);                                           // 63.04: distance of the middle of the x title from the axis
+  PanelLayout& SetYTitleOffset(double_t pixel);                                           // 0: automatic, next to the widest label (otherwise the distance of its middle from the axis)
   PanelLayout& SetZTitleOffset(double_t pixel);                                           // 0: automatic, next to the widest label of the colour scale (otherwise its distance from it; 3D views: always next to the labels)
   PanelLayout& SetLineWidth(float_t width);                                               // 5 (ROOT line width in pixel)
   PanelLayout& SetMarkerSize(float_t size);                                               // 1.4 (ROOT marker size, 1 = 8 pixel)
