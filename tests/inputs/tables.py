@@ -145,6 +145,9 @@ p.pm.AddPlot(plot)
 plot = S.Plot("names", "names", "1d")
 plot[1].AddData("names", "names").Project1D(("pT [GeV]", 2, [1.0, 3.0]), "y-value")
 p.pm.AddPlot(plot)
+plot = S.Plot("quotes", "quotes", "1d")
+plot[1].AddData("hash_text", "hash_text").Filter("c == 'run#3'").Scatter("a", "a")
+p.pm.AddPlot(plot)
 for file_name in FAILING:
     name = file_name.rsplit(".", 1)[0]
     plot = S.Plot(name, "failing", "1d")
@@ -181,6 +184,8 @@ nSources = len(expected) + 1  # and ints
 reading = f"Reading {nSources} data items from {nSources} files of {nSources} data sources."  # a table is one data item, whatever is requested from it
 check("the reading summary counts the table files read", reading in run.log, f"{[line for line in run.lines('INFO') if 'Reading' in line]}, expected '{reading}'")
 
+quotes = p.plot("quotes").warnings()
+check("a filter with text in single quotes selects nothing: the warning says which quotes it needs", any("Filter c == 'run#3'): text needs double quotes" in w for w in quotes), " | ".join(quotes))
 failed = p.plot("failing")
 for file_name, (_, text, isWarning) in FAILING.items():
     name = file_name.rsplit(".", 1)[0]

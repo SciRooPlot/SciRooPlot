@@ -3180,7 +3180,13 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
   string message = fmt::format("{} {} of data source {}: {}{}{}, {}, {}, {:.1f} s", type, name, dataSource, plural(nEntries.value_or(0), "row"), (inputsDescription.empty()) ? "" : " from " + inputsDescription, joinsDescription, plural(nRequests, "data item"), loops, seconds);
   logger::log("{}", message);  // the details of reading
   for (const auto& [info, counts] : entryCounts) {
-    if (!counts.second) logger::warning("No entries selected in {} {} ({}).", type, DataLocation(dataSource, name), info->GetDescription());
+    if (counts.second) continue;
+    const string description = info->GetDescription();
+    // valid C++ (a number made of the characters), written by users of Python
+    static const std::regex singleQuotes(R"('[^'\\]{2,}')");
+    std::smatch text;
+    const string hint = (std::regex_search(description, text, singleQuotes)) ? fmt::format(": text needs double quotes, {0} in single quotes is a number", text.str()) : "";
+    logger::warning("No entries selected in {} {} ({}){}.", type, DataLocation(dataSource, name), description, hint);
   }
 }
 
