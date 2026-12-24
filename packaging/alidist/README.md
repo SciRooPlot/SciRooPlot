@@ -3,7 +3,7 @@ Copy `scirooplot.sh` into the `alidist` folder and install via
 ```bash
 aliBuild build SciRooPlot
 ```
-The recipe builds the latest `master`; for a release, set `tag:` to its tag (e.g. `v4.1.0`).
+The recipe builds the latest `master`; for a release, set `tag:` to its tag (`v<version>`).
 The build needs network access: pybind11 has no alidist recipe and is fetched by CMake.
 
 After entering the environment via
