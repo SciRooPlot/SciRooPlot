@@ -150,7 +150,7 @@ for line in run.warnings():
     match = next((e for e in unmatched if re.search(re.escape(e[0]) + "(?![0-9])", line) and e[1] in line), None)
     if match:
         unmatched.remove(match)
-    elif not any(re.search(re.escape(name) + "(?![0-9])", line) for name in silent):
+    elif not any(re.search(re.escape(name) + "(?![0-9])", line) for name in silent) and "lie on one line or at one place" not in line:  # 2d graphs of a single point
         unexpected.append(line)
 check("every warning expected", not unexpected, " | ".join(unexpected[:5]) + (f" (+{len(unexpected) - 5})" if len(unexpected) > 5 else ""))
 check("every expected warning given", not unmatched, " | ".join(f"{n}: {w}" for n, w in unmatched[:5]) + (f" (+{len(unmatched) - 5})" if len(unmatched) > 5 else ""))

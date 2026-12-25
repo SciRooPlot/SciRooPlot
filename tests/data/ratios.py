@@ -175,6 +175,8 @@ expectedWarnings, expectedErrors = [], []
 for kind, variant in bases:
     if variant in ("nan", "inf"):
         expectedWarnings.append((f" {message_name(kind, variant, bases[(kind, variant)])} has", "NaN or infinite"))
+    if kind.startswith("graph2d") and variant == "single":
+        expectedWarnings.append((f"Plot {bases[(kind, variant)]} ", "lie on one line or at one place"))
     if stand_in(kind, variant, inputs) is not None:
         expectedWarnings.append((f"Graph {kind}:{bases[(kind, variant)]} ", "has no points: it is not drawn"))
 

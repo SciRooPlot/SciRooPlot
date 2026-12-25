@@ -1,6 +1,6 @@
 """Data without a drawing option follows one rule, the same for histograms and graphs: data with a fill is drawn as hist (graphs as area),
 data with a marker style or size set, with errors (any non-zero error, as plain ROOT gives them: the square roots of the contents of a
-histogram filled without weights count) or a graph of a single point as points, other data (all errors zero) as hist (graphs as line); 2d data and 3d histograms as colz (the colour scale on the frame, for 3d histograms drawn by a histogram of its own); other functions with ROOT's default; a polar graph with a fill as area filled on its polar grid.
+histogram filled without weights count) or a graph of a single point as points, other data (all errors zero) as hist (graphs as line); 2d data and 3d histograms as colz (the colour scale on the frame, for 3d histograms drawn by a histogram of its own); other functions with ROOT's default (a map of a 2d graph of a single point is warned about: ROOT draws nothing); a polar graph with a fill as area filled on its polar grid.
 The fill of the input counts only when its style is kept (SetKeepInputStyle), and the fill ROOT gives every TEfficiency is not a fill.
 Covers: ROOT's default fill of a TEfficiency.
 """
@@ -102,6 +102,10 @@ for i, case in enumerate(todo):
         frame = run.frame_option(f"c{i}", "rule") or ""
         scaleOwn = drawn_type(case["kind"]) == "hist3d" and any(o.GetName() == "content_scale_pad_1" and "Z" in opt for o, opt in run.links(f"c{i}", "rule"))
         check(f"colour scale drawn: {what}", scaleOwn or ("Z" in frame.split()[0] if frame else False), f"frame '{frame}'")
-check("no warnings", not run.warnings(), " | ".join(run.warnings()[:5]))
+flatSingles = [c for c in todo if drawn_type(c["kind"]) == "graph2d" and c["variant"] == "single"]  # ROOT has no triangles to colour
+said = run.warnings("lie on one line or at one place")
+check("a map of a 2d graph of a single point is warned about", len(said) == len(flatSingles) > 0, f"{len(said)} of {len(flatSingles)}")
+others = [line for line in run.warnings() if line not in said]
+check("no other warnings", not others, " | ".join(others[:5]))
 check("no errors", not run.errors(), " | ".join(run.errors()[:5]))
 finish()
