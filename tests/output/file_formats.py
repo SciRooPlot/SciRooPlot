@@ -24,7 +24,7 @@ Several of these modes given at once, separated by commas (pdf,png), write the f
 hold the time they were written), and report everything once (also plots that cannot be made); a list naming a mode twice or one that writes no file per plot is refused with an
 error before anything is written.
 A file cut short (here by a limit of the file size, as by a full disk or quota, which ROOT does not report) is an error, not a created plot, in every
-mode writing pictures or web files, in pdf+ and gif+ too, and the run fails.
+mode writing pictures, web files or ROOT files, in pdf+ and gif+ too, and the run fails.
 Covers: multi-panel plots (maps, legend strip, grid, 3d views), texts beyond ASCII in bitmaps, mode html with an older ROOT."""
 
 import collections
@@ -479,7 +479,7 @@ plot = S.Plot("cut", "g", "2d")
 plot[1].AddData("hist", "inputs")
 pm.AddPlot(plot)
 resource.setrlimit(resource.RLIMIT_FSIZE, (2048, resource.RLIM_INFINITY))
-for mode in ("png", "gif", "pdf", "eps", "ps", "svg", "json", "xml", "pdf+", "gif+"):
+for mode in ("png", "gif", "pdf", "eps", "ps", "svg", "json", "xml", "root", "pdf+", "gif+"):
     print("MODE", mode, flush=True)
     print("RESULT", pm.GeneratePlots(mode), flush=True)
 """,
@@ -488,5 +488,5 @@ for mode in ("png", "gif", "pdf", "eps", "ps", "svg", "json", "xml", "pdf+", "gi
 for part in out.stdout.split("MODE ")[1:]:
     mode = part.split()[0]
     check(f"mode {mode}: a file cut short is not a plot created", "RESULT False" in part, part[-300:])
-check("files cut short: an error for each", out.text.count("(is the disk or quota full?)") == 10, out.tail())
+check("files cut short: an error for each", out.text.count("(is the disk or quota full?)") == 11, out.tail())
 finish()

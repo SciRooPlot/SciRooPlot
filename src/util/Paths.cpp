@@ -21,7 +21,9 @@
 #include "SciRooPlot/Logger.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -33,6 +35,7 @@
 
 #include "util/Strings.h"
 
+using std::array;
 using std::string;
 using std::vector;
 
@@ -140,13 +143,31 @@ string written_file(const string& file, bool warn)
 }
 bool is_complete_file(const string& file)
 {
-  static const std::map<string, string> ends{{".pdf", "%%EOF"}, {".eps", "%%EOF"}, {".ps", "%%EOF"}, {".svg", "</svg>"}, {".png", "IEND\xAE\x42\x60\x82"}, {".gif", ";"}, {".html", "</html>"}, {".xml", "</root>"}, {".json", "\n}"}};
-  const auto end = ends.find(std::filesystem::path(file).extension().string());
-  if (end == ends.end()) return true;
+  static const std::map<string, string> ends{{".pdf", "%%EOF"}, {".eps", "%%EOF"}, {".ps", "%%EOF"}, {".svg", "</svg>"}, {".png", "IEND\xAE\x42\x60\x82"}, {".gif", ";"}, {".html", "</html>"}, {".xml", "</root>"}, {".json", "\n}"}, {".C", "}"}};
+  const string extension = std::filesystem::path(file).extension().string();
+  const auto end = ends.find(extension);
+  const bool isRootFile = extension == ".root";
+  if (end == ends.end() && !isRootFile) return true;
   std::ifstream stream(file, std::ios::binary | std::ios::ate);
   constexpr std::streamoff kTail{64};  // the end with line ends after it
   const std::streamoff size = stream.tellg();
   if (size <= 0) return false;
+  if (isRootFile) {
+    // its header (big endian): "root", the version (from 1000000 on with positions of 8 bytes), where the records begin and end,
+    // and where the list of its free parts is, which ROOT writes last (0 if it could not)
+    array<unsigned char, 28> header{};
+    stream.seekg(0);
+    if (!stream.read(reinterpret_cast<char*>(header.data()), header.size())) return false;
+    const auto number = [&](size_t first, size_t nBytes) {
+      uint64_t value{};
+      for (size_t i = first; i < first + nBytes; ++i)
+        value = value * 256 + header[i];
+      return value;
+    };
+    constexpr uint64_t kLargeFile{1000000};
+    const size_t nBytes = (number(4, 4) < kLargeFile) ? 4 : 8;
+    return number(12, nBytes) <= static_cast<uint64_t>(size) && number(12 + nBytes, nBytes) != 0;
+  }
   stream.seekg(std::max<std::streamoff>(size - kTail, 0));
   string tail{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
   tail.erase(tail.find_last_not_of(" \r\n") + 1);
