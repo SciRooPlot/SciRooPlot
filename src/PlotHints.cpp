@@ -34,6 +34,7 @@
 #include <TLegendEntry.h>
 #include <TPave.h>
 #include <TPaveText.h>
+#include <TProfile3D.h>
 #include <TROOT.h>
 
 #include <algorithm>
@@ -369,6 +370,32 @@ void PlotHints::ReportOutsideFrame(TPad* pad, bool chosenRange) const
 
 //**************************************************************************************************
 /**
+ * Warns about the axes of a pad ROOT cannot draw, which leaves the pad empty: those without extent (a histogram with automatic range that
+ * was never filled, a function from 1 to 1) and those whose ends are infinite or not a number (values next to the largest number, a
+ * broken input) or closer together than ROOT can divide. Returns whether there is one.
+ */
+//**************************************************************************************************
+bool PlotHints::ReportUndrawableAxis(TPad* pad, const TH1* axisHist) const
+{
+  bool found{};
+  const auto look = [&](char axisLabel, double_t min, double_t max) {
+    constexpr double_t kSmallestExtent{1e-196};  // ROOT squares and divides it for the labels
+    if (std::isfinite(min) && std::isfinite(max) && std::isfinite(max - min) && max - min > kSmallestExtent) return;
+    logger::warning("The {} axis of pad {} goes from {} to {}: ROOT cannot draw such an axis, the pad stays empty.", axisLabel, pad->GetNumber(), min, max);
+    found = true;
+  };
+  look('X', axisHist->GetXaxis()->GetXmin(), axisHist->GetXaxis()->GetXmax());
+  if (axisHist->GetDimension() > 1) {
+    look('Y', axisHist->GetYaxis()->GetXmin(), axisHist->GetYaxis()->GetXmax());
+  } else if (!pad->GetView()) {
+    look('Y', pad->GetUymin(), pad->GetUymax());
+  }
+  if (axisHist->GetDimension() > 2) look('Z', axisHist->GetZaxis()->GetXmin(), axisHist->GetZaxis()->GetXmax());
+  return found;
+}
+
+//**************************************************************************************************
+/**
  * Warns about 2d and 3d data and functions of which nothing is seen in the frame of a pad, flat or a 3d view (called once the pad is
  * updated): no bin with content in the ranges of the axes, or none that reaches the lower end of the colour scale; a 1d function or the
  * points of a 2d graph beyond one edge, a 2d function defined elsewhere; a 3d function without a zero in the ranges, whose surface is
@@ -409,7 +436,9 @@ void PlotHints::ReportUnseen(TPad* pad, const TH1* axisHist) const
         };
         // colours and boxes start at the minimum of the scale, texts are written whatever it is
         const bool fromMinimum = !inView && axisHist->GetDimension() == 2 && axisHist->GetMinimumStored() != kUnsetRange && !TString(link->GetOption()).Contains("TEXT", TString::kIgnoreCase);
-        const double_t minimum = (fromMinimum) ? axisHist->GetMinimumStored() : std::numeric_limits<double_t>::lowest();
+        double_t minimum = (fromMinimum) ? axisHist->GetMinimumStored() : std::numeric_limits<double_t>::lowest();
+        // cells below the lowest of the levels set or stored are left out
+        if (!inView && hist->TestBit(TH1::kUserContour) && hist->GetContour() > 0 && TString(link->GetOption()).Contains("COL", TString::kIgnoreCase)) minimum = std::max(minimum, hist->GetContourLevel(0));
         const auto look = [&](bool all) {  // at the bins in the ranges, or at all of them
           for (int32_t z = 1; z <= hist->GetNbinsZ(); ++z) {
             if (!all && inView && hist->GetDimension() == 3 && !shown(hist->GetZaxis(), 0., 0., z)) continue;
@@ -432,12 +461,16 @@ void PlotHints::ReportUnseen(TPad* pad, const TH1* axisHist) const
         };
         look(false);
         if (!filled) look(true);
-        // (an iso surface loses the bins beyond the axes, see FitToView: its entries tell that there were some)
-        filled = filled || (inView && hist->GetEntries() > 0.);
+        // (an iso surface loses the bins beyond the axes, see FitToView: its statistics tell that there were some)
+        if (!filled && inView) {
+          double_t stats[TH1::kNstat]{};
+          hist->GetStats(stats);
+          filled = stats[(hist->InheritsFrom(TProfile3D::Class())) ? 11 : 0] != 0.;  // (the sum of the contents, of a profile that of its values)
+        }
       }
       if (visible || !filled) continue;
       if (inRange) {
-        logger::warning("The contents of data {} in the frame of its pad all lie below its Z axis: nothing of it is visible.", mPainter.NameOf(obj));
+        logger::warning("The contents of data {} in the frame of its pad all lie below its Z axis or colour levels: nothing of it is visible.", mPainter.NameOf(obj));
       } else {
         logger::warning("Data {} has no bin with content within the frame of its pad: nothing of it is visible.", mPainter.NameOf(obj));
       }
