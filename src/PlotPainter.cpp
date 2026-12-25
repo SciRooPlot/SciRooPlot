@@ -95,6 +95,7 @@
 #include <regex>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -3365,6 +3366,7 @@ void PlotPainter::SetUpFrame(item_state_t& state, T data_ptr, const string& pola
 
   // a user range beyond the axes of the frame histogram widens the frame
   if (!pad_ptr->GetView() && !polargram) WidenFrame(state, drawOptAxis);
+  RequireDrawableView(pad_ptr, axisHist_ptr);
   axisHist_ptr->SetName(fmt::format("{}{}", kAxisHistPrefix, padID).data());
   // the web canvas (TWebCanvas) drops the minimum and maximum of a 1d histogram with entries drawn with AXIS once the browser reports
   // the drawn ranges (ROOT bug), but keeps the y range the browser drew for one without entries; the frame of 2d data is emptied anyway
@@ -3681,6 +3683,7 @@ string PlotPainter::FrameOption(item_state_t& state, T data_ptr)
   auto& drawOption = padState.drawOption;
   using data_type = std::decay_t<decltype(data_ptr)>;
   string drawOptAxis = "AXIS";
+  if (is_3d<data_type>() || IsView3d(drawOption)) RequireDrawableView(pad_ptr, padState.axisHist_ptr);
   try {
     pad_ptr->PaintModified();
   } catch (const std::length_error&) {
@@ -6323,6 +6326,26 @@ char PlotPainter::PadAxis(TVirtualPad* pad, const TAxis* axis)
 bool PlotPainter::IsViewFrame(TPad* pad, const TH1* frame)
 {
   return frame->GetDimension() == 3 || IsView3d(DrawOption(pad, frame));
+}
+
+//**************************************************************************************************
+/**
+ * ROOT crashes painting the box of a 3d view whose axes reach about 1e16: the plot fails with a message instead.
+ */
+//**************************************************************************************************
+void PlotPainter::RequireDrawableView(TPad* pad, const TH1* frame)
+{
+  if (!frame || !IsViewFrame(pad, frame)) return;
+  constexpr double_t kLargest{2e15};
+  for (const TAxis* axis : {frame->GetXaxis(), frame->GetYaxis(), frame->GetZaxis()}) {
+    if (axis == frame->GetZaxis() && frame->GetDimension() != 3) continue;
+    const double_t low = axis->GetBinLowEdge(axis->GetFirst());
+    const double_t high = axis->GetBinUpEdge(axis->GetLast());
+    if (std::max(std::abs(low), std::abs(high)) <= kLargest) continue;
+    throw std::range_error(fmt::format("the {} axis of pad {} goes from {:.3g} to {:.3g}, and ROOT draws no 3d view of numbers above {:.0e} (scale the axis, e.g. with Scale{})",
+                                       (axis == frame->GetXaxis()) ? "x" : ((axis == frame->GetYaxis()) ? "y" : "z"), pad->GetNumber(), low, high, kLargest,
+                                       (axis == frame->GetXaxis()) ? "X" : ((axis == frame->GetYaxis()) ? "Y" : "Z")));
+  }
 }
 
 //**************************************************************************************************
