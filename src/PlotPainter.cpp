@@ -8601,6 +8601,16 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
       // a range reaching beyond the axis ends with its first and last bin: the flows are selected by bin numbers only
       first = std::max(first, 1);
       last = std::min(last, nBins);
+      // an axis that is integrated out does not show that more than asked for is in the result (a limit a little beside an edge, as set to
+      // leave out the next bin, means the edge; limits at one place mean the bin there)
+      if (first <= last && start < end) {
+        constexpr double_t kBeside{0.05};
+        const double_t low = axis->GetBinLowEdge(first), high = axis->GetBinUpEdge(last);
+        const bool isCut = start - low > kBeside * axis->GetBinWidth(first) || high - end > kBeside * axis->GetBinWidth(last);
+        if (isCut && mReportedCutBins.emplace(obj, dim, first, last).second) {
+          logger::warning("The range [{:g}, {:g}] on axis {} of the {} of {} ends within bins, which are taken as a whole: it is [{:g}, {:g}].", start, end, dim, (isProfile) ? "profile" : "projection", obj->GetName(), low, high);
+        }
+      }
     } else {
       // a negative end is ROOT's open one (5, -1): with the overflow, which a profile averages only if it is named
       const bool isAveraged = (isProfile || isInputProfile) && std::find(projInfo.dims.begin(), projInfo.dims.end(), dim) == projInfo.dims.end() && averagedAxis.value_or(dim) == dim;

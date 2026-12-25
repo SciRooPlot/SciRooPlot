@@ -51,6 +51,12 @@ def bins(sel):
     return [b for b in range(1, NBINS + 1) if LOW + (b - 1) * width < end and LOW + b * width > start] or [round((start - LOW) / width) + 1]
 
 
+def cuts_bins(sel):
+    """whether an end of a range of axis values lies within a bin of the axis"""
+    width = (HIGH - LOW) / NBINS
+    return any(LOW < end < HIGH and (end - LOW) % width for end in sel[1:3])
+
+
 def bin_of(values):
     return np.clip(np.floor((values - LOW) / (HIGH - LOW) * NBINS).astype(int) + 1, 0, NBINS + 1)
 
@@ -259,7 +265,16 @@ try:
 except ValueError as e:
     refused = str(e)
 check("a named axis that is kept is refused", "Profile cannot average axis 0, which it profiles along" in refused, refused)
-check("no warnings", not run.warnings(), first_five(run.warnings()))
+# a range ending within bins takes them as a whole: a message says so, once per input and range of a plot
+cutting = {f"r{i}": [s for s in SELECTIONS[case["selection"]] if s[3] and cuts_bins(s)] for i, case in enumerate(todo) if case["input"] != "tree"}
+cutting = {name: sels for name, sels in cutting.items() if sels}
+told = [line for line in run.warnings() if "ends within bins" in line]
+wanted = [f"The range [{lo:g}, {hi:g}] on axis {axis} of the " for sels in cutting.values() for axis, lo, hi, _ in sels]
+unmatched, unexpected = match_messages(told, wanted, False)
+check("every range ending within bins is reported once, no other", cutting and not unmatched and not unexpected, first_five(unmatched + unexpected))
+check("the range the bins cover is given", any(line.endswith("ends within bins, which are taken as a whole: it is [2, 7].") for line in told), first_five(told))
+others = [line for line in run.warnings() if line not in told]
+check("no other warnings", not others, first_five(others))
 of_root = [line for line in run.log.splitlines() if "Warning in <" in line]  # several profiles of one tree: booked under the same name
 check("no warnings of ROOT", not of_root, first_five(of_root))
 unmatched, unexpected = match_messages(run.errors(), expectedErrors, False)
