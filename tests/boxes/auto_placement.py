@@ -258,7 +258,7 @@ def compare(i, case):
         right, bottom = toPixel(area[2], area[1])
         inside = np.zeros_like(data)
         inside[int(top) : int(bottom), int(left) : int(right)] = True
-        outline = (frame != frame[int(top) + 5, int(left) + 5]) & inside
+        outline = data | ((frame != frame[int(top) + 5, int(left) + 5]) & inside)  # (the box can reach beyond the margins, with the data in it)
     else:
         outline = data
     inPixels = {}
