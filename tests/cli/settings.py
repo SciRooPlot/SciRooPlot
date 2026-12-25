@@ -28,8 +28,8 @@ INVALID = {
     "plotmode": ["nosuchmode", "gif++", "gif+x", "pdf png", "pdf++", "pdf,pdf+"],
     "matchmode": ["regex"],
     "matchcase": ["maybe"],
-    "screenscale": ["0", "-1", "abc", "nan", "inf", "1.5x"],
-    "bitmapscale": ["0", "-2", "abc", "nan", "inf", "2x"],
+    "screenscale": ["0", "-1", "abc", "nan", "inf", "1.5x", "21"],
+    "bitmapscale": ["0", "-2", "abc", "nan", "inf", "2x", "300"],
     "cache": ["yes", "/tmp/srp-cache"],
 }
 DEFAULTS = {"verbosity": "info", "plotmode": "show", "matchmode": "exact", "matchcase": "sensitive", "screenscale": "1", "bitmapscale": "1", "cache": "off", "current project": "none"}

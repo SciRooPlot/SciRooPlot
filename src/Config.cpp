@@ -133,7 +133,9 @@ optional<double> Config::ParseScale(const string& value)
 {
   try {  // independent of the locale (std::stod follows LC_NUMERIC, which a Python program may set)
     const double scale = util::string_to_type<double>(value);
-    if (std::isfinite(scale) && scale > 0.) return scale;
+    // a picture has the scale squared times the pixels of the plot: 300 (taken for dpi) needs more memory than any computer has
+    constexpr double kMaxScale{20.};
+    if (std::isfinite(scale) && scale > 0. && scale <= kMaxScale) return scale;
   } catch (const std::exception&) {
   }
   return std::nullopt;
@@ -1381,8 +1383,8 @@ bool Config::SetSetting(const string& key, const string& value)
                                               {"plotmode", "srp help lists the modes"},
                                               {"matchmode", "exact | contains"},
                                               {"matchcase", "sensitive | insensitive"},
-                                              {"screenscale", "positive number, e.g. 1.5"},
-                                              {"bitmapscale", "positive number, e.g. 1.5"},
+                                              {"screenscale", "factor above 0, at most 20, e.g. 1.5"},
+                                              {"bitmapscale", "factor above 0, at most 20, e.g. 1.5"},
                                               {"cache", "on | on <folder> | off"}};
   if (!ApplySetting(key, value).value_or(false)) {
     if (key == "plotmode" && value.find(',') != string::npos) {
