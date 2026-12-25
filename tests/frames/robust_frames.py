@@ -125,6 +125,19 @@ for name in BAD_AXES:
     plot = S.Plot(f"axis_{name}", "axes", "1d")
     plot[1].AddData(name, "bad_axes")
     p.pm.AddPlot(plot)
+# 3d views with an axis ROOT crashes on: of the data, or by the range set
+far = ROOT.TH2D("far", "", 5, 0.0, 1.0, 5, 0.0, 1e20)
+far.Fill(0.5, 5e19)
+box = ROOT.TH3D("box", "", 5, 0.0, 1.0, 5, 0.0, 1.0, 5, 0.0, 1.0)
+box.Fill(0.5, 0.5, 0.5)
+p.source("far_views", {"far": far, "box": box})
+FAR_VIEWS = {"far": ("far", S.lego, None, "y"), "far_map": ("far", S.colz, None, ""), "range": ("box", S.box, ("Y", -1e30, 3.0), "y"), "range_z": ("box", S.box, ("Z", 0.0, 1e16), "z"), "near": ("box", S.box, ("Y", -1e15, 3.0), "")}
+for name, (data, option, limits, _) in FAR_VIEWS.items():
+    plot = S.Plot(f"view_{name}", "far_views", "2d")
+    plot[1].AddData(data, "far_views").SetDrawOption(option)
+    if limits:
+        plot[1][limits[0]].SetRange(*limits[1:])
+    p.pm.AddPlot(plot)
 # points all at one place: a line through them draws nothing, they are drawn as points
 p.source("one_place", {"same": ROOT.TGraph(3, array("d", [2.0] * 3), array("d", [5.0] * 3))})
 plot = S.Plot("a_one_place", "robust", "1d")
@@ -307,6 +320,10 @@ for i, (text, value) in enumerate(CONSTANTS.items(), len(REFUSED)):
     drawn = formulas.drawn(f"formula_{i}", "formulas")
     check(f"a constant is drawn as function: {text}", bool(drawn) and math.isclose(drawn[0][0].Eval(0.5), value), str(drawn) or formulas.log[-300:])
 check("a constant is drawn as reference function", bool(formulas.canvas("reference", "formulas")), formulas.log[-300:])
+views = p.plot("far_views")
+for name, (_, _, _, axis) in FAR_VIEWS.items():
+    said = [line for line in views.errors("and ROOT draws no 3d view of numbers above 2e+15") if f"view_{name} " in line]
+    check(f"a 3d view with an axis too far for ROOT is refused, others are drawn: {name}", (len(said) == 1 and f"the {axis} axis of pad 1 goes from" in said[0]) if axis else (not said and bool(views.canvas(f"view_{name}", "far_views"))), views.log[-600:])
 said = p.plot("axes").warnings("ROOT cannot draw such an axis")
 for name, (_, axis) in BAD_AXES.items():
     own = [line for line in said if f"axis_{name} " in line]
