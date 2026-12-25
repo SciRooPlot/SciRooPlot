@@ -110,7 +110,7 @@ inline std::pair<std::string, std::string> split_path(const std::string& path)
 // replaced, the link kept; links to links followed), itself otherwise or for links in a loop (warned about if warn is set)
 std::string written_file(const std::string& file, bool warn = false);
 
-// whether a picture or web file (by its ending; other files count as complete) ends as a complete one does: ROOT does not tell when the
+// whether a picture, web file, macro or ROOT file (by its ending; other files count as complete) ends as a complete one does: ROOT does not tell when the
 // disk or quota is full, and leaves the file cut short or empty
 bool is_complete_file(const std::string& file);
 
