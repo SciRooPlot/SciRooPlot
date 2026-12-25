@@ -159,7 +159,10 @@ jobs:
           WORKDIR=$(mktemp -d)
           export SCIROOPLOT_CONFIG_PATH="${WORKDIR}/config"
           source install/share/scirooplot/env.sh
-          export ASAN_OPTIONS=detect_leaks=1 LSAN_OPTIONS="suppressions=$(root-config --etcdir)/lsan-root.supp"
+          # what the interpreter keeps for itself (the same few kB whatever is plotted): ROOT's list has the names of its functions, which
+          # the packaged library does not hold
+          { cat "$(root-config --etcdir)/lsan-root.supp"; echo; echo "leak:libCling.so"; } > "${WORKDIR}/known-leaks.supp"
+          export ASAN_OPTIONS=detect_leaks=1 LSAN_OPTIONS="suppressions=${WORKDIR}/known-leaks.supp"
           cd "${WORKDIR}"
           srp example-cpp Example
           for mode in pdf pdf+ root+ data; do
