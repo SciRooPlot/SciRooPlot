@@ -1165,12 +1165,12 @@ bool print_table_contents(const string& fileName)
     logger::error("Could not find file {}.", fileName);
     return false;
   }
-  const auto options = util::table_options(fileName);
-  if (!options) return false;
+  const auto file = util::open_table(fileName);
+  if (!file) return false;
   ULong64_t nRows = 0;
   try {
-    ROOT::RDataFrame table = ROOT::RDF::FromCSV(fileName, *options);  // throws for a table whose columns it cannot type
-    nRows = *table.Count();                                           // reads every value: a cell not of its column's type throws
+    ROOT::RDataFrame table = ROOT::RDF::FromCSV(file->fileName, file->options);  // throws for a table whose columns it cannot type
+    nRows = *table.Count();                                                      // reads every value: a cell not of its column's type throws
   } catch (const std::exception& e) {
     // ROOT's reason is the bare name of the conversion that failed (stoll, stod): left out, it says nothing to a user
     const string reason = util::without_final_period(e.what());
@@ -1181,10 +1181,10 @@ bool print_table_contents(const string& fileName)
     }
     return false;
   }
-  const char delimiter = options->fDelimiter;
+  const char delimiter = file->options.fDelimiter;
   const string delimiterName = (delimiter == '\t') ? "tabs" : ((delimiter == ' ') ? "spaces" : fmt::format("'{}'", delimiter));
   logger::print("- [table] {}: {}, separated by {}", std::filesystem::path(fileName).stem().string(), util::plural(nRows, "row"), delimiterName);
-  const ROOT::RDF::RCsvDS columns(fileName, *options);  // in the order of the file
+  const ROOT::RDF::RCsvDS columns(file->fileName, file->options);  // in the order of the file
   for (const auto& column : columns.GetColumnNames())
     logger::print("  -> {} ({})", column, columns.GetTypeName(column));
   return true;

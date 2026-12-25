@@ -7,12 +7,12 @@ line and a missing last line end are read as intended. A column is numeric when 
 integers beyond 64 bits make it floating point, an empty cell of a numeric column is nan (also the first and the last cell of a line, in
 tab-separated tables too); a header starting or ending with a delimiter (a tab as well) names a column without name; a column with text is text (usable in filters). Column names that are no C++
 identifiers can be requested as they are. A table that cannot be read is reported with the reason, and only its plots are lost: lines
-with another number of fields (with a hint for columns aligned by several spaces, also in the header), no data, a value not matching its column (for each
+with another number of fields, no data, a value not matching its column (for each
 request); spaces around the delimiters, a cell of spaces in a column of numbers and spaces beyond the tab that starts or ends a line with an empty cell (ROOT reads them as a value), decimal commas and a comment after a number in the first row (the column is text, since # starts a comment only on a line of its own) are warned about. A program that set a locale with a decimal comma reads
 tables and writes numbers into its plots as any other, and keeps its locale.
 Covers: decimals after integer rows, inf and a BOM in CSV files, the type inference of CSV columns,
 a value not matching its column reported for each request, a bad CSV value (only its plot lost), the ROOT error for a graph of points with x values that
-are not finite, the hint for aligned headers.
+are not finite. Columns aligned with several spaces or tabs are read as if one space was between the values.
 """
 
 import math
@@ -43,6 +43,12 @@ TABLES = {  # file: (content, raw prefix, {column: values})
     "spaces.dat": ("a b\n1 2.5\n2 3.5\n", b"", {"a": [1, 2], "b": [2.5, 3.5]}),
     "tabbed.tab": ("a\tb\n1\t2.5\n2\t3.5\n", b"", {"a": [1, 2], "b": [2.5, 3.5]}),
     "aligned_equally.txt": ("a  b\n1  2.5\n2  3.5\n", b"", {"a": [1, 2], "b": [2.5, 3.5]}),
+    # aligned with several spaces or tabs, the header too or not, from the first line on or only after many, with comments between
+    "aligned.txt": ("a    b\n10   2\n3    4.5\n", b"", {"a": [10, 3], "b": [2, 4.5]}),
+    "aligned_rows.txt": ("a b\n  10  2\n   3 4\n", b"", {"a": [10, 3], "b": [2, 4]}),
+    "aligned_late.dat": ("a b\n" + "".join(f"{i} {i}\n" for i in range(150)) + "# later\n1.5   7\r\n", b"", {"a": [*range(150), 1.5], "b": [*range(150), 7]}),
+    "aligned_tabs.txt": ("a\t\tb\n1000\t2.5\n3 \t 4\n", b"\xef\xbb\xbf", {"a": [1000, 3], "b": [2.5, 4]}),
+    "aligned_quoted.txt": ('a   b  c\n1  2.5 "x  y"\n20  3 z\n', b"", {"a": [1, 20], "b": [2.5, 3]}),
     "quoted.csv": ('"a","b"\n1,2.5\n2,3.5\n', b"", {"a": [1, 2], "b": [2.5, 3.5]}),
     "quoted_delimiter.csv": ('a,b,c\n1,2.5,"x, y"\n2,3.5,z\n', b"", {"a": [1, 2], "b": [2.5, 3.5]}),
     "long_value.csv": (f"a,b,c\n1,2.5,{'1' * 100000}x\n2,3.5,y\n", b"", {"a": [1, 2], "b": [2.5, 3.5]}),
@@ -95,8 +101,8 @@ table("ints.csv", ints)
 FAILING = {  # file: (content, the error, it is a warning)
     "ragged.csv": ("a,b\n1,2\n3,4,5\n", "the header has 2 fields separated by ',', but line 3 has 3", False),
     "ragged_late.csv": ("a,b\n" + "".join(f"{i},{i}\n" for i in range(150)) + "1,2,3\n", "the header has 2 fields separated by ',', but line 152 has 3", False),
-    "aligned_header.txt": ("a b\n10  2\n3 4\n", "columns seem to be aligned with several spaces or tabs; use exactly one delimiter between the values", False),
-    "aligned.txt": ("a    b\n10   2\n3    4\n", "columns seem to be aligned with several spaces or tabs; use exactly one delimiter between the values", False),
+    "aligned_ragged.txt": ("a    b\n10   2\n3    4   5\n", "the header has 2 fields separated by space, but line 3 has 3", False),
+    "aligned_ragged_late.txt": ("a    b\n" + "1  2\n" * 150 + "3    4   5\n", "the header has 2 fields separated by space, but line 152 has 3", False),
     "comments_only.csv": ("# nothing\n\n", "does not contain any data", False),
     "hash_among_comments.csv": ("a,c\n1,x#1\n# between\n2,y\n", "line 2 contains a '#', which starts a comment in a table with comment lines among its rows (line 3)", False),
     "comment_after_value.csv": ("# runs\na,b\n1 # first,2\n2,3\n", "line 3 has a comment after a number ('1 # first'): column a is read as text", True),

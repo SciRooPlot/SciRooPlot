@@ -26,10 +26,11 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
+#include <memory>
+#include <optional>
 #include <set>
-#include <sstream>
 #include <string>
+#include <unistd.h>
 #include <utility>
 #include <vector>
 
@@ -37,6 +38,7 @@
 
 using std::nullopt;
 using std::optional;
+using std::shared_ptr;
 using std::string;
 using std::vector;
 
@@ -55,10 +57,12 @@ bool has_table_ending(const string& name)
 
 //**************************************************************************************************
 /**
- * How ROOT's csv reader is to read a table file, checked as the data sources read it (see the header).
+ * How ROOT's csv reader is to read a table file, checked as the data sources read it (see the header): fileName is the file read,
+ * inputFileName the one named in messages (another one where fileName is the copy of a table with aligned columns). Where the columns are
+ * aligned with several blanks the result is empty and isAligned set, without a message.
  */
 //**************************************************************************************************
-optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
+static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileName, const string& inputFileName, bool& isAligned)
 {
   std::error_code existsError;
   if (!std::filesystem::exists(inputFileName, existsError)) {
@@ -86,13 +90,13 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
   };
 
   // first data lines (incl. header) with their line numbers, skipping blank lines and comments
-  std::ifstream file(inputFileName);
+  std::ifstream file(fileName);
   vector<std::pair<size_t, string>> lines;
   string line;
   size_t lineNumber = 0;
-  size_t commentAmongRows = 0;  // the first comment line after the header: ROOT then needs '#' as its comment character
-  size_t hashInLine = 0;        // the first line of the header or the rows with a '#' within it (a value such as a label in ROOT's latex)
-  bool hasBom = false;          // Excel's "CSV UTF-8" starts the file with a byte order mark, which ROOT makes part of the first column name
+  size_t commentAmongRows = 0;                      // the first comment line after the header: ROOT then needs '#' as its comment character
+  size_t hashInLine = 0;                            // the first line of the header or the rows with a '#' within it (a value such as a label in ROOT's latex)
+  bool hasBom = false;                              // Excel's "CSV UTF-8" starts the file with a byte order mark, which ROOT makes part of the first column name
   while (lines.size() < 100 && std::getline(file, line)) {
     ++lineNumber;
     if (lineNumber == 1 && str_starts_with(line, "\xEF\xBB\xBF")) {
@@ -157,6 +161,21 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
   for (auto& entry : lines) {
     entry.second = trimRow(entry.second, entry.first);
   }
+  auto isNumber = [](const string& value) {
+    char* end{};
+    std::strtod(value.data(), &end);
+    return !value.empty() && end == value.data() + value.size();
+  };
+  auto allNumbers = [&](const vector<string>& fields) { return std::all_of(fields.begin(), fields.end(), [&](const string& field) { return isNumber(trim(field)); }); };
+  // as many words in every line as in the header, but not one blank between them everywhere: aligned columns
+  if (nFields == 1 || delimiter == ' ') {
+    const size_t nWords = split_words(lines[0].second).size();
+    const bool sameWords = nWords > 1 && std::all_of(lines.begin(), lines.end(), [&](const auto& entry) { return split_words(entry.second).size() == nWords; });
+    if (sameWords && nFields != nWords) {
+      isAligned = true;
+      return nullopt;
+    }
+  }
   auto delimiterName = [](char c) -> string {
     if (c == '\t') return "tab";
     if (c == ' ') return "space";
@@ -177,19 +196,13 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
       }
     }
     if (maxCount) {
-      auto nWords = [](const string& text) {
-        std::istringstream words(text);
-        return std::distance(std::istream_iterator<string>(words), std::istream_iterator<string>());
-      };
+      // blanks may align the columns: the values count, not the blanks between them
+      auto count = [&](const string& content) { return (guess == ' ') ? split_words(content).size() : split(content, guess).size(); };
+      const size_t nExpected = count(lines[0].second);
       for (const auto& [number, content] : lines) {
-        const size_t n = split(content, guess).size();
-        if (n == maxCount + 1) continue;
-        string hint;
-        // as many words as the header, but other gaps between them (the header may be aligned too)
-        if ((guess == ' ' || guess == '\t') && nWords(content) == nWords(lines[0].second)) {
-          hint = " (columns seem to be aligned with several spaces or tabs; use exactly one delimiter between the values)";
-        }
-        logger::error("Cannot read table {}: {}{}.", inputFileName, describeMismatch(guess, maxCount + 1, number, n), hint);
+        const size_t n = count(content);
+        if (n == nExpected) continue;
+        logger::error("Cannot read table {}: {}.", inputFileName, describeMismatch(guess, nExpected, number, n));
         return nullopt;
       }
     }
@@ -216,11 +229,6 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
     errno = 0;
     std::strtoll(value.data(), nullptr, 10);
     return errno != ERANGE;
-  };
-  auto isNumber = [](const string& value) {
-    char* end{};
-    std::strtod(value.data(), &end);
-    return end == value.data() + value.size();
   };
   // as ROOT: integers and numbers with a decimal point are numeric, everything else text (no regular expression: it cannot match a value of
   // 100000 characters)
@@ -294,6 +302,10 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
     if (!hashInLine && content.find('#') != string::npos) hashInLine = lineNumber;
     const auto fields = split(trimRow(line, lineNumber), delimiter);
     if (fields.size() != nFields) {
+      if (delimiter == ' ' && split_words(content).size() == nFields) {  // aligned, though one blank was enough in the first lines
+        isAligned = true;
+        return nullopt;
+      }
       logger::error("Cannot read table {}: {}.", inputFileName, describeMismatch(delimiter, nFields, lineNumber, fields.size()));
       return nullopt;
     }
@@ -344,8 +356,7 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
   }
 
   // ROOT always takes the first row for the header
-  const bool allNumbers = std::all_of(columnNames.begin(), columnNames.end(), [&](const string& field) { return !trim(field).empty() && isNumber(trim(field)); });
-  if (allNumbers) {
+  if (allNumbers(columnNames)) {
     logger::warning("Table {} has no header: its first row (line {}) is taken for the names of the columns; write a line with their names above it (without '#').", inputFileName, lines[0].first);
   }
 
@@ -396,5 +407,49 @@ optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& inputFileName)
   if (commentAmongRows) options.fComment = '#';
   options.fLinesChunkSize = 50000;
   return options;
+}
+
+//**************************************************************************************************
+/**
+ * A table file as ROOT's csv reader is to read it (see the header); columns aligned with several blanks are written to a temporary copy
+ * with one space between the values, line by line, so that messages name the lines of the table.
+ */
+//**************************************************************************************************
+optional<table_file_t> open_table(const string& inputFileName)
+{
+  bool isAligned{};
+  if (const auto options = table_options(inputFileName, inputFileName, isAligned)) return table_file_t{inputFileName, *options, nullptr};
+  if (!isAligned) return nullopt;
+
+  std::error_code tempError;
+  string copyName = (std::filesystem::temp_directory_path(tempError) / "scirooplot-table-XXXXXX").string();
+  const int descriptor = (tempError) ? -1 : mkstemp(copyName.data());
+  if (descriptor < 0) {
+    logger::error("Cannot read table {}: its columns are aligned with several blanks, and no temporary file can be made to read them; use exactly one delimiter between the values.", inputFileName);
+    return nullopt;
+  }
+  close(descriptor);
+  shared_ptr<void> copy(nullptr, [copyName](void*) {
+    std::error_code removeError;
+    std::filesystem::remove(copyName, removeError);
+  });
+  std::ifstream input(inputFileName);
+  std::ofstream output(copyName);
+  for (string line; std::getline(input, line);) {
+    const auto first = line.find_first_not_of(" \t\r");
+    if (first != string::npos && line[first] == '#') {
+      output << line << '\n';
+      continue;
+    }
+    const auto words = split_words(line);
+    output << join_strings(words, " ") << '\n';
+  }
+  output.close();
+  if (!output) {
+    logger::error("Cannot read table {}: its columns are aligned with several blanks, and the temporary copy {} cannot be written (disk full?).", inputFileName, copyName);
+    return nullopt;
+  }
+  const auto options = table_options(copyName, inputFileName, isAligned);
+  return (options) ? optional<table_file_t>{{copyName, *options, std::move(copy)}} : nullopt;
 }
 }  // end namespace SciRooPlot::util

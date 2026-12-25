@@ -1947,14 +1947,14 @@ bool PlotManager::DataReader::PrepareInput(TObject*& obj, const string& location
 
 //**************************************************************************************************
 /**
- * Read table data from file (how: util::table_options).
+ * Read table data from file (how: util::open_table).
  */
 //**************************************************************************************************
 void PlotManager::DataReader::ReadTableData(const string& inputFileName, const string& name, const string& dataSource)
 {
-  const optional<ROOT::RDF::RCsvDS::ROptions> options = util::table_options(inputFileName);
-  if (!options) return;
-  ProcessDataRequests("table", dataSource, name, ":" + dataSource, [&]() { return std::make_unique<ROOT::RDataFrame>(ROOT::RDF::FromCSV(inputFileName, *options)); }, nullptr);
+  const auto table = util::open_table(inputFileName);
+  if (!table) return;
+  ProcessDataRequests("table", dataSource, name, ":" + dataSource, [&]() { return std::make_unique<ROOT::RDataFrame>(ROOT::RDF::FromCSV(table->fileName, table->options)); }, nullptr);
 }
 
 //**************************************************************************************************

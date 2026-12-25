@@ -67,4 +67,26 @@ size_t edit_distance(const string& a, const string& b)
   }
   return previous[b.size()];
 }
+
+//**************************************************************************************************
+/**
+ * The words of a line, whatever spaces and tabs are between them (those within double quotes belong to a word).
+ */
+//**************************************************************************************************
+vector<string> split_words(const string& line)
+{
+  vector<string> words;
+  bool quoted{}, inWord{};
+  for (char c : line) {
+    if (c == '"') quoted = !quoted;
+    if (!quoted && (c == ' ' || c == '\t' || c == '\r')) {
+      inWord = false;
+      continue;
+    }
+    if (!inWord) words.emplace_back();
+    inWord = true;
+    words.back() += c;
+  }
+  return words;
+}
 }  // end namespace SciRooPlot::util

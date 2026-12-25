@@ -21,6 +21,7 @@
 
 #include <ROOT/RCsvDS.hxx>
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -33,8 +34,14 @@ extern const std::vector<std::string> kTableFileEndings;
 bool has_table_ending(const std::string& name);
 // how ROOT's csv reader reads a table file: the delimiter is the candidate that splits all lines (incl. header) into the same number of
 // fields; lines starting with '#' are comments if the first lines contain any; columns of numbers ROOT would truncate or read as text are
-// floating point. Files with a varying number of fields are refused, since ROOT's csv reader cannot handle them (nullopt with an error).
-std::optional<ROOT::RDF::RCsvDS::ROptions> table_options(const std::string& inputFileName);
+// floating point. Columns aligned with several spaces or tabs are read from a copy with single spaces between the values. Files with a
+// varying number of fields are refused, since ROOT's csv reader cannot handle them (nullopt with an error).
+struct table_file_t {
+  std::string fileName;  // the file ROOT is to read
+  ROOT::RDF::RCsvDS::ROptions options;
+  std::shared_ptr<void> copy;  // removes the copy, if there is one, once nobody reads it anymore
+};
+std::optional<table_file_t> open_table(const std::string& inputFileName);
 }  // end namespace SciRooPlot::util
 
 #endif  // SRC_UTIL_TABLES_H_
