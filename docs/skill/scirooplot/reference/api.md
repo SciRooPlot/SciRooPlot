@@ -258,13 +258,13 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Data& ScaleZ(double_t scaleFactor)`
 - `Data& Smooth(uint16_t nIterSmooth = 1)`
 - `Data& Cumulative(bool forward = true)`
-- `Data& Project(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {})`
-- `Data& ProjectX(double_t startY = 0, double_t endY = -1, std::optional<bool> isUserCoord = {})` — onto x, range in y (2d and 3d histos)
-- `Data& ProjectY(double_t startX = 0, double_t endX = -1, std::optional<bool> isUserCoord = {})` — onto y, range in x (2d and 3d histos)
-- `Data& Profile(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {})` — mean of the only axis besides dims, along dims
-- `Data& Profile(uint8_t averagedAxis, const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {})` — mean of averagedAxis along dims
-- `Data& ProfileX(double_t startY = 0, double_t endY = -1, std::optional<bool> isUserCoord = {})` — for 2d histos
-- `Data& ProfileY(double_t startX = 0, double_t endX = -1, std::optional<bool> isUserCoord = {})` — for 2d histos
+- `Data& Project(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})`
+- `Data& ProjectX(double_t minY = 0, double_t maxY = -1, std::optional<range_unit_t> unit = {})` — onto x, range in y (2d and 3d histos)
+- `Data& ProjectY(double_t minX = 0, double_t maxX = -1, std::optional<range_unit_t> unit = {})` — onto y, range in x (2d and 3d histos)
+- `Data& Profile(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})` — mean of the only axis besides dims, along dims
+- `Data& Profile(uint8_t averagedAxis, const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})` — mean of averagedAxis along dims
+- `Data& ProfileX(double_t minY = 0, double_t maxY = -1, std::optional<range_unit_t> unit = {})` — for 2d histos
+- `Data& ProfileY(double_t minX = 0, double_t maxX = -1, std::optional<range_unit_t> unit = {})` — for 2d histos
 - `Data& Project(const std::vector<data_dim_t>& dataDims, std::optional<std::string> weight = {})`
 - `Data& Project1D(data_dim_t x, std::optional<std::string> weight = {})`
 - `Data& Project2D(data_dim_t x, data_dim_t y, std::optional<std::string> weight = {})`
@@ -298,13 +298,13 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Ratio& Denom()` — following modifiers act on the denominator, before the division
 - `Ratio& Both()` — following modifiers act on numerator and denominator, before the division
 - `Ratio& Result()` — following modifiers act on the ratio itself (default)
-- `Ratio& Project(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {})`
-- `Ratio& ProjectX(double_t startY = 0, double_t endY = -1, std::optional<bool> isUserCoord = {})`
-- `Ratio& ProjectY(double_t startX = 0, double_t endX = -1, std::optional<bool> isUserCoord = {})`
-- `Ratio& Profile(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {})`
-- `Ratio& Profile(uint8_t averagedAxis, const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {})`
-- `Ratio& ProfileX(double_t startY = 0, double_t endY = -1, std::optional<bool> isUserCoord = {})`
-- `Ratio& ProfileY(double_t startX = 0, double_t endX = -1, std::optional<bool> isUserCoord = {})`
+- `Ratio& Project(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})`
+- `Ratio& ProjectX(double_t minY = 0, double_t maxY = -1, std::optional<range_unit_t> unit = {})`
+- `Ratio& ProjectY(double_t minX = 0, double_t maxX = -1, std::optional<range_unit_t> unit = {})`
+- `Ratio& Profile(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})`
+- `Ratio& Profile(uint8_t averagedAxis, const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})`
+- `Ratio& ProfileX(double_t minY = 0, double_t maxY = -1, std::optional<range_unit_t> unit = {})`
+- `Ratio& ProfileY(double_t minX = 0, double_t maxX = -1, std::optional<range_unit_t> unit = {})`
 - `Ratio& Project(const std::vector<data_dim_t>& dataDims, std::optional<std::string> weight = {})`
 - `Ratio& Project1D(data_dim_t x, std::optional<std::string> weight = {})`
 - `Ratio& Project2D(data_dim_t x, data_dim_t y, std::optional<std::string> weight = {})`
@@ -514,3 +514,4 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `box_placement_t`: `best_corner`, `top_left`, `top_right`, `bottom_right`, `bottom_left`
 - `coordinates_t`: `pad_coordinates`, `frame_coordinates`, `user_coordinates`
 - `ratio_errors_t`: `both_errors`, `numer_errors`, `denom_errors`
+- `range_unit_t`: `bin_numbers`

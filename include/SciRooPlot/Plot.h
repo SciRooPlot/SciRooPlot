@@ -222,6 +222,11 @@ struct enum_names<ratio_errors_t> {
   };
 };
 
+// what the numbers of a projection range are if not values on the axis (Data::ProjectX, Project, ProfileX, ...): the numbers of its bins
+// (an enum class: its value is not taken for a limit of the range)
+enum class range_unit_t : uint8_t { bin_numbers };
+inline constexpr range_unit_t bin_numbers = range_unit_t::bin_numbers;
+
 class PanelLayout;
 
 // a shared pointer whose copy is a copy of the object (by its Clone, if it has one: a Ratio stays a Ratio), so that a copied pad owns its parts
@@ -1093,19 +1098,20 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   Data& Smooth(uint16_t nIterSmooth = 1);
   Data& Cumulative(bool forward = true);
 
-  // the ranges are axis values, bin numbers with false as the last argument; without a range (0, -1) the whole axis is taken
-  virtual Data& Project(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {});
-  virtual Data& ProjectX(double_t startY = 0, double_t endY = -1, std::optional<bool> isUserCoord = {});  // onto x, range in y (2d and 3d histos)
-  virtual Data& ProjectY(double_t startX = 0, double_t endX = -1, std::optional<bool> isUserCoord = {});  // onto y, range in x (2d and 3d histos)
+  // the ranges are axis values, or bin numbers with bin_numbers as the last argument; without a range (0, -1) the whole axis is taken,
+  // for a projection with its under- and overflow, which a range of axis values never includes
+  virtual Data& Project(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {});
+  virtual Data& ProjectX(double_t minY = 0, double_t maxY = -1, std::optional<range_unit_t> unit = {});  // onto x, range in y (2d and 3d histos)
+  virtual Data& ProjectY(double_t minX = 0, double_t maxX = -1, std::optional<range_unit_t> unit = {});  // onto y, range in x (2d and 3d histos)
 
-  virtual Data& Profile(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {});                        // mean of the only axis besides dims, along dims
-  virtual Data& Profile(uint8_t averagedAxis, const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {});  // mean of averagedAxis along dims
-  virtual Data& ProfileX(double_t startY = 0, double_t endY = -1, std::optional<bool> isUserCoord = {});                                                                                         // for 2d histos
-  virtual Data& ProfileY(double_t startX = 0, double_t endX = -1, std::optional<bool> isUserCoord = {});                                                                                         // for 2d histos
+  virtual Data& Profile(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {});                        // mean of the only axis besides dims, along dims
+  virtual Data& Profile(uint8_t averagedAxis, const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {});  // mean of averagedAxis along dims
+  virtual Data& ProfileX(double_t minY = 0, double_t maxY = -1, std::optional<range_unit_t> unit = {});                                                                                           // for 2d histos
+  virtual Data& ProfileY(double_t minX = 0, double_t maxX = -1, std::optional<range_unit_t> unit = {});                                                                                           // for 2d histos
   // (for braced lists of axes like Project({2}, {{0, 10, 50}}), which would otherwise be ambiguous with the tree overloads)
-  Data& Project(std::initializer_list<uint8_t> dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {});
-  Data& Profile(std::initializer_list<uint8_t> dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {});
-  Data& Profile(uint8_t averagedAxis, std::initializer_list<uint8_t> dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {});
+  Data& Project(std::initializer_list<uint8_t> dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {});
+  Data& Profile(std::initializer_list<uint8_t> dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {});
+  Data& Profile(uint8_t averagedAxis, std::initializer_list<uint8_t> dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {});
 
   struct data_dim_t {
     data_dim_t() = default;
@@ -1237,7 +1243,7 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   static void PutModify(boost::property_tree::ptree& tree, const modify_t& modify, const std::string& prefix = "");
 
   // sets the projection, without ranges whose limits are not finite numbers (reported): the projection covers the whole axis there
-  void SetProjInfo(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges, std::optional<bool> isUserCoord, std::optional<bool> isProfile = {}, std::optional<uint8_t> averagedAxis = {});
+  void SetProjInfo(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges, std::optional<range_unit_t> unit, std::optional<bool> isProfile = {}, std::optional<uint8_t> averagedAxis = {});
   struct proj_info_t {
     std::vector<uint8_t> dims;                                    // dimensions to project on (can be one or two)
     std::vector<std::tuple<uint8_t, double_t, double_t>> ranges;  // range restrictions on other dimensions
@@ -1484,17 +1490,17 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   Ratio& Both();    // following modifiers act on numerator and denominator, before the division
   Ratio& Result();  // following modifiers act on the ratio itself (default)
 
-  Ratio& Project(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {}) override;
-  Ratio& ProjectX(double_t startY = 0, double_t endY = -1, std::optional<bool> isUserCoord = {}) override;
-  Ratio& ProjectY(double_t startX = 0, double_t endX = -1, std::optional<bool> isUserCoord = {}) override;
+  Ratio& Project(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {}) override;
+  Ratio& ProjectX(double_t minY = 0, double_t maxY = -1, std::optional<range_unit_t> unit = {}) override;
+  Ratio& ProjectY(double_t minX = 0, double_t maxX = -1, std::optional<range_unit_t> unit = {}) override;
 
-  Ratio& Profile(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {}) override;
-  Ratio& Profile(uint8_t averagedAxis, const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {}) override;
-  Ratio& ProfileX(double_t startY = 0, double_t endY = -1, std::optional<bool> isUserCoord = {}) override;
-  Ratio& ProfileY(double_t startX = 0, double_t endX = -1, std::optional<bool> isUserCoord = {}) override;
-  Ratio& Project(std::initializer_list<uint8_t> dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {});
-  Ratio& Profile(std::initializer_list<uint8_t> dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {});
-  Ratio& Profile(uint8_t averagedAxis, std::initializer_list<uint8_t> dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {});
+  Ratio& Profile(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {}) override;
+  Ratio& Profile(uint8_t averagedAxis, const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {}) override;
+  Ratio& ProfileX(double_t minY = 0, double_t maxY = -1, std::optional<range_unit_t> unit = {}) override;
+  Ratio& ProfileY(double_t minX = 0, double_t maxX = -1, std::optional<range_unit_t> unit = {}) override;
+  Ratio& Project(std::initializer_list<uint8_t> dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {});
+  Ratio& Profile(std::initializer_list<uint8_t> dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {});
+  Ratio& Profile(uint8_t averagedAxis, std::initializer_list<uint8_t> dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {});
 
   Ratio& Project(const std::vector<data_dim_t>& dataDims, std::optional<std::string> weight = {}) override;
   Ratio& Project(std::initializer_list<data_dim_t> dataDims, std::optional<std::string> weight = {});

@@ -352,6 +352,7 @@ void export_draw_options(py::module_& m)
 #define COORDINATES(name) .value(#name, coordinates_t::name)
   notANumber(py::enum_<coordinates_t>(m, "coordinates_t") COORDINATE_SYSTEMS.export_values());
 #undef COORDINATES
+  notANumber(py::enum_<range_unit_t>(m, "range_unit_t").value("bin_numbers", bin_numbers).export_values());
 #define RATIO_ERROR(name) .value(#name, ratio_errors_t::name)
   notANumber(py::enum_<ratio_errors_t>(m, "ratio_errors_t") RATIO_ERRORS.export_values());
 #undef RATIO_ERROR
@@ -862,13 +863,13 @@ void def_data_setters(py::class_<Self, Options...>& cls)
     .def("ScaleZ", [](Self& self, double_t scaleFactor) -> Self& { return self.ScaleZ(scaleFactor); }, arg("scaleFactor"), ref_int)
     .def("Smooth", [](Self& self, uint16_t nIterSmooth) -> Self& { return self.Smooth(nIterSmooth); }, arg("nIterSmooth") = 1, ref_int)
     .def("Cumulative", [](Self& self, bool forward) -> Self& { return self.Cumulative(forward); }, arg("forward") = true, ref_int)
-    .def("Project", overload_cast<const vector<uint8_t>&, const ranges_t&, optional<bool>>(&Self::Project), arg("dims"), arg("ranges") = ranges_t{}, arg("isUserCoord") = nullopt, ref_int)
-    .def("ProjectX", &Self::ProjectX, arg("startY") = 0, arg("endY") = -1, arg("isUserCoord") = nullopt, ref_int)
-    .def("ProjectY", &Self::ProjectY, arg("startX") = 0, arg("endX") = -1, arg("isUserCoord") = nullopt, ref_int)
-    .def("Profile", overload_cast<const vector<uint8_t>&, const ranges_t&, optional<bool>>(&Self::Profile), arg("dims"), arg("ranges") = ranges_t{}, arg("isUserCoord") = nullopt, ref_int)
-    .def("Profile", overload_cast<uint8_t, const vector<uint8_t>&, const ranges_t&, optional<bool>>(&Self::Profile), arg("averagedAxis"), arg("dims"), arg("ranges") = ranges_t{}, arg("isUserCoord") = nullopt, ref_int)
-    .def("ProfileX", &Self::ProfileX, arg("startY") = 0, arg("endY") = -1, arg("isUserCoord") = nullopt, ref_int)
-    .def("ProfileY", &Self::ProfileY, arg("startX") = 0, arg("endX") = -1, arg("isUserCoord") = nullopt, ref_int)
+    .def("Project", overload_cast<const vector<uint8_t>&, const ranges_t&, optional<range_unit_t>>(&Self::Project), arg("dims"), arg("ranges") = ranges_t{}, arg("unit") = nullopt, ref_int)
+    .def("ProjectX", &Self::ProjectX, arg("minY") = 0, arg("maxY") = -1, arg("unit") = nullopt, ref_int)
+    .def("ProjectY", &Self::ProjectY, arg("minX") = 0, arg("maxX") = -1, arg("unit") = nullopt, ref_int)
+    .def("Profile", overload_cast<const vector<uint8_t>&, const ranges_t&, optional<range_unit_t>>(&Self::Profile), arg("dims"), arg("ranges") = ranges_t{}, arg("unit") = nullopt, ref_int)
+    .def("Profile", overload_cast<uint8_t, const vector<uint8_t>&, const ranges_t&, optional<range_unit_t>>(&Self::Profile), arg("averagedAxis"), arg("dims"), arg("ranges") = ranges_t{}, arg("unit") = nullopt, ref_int)
+    .def("ProfileX", &Self::ProfileX, arg("minY") = 0, arg("maxY") = -1, arg("unit") = nullopt, ref_int)
+    .def("ProfileY", &Self::ProfileY, arg("minX") = 0, arg("maxX") = -1, arg("unit") = nullopt, ref_int)
     .def("Project", overload_cast<const data_dims_t&, optional<string>>(&Self::Project), arg("dataDims"), arg("weight") = nullopt, ref_int)
     .def("Project1D", &Self::Project1D, arg("x"), arg("weight") = nullopt, ref_int)
     .def("Project2D", &Self::Project2D, arg("x"), arg("y"), arg("weight") = nullopt, ref_int)

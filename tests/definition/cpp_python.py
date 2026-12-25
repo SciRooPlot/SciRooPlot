@@ -32,7 +32,9 @@ BRACED = [
     ('Profile(1, [0])', "Profile(1, {0})"),
     ('Project([2])', "Project({2})"),
     ('Project([2, 0], [(1, 20, 80), (3, 10, 40)])', "Project({2, 0}, {{1, 20, 80}, {3, 10, 40}})"),
-    ('Project([0], [(2, 1., 5.)], True)', "Project({0}, {{2, 1., 5.}}, true)"),
+    ('Project([0], [(2, 1., 5.)])', "Project({0}, {{2, 1., 5.}})"),
+    ('Project([0], [(2, 1, 5)], bin_numbers)', "Project({0}, {{2, 1, 5}}, bin_numbers)"),
+    ('ProfileX(1, 5, bin_numbers)', "ProfileX(1, 5, bin_numbers)"),
     ('Project(["x"])', 'Project({"x"})'),
     ('Project(["x", "y"])', 'Project({"x", "y"})'),
     ('Project([("x", 50), ("y", 20)], "w")', 'Project({{"x", 50}, {"y", 20}}, "w")'),
@@ -197,6 +199,14 @@ template <typename T>
 auto twoChoices(T* pm) -> decltype(pm->Setting("system", "pp", {{"pp", "PbPb"}}), std::true_type{{}});
 std::false_type twoChoices(...);
 static_assert(!decltype(twoChoices(static_cast<PlotManager*>(nullptr)))::value);
+
+// nor does a bool after a projection range, which says what its numbers are only by a name
+template <typename T, typename Unit>
+auto projects(T* data, Unit unit) -> decltype(data->ProjectX(1., 5., unit), data->Project({{0}}, {{{{1, 1., 5.}}}}, unit), std::true_type{{}});
+std::false_type projects(...);
+static_assert(decltype(projects(static_cast<Data*>(nullptr), bin_numbers))::value);
+static_assert(!decltype(projects(static_cast<Data*>(nullptr), true))::value);
+static_assert(!std::is_convertible_v<decltype(bin_numbers), double>);  // ProjectX(5, bin_numbers): no limit of the range
 
 // the numbers of a locale with a decimal comma and grouped thousands
 struct comma_t : std::numpunct<char> {{
