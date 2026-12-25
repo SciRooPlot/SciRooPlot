@@ -2822,6 +2822,11 @@ string error_reason(const std::exception& exception, const string& rootOutput)
   reason.erase(0, reason.find_first_not_of(" \n"));
   // once ROOT failed to compile an action or a column (e.g. of an expression without a value) it compiles no other one in this process
   if (reason == "unordered_map::at" || reason == "_Map_base::at") return "ROOT compiles no further expression after one that failed: correct the one reported before";
+  // (of RDataFrame, with the advice to call one of its functions)
+  static const std::regex unreadable(R"(could not retrieve value for column '([^']+)' for entry (\d+))");
+  if (std::smatch match; std::regex_search(reason, match, unreadable)) {
+    return fmt::format("the value of column {} in row {} cannot be read, the file is probably damaged (copy it again)", match[1].str(), match[2].str());
+  }
   return util::without_final_period(reason.substr(0, reason.find('\n')));
 }
 
