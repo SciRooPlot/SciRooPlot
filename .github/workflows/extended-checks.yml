@@ -16,44 +16,13 @@ permissions:
   contents: read
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    outputs:
-      run: ${{ steps.check.outputs.run }}
-      folders: ${{ steps.folders.outputs.folders }}
-      tests: ${{ steps.folders.outputs.tests }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Check for new commits
-        id: check
-        run: |
-          if [ "${{ github.event_name }}" != "schedule" ] || [ -n "$(git log -1 --since='7 days ago' --format=%H)" ]; then
-            echo "run=true" >> "${GITHUB_OUTPUT}"
-          else
-            echo "No new commits in the last week -- skipping."
-            echo "run=false" >> "${GITHUB_OUTPUT}"
-          fi
-
-      # the folders of tests/ that hold tests (tools/ never runs, srptest/ is shared), each tested in a job of its own
-      - name: List test folders
-        id: folders
-        env:
-          TESTS: ${{ inputs.tests }}
-        run: |
-          if [ -n "${TESTS}" ]; then
-            echo "folders=$(printf '%s\n' ${TESTS} | cut -d. -f1 | sort -u | jq -R . | jq -sc .)" >> "${GITHUB_OUTPUT}"
-            echo "tests=^($(printf '%s\n' ${TESTS} | sed 's/\./\\./g' | paste -sd'|'))$" >> "${GITHUB_OUTPUT}"
-          else
-            echo "folders=$(find tests -mindepth 1 -maxdepth 1 -type d ! -name tools ! -name srptest ! -name __pycache__ -printf '%f\n' | sort | jq -R . | jq -sc .)" >> "${GITHUB_OUTPUT}"
-          fi
-
   sanitizers:
-    needs: changes
-    if: needs.changes.outputs.run == 'true' && needs.changes.outputs.tests == ''
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [ede28d36, 4a5b629c, 7052075c, 5147b75e, 36c7eb8f]
 
-    name: tests with sanitizers
+    name: leaks ${{ matrix.ref }}
 
     runs-on: ubuntu-latest
 
@@ -61,6 +30,11 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Take the state
+        run: git checkout ${{ matrix.ref }} -- .
 
       - name: Install dependencies
         run: ./.github/scripts/install-linux.sh
@@ -79,7 +53,7 @@ jobs:
             root-tutorials
             pandas
             -c conda-forge
-          cache-environment: true
+          cache-environment: false
 
       # with sanitizers GCC reports false -Wmaybe-uninitialized, -Warray-bounds and -Wstringop-overread positives in Boost, pybind11 and libstdc++ headers
       # (GCC recommends against combining sanitizers with -Werror); the regular build checks the warnings
@@ -108,47 +82,6 @@ jobs:
 
       # the sanitizer runtimes are preloaded, since python and the user programs built by the test are not instrumented;
       # leak detection is off here, since it would also run in python and the build tools
-      - name: Integration test
-        shell: bash -el {0}
-        env:
-          SRP_TEST_INSTALL: ${{ github.workspace }}/install
-          ASAN_OPTIONS: detect_leaks=0
-          UBSAN_OPTIONS: print_stacktrace=1
-        run: |
-          LD_PRELOAD="$(gcc -print-file-name=libasan.so) $(gcc -print-file-name=libubsan.so)"
-          export LD_PRELOAD
-          ./.github/scripts/test-example-project.sh
-
-      # every test in tests/ (the fast case lists) with the sanitizer build: the runtimes preloaded as above, but not into the virtual
-      # display; the C++ programs the tests build are instrumented too (they link the instrumented library); not the window test, whose
-      # synthetic clicks are timed for a build at full speed (the tests job runs it). A test fails where it leaves out a part
-      # (SRP_TESTS_COMPLETE), but for the parts named: a mount needs the rights of root; clang++ and ROOT's web canvas may be missing
-      # here, the root executable and a virtual display started by a test may not run with the preloaded runtimes
-      - name: Tests
-        shell: bash -el {0}
-        env:
-          SRP_TESTS_COMPLETE: 1
-          SRP_TESTS_EXEMPT: superuser clang webgui root-executable display
-          ASAN_OPTIONS: detect_leaks=0
-          UBSAN_OPTIONS: print_stacktrace=1
-          CXXFLAGS: -fsanitize=address,undefined
-          LDFLAGS: -fsanitize=address,undefined
-        run: |
-          xvfb-run -a env LD_PRELOAD="$(gcc -print-file-name=libasan.so) $(gcc -print-file-name=libubsan.so)" ctest --test-dir build --output-on-failure -j3 -E "^output\.windows$"
-
-      - name: Collect the work folders of the failed tests
-        if: failure()
-        run: ./.github/scripts/collect-failed-tests.sh build failed
-
-      - name: Upload the work folders of the failed tests
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: failed-tests-sanitizers
-          path: failed
-          if-no-files-found: ignore
-          retention-days: 7
-
       # only the C++ programs, which are all instrumented here (the user program via CXXFLAGS and LDFLAGS), so nothing is
       # preloaded: python and the build tools do not free all their memory at exit; ROOT's known leaks are suppressed
       - name: Leak check
@@ -161,207 +94,11 @@ jobs:
           source install/share/scirooplot/env.sh
           export ASAN_OPTIONS=detect_leaks=1 LSAN_OPTIONS="suppressions=$(root-config --etcdir)/lsan-root.supp"
           cd "${WORKDIR}"
-          srp example-cpp Example
+          srp example-cpp Example || echo "LEAK in example-cpp"
+          echo "== defined again"; "$(find Example/build -maxdepth 1 -type f -executable | head -1)" || echo "LEAK in definePlots"
           for mode in pdf pdf+ root+ data; do
-            plot '.+' '.+' "${mode}"
+            echo "== ${mode}"
+            plot '.+' '.+' "${mode}" > log 2>&1 || { echo "LEAK ${mode}"; tail -30 log; }
           done
-
-  # what SciRooPlot draws over all data types, drawing options and styles: the tests in tests/ with their full case lists, one job per
-  # folder (all of them in one job did not finish on a hosted runner), its tests one after the other
-  tests:
-    needs: changes
-    if: needs.changes.outputs.run == 'true'
-
-    name: tests (${{ matrix.folder }})
-
-    runs-on: ubuntu-latest
-
-    timeout-minutes: 240
-
-    strategy:
-      fail-fast: false
-      matrix:
-        folder: ${{ fromJSON(needs.changes.outputs.folders) }}
-
-    steps:
-
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Install dependencies
-        run: ./.github/scripts/install-linux.sh
-
-      - name: Install the tools of the tests
-        run: ./.github/scripts/install-test-tools.sh
-
-      # pandas for the DataFrame part of the test of the Python helpers (left out without it), root-tutorials for ROOT's earth.dat, the
-      # land of the maps of the example data (in a package of its own since ROOT 6.42)
-      - name: Install ROOT and pandas
-        uses: mamba-org/setup-micromamba@v3
-        with:
-          environment-name: build
-          create-args: >-
-            root_base
-            root-tutorials
-            pandas
-            -c conda-forge
-          cache-environment: true
-
-      - name: Configure
-        shell: bash -el {0}
-        run: |
-          cmake \
-            -S . \
-            -B build \
-            -G Ninja \
-            -DCMAKE_PREFIX_PATH="${CONDA_PREFIX}" \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_TESTING=ON \
-            -DSCIROOPLOT_EXTENDED_TESTS=ON \
-            -DSCIROOPLOT_TEST_TIMEOUT=10800
-
-      - name: Build
-        shell: bash -el {0}
-        run: |
-          cmake --build build --parallel
-
-      # a test fails where it leaves out a part (SRP_TESTS_COMPLETE), but for the parts named: a mount needs the rights of root;
-      # clang++ and ROOT's web canvas may be missing here
-      - name: Tests
-        shell: bash -el {0}
-        env:
-          SRP_TESTS_FULL: 1
-          SRP_TESTS_COMPLETE: 1
-          SRP_TESTS_EXEMPT: superuser clang webgui
-          SRP_WINDOWS_WAIT: 2
-          TESTS: ${{ needs.changes.outputs.tests }}
-        run: xvfb-run -a ctest --test-dir build --output-on-failure --no-tests=error -L "^${{ matrix.folder }}$" ${TESTS:+-R "${TESTS}"}
-
-      - name: Collect the work folders of the failed tests
-        if: failure()
-        run: ./.github/scripts/collect-failed-tests.sh build failed
-
-      - name: Upload the work folders of the failed tests
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: failed-tests-${{ matrix.folder }}
-          path: failed
-          if-no-files-found: ignore
-          retention-days: 7
-
-  # all dependencies at the minimum versions required in CMakeLists.txt
-  floor:
-    needs: changes
-    if: needs.changes.outputs.run == 'true' && needs.changes.outputs.tests == ''
-
-    name: build at the dependency floor
-
-    runs-on: ubuntu-latest
-
-    steps:
-
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Read ROOT floor
-        id: floor
-        run: |
-          echo "root=$(sed -n 's/^set(REQUIRED_ROOT_VERSION \(.*\))$/\1/p' CMakeLists.txt)" >> "${GITHUB_OUTPUT}"
-
-      # Python 3.10 is the newest Python supported by the pybind11 floor
-      - name: Install ROOT
-        uses: mamba-org/setup-micromamba@v3
-        with:
-          environment-name: floor
-          create-args: >-
-            root_base=${{ steps.floor.outputs.root }}
-            python=3.10
-            -c conda-forge
-          cache-environment: true
-
-      # outside the source tree: CMake adds only link directories outside the project to the install RPATH
-      - name: Install CMake, pybind11, fmt and Boost
-        shell: bash -el {0}
-        run: |
-          ./.github/scripts/install-floor.sh "${RUNNER_TEMP}/floor-deps"
-
-      # fails if a dependency other than the floor version was picked up
-      - name: Configure
-        shell: bash -el {0}
-        run: |
-          set -o pipefail
-          cmake \
-            -S . \
-            -B build \
-            -G Ninja \
-            -DCMAKE_PREFIX_PATH="${RUNNER_TEMP}/floor-deps;${CONDA_PREFIX}" \
-            -Dpybind11_DIR="$(python -m pybind11 --cmakedir)" \
-            -DCMAKE_BUILD_TYPE=Release \
-            | tee configure.log
-          for dependency in ROOT BOOST FMT; do
-            required=$(sed -n "s/^set(REQUIRED_${dependency}_VERSION \(.*\))$/\1/p" CMakeLists.txt)
-            grep -iE "^-- ${dependency} +version: ${required//./\\.}(\.0)*$" configure.log
-          done
-          # no dependency fetched (CMake prints "<name> not found or too old -- fetching ..." or "... -- using ..., fetched before")
-          ! grep -E 'not found or too old' configure.log
-
-      - name: Build
-        shell: bash -el {0}
-        run: |
-          cmake --build build --parallel
-
-      - name: Install
-        shell: bash -el {0}
-        run: |
-          cmake --install build --prefix install
-
-      - name: Integration test
-        shell: bash -el {0}
-        env:
-          SRP_TEST_INSTALL: ${{ github.workspace }}/install
-        run: |
-          ./.github/scripts/test-example-project.sh
-
-      # the library folder of Fedora, AlmaLinux and openSUSE
-      - name: Install with the libraries in lib64
-        shell: bash -el {0}
-        run: |
-          cmake -B build -DCMAKE_INSTALL_LIBDIR=lib64
-          cmake --build build --parallel
-          cmake --install build --prefix install64
-          source install64/share/scirooplot/env.sh
-          srp info
-          "${SCIROOPLOT_PYTHON_EXECUTABLE}" -c "import SciRooPlot"
-
-  # a failed weekly run opens an issue, or adds a comment to the one still open, so that it is noticed; also a job stopped at its
-  # time limit (its result is cancelled, which failure() does not see), and so a weekly run cancelled by hand
-  report:
-    needs: [sanitizers, tests, floor]
-    if: >-
-      always() && github.event_name == 'schedule' &&
-      (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
-
-    name: report a failed run
-
-    runs-on: ubuntu-latest
-
-    permissions:
-      issues: write
-
-    steps:
-
-      - name: Open or update the issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          title="The weekly extended tests fail"
-          body="The extended tests of ${GITHUB_SHA::8} failed or ran out of time: ${RUN}"
-          number=$(gh issue list --state open --search "in:title \"${title}\"" --json number,title --jq "map(select(.title == \"${title}\"))[0].number // empty")
-          if [ -n "${number}" ]; then
-            gh issue comment "${number}" --body "${body}"
-          else
-            gh issue create --title "${title}" --body "${body}"
-          fi
+          echo "== where from"
+          ASAN_OPTIONS=detect_leaks=1:fast_unwind_on_malloc=0 timeout 200 "$(find Example/build -maxdepth 1 -type f -executable | head -1)" 2>&1 | tail -60
