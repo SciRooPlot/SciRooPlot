@@ -975,7 +975,7 @@
 
       - Wildcards select all matching files and/or folders within the files (e.g. `AO2D_*.root:DF_*`).
 
-      - Relative paths start at the current directory, `SRC_DIR` gives paths relative to #plot-def-file; environment variables are expanded.
+      - Relative paths start at the current directory, `SRC_DIR` gives paths relative to #plot-def-file. Environment variables are expanded.
 
       - Inputs are searched in the order they were added (files from directories or wildcards alphabetically) and the first match counts; `.MergeInputs()` reads all of them together.
 
@@ -1023,24 +1023,24 @@
         [
           ```cpp
           auto myHist = new TH1D("myHist", "", 100, -5, 5);
-          pm.AddDataSource("sourceG", myHist);
+          pm.AddDataSource("sourceH", myHist);
 
           auto myGraph = new TGraph();
           myGraph->SetName("myGraph"); // graph needs a name!
           auto myFunc = new TF1("myFunc", "gaus", -5, 5);
-          pm.AddDataSource("sourceG", {myGraph, myFunc});
+          pm.AddDataSource("sourceH", {myGraph, myFunc});
           ```
         ],
         [
           ```python
           import ROOT
           myHist = ROOT.TH1D("myHist", "", 100, -5, 5)
-          pm.AddDataSource("sourceG", myHist)
+          pm.AddDataSource("sourceH", myHist)
 
           myGraph = ROOT.TGraph()
           myGraph.SetName("myGraph")  # graph needs a name!
           myFunc = ROOT.TF1("myFunc", "gaus", -5, 5)
-          pm.AddDataSource("sourceG", [myGraph, myFunc])
+          pm.AddDataSource("sourceH", [myGraph, myFunc])
           ```
         ],
       )
@@ -1275,7 +1275,7 @@
             df = pd.DataFrame({"pt": values ** 2, "det": "TPC"})
             myTable = table("tracks", df)
 
-            pm.AddDataSource("sourceH",
+            pm.AddDataSource("sourceI",
                              [myGraph, myHist, my2DHist, myTable])
             ```
           ],
@@ -1443,7 +1443,7 @@
 
       - Drawing styles are configured via `SetDrawOption()`, accepting both native ROOT drawing option strings and predefined aliases (e.g. `points`, `line`, `curve`, `band`, `boxes`, `hist`, `colz`).
 
-      - A `Data` object can be defined once and reused as template: `layout("name")` gives the data with all its properties (appearance, projections, modifiers), ensuring a consistent appearance.
+      - A `Data` object can be defined once and reused as template: `model("name")` gives the data with all its properties (appearance, projections, modifiers), ensuring a consistent appearance.
 
       - See the #link(<appx-data>)[#text(fill: main-color)[appendix]] for the `Data` and `Ratio` setters.
     ],
@@ -1458,18 +1458,18 @@
           plot[1](1).SetColor(kRed);
           plot[1](2).SetMarkerStyle(kOpenCircle);
 
-          Data layout = Data()
+          Data model = Data()
             .SetDataSource("sourceA")
             .SetDrawOption(curve)
             .SetLineStyle(kDashDotted)
             .SetLineWidth(4.0)
             .SetLineColor(kOrange);
 
-          // reuse as template: layout("name") gives the data
-          plot[1].AddData(layout("graph1"));
-          plot[1].AddData(layout("graph2"), "label").SetColor(kBlue);
+          // reuse as template: model("name") gives the data
+          plot[1].AddData(model("graph1"));
+          plot[1].AddData(model("graph2"), "label").SetColor(kBlue);
 
-          plot[1].AddRatio(layout("h1"), Data("h2", "sourceB"));
+          plot[1].AddRatio(model("h1"), Data("h2", "sourceB"));
           ```
         ],
         [
@@ -1481,18 +1481,18 @@
           plot[1](1).SetColor(kRed)
           plot[1](2).SetMarkerStyle(kOpenCircle)
 
-          layout = (Data()
+          model = (Data()
               .SetDataSource("sourceA")
               .SetDrawOption(curve)
               .SetLineStyle(kDashDotted)
               .SetLineWidth(4.0)
               .SetLineColor(kOrange))
 
-          # reuse as template: layout("name") gives the data
-          plot[1].AddData(layout("graph1"))
-          plot[1].AddData(layout("graph2"), "label").SetColor(kBlue)
+          # reuse as template: model("name") gives the data
+          plot[1].AddData(model("graph1"))
+          plot[1].AddData(model("graph2"), "label").SetColor(kBlue)
 
-          plot[1].AddRatio(layout("h1"), Data("h2", "sourceB"))
+          plot[1].AddRatio(model("h1"), Data("h2", "sourceB"))
           ```
         ],
       )
@@ -1625,7 +1625,9 @@
           # legend 2 ("Graph")
           plot[1].AddLegend(0.06, 0.2)
 
-          plot[1].GetLegend(2).AddEntry("Best fit").SetSymbolElements("L").SetLine(kSolid, 2.0, kRed)
+          plot[1].GetLegend(2) \
+                 .AddEntry("Best fit") \
+                 .SetSymbolElements("L").SetLine(kSolid, 2.0, kRed)
 
           # auto-placed: best-fitting or given corner
           plot[1].AddLegend()
@@ -1652,33 +1654,35 @@
     columns: (47%, 50%),
     gutter: 3%,
     [
-      - `Scale(factor)` multiplies the object's values (`y` for 1D data, `z` for 2D data); `Normalize()` and `NormalizeToMaximum()` pick that factor automatically, from the integral or the peak.
+      - `Scale(factor)` multiplies the values. `Normalize()` picks the factor so that the sum of the bins is 1, `NormalizeToMaximum()` so that the highest bin is 1, `NormalizeArea()` so that the area (contents times bin widths) is 1.
 
-      - `DivideBinWidth()` divides the contents by the bin widths; `Density()` does that and normalizes the integral to one (a probability density from counts). For data already divided by the bin widths (e.g. dN/dpT) use `NormalizeArea()`: its area becomes one.
+      - `DivideBinWidth()` divides the contents by the bin widths. `Density()` also scales the area to 1: a probability density from counts. Data already divided by the bin widths (e.g. dN/dpT) needs `NormalizeArea()` instead.
 
-      - `RebinX()` / `RebinY()` / `RebinZ()` -- and the `RebinXY()` / `RebinXYZ()` shortcuts -- merge neighboring bins along an axis, a number of them or into the bins between new edges (edges of the input). Histograms only.
+      - `RebinX(n)` merges `n` neighbouring bins, `RebinX(edges)` all bins between new edges, which have to be edges of the input. Also for `Y` and `Z`; histograms only.
 
       - `Cumulative()` replaces the histogram with its running sum, low to high; pass `false` for a high-to-low sum. 1D histograms only.
 
-      - `Smooth()` applies ROOT's smoothing algorithm, repeated `nIterSmooth` times. For profiles it smooths the mean values of the filled bins (empty bins have no mean) and keeps their errors.
+      - `Smooth(n)` applies ROOT's smoothing `n` times.
 
       - `ScaleX()` / `ScaleY()` / `ScaleZ()` rescale the axis itself (e.g. a unit conversion).
+
+      - The order in which you write them does not matter. They are always applied like this: scale the axis, rebin, divide by the bin width, smooth, normalize, running sum, `Scale()` and `NormalizeToMaximum()`.
     ],
     [
       #code-block(
         [
           ```cpp
-          // Normalize the integral to 1, merge bin pairs
+          // Merge bin pairs, scale the sum of the bins to 1
           plot[1].AddData("h", "sourceA")
-                 .Normalize()
-                 .RebinX(2);
+                 .RebinX(2)
+                 .Normalize();
           // 30% of the frame free above the data (legend)
           plot[1]['Y'].SetRoomAboveMax(0.3);
 
-          // Running sum (low -> high), then convert axis units
+          // Running sum (low -> high), with the x axis in MeV instead of GeV
           plot[1].AddData("h2", "sourceA")
-                 .Cumulative()
-                 .ScaleX(1000.0);  // e.g. GeV -> MeV
+                 .ScaleX(1000.0)
+                 .Cumulative();
 
           // dN/dpT-style density: content divided by bin width
           plot[1].AddData("h3", "sourceA")
@@ -1687,17 +1691,17 @@
         ],
         [
           ```python
-          # Normalize the integral to 1, merge bin pairs
+          # Merge bin pairs, scale the sum of the bins to 1
           plot[1].AddData("h", "sourceA") \
-                 .Normalize() \
-                 .RebinX(2)
+                 .RebinX(2) \
+                 .Normalize()
           # 30% of the frame free above the data (legend)
           plot[1]['Y'].SetRoomAboveMax(0.3)
 
-          # Running sum (low -> high), then convert axis units
+          # Running sum (low -> high), with the x axis in MeV instead of GeV
           plot[1].AddData("h2", "sourceA") \
-                 .Cumulative() \
-                 .ScaleX(1000.0)  # e.g. GeV -> MeV
+                 .ScaleX(1000.0) \
+                 .Cumulative()
 
           # dN/dpT-style density: content divided by bin width
           plot[1].AddData("h3", "sourceA") \
@@ -1871,7 +1875,7 @@
     [
       - Ratios combine a numerator and a denominator into a single `Ratio` object via `AddRatio()`.
 
-      - Numerator and denominator are given as `{name, source}` (python: `[name, source]`) or as complete `Data` objects, e.g. from a template (`style("name")`); their projections and modifiers act on the inputs, the ratio takes the appearance of the numerator. A predefined `Ratio(numerator, denominator)` can be added as well.
+      - Numerator and denominator are given as #if lang == "py" [`[name, source]`] else [`{name, source}`] or as complete `Data` objects, e.g. from a template (`model("name")`); their projections and modifiers act on the inputs, the ratio takes the appearance of the numerator. A predefined `Ratio(numerator, denominator)` can be added as well.
 
       - Use `SetCorrelated()` when the numerator is a sub-sample of the denominator (e.g. a selection vs. its parent sample) -- this applies binomial error propagation instead of treating the two as independent.
 
@@ -2086,7 +2090,7 @@
     [
       #api-section("Adding content", (
         [`AddData(name, dataset, label = {})`], [Add data looked up by name from a registered source.],
-        [`AddData(data, label = {})`], [Add a complete `Data` object, e.g. `Data(name, dataSource)` or `layout(name)`.],
+        [`AddData(data, label = {})`], [Add a complete `Data` object, e.g. `Data(name, dataSource)` or `model(name)`.],
         [`AddFunction(function, label = {})`], [Add a `TF1`-style function expression.],
         [`AddPoints(x, y, label = {})`], [Add points from separate X/Y arrays, or (x, y) pairs.],
         [`AddLine`, `AddArrow`, `AddVerticalLine`, `AddRegionX`, ...], [Add a shape: drawn, but not data (no legend row, not in the ranges).],
