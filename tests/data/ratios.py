@@ -281,9 +281,9 @@ for num in ("graph", "hist"):
         said = {cut: [int(w.split(f" {'of' if den == 'den' else ('points' if num == 'graph' else 'bins')} ")[0].split()[-1]) for w in run.warnings(f"cut_{num}_{den}_{cut}") if text in w] for cut in CUTS}
         check(f"{num} / {den}: only the points a range of the ratio leaves are counted as beyond the denominator", said == {"none": [4], "inside": [], "partly": [1]}, str(said))
         if den == "den":
-            expectedWarnings += [f"points of {num}:beyond are outside the range"] * 2
+            expectedWarnings += [(f"cut_{num}_{den}_{cut}", f"points of {num}:beyond are outside the range") for cut in ("none", "partly")]
         else:
-            expectedWarnings += [f"{n} {'points' if num == 'graph' else 'bins'} of {num}:beyond lie outside the range of function" for n in (4, 1)]
+            expectedWarnings += [(f"cut_{num}_{den}_{cut}", f"{n} {'points' if num == 'graph' else 'bins'} of {num}:beyond lie outside the range of function") for cut, n in (("none", 4), ("partly", 1))]
 cutShort = []
 for i, (lo, hiNum, hiDen) in enumerate(funcRanges):
     drawn = run.drawn(f"func_ends{i}")
