@@ -1,6 +1,6 @@
 """Data without a drawing option follows one rule, the same for histograms and graphs: data with a fill is drawn as hist (graphs as area),
 data with a marker style or size set, with errors (any non-zero error, as plain ROOT gives them: the square roots of the contents of a
-histogram filled without weights count) or a graph of a single point (or of points all at one place) as points, other data (all errors zero) as hist (graphs as line); 2d data and 3d histograms as colz (the colour scale on the frame, for 3d histograms drawn by a histogram of its own); other functions with ROOT's default (a map of a 2d graph of a single point is warned about: ROOT draws nothing); a polar graph with a fill as area filled on its polar grid.
+histogram filled without weights count), the rows of a tree or table (Scatter) or a graph of a single point (or of points all at one place) as points, other data (all errors zero) as hist (graphs as line); 2d data and 3d histograms as colz (the colour scale on the frame, for 3d histograms drawn by a histogram of its own); other functions with ROOT's default (a map of a 2d graph of a single point is warned about: ROOT draws nothing); a polar graph with a fill as area filled on its polar grid.
 The fill of the input counts only when its style is kept (SetKeepInputStyle), and the fill ROOT gives every TEfficiency is not a fill.
 Covers: ROOT's default fill of a TEfficiency.
 """
@@ -75,7 +75,27 @@ for i, case in enumerate(todo):
     source = "filled" if case["style"] in INPUT_FILL else source_of(case["variant"])
     STYLES[case["style"]][0](add_data(plot[1], case["kind"], source, case["variant"]))
     p.pm.AddPlot(plot)
+# the rows of a table: points, also without errors, unless a fill or a drawing option is set; also as a ratio
+with open(p.path("rows.csv"), "w") as f:
+    f.write("a,b\n1,2\n2,1\n3,4\n")
+p.pm.AddDataSource("rows", p.path("rows.csv"))
+SCATTERED = {
+    "nothing set": (lambda d: d, "points"),
+    "a line style": (lambda d: d.SetLineStyle(2), "points"),
+    "a fill": (lambda d: d.SetFill(1001, ROOT.kRed), "area"),
+    "a drawing option": (lambda d: d.SetDrawOption(S.line), "line"),
+}
+for i, (setup, _) in enumerate(SCATTERED.values()):
+    plot = S.Plot(f"s{i}", "rule", "1d")
+    setup(plot[1].AddData("rows", "rows").Scatter("a", "b"))
+    p.pm.AddPlot(plot)
+plot = S.Plot("s_ratio", "rule", "1d")
+plot[1].AddRatio("rows", "rows", "rows", "rows").Both().Scatter("a", "b")
+p.pm.AddPlot(plot)
 run = p.plot("rule")
+for name, what, alias in [(f"s{i}", what, alias) for i, (what, (_, alias)) in enumerate(SCATTERED.items())] + [("s_ratio", "a ratio of two", "points")]:
+    drawn, want = run.drawn(name, "rule"), no_scale(TABLE[alias]["graph"])
+    check(f"the rows of a table (Scatter), {what}: drawn as {alias}", bool(drawn) and drawn[0][1] == want, f"{drawn}, expected '{want}'")
 
 for i, case in enumerate(todo):
     what = describe(case)

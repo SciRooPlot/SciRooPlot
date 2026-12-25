@@ -248,7 +248,7 @@ def drawing_options(aliases):
         "(*as graph* / *as histogram*). An alias neither of them can draw, and a graph that cannot be made a histogram (points at one x), gives a WARNING and the rule below;",
         "an alias other types cannot draw gives a WARNING and ROOT's default.",
         "Without a drawing option the same rule applies to histograms and graphs: data with a fill is drawn as `hist` (graphs: `area`),",
-        "data with a marker style or size set, with non-zero errors or a graph of a single point as `points`, other data as `hist` (graphs: `line`); 2D histograms, graphs and functions, and 3D histograms as `colz`.",
+        "data with a marker style or size set, with non-zero errors, from `Scatter` or a graph of a single point as `points`, other data as `hist` (graphs: `line`); 2D histograms, graphs and functions, and 3D histograms as `colz`.",
         "",
         "| alias | 1D histogram | graph | function | 2D histogram | 2D graph | 2D function | 3D histogram | 3D function |",
         "|---|---|---|---|---|---|---|---|---|",
