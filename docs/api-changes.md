@@ -106,6 +106,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A column of a tree that is damaged in its file was reported as an invalid query, with the advice to call a function of RDataFrame | The message names the column, the row and the file as damaged | behaviour | Nothing. |
 | A function with a closing bracket too many (`sin(x))`) or with a constant of ROOT alone (`pi`, `e`), also as reference function, crashed the program; one with an unmatched quotation mark or a comment (`x//2`) never returned | The first and last are refused with the reason, constants are drawn | behaviour | Nothing. |
 | Filled triangles, stars, diamonds and crosses reaching over the lower edge of a png, jpg or gif, and markers with a thick outline over its left edge (points at the end of an axis in a pad without margin), crashed the program | The margin is made as large as the markers need, with a warning | behaviour | Set a larger margin or `SetRoomBelowMin` to avoid the warning. |
+| A 3d view (lego, surf, a 3d histogram) with an axis or a range reaching about 1e16 crashed the program | The plot is not made, with an error naming the axis | behaviour | Scale the axis (`ScaleX`). |
 
 ### Input validation
 
