@@ -51,6 +51,12 @@ def bins(sel):
     return [b for b in range(1, NBINS + 1) if LOW + (b - 1) * width < end and LOW + b * width > start] or [round((start - LOW) / width) + 1]
 
 
+def cuts_bins(sel):
+    """whether an end of a range of axis values lies within a bin of the axis"""
+    width = (HIGH - LOW) / NBINS
+    return any(LOW < end < HIGH and (end - LOW) % width for end in sel[1:3])
+
+
 def bin_of(values):
     return np.clip(np.floor((values - LOW) / (HIGH - LOW) * NBINS).astype(int) + 1, 0, NBINS + 1)
 
@@ -126,9 +132,14 @@ hn2 = ROOT.THnD("THn2D", "", 2, axes[:2], lows[:2], highs[:2])
 hp3 = ROOT.TProfile3D("TProfile3D", ";x;y;z", NBINS, LOW, HIGH, NBINS, LOW, HIGH, NBINS, LOW, HIGH)
 for i in range(N):
     hp3.Fill(EVENTS["x"][i], EVENTS["y"][i], EVENTS["z"][i], EVENTS["w"][i])
+counts = ROOT.TH2D("counts", "", 2, 0.0, 2.0, 12, -0.5, 11.5)  # bins around whole numbers, and four of them in a bin
+counts4 = ROOT.TH2D("counts4", "", 2, 0.0, 2.0, 3, -0.5, 11.5)
+for h in (counts, counts4):
+    for number in range(12):
+        h.Fill(0.5, number, number + 1)
 graph = ROOT.TGraph(2)  # a type without projections
 graph.SetName("TGraph")
-for obj in (h3, hn, hs, h2, hp, hn2, hp3, graph):
+for obj in (h3, hn, hs, h2, hp, hn2, hp3, counts, counts4, graph):
     f.WriteObject(obj, obj.GetName())
 f.Close()
 ROOT.RDF.FromNumpy({k: np.ascontiguousarray(v) for k, v in EVENTS.items()}).Snapshot("tree", p.path("tree.root"))
@@ -238,6 +249,12 @@ for i, (name, select, _) in enumerate(TITLED):
     plot = S.Plot(f"t{i}", "routes", "1d" if len(TITLED[i][2]) == 1 else "2d")
     select(plot[1].AddData(name, "hists"))
     p.pm.AddPlot(plot)
+# ranges of whole numbers: (input, first, last number), the sum of the numbers taken, whether numbers not asked for are among them
+NUMBERS = [(("counts", 3, 5), 15, False), (("counts", 0, 2), 6, False), (("counts", 3.2, 5), 15, True), (("counts4", 4, 7), 26, False), (("counts4", 5, 7), 26, True), (("counts4", 4, 9), 68, True)]
+for i, ((name, first, last), _, _) in enumerate(NUMBERS):
+    plot = S.Plot(f"n{i}", "routes", "1d")
+    plot[1].AddData(name, "hists").ProjectX(first, last)
+    p.pm.AddPlot(plot)
 run = p.plot("routes")
 
 expectedErrors = []
@@ -259,7 +276,21 @@ try:
 except ValueError as e:
     refused = str(e)
 check("a named axis that is kept is refused", "Profile cannot average axis 0, which it profiles along" in refused, refused)
-check("no warnings", not run.warnings(), first_five(run.warnings()))
+# a range ending within bins takes them as a whole: a message says so, once per input and range of a plot
+cutting = {f"r{i}": [s for s in SELECTIONS[case["selection"]] if s[3] and cuts_bins(s)] for i, case in enumerate(todo) if case["input"] != "tree"}
+cutting = {name: sels for name, sels in cutting.items() if sels}
+ofNumbers = [line for line in run.warnings() if "of counts" in line]
+for i, (chosen, total, isCut) in enumerate(NUMBERS):
+    objs = run.drawn(f"n{i}", "routes")
+    said = [line for line in ofNumbers if f"Plot n{i} " in line]
+    check(f"a range of whole numbers takes their bins, those not asked for are said: {chosen}", bool(objs) and objs[0][0].GetBinContent(1) == total and len(said) == int(isCut), f"{objs and objs[0][0].GetBinContent(1)}, {said}")
+told = [line for line in run.warnings() if "ends within bins" in line and line not in ofNumbers]
+wanted = [f"The range [{lo:g}, {hi:g}] on axis {axis} of the " for sels in cutting.values() for axis, lo, hi, _ in sels]
+unmatched, unexpected = match_messages(told, wanted, False)
+check("every range ending within bins is reported once, no other", cutting and not unmatched and not unexpected, first_five(unmatched + unexpected))
+check("the range the bins cover is given", any(line.endswith("ends within bins, which are taken as a whole: it is [2, 7].") for line in told), first_five(told))
+others = [line for line in run.warnings() if line not in told and line not in ofNumbers]
+check("no other warnings", not others, first_five(others))
 of_root = [line for line in run.log.splitlines() if "Warning in <" in line]  # several profiles of one tree: booked under the same name
 check("no warnings of ROOT", not of_root, first_five(of_root))
 unmatched, unexpected = match_messages(run.errors(), expectedErrors, False)
