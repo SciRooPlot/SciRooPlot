@@ -491,6 +491,7 @@ class PlotPainter
   static std::vector<double_t> StepEdges(const item_state_t& state, double_t min, double_t max, int32_t nSteps);
   static std::pair<double_t, double_t> FiniteRange(const item_state_t& state, TF1* func, double_t min, double_t max, bool forFrame);
   static constexpr double_t kLargestFunctionValue = 1e300;  // beyond it the margins of an axis range become infinite
+  static constexpr double_t kLargestTime{1e15};             // seconds: the calendar functions have no date for much larger ones (years are 32 bit)
   static void AvoidPoles(const item_state_t& state, TF1* func);
   static void LeaveOutUndefinedValues(const item_state_t& state, TF1* func);
   static void WarnOfUndefinedValues(const item_state_t& state, TF2* func);

@@ -356,6 +356,13 @@ for name, (data, form, divisions, limits) in DATES.items():
         if limits:
             plot[0]["X"].SetRange(*limits)
         times.pm.AddPlot(plot)
+# an offset of the times beyond any date: the labels are of no use, but the plot is made
+plot = S.Plot("no_date", "no_date", "1d_3x1")
+plot[1].AddFunction("x").SetRangeX(0.0, 1e8)
+plot[1]["X"].SetTimeFormat("%Y%F1970-01-01 00:00:00s1e300")
+times.pm.AddPlot(plot)
+run = times.plot("no_date")
+check("a time axis with an offset beyond any date: the plot is made", run.canvas("no_date", "no_date") is not None, " | ".join(run.errors()[:3]))
 run = times.plot("times")
 for name in DATES:
     cut = {(padID, side): [edge_pixels(f"{name}_{flag}", "times", padID, side) for flag in (True, False)] for padID in (2, 3) for side in ("left", "right")}

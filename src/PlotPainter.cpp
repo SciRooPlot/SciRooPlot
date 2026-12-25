@@ -8992,7 +8992,8 @@ double_t PlotPainter::TimeOffset(const TAxis* axis)
   time.tm_year -= 1900;
   time.tm_mon -= 1;
   const size_t fraction = format.find('s', start);
-  return static_cast<double_t>(TTimeStamp::MktimeFromUTC(&time)) + ((fraction != string::npos) ? std::strtod(format.data() + fraction + 1, nullptr) : 0.);
+  const double_t offset = static_cast<double_t>(TTimeStamp::MktimeFromUTC(&time)) + ((fraction != string::npos) ? std::strtod(format.data() + fraction + 1, nullptr) : 0.);
+  return std::clamp(offset, -kLargestTime, kLargestTime);
 }
 
 //**************************************************************************************************
@@ -9009,9 +9010,12 @@ vector<string> PlotPainter::LabelTexts(const TAxis* axis, const vector<double_t>
     const bool isGmt = str_contains(axis->GetTimeFormat(), "GMT");
     vector<string> times;
     for (double_t value : values) {
-      const auto time = static_cast<time_t>(value + TimeOffset(axis));
       array<char, 256> text{};
-      if (const std::tm* parts = (isGmt) ? std::gmtime(&time) : std::localtime(&time)) std::strftime(text.data(), text.size(), format.data(), parts);
+      const double_t seconds = value + TimeOffset(axis);
+      if (std::abs(seconds) <= kLargestTime) {
+        const auto time = static_cast<time_t>(seconds);
+        if (const std::tm* parts = (isGmt) ? std::gmtime(&time) : std::localtime(&time)) std::strftime(text.data(), text.size(), format.data(), parts);
+      }
       times.emplace_back(text.data());
     }
     return times;
