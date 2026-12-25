@@ -95,7 +95,7 @@ vector<string> split_words(const string& line)
   return words;
 }
 
-string formula_error(const string& formula)
+string formula_error(const string& formula, bool isCode)
 {
   static const std::regex digitSeparator(R"((\d)'(?=\d))");
   const string code = std::regex_replace(formula, digitSeparator, "$1");
@@ -109,7 +109,12 @@ string formula_error(const string& formula)
     } else if (c == '\'' || c == '"') {
       quote = c;
     } else if (c == '/' && i + 1 < code.size() && (code[i + 1] == '/' || code[i + 1] == '*')) {
-      return fmt::format("/{} starts a comment", code[i + 1]);
+      if (!isCode) return fmt::format("/{} starts a comment", code[i + 1]);
+      const bool isLine = (code[i + 1] == '/');
+      i = code.find((isLine) ? "\n" : "*/", i + 2);
+      if (i == string::npos && !isLine) return "a /* is not closed";
+      if (i == string::npos) break;
+      if (!isLine) ++i;
     } else if (c == '(' || c == '[' || c == '{') {
       open += c;
     } else if (c == ')' || c == ']' || c == '}') {
