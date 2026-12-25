@@ -103,6 +103,20 @@ bool PlotManager::OutputWriter::CanWrite(const string& path)
 
 //**************************************************************************************************
 /**
+ * Whether no input of the data sources is written over with the file (reported otherwise): with the output folder set to that of the
+ * data, a group or plot named like an input file would replace it.
+ */
+//**************************************************************************************************
+bool PlotManager::OutputWriter::IsFreeOfInputs(const string& path) const
+{
+  const string dataSource = mManager.mReader.SourceWithInput(path);
+  if (dataSource.empty()) return true;
+  logger::error("Nothing is written to {}: it is an input of data source {}. Set another output folder with {}.", path, dataSource, HowToSetOutputDirectory());
+  return false;
+}
+
+//**************************************************************************************************
+/**
  * The gif of mode gif+ and the pdf of mode pdf+ are closed once all plots are painted: the last frame or page written then.
  */
 //**************************************************************************************************
@@ -166,6 +180,7 @@ bool PlotManager::OutputWriter::SavePlotsToRootFile()
       logger::warning("The plots are saved to {}: {} is the file of mode data.", InOutputFolder(filePath), mDataRootFile);
     }
     const string fileName = std::filesystem::path(filePath).filename().string();
+    if (!IsFreeOfInputs(filePath)) return false;
     if (!CreateFolder(std::filesystem::path(filePath).parent_path().string())) return false;
     const string tmpPath = util::temporary_file(filePath);
     TFile outputFile(tmpPath.data(), "RECREATE");
@@ -262,6 +277,7 @@ bool PlotManager::OutputWriter::SaveDataToRootFile(const set<std::pair<string, s
   if (!anyData) return true;
   if (!CreateOutputDirectory()) return false;
   const string filePath = OutputFolder() + "/" + mDataRootFile;
+  if (!IsFreeOfInputs(filePath)) return false;
   const string tmpPath = util::temporary_file(filePath);
   TFile outputFile(tmpPath.data(), "RECREATE");
   if (outputFile.IsZombie()) {
@@ -875,6 +891,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
   }
   // written: the file exists and, if one was there before, it could be written over (a failed write leaves the earlier file; its time
   // cannot tell, file systems with timestamps in seconds keep it for a picture written again within the same second)
+  if (mode == plot_mode_t::root && !IsFreeOfInputs(fullName)) return false;
   if (!CanWrite(fullName)) {
     logger::error("Could not write {}.", fullName);
     return false;

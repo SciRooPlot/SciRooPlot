@@ -1064,6 +1064,27 @@ size_t PlotManager::DataReader::ExpandInputsToRead(const set<string>& sourcesToR
 
 //**************************************************************************************************
 /**
+ * The data source a file is an input of (empty: none), for the modes writing ROOT files: they do not write over it. Files a folder or
+ * wildcard given as input finds do not count: those may be plots of an earlier run.
+ */
+//**************************************************************************************************
+string PlotManager::DataReader::SourceWithInput(const string& path) const
+{
+  std::error_code ec;
+  if (!std::filesystem::is_regular_file(path, ec)) return "";
+  for (const auto& [dataSource, inputs] : mInputs) {
+    for (const auto& input : inputs) {
+      if (is_remote(input)) continue;
+      string unsetVariable;  // no word about it: this data source may not be needed
+      const string file = split_input_path(expand_path(input, &unsetVariable).value_or(""))[0];
+      if (std::filesystem::is_regular_file(file, ec) && std::filesystem::equivalent(file, path, ec)) return dataSource;
+    }
+  }
+  return "";
+}
+
+//**************************************************************************************************
+/**
  * Notes the time an input file of a data source was written, to notice it rewritten: only for a local file other than the user data.
  */
 //**************************************************************************************************

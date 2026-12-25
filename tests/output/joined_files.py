@@ -3,12 +3,12 @@ after the deepest group all its plots are in and lies next to the folder of that
 <project>.<ending> in the output directory; the run ends with the line "Saved <n> plots to <file>." naming it by its path within the output directory, and
 writes no other file. The ROOT file of root+ holds the canvases in the folders of their groups, whatever its name.
 The modes writing a file per plot add no such line. A joined file that cannot be written is an error and the run fails. A joined file at the path of the file of a plot is said; the file of mode data is never
-replaced (a group named like it in other case gets its own file).
+replaced (a group named like it in other case gets its own file). An input file of a data source is never written over (modes root+, root and data).
 Cases: the three modes × plots of one group, of nested groups, of groups with a common parent, of unrelated groups, a single plot."""
 
 import os
 
-from srptest import ROOT, Project, S, add_data, check, finish, saved_file
+from srptest import ROOT, Project, S, add_data, check, finish, saved_file, write_objects
 
 p = Project("joined_files")
 p.inputs()
@@ -68,4 +68,22 @@ for ending in ("pdf", "gif"):
     os.makedirs(os.path.join(blocked, f"other.{ending}", "kept"))
     run = c.plot("other", "d", ending + "+", env={"SCIROOPLOT_OUTDIR": blocked})
     check(f"{ending}+ whose file cannot be written: an error naming it, nothing said to be saved, the run fails", run.rc != 0 and any(f"Could not write {os.path.join(blocked, 'other.' + ending)}" in line for line in run.errors()) and "Saved " not in run.log, run.log[-400:])
+# an input file at the path of an output file is not written over: the output folder set to the one of the data
+i = Project("over_input")
+data = i.path("data")
+os.makedirs(os.path.join(data, "ana"))
+for source, path in (("joined", "ana.root"), ("single", "ana/pt.root"), ("buffer", "Data.root")):
+    write_objects(os.path.join(data, path), {"h": ROOT.TH1D(f"h_{source}", "", 5, 0, 1)})
+    i.pm.AddDataSource(source, os.path.join(data, path))
+plot = S.Plot("pt", "ana", "1d")
+for source in ("joined", "single", "buffer"):
+    plot[1].AddData("h", source)
+i.pm.AddPlot(plot)
+for mode, path in (("root+", "ana.root"), ("root", "ana/pt.root"), ("data", "Data.root")):
+    path = os.path.join(data, path)
+    before = open(path, "rb").read()
+    run = i.plot(mode=mode, env={"SCIROOPLOT_OUTDIR": data})
+    check(f"{mode}: an input file is not written over, the error names it", open(path, "rb").read() == before and run.rc != 0 and any(f"Nothing is written to {path}: it is an input of data source" in line for line in run.errors()), run.log[-400:])
+run = i.plot(mode="pdf", env={"SCIROOPLOT_OUTDIR": data})
+check("pdf: other files are written beside the inputs", run.rc == 0 and os.path.isfile(os.path.join(data, "ana", "pt.pdf")), run.log[-400:])
 finish()

@@ -71,6 +71,7 @@ class PlotManager::DataReader
   void LoadDataSources(const std::optional<std::string>& file = {}, bool replace = false);
   std::vector<std::string> ExpandInputs(const std::string& dataSource) const;
   void ClearDataBuffer();
+  std::string SourceWithInput(const std::string& path) const;
 
   const data_buffer_t& Buffer() const { return mDataBuffer; }
   // whether data was read under the key (the name with the suffix of its request)
