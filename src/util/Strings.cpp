@@ -95,6 +95,33 @@ vector<string> split_words(const string& line)
   return words;
 }
 
+string formula_error(const string& formula)
+{
+  static const std::regex digitSeparator(R"((\d)'(?=\d))");
+  const string code = std::regex_replace(formula, digitSeparator, "$1");
+  string open;     // the brackets not closed yet
+  char quote = 0;  // of the text or character the position is in
+  for (size_t i = 0; i < code.size(); ++i) {
+    const char c = code[i];
+    if (quote) {
+      if (c == '\\') ++i;
+      if (c == quote) quote = 0;
+    } else if (c == '\'' || c == '"') {
+      quote = c;
+    } else if (c == '/' && i + 1 < code.size() && (code[i + 1] == '/' || code[i + 1] == '*')) {
+      return fmt::format("/{} starts a comment", code[i + 1]);
+    } else if (c == '(' || c == '[' || c == '{') {
+      open += c;
+    } else if (c == ')' || c == ']' || c == '}') {
+      const char partner = (c == ')') ? '(' : ((c == ']') ? '[' : '{');
+      if (open.empty() || open.back() != partner) return fmt::format("a {} closes no {}", c, partner);
+      open.pop_back();
+    }
+  }
+  if (quote) return fmt::format("a {} has no partner", quote);
+  return (open.empty()) ? "" : fmt::format("a {} is not closed", open.back());
+}
+
 string expression_pitfall(const string& expression)
 {
   // without strings and characters, and without the types of templates (static_cast<int>(x), std::pow<2, 3>(x)): their < and commas are none
