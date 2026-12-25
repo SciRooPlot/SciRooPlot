@@ -263,6 +263,8 @@ def kind_request(kind, data, var, rng_, weight):
         data.Scatter(var, "y", "z")
     elif kind == "scatter4":
         data.Scatter(var, "y", "ex", "ey").SetDrawOption(S.points_xerr)
+    elif kind == "scatter_yerr":
+        data.Scatter(var, "y", yErr="ey").SetDrawOption(S.points_xerr)
     elif kind == "scatter6":
         data.Scatter(var, "y", "ex", "ex2", "ey", "ey2").SetDrawOption(S.points_xerr)
     if not kind.startswith(("scatter", "efficiency1d")):
@@ -314,7 +316,8 @@ def kind_reference(kind, values, rows, integer, rng_, weights):
         return {"x": list(values), "y": list(col["y"])}
     if kind == "scatter3":
         return {"x": list(values), "y": list(col["y"]), "z": list(col["z"])}
-    errors = (col["ex"], col["ex"], col["ey"], col["ey"]) if kind == "scatter4" else (col["ex"], col["ex2"], col["ey"], col["ey2"])
+    none = [0.0] * len(values)
+    errors = {"scatter4": (col["ex"], col["ex"], col["ey"], col["ey"]), "scatter_yerr": (none, none, col["ey"], col["ey"]), "scatter6": (col["ex"], col["ex2"], col["ey"], col["ey2"])}[kind]
     return {"x": list(values), "y": list(col["y"]), **{k: list(e) for k, e in zip(("ErrorXlow", "ErrorXhigh", "ErrorYlow", "ErrorYhigh"), errors)}}
 
 
@@ -338,6 +341,7 @@ KINDS = (
     "scatter2",
     "scatter3",
     "scatter4",
+    "scatter_yerr",
     "scatter6",
 )
 BASE = {"project2d": "2d", "project2d_auto": "2d", "project3d": "2d", "project4d": "2d", "project5d_edges": "2d", "project7d": "2d", "profile2d": "2d", "efficiency2d": "2d", "scatter3": "2d"}

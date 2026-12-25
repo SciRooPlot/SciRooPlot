@@ -679,6 +679,14 @@ SETTER_STATEMENTS = {
         'p = Plot("{name}", "g", "1d")\nr = Ratio(Data("h", "s"), Data("h2", "s2"))\np[1].AddRatio(Ratio(r).SetColor(633))\np[1].AddRatio(r)\npm.AddPlot(p)',
         '{\n  Plot p("{name}", "g", "1d");\n  Ratio r(Data("h", "s"), Data("h2", "s2"));\n  p[1].AddRatio(Ratio(r).SetColor(633));\n  p[1].AddRatio(r);\n  pm.AddPlot(p);\n}',
     ),
+    ("Data", "Scatter", ("x", "y", "*", "yErr")): (
+        'p = Plot("{name}", "g", "1d")\np[1].AddData(Data("t", "s").Scatter("x", "y", yErr="w"))\npm.AddPlot(p)',
+        '{\n  Plot p("{name}", "g", "1d");\n  p[1].AddData(Data("t", "s").Scatter("x", "y", "0", "w"));\n  pm.AddPlot(p);\n}',
+    ),
+    ("Ratio", "Scatter", ("x", "y", "*", "yErr")): (
+        'p = Plot("{name}", "g", "1d")\np[1].AddRatio(Ratio(Data("t", "s"), Data("t2", "s2")).Numer().Scatter("x", "y", yErr="w"))\npm.AddPlot(p)',
+        '{\n  Plot p("{name}", "g", "1d");\n  p[1].AddRatio(Ratio(Data("t", "s"), Data("t2", "s2")).Numer().Scatter("x", "y", "0", "w"));\n  pm.AddPlot(p);\n}',
+    ),
     ("Data", "__init__", ("nameAndSource",)): ('p = Plot("{name}", "g", "1d")\np[1].AddData(["h2", "s2"])\npm.AddPlot(p)', None),
     ("Data", "__call__", ("name", "dataSource")): ('p = Plot("{name}", "g", "1d")\np[1].AddData(Data().SetColor(633)("h2", "s2"))\npm.AddPlot(p)', '{\n  Plot p("{name}", "g", "1d");\n  p[1].AddData(Data().SetColor(633)("h2", "s2"));\n  pm.AddPlot(p);\n}'),
     ("Panel", "__init__", ("width", "height")): ('pm.AddBasePlot(Plot("{name}", PanelLayout([[Panel(1.5, 1.), Panel()]])))', '{\n  pm.AddBasePlot(Plot("{name}", PanelLayout({{Panel(1.5, 1.), Panel()}})));\n}'),

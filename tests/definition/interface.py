@@ -19,6 +19,7 @@ import srptest as S
 OPERATORS = {"__call__": "operator()", "__getitem__": "operator[]", "__iadd__": "operator+="}
 # bindings without a method in the reference
 PYTHON_ONLY = {
+    ("*", "Scatter", ("x", "y", "*", "yErr")): "Scatter(x, y, \"0\", yErr) with the name of the argument",
     ("*", "Print", ()): "the reference leaves Print out",
     ("Data", "GetDataSource", ()): "the reference lists only the getters giving access to parts of the definition",
     ("Data", "__init__", ("nameAndSource",)): "a list [name, data source] wherever a Data is taken",

@@ -2269,7 +2269,7 @@ plot[1].AddData("tracks", "src").Project2D(("pt", 50), ("eta", 50))
 plot[1].AddData("tracks", "src").Profile1D(("eta", 70), "pt")          # <pt> vs eta
 plot[1].AddData("tracks", "src").Efficiency1D(("pt", 50), "isReconstructed")  # fraction of the rows that pass, binomial errors
 plot[1].AddData("table", "src").Scatter("x", "y", "ex", "ey")          # graph from columns
-plot[1].AddData("table", "src").Scatter("x", "y", "0", "ey")           # errors in y only (a third column alone is z: a 2D graph)
+plot[1].AddData("table", "src").Scatter("x", "y", yErr="ey")           # errors in y only (a third column alone is z: a 2D graph)
 plot[1].AddData("table", "src").Scatter("x", "y", "0", "0", "y - low", "high - y")  # asymmetric: distances from the point, not values
 plot[1].AddData("events", "src").Define("r", "sqrt(x*x + y*y)").Project1D("r").Entries(1000)
 plot[1].AddData("events", "src").Join("scores").Project1D("scores.value")`, cpp: `plot[1].AddData("tracks", "src").Project1D({"pt", 100, {0.0, 10.0}}).Filter("abs(eta) < 0.8");

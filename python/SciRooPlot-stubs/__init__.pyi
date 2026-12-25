@@ -844,6 +844,9 @@ class Data:
     def Scatter(self, x: str, y: str, xErr: str, yErr: str) -> Data:
         ...
     @typing.overload
+    def Scatter(self, x: str, y: str, *, yErr: str) -> Data:
+        ...
+    @typing.overload
     def Scatter(self, x: str, y: str, xErrLow: str, xErrHigh: str, yErrLow: str, yErrHigh: str) -> Data:
         ...
     @typing.overload
@@ -1086,6 +1089,9 @@ class Ratio(Data):
         ...
     @typing.overload
     def Scatter(self, x: str, y: str, xErr: str, yErr: str) -> Ratio:
+        ...
+    @typing.overload
+    def Scatter(self, x: str, y: str, *, yErr: str) -> Ratio:
         ...
     @typing.overload
     def Scatter(self, x: str, y: str, xErrLow: str, xErrHigh: str, yErrLow: str, yErrHigh: str) -> Ratio:
