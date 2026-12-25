@@ -3132,6 +3132,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
         nMatched = matched.Count();
       }
 
+      shared_nodes_t sharedNodes;
       for (auto info : infos) {
         DataFrameRequest<data_info_t> request(info, what, name + info->GetNameSuffix() + objNameSuffix);
         request.SetRenames(renames);
@@ -3143,7 +3144,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
           ROOT::RDF::RNode node = (hasEntryRange) ? base : matched;
           // only a compiler error is a reason: RDataFrame's own message just points to it
           auto reasonOf = [&](const std::exception&) { return first_error(rootOutput.Text().substr(outputStart), false); };
-          if (defineAliases(node, *info) && request.Prepare(node, (hasEntryRange) ? matchColumns : vector<string>{}, reasonOf)) {
+          if (defineAliases(node, *info) && request.Prepare(node, sharedNodes, (hasEntryRange) ? matchColumns : vector<string>{}, reasonOf)) {
             requests.push_back(std::move(request));
           } else {
             rejected.push_back(info);

@@ -13,7 +13,8 @@ Weighted profiles read in parallel, where some inputs hold weights of 1 only, ha
 the rows are read, a scatter in 3d of a collection, a profile with too many axes, a tree without request) loses only its own plot, with
 the reason (once); the others of the same tree are read as usual, their warnings given once. A binning ROOT cannot make (an end or edge that is not finite, edges
 not increasing, an inverted range) is refused where it is defined, with the reason. The reading summary names the rows, the inputs a tree is chained from and
-the loops over the rows (at most two per group of requests: the automatic ranges, then the results).
+the loops over the rows (at most two per group of requests: the automatic ranges, then the results). Equal filters and expressions of several
+requests are computed once per row.
 Covers: tree aliases, typed requests: the column types, 'return' in identifiers, function bodies, C-string columns in filters,
 Scatter in 3d, the weighted profiles merged by ROOT (TProfile::Merge, ROOT's merge of profiles) and the axis titles of function bodies
 (semicolons), the automatic ranges of columns with inf and nan, a throwing expression loses only its
@@ -737,4 +738,46 @@ print("opened", ROOT.TFile.GetFileCounter() - before)
     found = re.search(r"opened (\d+)", counted.text)
     opened[mode] = int(found.group(1)) if found else None
 check("several modes at once open the inputs as often as one mode, also with a request that failed", opened["png"] and opened["png"] == opened["png,pdf,eps"], str(opened))
+
+# requests of a tree share equal expressions behind equal selections: each is computed once per row, whatever the number of plots; behind
+# another definition of its column, entry range or filter the same expression gives its own rows
+counted = python(
+    f"""
+import ROOT, SciRooPlot as S
+ROOT.gInterpreter.Declare('''
+#include <atomic>
+std::atomic<int> srpFiltered{{0}}, srpComputed{{0}};
+bool srpFilter(double v) {{ ++srpFiltered; return v > 0; }}
+double srpCompute(double v) {{ ++srpComputed; return v; }}
+''')
+pm = S.PlotManager()
+pm.SetOutputDirectory({p.path("shared")!r})
+pm.AddBasePlot(S.PlotManager.MakeBasePlot("1d"))
+pm.AddDataSource("tree", {p.path("tree.root")!r})
+def add(name, change=lambda data: data, bins=10):
+    plot = S.Plot(name, "shared", "1d")
+    change(plot[1].AddData("t", "tree").Project1D(("srpCompute(x)", bins, [-9.0, 9.0]))).Filter("srpFilter(x)")
+    pm.AddPlot(plot)
+for bins in (20, 30, 40, 50):
+    add(f"same{{bins}}", bins=bins)
+pm.GeneratePlots("root+", ".+", "shared")
+print("counted", ROOT.srpFiltered.load(), ROOT.srpComputed.load())
+add("defined", lambda data: data.Define("x", "-x"))
+add("ranged", lambda data: data.Entries(100))
+add("selected", lambda data: data.Filter("y > 0"))
+pm.GeneratePlots("root+", ".+", "shared")
+""",
+    config=config_folder("shared_config"),
+    cwd=WORK,
+)
+found = re.search(r"counted (\d+) (\d+)", counted.text)
+selected = {f"same{bins}": x > 0 for bins in (20, 30, 40, 50)}
+selected.update(defined=x < 0, ranged=x[:100] > 0, selected=(x > 0) & (COLUMNS["y"] > 0))
+nCounted = [int(n) for n in found.groups()] if found else None
+check("requests with the same filter and expression compute them once per row", nCounted == [N, int((x > 0).sum())], f"{nCounted} for {N} rows" if found else counted.text[-300:])
+sharedFile = ROOT.TFile.Open(p.path("shared") + "/shared.root")
+for plotName, rows in selected.items():
+    canvas = sharedFile.Get(f"shared/{plotName}") if sharedFile else None
+    drawn = [h for h in canvas.FindObject("Pad_1").GetListOfPrimitives() if h.InheritsFrom("TH1") and h.GetSumOfWeights()] if canvas else []
+    check(f"a request sharing its filter with others holds its own rows: {plotName}", drawn and all(h.GetSumOfWeights() == rows.sum() for h in drawn), f"{[h.GetSumOfWeights() for h in drawn]}, not {rows.sum()}")
 finish()

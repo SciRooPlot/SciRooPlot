@@ -40,6 +40,8 @@
 #include <cstdint>
 #include <functional>
 #include <limits>
+#include <map>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -109,6 +111,25 @@ class RowCounter : public ROOT::Detail::RDF::RActionImpl<RowCounter>
 
 //**************************************************************************************************
 /**
+ * The nodes of a data frame its requests share, by the steps that lead to them (definitions, entry range, filters): the same selection or
+ * expression in many requests is compiled and evaluated once.
+ */
+//**************************************************************************************************
+struct shared_node_t {
+  // a column holding the values of an expression, see DataFrameRequest::Prepare
+  struct value_t {
+    std::string column;
+    std::string type;  // of the expression
+    bool isDouble{};   // whether the column holds double
+  };
+  ROOT::RDF::RNode node;  // with the columns of all values
+  std::map<std::string, value_t> values{};
+  std::optional<ROOT::RDF::RResultPtr<ULong64_t>> count{};
+};
+using shared_nodes_t = std::map<std::string, shared_node_t>;
+
+//**************************************************************************************************
+/**
  * One data request (projection, profile, scatter plot) of a tree or table, booked on an RDataFrame.
  * All requests of one tree or table are booked on the same data frame so the data is read only once.
  * Template since the type of the request info is only accessible to PlotManager.
@@ -121,7 +142,8 @@ class DataFrameRequest
   DataFrameRequest(const DataInfo* info, std::string context, std::string objName) : mInfo(info), mContext(std::move(context)), mObjName(std::move(objName)) {}
 
   // reasonOf: why ROOT refused an expression (e.g. its compiler error), given in the message naming the expression (empty: none known)
-  bool Prepare(ROOT::RDF::RNode node, const std::vector<std::string>& requiredColumns = {}, const std::function<std::string(const std::exception&)>& reasonOf = {});
+  // shared: the nodes of the data frame the requests prepared before made
+  bool Prepare(ROOT::RDF::RNode node, shared_nodes_t& shared, const std::vector<std::string>& requiredColumns = {}, const std::function<std::string(const std::exception&)>& reasonOf = {});
   // names written in expressions that stand for columns of another name (alias.matched: RDataFrame allows no '.' in defined names)
   void SetRenames(std::vector<std::pair<std::string, std::string>> renames) { mRenames = std::move(renames); }
   bool NeedsAutoRange() const;
@@ -166,6 +188,8 @@ class DataFrameRequest
   std::string mObjName;                                       // name of the resulting object
   std::optional<ROOT::RDF::RNode> mNode;
   std::vector<data_dim_t> mDims;
+  std::vector<std::string> mColumns;  // of the values of each axis
+  std::string mWeightColumn;
   std::string mHistTitle;
   std::vector<std::string> mAxisTitles;
   bool mIsProfile{};
@@ -242,7 +266,7 @@ std::string DataFrameRequest<DataInfo>::Rename(const std::string& code) const
 
 // book everything that is needed before the final result can be booked (defines, filters, entry counts, auto-detection of axis ranges)
 template <typename DataInfo>
-bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, const std::vector<std::string>& requiredColumns, const std::function<std::string(const std::exception&)>& reasonOf)
+bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, shared_nodes_t& shared, const std::vector<std::string>& requiredColumns, const std::function<std::string(const std::exception&)>& reasonOf)
 {
   // ": reason (available columns: ...)" for the message about an expression ROOT refused
   auto refusal = [&](const std::exception& exception) {
@@ -306,13 +330,33 @@ bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, const std::vecto
     return "return " + code + ";";
   };
 
+  // goes on with the node made by a step, or with the one an earlier request made by the same steps
+  std::string steps;
+  auto advance = [&](const std::string& step, const auto& makeNode) {
+    steps += step + '\n';
+    auto known = shared.find(steps);
+    if (known == shared.end()) known = shared.emplace(steps, shared_node_t{makeNode()}).first;
+    node = known->second.node;
+  };
+  auto countRows = [&]() {
+    auto& count = shared.at(steps).count;
+    if (!count) count = RowCounter::Book(node);
+    return *count;
+  };
+  // the node given: with or without the rows that have no match in a joined tree, and with the aliases of the tree the request names
+  std::string start = (requiredColumns.empty()) ? "start" : "start with all rows";
+  for (const auto& column : node.GetDefinedColumnNames()) {
+    start += ' ' + column;
+  }
+  advance(start, [&]() { return node; });
+
   if (dataInfo.definitions.keys && dataInfo.definitions.values) {
     for (size_t i = 0; i < dataInfo.definitions.keys->size(); ++i) {
       const auto& column = dataInfo.definitions.keys->at(i);
       const auto expression = toRootCode(dataInfo.definitions.values->at(i));
       // an existing column is replaced (e.g. to correct or recalibrate it)
       try {
-        node = (node.HasColumn(column)) ? node.Redefine(column, expression) : node.Define(column, expression);
+        advance("define " + column + " " + expression, [&]() { return (node.HasColumn(column)) ? node.Redefine(column, expression) : node.Define(column, expression); });
       } catch (const std::runtime_error& e) {
         logger::error("Illegal expression {} in Define {} for {}{}.", dataInfo.definitions.values->at(i), column, mContext, refusal(e));
         return false;
@@ -320,21 +364,20 @@ bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, const std::vecto
     }
   }
   if (dataInfo.entries.max) {
-    if (dataInfo.entries.min) {
-      node = node.Range(*dataInfo.entries.min, *dataInfo.entries.max);
-    } else {
-      node = node.Range(*dataInfo.entries.max);
-    }
+    const auto first = dataInfo.entries.min.value_or(0);
+    const auto last = *dataInfo.entries.max;
+    advance(fmt::format("range {} {}", first, last), [&]() -> ROOT::RDF::RNode { return node.Range(first, last); });
   }
   // rows without values in these columns (no matching row in a joined tree) are skipped like filtered rows, after the entry range
   for (const auto& column : requiredColumns) {
-    node = FilterMatched(node, column);
+    advance("match " + column, [&]() { return FilterMatched(node, column); });
   }
   if (dataInfo.filters) {
-    mEntriesPreFilter = RowCounter::Book(node);
+    mEntriesPreFilter = countRows();
     for (const auto& filter : *dataInfo.filters) {
       try {
-        node = node.Filter(toRootCode(filter));
+        const std::string code = toRootCode(filter);
+        advance("filter " + code, [&]() -> ROOT::RDF::RNode { return node.Filter(code); });
       } catch (const std::runtime_error& e) {
         // RDataFrame refuses a filter of another type than bool (e.g. an int column) without a compiler error
         if (util::str_contains(e.what(), "does not evaluate to bool")) {
@@ -348,7 +391,7 @@ bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, const std::vecto
       }
     }
   }
-  mEntriesPostFilter = RowCounter::Book(node);
+  mEntriesPostFilter = countRows();
 
   size_t axisID = 1;
   mAutoRanges.resize(mDims.size());
@@ -360,33 +403,45 @@ bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, const std::vecto
   };
   // a column holding the value of an expression: a scalar is stored as double, so that the actions below can be booked with their types known
   // (ROOT compiles an action booked by column names with its interpreter, which takes about half a second per combination of
-  // action and value types; an action with its types given is compiled into the library). The type of the expression itself is read
-  // from a column that nothing evaluates (an unused column costs no time in the event loop). Collections keep their type (see below).
-  auto defineValue = [&](const std::string& colName, const std::string& expression, std::string& columnType) {
-    // a plain column of a basic type is converted with compiled code, so that such requests do not involve the interpreter at all
-    // (its first use in a process costs about half a second, every further compilation a tenth); this also takes columns whose names are
-    // no C++ identifiers (CSV headers like "pT [GeV]"), which an expression cannot name
-    if (const std::string column = Rename(expression); node.HasColumn(column)) {
-      columnType = node.GetColumnType(column);
-      const bool isBasic = with_basic_type(columnType, [&](auto value) {
-        using value_t = decltype(value);
-        node = node.Define(colName, [](value_t v) { return static_cast<double>(v); }, {column});
+  // action and value types; an action with its types given is compiled into the library). Collections keep their type (see below).
+  auto defineValue = [&](const std::string& expression) {
+    using value_t = shared_node_t::value_t;
+    auto& [sharedNode, values, count] = shared.at(steps);
+    if (auto known = values.find(expression); known != values.end()) {
+      return known->second;
+    }
+    // numbered by the columns defined so far, which include the values of the nodes before this one
+    const std::string colName = "SRP_VALUE_" + std::to_string(node.GetDefinedColumnNames().size() + 1);
+    // a column of a basic type is converted with compiled code
+    auto defineConverted = [&](const std::string& column, const std::string& type) {
+      return with_basic_type(type, [&](auto value) {
+        using basic_t = decltype(value);
+        node = node.Define(colName, [](basic_t v) { return static_cast<double>(v); }, {column});
       });
-      if (isBasic) return true;
+    };
+    auto keep = [&, &sharedNode = sharedNode, &values = values](const value_t& value) {
+      sharedNode = node;
+      return values.emplace(expression, value).first->second;
+    };
+    // a plain column of a basic type does not involve the interpreter at all (its first use in a process costs about half a second, every
+    // further compilation a tenth); this also takes columns whose names are no C++ identifiers (CSV headers like "pT [GeV]"), which an
+    // expression cannot name
+    if (const std::string column = Rename(expression); node.HasColumn(column)) {
+      const std::string type = node.GetColumnType(column);
+      if (defineConverted(column, type)) return keep({colName, type, true});
       // other types (collections, strings, long double, classes) take the general way below
     }
-    const std::string typeColumn = colName + "_TYPE";
-    node = node.Define(typeColumn, toRootCode(expression));
-    columnType = node.GetColumnType(typeColumn);
-    const bool isScalar = !util::str_contains(columnType, "RVec") && !util::str_contains(columnType, "vector") && !util::str_contains(columnType, "string");
     const std::string code = toRootCode(expression);
-    if (!isScalar) {
-      node = node.Define(colName, code);
-      return false;
-    }
-    // an expression is cast directly, code with a return (a function body) is called as a lambda
+    const std::string rawColumn = colName + "_RAW";
+    node = node.Define(rawColumn, code);
+    const std::string type = node.GetColumnType(rawColumn);
+    if (type == "double" || defineConverted(rawColumn, type)) return keep({(type == "double") ? rawColumn : colName, type, true});
+    const bool isScalar = !util::str_contains(type, "RVec") && !util::str_contains(type, "vector") && !util::str_contains(type, "string");
+    if (!isScalar) return keep({rawColumn, type, false});
+    // another scalar (long double, an enum): an expression is cast directly, code with a return (a function body) is called as a lambda; the
+    // column above is not evaluated then
     node = node.Define(colName, (util::str_contains(code, "return")) ? fmt::format("return static_cast<double>([&]() {{ {} }}());", code) : fmt::format("static_cast<double>({})", code));
-    return true;
+    return keep({colName, type, true});
   };
   // the axis titles are separated by ';', inside a title (an expression that is a function body) ROOT reads it as #;
   auto asTitle = [](const std::string& var) {
@@ -398,19 +453,21 @@ bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, const std::vecto
     return title;
   };
   for (auto& dataDim : mDims) {
-    std::string colName = "SRP_AXIS_" + std::to_string(axisID);
-    std::string columnType;
-    bool isDouble{};
+    shared_node_t::value_t value;
     try {
-      isDouble = defineValue(colName, dataDim.var, columnType);
+      value = defineValue(dataDim.var);
     } catch (const std::runtime_error& e) {
       logger::error("Illegal expression {} for {}{}.", dataDim.var, mContext, refusal(e));
       return false;
     }
+    const std::string& colName = value.column;
+    const std::string& columnType = value.type;
+    const bool isDouble = value.isDouble;
     if (util::str_contains(columnType, "string")) {
       logger::error("Expression {} for {} is not numeric.", dataDim.var, mContext);
       return false;
     }
+    mColumns.push_back(colName);
     mIsIntegerAxis[axisID - 1] = isIntegerType(columnType);
     mIsTyped = mIsTyped && isDouble;
     const bool isBinned = isProjection || (mIsProfile && axisID < mDims.size());
@@ -477,8 +534,9 @@ bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, const std::vecto
   }
   if (dataInfo.weight && !mIsScatter) {
     try {
-      std::string columnType;
-      mIsTyped = defineValue("SRP_AXIS_W", *dataInfo.weight, columnType) && mIsTyped;
+      const auto value = defineValue(*dataInfo.weight);
+      mWeightColumn = value.column;
+      mIsTyped = value.isDouble && mIsTyped;
     } catch (const std::runtime_error& e) {
       logger::error("Illegal weight expression {} for {}{}.", *dataInfo.weight, mContext, refusal(e));
       return false;
@@ -569,16 +627,16 @@ bool DataFrameRequest<DataInfo>::Book(bool reportRanges)
 
   if (mIsScatter) {
     if (dataDims.size() == 2) {
-      SetResult((typed) ? node.Graph<D, D>("SRP_AXIS_1", "SRP_AXIS_2") : node.Graph("SRP_AXIS_1", "SRP_AXIS_2"));
+      SetResult((typed) ? node.Graph<D, D>(mColumns[0], mColumns[1]) : node.Graph(mColumns[0], mColumns[1]));
     } else if (dataDims.size() == 3) {
       // points in 3d: RDataFrame has no action for a TGraph2D, the values are collected and the graph made from them
       if (!typed) {
         logger::error("A scatter plot in 3d needs scalar values: {} ({}).", mContext, mInfo->GetDescription());
         return false;
       }
-      auto x = node.Take<D>("SRP_AXIS_1");
-      auto y = node.Take<D>("SRP_AXIS_2");
-      auto z = node.Take<D>("SRP_AXIS_3");
+      auto x = node.Take<D>(mColumns[0]);
+      auto y = node.Take<D>(mColumns[1]);
+      auto z = node.Take<D>(mColumns[2]);
       mHandles.emplace_back(x);
       mHandles.emplace_back(y);
       mHandles.emplace_back(z);
@@ -590,11 +648,11 @@ bool DataFrameRequest<DataInfo>::Book(bool reportRanges)
         return graph;
       };
     } else if (dataDims.size() == 4) {
-      SetResult((typed) ? node.GraphAsymmErrors<D, D, D, D, D, D>("SRP_AXIS_1", "SRP_AXIS_2", "SRP_AXIS_3", "SRP_AXIS_3", "SRP_AXIS_4", "SRP_AXIS_4")
-                        : node.GraphAsymmErrors("SRP_AXIS_1", "SRP_AXIS_2", "SRP_AXIS_3", "SRP_AXIS_3", "SRP_AXIS_4", "SRP_AXIS_4"));
+      SetResult((typed) ? node.GraphAsymmErrors<D, D, D, D, D, D>(mColumns[0], mColumns[1], mColumns[2], mColumns[2], mColumns[3], mColumns[3])
+                        : node.GraphAsymmErrors(mColumns[0], mColumns[1], mColumns[2], mColumns[2], mColumns[3], mColumns[3]));
     } else if (dataDims.size() == 6) {
-      SetResult((typed) ? node.GraphAsymmErrors<D, D, D, D, D, D>("SRP_AXIS_1", "SRP_AXIS_2", "SRP_AXIS_3", "SRP_AXIS_4", "SRP_AXIS_5", "SRP_AXIS_6")
-                        : node.GraphAsymmErrors("SRP_AXIS_1", "SRP_AXIS_2", "SRP_AXIS_3", "SRP_AXIS_4", "SRP_AXIS_5", "SRP_AXIS_6"));
+      SetResult((typed) ? node.GraphAsymmErrors<D, D, D, D, D, D>(mColumns[0], mColumns[1], mColumns[2], mColumns[3], mColumns[4], mColumns[5])
+                        : node.GraphAsymmErrors(mColumns[0], mColumns[1], mColumns[2], mColumns[3], mColumns[4], mColumns[5]));
     } else {
       logger::error("Invalid number of columns for scatter plot of {}.", mContext);
       return false;
@@ -608,7 +666,7 @@ bool DataFrameRequest<DataInfo>::Book(bool reportRanges)
     logger::error("An efficiency needs one value per row for its axes, the expression that says which rows passed and the weight: {} ({}).", mContext, mInfo->GetDescription());
     return false;
   }
-  auto passedRows = [&](const char* column) -> ROOT::RDF::RNode { return node.Filter([](double_t value) { return value != 0.; }, {column}); };
+  auto passedRows = [&](const std::string& column) -> ROOT::RDF::RNode { return node.Filter([](double_t value) { return value != 0.; }, {column}); };
   // ROOT merges the profiles filled by its threads wrongly when one of them was filled with weights of 1 only (it has no sums of squared
   // weights then, TProfile::Merge leaves them out): weighted profiles have them from the start
   auto fillWeighted = [&](auto profile, const std::vector<std::string>& columns) {
@@ -648,30 +706,30 @@ bool DataFrameRequest<DataInfo>::Book(bool reportRanges)
   if (dataDims.size() == 1) {
     auto histModel = model1d(ROOT::RDF::TH1DModel(), dataDims.at(0));
     if (hasWeights) {
-      SetResult((typed) ? node.Histo1D<D, D>(histModel, "SRP_AXIS_1", "SRP_AXIS_W") : node.Histo1D(histModel, "SRP_AXIS_1", "SRP_AXIS_W"));
+      SetResult((typed) ? node.Histo1D<D, D>(histModel, mColumns[0], mWeightColumn) : node.Histo1D(histModel, mColumns[0], mWeightColumn));
     } else {
-      SetResult((typed) ? node.Histo1D<D>(histModel, "SRP_AXIS_1") : node.Histo1D(histModel, "SRP_AXIS_1"));
+      SetResult((typed) ? node.Histo1D<D>(histModel, mColumns[0]) : node.Histo1D(histModel, mColumns[0]));
     }
   } else if (dataDims.size() == 2) {
     auto& dataDim1 = dataDims.at(0);
     auto& dataDim2 = dataDims.at(1);
     if (mIsEfficiency) {
       auto histModel = model1d(ROOT::RDF::TH1DModel(), dataDim1);
-      auto book = [&](ROOT::RDF::RNode rows) { return (hasWeights) ? rows.Histo1D<D, D>(histModel, "SRP_AXIS_1", "SRP_AXIS_W") : rows.Histo1D<D>(histModel, "SRP_AXIS_1"); };
-      SetEfficiency(book(passedRows("SRP_AXIS_2")), book(node));
+      auto book = [&](ROOT::RDF::RNode rows) { return (hasWeights) ? rows.Histo1D<D, D>(histModel, mColumns[0], mWeightColumn) : rows.Histo1D<D>(histModel, mColumns[0]); };
+      SetEfficiency(book(passedRows(mColumns[1])), book(node));
     } else if (mIsProfile) {
       auto profileModel = model1d(ROOT::RDF::TProfile1DModel(), dataDim1);
       if (hasWeights) {
-        SetResult(fillWeighted(*profileModel.GetProfile(), {"SRP_AXIS_1", "SRP_AXIS_2", "SRP_AXIS_W"}));
+        SetResult(fillWeighted(*profileModel.GetProfile(), {mColumns[0], mColumns[1], mWeightColumn}));
       } else {
-        SetResult((typed) ? node.Profile1D<D, D>(profileModel, "SRP_AXIS_1", "SRP_AXIS_2") : node.Profile1D(profileModel, "SRP_AXIS_1", "SRP_AXIS_2"));
+        SetResult((typed) ? node.Profile1D<D, D>(profileModel, mColumns[0], mColumns[1]) : node.Profile1D(profileModel, mColumns[0], mColumns[1]));
       }
     } else {
       auto histModel = model2d(ROOT::RDF::TH2DModel(), dataDim1, dataDim2);
       if (hasWeights) {
-        SetResult((typed) ? node.Histo2D<D, D, D>(histModel, "SRP_AXIS_1", "SRP_AXIS_2", "SRP_AXIS_W") : node.Histo2D(histModel, "SRP_AXIS_1", "SRP_AXIS_2", "SRP_AXIS_W"));
+        SetResult((typed) ? node.Histo2D<D, D, D>(histModel, mColumns[0], mColumns[1], mWeightColumn) : node.Histo2D(histModel, mColumns[0], mColumns[1], mWeightColumn));
       } else {
-        SetResult((typed) ? node.Histo2D<D, D>(histModel, "SRP_AXIS_1", "SRP_AXIS_2") : node.Histo2D(histModel, "SRP_AXIS_1", "SRP_AXIS_2"));
+        SetResult((typed) ? node.Histo2D<D, D>(histModel, mColumns[0], mColumns[1]) : node.Histo2D(histModel, mColumns[0], mColumns[1]));
       }
     }
   } else if (dataDims.size() == 3) {
@@ -682,15 +740,15 @@ bool DataFrameRequest<DataInfo>::Book(bool reportRanges)
     if (mIsEfficiency) {
       auto histModel = model2d(ROOT::RDF::TH2DModel(), dataDim1, dataDim2);
       auto book = [&](ROOT::RDF::RNode rows) {
-        return (hasWeights) ? rows.Histo2D<D, D, D>(histModel, "SRP_AXIS_1", "SRP_AXIS_2", "SRP_AXIS_W") : rows.Histo2D<D, D>(histModel, "SRP_AXIS_1", "SRP_AXIS_2");
+        return (hasWeights) ? rows.Histo2D<D, D, D>(histModel, mColumns[0], mColumns[1], mWeightColumn) : rows.Histo2D<D, D>(histModel, mColumns[0], mColumns[1]);
       };
-      SetEfficiency(book(passedRows("SRP_AXIS_3")), book(node));
+      SetEfficiency(book(passedRows(mColumns[2])), book(node));
     } else if (mIsProfile) {
       auto profileModel = model2d(ROOT::RDF::TProfile2DModel(), dataDim1, dataDim2);
       if (hasWeights) {
-        SetResult(fillWeighted(*profileModel.GetProfile(), {"SRP_AXIS_1", "SRP_AXIS_2", "SRP_AXIS_3", "SRP_AXIS_W"}));
+        SetResult(fillWeighted(*profileModel.GetProfile(), {mColumns[0], mColumns[1], mColumns[2], mWeightColumn}));
       } else {
-        SetResult((typed) ? node.Profile2D<D, D, D>(profileModel, "SRP_AXIS_1", "SRP_AXIS_2", "SRP_AXIS_3") : node.Profile2D(profileModel, "SRP_AXIS_1", "SRP_AXIS_2", "SRP_AXIS_3"));
+        SetResult((typed) ? node.Profile2D<D, D, D>(profileModel, mColumns[0], mColumns[1], mColumns[2]) : node.Profile2D(profileModel, mColumns[0], mColumns[1], mColumns[2]));
       }
     } else {
       auto histModel = ROOT::RDF::TH3DModel();
@@ -703,9 +761,9 @@ bool DataFrameRequest<DataInfo>::Book(bool reportRanges)
         histModel = ROOT::RDF::TH3DModel("tmp", title, static_cast<int32_t>(dataDim1.edges.size()) - 1, dataDim1.edges.data(), static_cast<int32_t>(dataDim2.edges.size()) - 1, dataDim2.edges.data(), static_cast<int32_t>(dataDim3.edges.size()) - 1, dataDim3.edges.data());
       }
       if (hasWeights) {
-        SetResult((typed) ? node.Histo3D<D, D, D, D>(histModel, "SRP_AXIS_1", "SRP_AXIS_2", "SRP_AXIS_3", "SRP_AXIS_W") : node.Histo3D(histModel, "SRP_AXIS_1", "SRP_AXIS_2", "SRP_AXIS_3", "SRP_AXIS_W"));
+        SetResult((typed) ? node.Histo3D<D, D, D, D>(histModel, mColumns[0], mColumns[1], mColumns[2], mWeightColumn) : node.Histo3D(histModel, mColumns[0], mColumns[1], mColumns[2], mWeightColumn));
       } else {
-        SetResult((typed) ? node.Histo3D<D, D, D>(histModel, "SRP_AXIS_1", "SRP_AXIS_2", "SRP_AXIS_3") : node.Histo3D(histModel, "SRP_AXIS_1", "SRP_AXIS_2", "SRP_AXIS_3"));
+        SetResult((typed) ? node.Histo3D<D, D, D>(histModel, mColumns[0], mColumns[1], mColumns[2]) : node.Histo3D(histModel, mColumns[0], mColumns[1], mColumns[2]));
       }
     }
   } else {
@@ -735,12 +793,9 @@ bool DataFrameRequest<DataInfo>::Book(bool reportRanges)
       }
       histModel = ROOT::RDF::THnDModel("tmp", title, static_cast<int32_t>(dataDims.size()), nBinsVec, xBins);
     }
-    std::vector<std::string> colNames;
-    for (size_t i = 0; i < dataDims.size(); ++i) {
-      colNames.push_back("SRP_AXIS_" + std::to_string(i + 1));
-    }
+    std::vector<std::string> colNames = mColumns;
     if (hasWeights) {
-      colNames.push_back("SRP_AXIS_W");
+      colNames.push_back(mWeightColumn);
     }
     // up to 7 columns typed (more dimensions are rare)
     switch ((typed) ? colNames.size() : 0) {
