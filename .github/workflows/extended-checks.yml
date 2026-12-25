@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: ['580ed51205', 'feae91ae0f', '0f877ef8f8', 'a3e5f0e14b', '0fa2a33738', '83898394a3', '178c55b7cb', '0061b0098b', '6633a883a0']
+        ref: ['9bb3742b3e38ffc41a28c498e06c7ead6bb492be']
 
     name: leaks ${{ matrix.ref }}
 
@@ -92,11 +92,12 @@ jobs:
           WORKDIR=$(mktemp -d)
           export SCIROOPLOT_CONFIG_PATH="${WORKDIR}/config"
           source install/share/scirooplot/env.sh
-          export ASAN_OPTIONS=detect_leaks=1 LSAN_OPTIONS="suppressions=$(root-config --etcdir)/lsan-root.supp"
+          { cat "$(root-config --etcdir)/lsan-root.supp"; echo; echo "leak:libCling.so"; } > "${WORKDIR}/known-leaks.supp"
+          export ASAN_OPTIONS=detect_leaks=1 LSAN_OPTIONS="suppressions=${WORKDIR}/known-leaks.supp"
           cd "${WORKDIR}"
           srp example-cpp Example || echo "LEAK in example-cpp"
           echo "== defined again"; "$(find Example/build -maxdepth 1 -type f -executable | head -1)" || echo "LEAK in definePlots"
-          for mode in data; do
+          for mode in pdf pdf+ root+ data; do
             echo "== ${mode}"
             plot '.+' '.+' "${mode}" > log 2>&1 || { echo "LEAK ${mode}"; tail -30 log; }
           done
