@@ -99,6 +99,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | Data named as a folder or list of its input (a `THStack`, a `TMultiGraph`, a directory) was reported as not found | The message says that it is one and names the data in it | behaviour | Nothing. |
 | A pad stayed empty without a word when ROOT could not draw one of its axes (a histogram with automatic range that was never filled, infinite or undefined axis ends, values next to the largest number), when all points of a 2D graph lie at one place, or when the levels stored with a map all lie above its contents | A warning says why | behaviour | Nothing. |
 | A graph whose points all lie at one place was drawn as a line, which shows nothing | It is drawn as points | behaviour | Nothing. |
+| A message that could not be printed (`2>&1 \| head` after `head` has ended, a full disk, a closed output) ended the program with an exception; the plots after it were not made | The message is lost, the plots are made | behaviour | Nothing. |
 
 ### Input validation
 
