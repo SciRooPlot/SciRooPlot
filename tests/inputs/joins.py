@@ -25,7 +25,7 @@ import random
 import re
 
 import numpy as np
-from srptest import ROOT, CStrings, Project, S, check, drawn_diff, finish, missing, write_csv, write_tree
+from srptest import ROOT, CStrings, Project, S, check, finish, missing, shown_diff, write_csv, write_tree
 
 p = Project("joins")
 rng = np.random.default_rng(1)
@@ -272,7 +272,7 @@ def case(what, ref, setup, base="1d", contents=False):
     plot = S.Plot(plotName, "joins", base)
     data = setup(plot[1])
     if data is not None:
-        data.SetShowOverflowBins()
+        data.SetShowStats("uo")
     p.pm.AddPlot(plot)
     expected[plotName] = (what, ref, contents)
 
@@ -476,7 +476,7 @@ for plotName, (what, ref, contents) in expected.items():
     if contents:
         diff = "not drawn" if not obs else next((f"content[{b}] {obs[0].GetBinContent(b):g}, expected {ref.GetBinContent(b):g}" for b in range(1, ref.GetNbinsX() + 1) if abs(obs[0].GetBinContent(b) - ref.GetBinContent(b)) > 1e-9 * max(1, abs(ref.GetBinContent(b)))), "")
     else:
-        diff = drawn_diff([ref], obs)
+        diff = shown_diff([ref], run, plotName, "joins")
     check(f"{what}: computed from the raw arrays", not diff, diff)
 nUnmatched = int((~matched).sum())
 check("rows without a match are counted in the reading summary", f"{nUnmatched} rows without a match skipped" in run.log, " | ".join(line for line in run.log.splitlines() if "of data source trk" in line))

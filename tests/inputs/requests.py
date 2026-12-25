@@ -41,11 +41,11 @@ from srptest import (
     check,
     config_folder,
     describe,
-    drawn_diff,
     finish,
     graph_diff,
     own,
     python,
+    shown_diff,
     write_csv,
     write_tree,
 )
@@ -269,7 +269,7 @@ def kind_request(kind, data, var, rng_, weight):
     elif kind == "scatter6":
         data.Scatter(var, "y", "ex", "ex2", "ey", "ey2").SetDrawOption(S.points_xerr)
     if not kind.startswith(("scatter", "efficiency1d")):
-        data.SetShowOverflowBins()
+        data.SetShowStats("uo")
 
 
 def kind_reference(kind, values, rows, integer, rng_, weights):
@@ -429,7 +429,7 @@ distinct = {}
 def same_tree(what, ref, setup, name="t", source="tree"):
     plotName = f"d{len(distinct)}"
     plot = S.Plot(plotName, "distinct", "1d")
-    setup(plot[1].AddData(name, source)).SetShowOverflowBins()
+    setup(plot[1].AddData(name, source)).SetShowStats("uo")
     p.pm.AddPlot(plot)
     distinct[plotName] = (what, ref)
 
@@ -547,7 +547,7 @@ for name, source, weight in (("unweighted", "tree_weights", ()), ("unweighted_2"
 # the same request in two plots, once normalized: one read, the same values
 for plotName, norm in (("same_a", False), ("same_b", True)):
     plot = S.Plot(plotName, "distinct", "1d")
-    d = plot[1].AddData("t", "tree").Project1D(("x", 20, [-3.0, 3.0])).Filter("y > 0").SetShowOverflowBins()
+    d = plot[1].AddData("t", "tree").Project1D(("x", 20, [-3.0, 3.0])).Filter("y > 0").SetShowStats("uo")
     if norm:
         d.Normalize()
     p.pm.AddPlot(plot)
@@ -566,7 +566,7 @@ merged = {
 }
 for plotName, (setup, _) in merged.items():
     plot = S.Plot(plotName, "merged", "1d" if plotName == "Profile1D" else "2d")
-    setup(plot[1].AddData("t", "ones")).SetShowOverflowBins()
+    setup(plot[1].AddData("t", "ones")).SetShowStats("uo")
     p.pm.AddPlot(plot)
 
 # invalid requests among valid ones of the same trees: only they are lost, with the reason
@@ -617,8 +617,8 @@ valids = {}
 for source in ("tree", "csv", "rntuple", "table"):
     plotName = f"v_{source}"
     plot = S.Plot(plotName, "errors", "1d")
-    plot[1].AddData("t", source).Project1D(("x", 20, [-3.0, 3.0])).SetShowOverflowBins()
-    plot[1].AddData("t", source).Project1D(("x", 20, [-3.0, 3.0])).Filter("y > 5").SetShowOverflowBins()
+    plot[1].AddData("t", source).Project1D(("x", 20, [-3.0, 3.0])).SetShowStats("uo")
+    plot[1].AddData("t", source).Project1D(("x", 20, [-3.0, 3.0])).Filter("y > 5").SetShowStats("uo")
     p.pm.AddPlot(plot)
     valids[plotName] = source
 # expressions written as in mathematics mean something else in C++: warned about once, the others not
@@ -679,7 +679,7 @@ for plotName, (case, ref) in expected.items():
         cls = "TGraph2D" if case["kind"] == "scatter3" else "TGraph" if case["kind"] == "scatter2" else "TGraphAsymmErrors"
         diff = (f"{obs[0].ClassName()}, expected {cls}" if obs[0].ClassName() != cls else graph_diff(ref, obs[0])) if obs else "not drawn"
     else:
-        diff = drawn_diff([ref], obs)
+        diff = shown_diff([ref], chunks, plotName)
     check(f"{describe(case)}: the rows filled directly", not diff, diff)
     if obs:
         var = first_axis(case["column"], case["selection"])[0]
@@ -710,7 +710,7 @@ for source, inputs in (("tree", ""), ("chain", " from 3 files"), ("folders", " f
 
 distinctRun = p.plot("distinct")
 for plotName, (what, ref) in distinct.items():
-    diff = drawn_diff([ref], distinctRun.objects(plotName, "distinct"))
+    diff = shown_diff([ref], distinctRun, plotName, "distinct")
     check(f"requests differing slightly: {what}", not diff, diff)
 for plotName, (what, ref) in fractions.items():
     obs = distinctRun.objects(plotName, "distinct")
@@ -719,10 +719,10 @@ for plotName, (what, ref) in fractions.items():
     check(f"Efficiency1D of {what}: the fraction of the rows of each bin that passed, its interval within [0, 1]", np.allclose(got, ref, rtol=1e-12) and len(got) == len(ref) and inside, f"{got}, expected {ref}")
 a, b = distinctRun.objects("same_a", "distinct"), distinctRun.objects("same_b", "distinct")
 ref = filled(ROOT.TH1D("ref", "", 20, -3.0, 3.0), [xs[ys > 0]], np.ones(int((ys > 0).sum())))
-check("the same request in two plots: the same values", a and not drawn_diff([ref], a), drawn_diff([ref], a))
+check("the same request in two plots: the same values", not (diff := shown_diff([ref], distinctRun, "same_a", "distinct")), diff)
 if b:
     ref.Scale(1.0 / ref.Integral())
-check("the same request in two plots, normalized in one: the values normalized", b and not drawn_diff([ref], b, 1e-12), drawn_diff([ref], b))
+check("the same request in two plots, normalized in one: the values normalized", not (diff := shown_diff([ref], distinctRun, "same_b", "distinct", rel=1e-12)), diff)
 check("requests differing slightly: no errors or warnings", not distinctRun.errors() and not distinctRun.warnings(), " | ".join(distinctRun.errors() + distinctRun.warnings()))
 
 weightRun = p.plot("tree_weights")
@@ -734,7 +734,7 @@ check(
 )
 mergedRun = p.plot("merged")
 for plotName, (_, ref) in merged.items():
-    diff = drawn_diff([ref], mergedRun.objects(plotName, "merged"))
+    diff = shown_diff([ref], mergedRun, plotName, "merged")
     check(f"{plotName} with weights, read in parallel from inputs with weights of 1 only in some: the rows filled directly", not diff, diff)
 
 pitfallRun = p.plot("pitfalls")
@@ -759,7 +759,7 @@ for plotName, source in valids.items():
     obs = errorRun.objects(plotName, "errors")
     ref = filled(ROOT.TH1D("ref", "", 20, -3.0, 3.0), [xs], np.ones(N))
     empty = ROOT.TH1D("ref", "", 20, -3.0, 3.0)
-    diff = drawn_diff([ref, empty], obs)
+    diff = shown_diff([ref, empty], errorRun, plotName, "errors")
     check(f"{source}: valid requests beside invalid ones are read as usual", not diff, diff)
     kind = "table" if source == "csv" else "tree"
     check(f"{source}: a request selecting no entries is drawn empty, with a warning", any(f"No entries selected in {kind} {source}:t (projection of x; Filter y > 5)" in w for w in errorRun.warnings()), " | ".join(errorRun.warnings()[:3]))

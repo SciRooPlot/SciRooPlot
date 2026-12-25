@@ -58,7 +58,7 @@ for i, case in enumerate(todo):
     plot.SetDimensions(*CANVASES[case["canvas"]])
     pad = plot[1]
     rows = CONTENTS[case["content"]]
-    data = pad.AddData("h2", "s").SetDrawOption("BOX").SetShowOverflowBins() if case["box"] == "stats_cells" else pad.AddData("h", "s", rows[0])  # the flows: long numbers in every cell
+    data = pad.AddData("h2", "s").SetDrawOption("BOX") if case["box"] == "stats_cells" else pad.AddData("h", "s", rows[0])  # the flows: long numbers in every cell
     data.SetColor(ROOT.kBlue)
     pad["Y"].SetRange(0.0, 1.0)
     font, size = case["font"], FONTS[case["font"]]

@@ -1976,6 +1976,7 @@ void PlotPainter::DrawItem(item_state_t& state, T data_ptr, optional<draw_option
     ExtendColorRange(state, data_ptr);
     if (!PaintData(state, data_ptr, alias, projected)) return skip(true);
     if (showStats) DrawStatsBox(state, data_ptr, statsHist);
+    if (statsHist && ShowsFlows(*data)) ClearFlows(statsHist);  // the box has their numbers now
     if (alias == points_text) DrawPointValues(state, data_ptr);
     AddLegendRow(state, hasFillBelow);
   }
@@ -2393,8 +2394,32 @@ void PlotPainter::DrawExec(const string& name, const string& command)
 
 //**************************************************************************************************
 /**
+ * Whether the statistics box of the data shows its under- or overflow (letters u, o of TStyle::SetOptStat).
+ */
+//**************************************************************************************************
+bool PlotPainter::ShowsFlows(const Plot::Pad::Data& data)
+{
+  return data.GetStatsFormat() && data.GetStatsFormat()->find_first_of("uUoO") != string::npos;
+}
+
+//**************************************************************************************************
+/**
+ * Clears the under- and overflow bins of a drawn histogram: nothing is drawn beyond the axis, but ROOT counts them in candles, violins and
+ * polar surfaces. What they held in one dimension is kept for the placeholders.
+ */
+//**************************************************************************************************
+void PlotPainter::ClearFlows(TH1* hist)
+{
+  if (hist->GetDimension() == 1) mPaint.flowContents[hist] = {hist->GetBinContent(0), hist->GetBinContent(hist->GetNbinsX() + 1)};
+  // TH2Poly keeps its bins outside the cell array of TH1, whose loop over the global cells would zero the real bins;
+  // its overflow regions are never drawn anyway
+  if (!hist->InheritsFrom(TH2Poly::Class())) hist->ClearUnderflowAndOverflow();
+}
+
+//**************************************************************************************************
+/**
  * The histogram whose statistics box is drawn (the drawn one, or the one a graph was converted from; null for other data),
- * with its under- and overflow cleared unless they are shown.
+ * with its under- and overflow cleared (once ROOT has filled the box, if it shows them).
  */
 //**************************************************************************************************
 template <typename T>
@@ -2418,14 +2443,7 @@ TH1* PlotPainter::StatsHistogram(item_state_t& state, T data_ptr, bool& showStat
     if constexpr (is_hist<data_type>()) {
       if (showStats && str_starts_with(drawOption, "SAME")) drawOption.insert(4, "S");  // ROOT fills a stats box only with SAMES, not with SAME
     }
-    if (!data->GetShowOverflowBins().value_or(false)) {
-      // TH2Poly keeps its bins outside the cell array of TH1, whose loop over the global cells would zero the real bins;
-      // its overflow regions are never drawn anyway
-      bool isPoly{false};
-      if constexpr (is_hist_2d<data_type>()) isPoly = data_ptr->InheritsFrom(TH2Poly::Class());
-      if (statsHist->GetDimension() == 1) mPaint.flowContents[statsHist] = {statsHist->GetBinContent(0), statsHist->GetBinContent(statsHist->GetNbinsX() + 1)};
-      if (!isPoly) statsHist->ClearUnderflowAndOverflow();
-    }
+    if (!ShowsFlows(*data)) ClearFlows(statsHist);
   } else if (data->GetStatsFormat()) {
     logger::warning("Statistics boxes are available only for histograms, not for {}.", DataName(*data));
   }
@@ -4984,7 +5002,6 @@ void PlotPainter::WarnUnsupportedBinning(item_state_t& state, const TObject* obj
   WarnUnsupported(state, obj, rebinsY, "RebinY");
   WarnUnsupported(state, obj, rebinsZ, "RebinZ");
   WarnUnsupported(state, obj, m.divideBinWidth.value_or(false), "DivideBinWidth");
-  WarnUnsupported(state, obj, m.showOverflowBins.has_value(), "ShowOverflowBins");
   WarnUnsupported(state, obj, m.cumulative.has_value(), "Cumulative");
   WarnUnsupported(state, obj, m.normColumns.has_value(), (m.normColumns.value_or(true)) ? "NormalizeColumns" : "NormalizeRows");
 }
@@ -6111,7 +6128,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
   DivideRatio(state, data_ptr);
 
   // modifiers that change the contents can push them beyond the float range or to infinity: the contents are checked again after them
-  const bool changesContents = ChangesContents(data->Modify()) || data->GetShowOverflowBins().value_or(false);
+  const bool changesContents = ChangesContents(data->Modify()) || ShowsFlows(*data);
   RemoveInvalid(state, data_ptr, DataName(*data), !changesContents);
 
   ApplyModifiers(state, data_ptr, data->Modify());

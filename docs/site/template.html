@@ -2176,7 +2176,6 @@ plot[1].AddData("h", "src").SetKeepInputStyle()               # keep line, marke
 plot[1].AddData("h2", "src").SetDrawOption(cont_fillz).SetContours(12)
 plot[0].SetDefaultColors([kBlack, kRed + 1, kBlue + 1])      # colour sequence for all pads
 plot[1].SetPalette(kViridis)                                  # colour scale of 2D data
-plot[1].AddData("h", "src").SetShowOverflowBins()             # keep under- and overflow (stats box)
 pm.AddColorOverview("colors", "overview")                     # plot overview colors: the colour sequence
 pm.AddColorOverview("mine", "overview", "1d_mine")            # the colours pad 1 of base plot 1d_mine gives its data`, cpp: `plot[1].AddData("h", "src").SetDrawOption(points);            // alias, see Draw options
 plot[1].AddData("h", "src").SetDrawOption("E1");              // or a raw ROOT option string
@@ -2188,7 +2187,6 @@ plot[1].AddData("h", "src").SetKeepInputStyle();              // keep line, mark
 plot[1].AddData("h2", "src").SetDrawOption(cont_fillz).SetContours(12);
 plot[0].SetDefaultColors({kBlack, kRed + 1, kBlue + 1});     // colour sequence for all pads
 plot[1].SetPalette(kViridis);                                 // colour scale of 2D data
-plot[1].AddData("h", "src").SetShowOverflowBins();            // keep under- and overflow (stats box)
 pm.AddColorOverview("colors", "overview");                    // plot overview colors: the colour sequence
 pm.AddColorOverview("mine", "overview", "1d_mine");           // the colours pad 1 of base plot 1d_mine gives its data` },
   labels: { py: `plot[1].AddData("h", "src", "data, mean = <mean[.2f]> GeV")

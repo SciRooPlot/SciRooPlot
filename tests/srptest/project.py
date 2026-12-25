@@ -127,6 +127,12 @@ class Run:
                 found.append((int(m.group(1)), prim))
         return [obj for _, obj in sorted(found, key=lambda item: item[0])]
 
+    def stats_lines(self, name, group, number=1, pad=1):
+        """the lines of the statistics box of the data with this number in a pad (none without a box)"""
+        padObj = self.pad(name, group, pad)
+        box = padObj.FindObject(f"stats_{number}") if padObj else None
+        return [line.GetTitle() for line in box.GetListOfLines()] if box else []
+
     def drawn(self, name, group, pad=1):
         """the drawn data of a pad in the order it was added, as (object, drawing option as by option())"""
         found = [(int(obj.GetName().split(":")[0]), obj, option(opt)) for obj, opt in self._links(name, group, pad) if re.match(r"^\d+:", obj.GetName())]

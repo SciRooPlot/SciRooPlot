@@ -12,7 +12,8 @@
   crosses the top of the frame for it a warning says so, once, naming the data and the pad;
 - the colours of the 2d data of a flat pad span the values of all of it: the colour axis covers the range each data item has alone (for
   2d graphs with errors the range of their values, which ROOT's frame of such a graph widens by the errors), at each end the user did not
-  set (Z SetMinRange or SetMaxRange alone), also in a frame that a range on x makes wider than the maps.
+  set (Z SetMinRange or SetMaxRange alone), also in a frame that a range on x makes wider than the maps;
+- the under- and overflow of a histogram is not in what is drawn (ROOT counts it in candles and violins), while the statistics box shows it.
 Covers: values written onto the upper bars of Poisson errors, the smooth curve of a graph with gaps between its x errors dipping to zero in each gap, graphs with overlapping x errors and with a point within the bin of the one before, converted histograms losing their statistics box and placeholders, points_text writing values of points outside the frame and
 ranges, the highest value of a graph on a log axis written across the top of the frame, and a single value at the wrong place for polar graphs, 2d functions drawn after other data cut at the colour axis of the frame, the colour axis of two maps and of a map of one value under a range on x beyond their bins.
 """
@@ -20,7 +21,7 @@ ranges, the highest value of a graph on a log axis written across the top of the
 import math
 import re
 
-from srptest import DATA_KINDS, ROOT, Project, S, add_data, alias_table, cases, check, close, data_objects, describe, drawn_type, finish, graph_values, has_variant, own, source_of, values_diff
+from srptest import DATA_KINDS, ROOT, Project, S, add_data, alias_table, cases, check, close, data_objects, describe, drawn_type, finish, flows_diff, graph_values, has_variant, hist_diff, own, source_of, values_diff
 
 TABLE = alias_table()
 ONE_D = tuple(k for k, (dim, _, props) in DATA_KINDS.items() if dim == 1 and drawn_type(k) in ("hist1d", "graph") and "polar" not in props)
@@ -175,6 +176,23 @@ for name in OVERLAPS:
     plot = S.Plot(name, "overlaps", "1d")
     plot[1].AddData(name, "overlaps").SetDrawOption(S.hist)
     p.pm.AddPlot(plot)
+# a 2d histogram with and without entries beyond its axes, which ROOT counts in the boxes of candles and violins
+FLOW_ALIASES = [a for a, row in TABLE.items() if row["hist2d"] == "hist2d"]
+beyond = {}
+for name in ("inside", "beyond"):
+    h = own(ROOT.TH2D(name, "", 6, 0.0, 6.0, 6, 0.0, 6.0))
+    for x in range(8):
+        for y in range(8):
+            flow = x in (0, 7) or y in (0, 7)
+            h.SetBinContent(x, y, (900.0 if name == "beyond" else 0.0) if flow else x + 2.0 * y)
+    h.SetEntries(1000)
+    beyond[name] = h
+p.source("flows", beyond)
+for alias in FLOW_ALIASES:
+    for name in beyond:
+        plot = S.Plot(f"{alias}_{name}", "flows", "2d")
+        plot[1].AddData(name, "flows").SetDrawOption(getattr(S, alias)).SetShowStats("uo")
+        p.pm.AddPlot(plot)
 run = p.plot()
 
 
@@ -361,5 +379,11 @@ for name, g in overlapGraphs.items():
     found = ([axis.GetBinLowEdge(b) for b in range(1, axis.GetNbins() + 2)], [obj.GetBinContent(b) for b in range(1, axis.GetNbins() + 1)]) if axis else ([], [])
     check(f"drawn as the bins of the points: graph {name} drawn as hist", all(len(a) == len(b) and all(close(x, y, 1e-9) for x, y in zip(a, b)) for a, b in zip((edges, contents), found)), f"edges {found[0]}, expected {edges}")
     check(f"hinted at its x errors: graph {name} drawn as hist", run.hints(WARNED[name]), " | ".join(run.hints()[:3]))
+for alias in FLOW_ALIASES:
+    found = [run.objects(f"{alias}_{name}", "flows") for name in beyond]
+    diff = hist_diff(found[0][0], found[1][0]) if all(found) else "not drawn"
+    check(f"entries beyond the axes are not in what {alias} draws, also when the statistics box shows them", not diff, diff)
+    diff = flows_diff(beyond["beyond"], run.stats_lines(f"{alias}_beyond", "flows"))
+    check(f"the statistics box of {alias} shows them", not diff, diff)
 check("no errors", not run.errors(), " | ".join(run.errors()[:5]))
 finish()

@@ -294,7 +294,6 @@ templated = S.Plot("templated", "template", "1d")
 holder = S.Plot("holder", "unused", "1d")
 ratio = holder[1].AddRatio(MODIFIERS["rebin_x"](S.Data("hist", "inputs")), S.Data("hist_var", "inputs"))
 MODIFIERS["scale"](ratio)
-ratio.SetShowOverflowBins()
 templated[1].AddData(ratio("hist"))
 t.pm.AddPlot(templated)
 # a numerator rebinned alone meets a denominator of other bin widths: hinted at (counts are off by the ratio of the widths); both
@@ -307,11 +306,6 @@ templateRun = t.plot("template")
 ref, obs = templateRun.drawn("alone", "template"), templateRun.drawn("templated", "template")
 diff = hist_diff(ref[0][0], obs[0][0]) if ref and obs else "not drawn"
 check("a ratio as template gives its numerator with the numerator's modifiers", not diff, diff)
-_, printed = captured(lambda: ratio("hist").Print())
-check("a ratio as template keeps the over- and underflow bins shown as set on the ratio (its look)", "show_overflow_bins: true" in printed, printed.strip()[-400:])
-# a ratio made of numerator and denominator data takes the numerator's look, its over- and underflow bins shown too
-_, printed = captured(lambda: S.Ratio(S.Data("hist", "inputs").SetShowOverflowBins(), S.Data("hist_var", "inputs")).Print())
-check("a ratio of numerator and denominator data shows the over- and underflow bins as set on the numerator", "show_overflow_bins: true" in printed and "numer_show_overflow_bins" not in printed, printed.strip()[-400:])
 widths = t.plot("widths", env={"SCIROOPLOT_VERBOSITY": "hint"})
 hinted = [line for line in widths.log.splitlines() if "differ in width" in line]
 check("a ratio of histograms whose matched bins differ in width is hinted at once, one of bins rebinned alike is not", len(hinted) == 1 and "Both()" in hinted[0], " | ".join(hinted) or widths.log[-300:])
