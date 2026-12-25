@@ -49,6 +49,7 @@ for i, case in enumerate(todo):
     other = config_folder(f"cwd{i}_other")
     os.makedirs(os.path.join(other, "taken"))
     open(os.path.join(other, "afile"), "w").close()
+    open(os.path.join(other, "taken", "file"), "w").close()
     mine = ("DefinePlots.py", "DefinePlots.cpp", "CMakeLists.txt")  # files of the user under the names of the templates
     for name in mine:
         with open(os.path.join(other, name), "w") as f:
@@ -80,6 +81,15 @@ for i, case in enumerate(todo):
     broken = config_folder(f"broken{i}")
     out = shell(f"SCIROOPLOT_DATA_DIR={broken}; srp {case['kind']} free deep/folder; echo status $?", case["shell"], config=config, cwd=other)
     check(f"leaves no folder when the template cannot be copied: {what}", "status 1" in out.stdout and "deep" not in os.listdir(other) and config_files(config) == before, out.tail())
+    # an empty folder made for the project is taken, also the one the terminal is in; a project that cannot be stored leaves it empty
+    if case["kind"] == "init-py":
+        empty = config_folder(f"empty{i}")
+        for locked in (True, False):
+            own = config_folder(f"config{i}_{'locked' if locked else 'open'}")
+            if locked:
+                os.makedirs(os.path.join(own, "projects.info"))
+            out = shell(f"srp {case['kind']} inside .; echo status $?; ls -A", case["shell"], config=own, cwd=empty)
+            check(f"{'leaves an empty folder empty when the project cannot be stored' if locked else 'sets up a project in an empty folder'}: {what}", os.path.isdir(empty) and bool(os.listdir(empty)) != locked and ("status 0" in out.stdout) != locked, out.tail())
     if "cpp" in case["kind"]:  # a name that is no project name is refused before the project is built: cmake is not called
         # CMake ends the path at a semicolon and emptied the folder named by what stands before it
         os.makedirs(os.path.join(other, "thesis"))
