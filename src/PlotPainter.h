@@ -391,6 +391,8 @@ class PlotPainter
   static bool IsPlacedLast(const Plot::Pad& pad, const BoxType& box);
   void PlaceBoxes(pad_state_t& padState);
   void HintAxisLabels(pad_state_t& padState);
+  void ReportHiddenExponent(TPad* pad, uint8_t padID, uint8_t settingPad, const TAxis* axis, char axisLabel, int32_t exponent, double_t leftPixel, double_t bottomPixel) const;
+  void ReportHiddenScaleExponent(TPad* pad, uint8_t padID, uint8_t settingPad) const;
   void StyleContentScale(pad_state_t& padState);
   static bool ApplyContentLook(TAxis* zAxis, const Plot::Pad& pad, const Plot::Pad& padDefaults, const std::optional<float_t>& textAlpha, bool withSizes);
   void PlaceStatsBox(const Plot::Pad& pad, const Plot::Pad& padDefaults, TPad* pad_ptr, std::unique_ptr<TPaveStats> stats, const Plot::Pad::StatsBox& statsBox);
@@ -594,6 +596,7 @@ class PlotPainter
   double_t MaxLabelWidth(TPad* pad, const TAxis* axis, const std::vector<double_t>& values, bool isLog);
   double_t LabelWidth(TPad* pad, const TAxis* axis, const std::string& text);
   static double_t TimeOffset(const TAxis* axis);
+  static int32_t LabelExponent(const TAxis* axis, const std::vector<double_t>& values, bool isLog);
   static std::vector<std::string> LabelTexts(const TAxis* axis, const std::vector<double_t>& values, bool isLog);
   using label_range_t = std::tuple<double_t, double_t, bool>;  // minimum, maximum, log
   bool PlaceZTitle(TPad* pad, TAxis* zAxis, const std::vector<label_range_t>& ranges);

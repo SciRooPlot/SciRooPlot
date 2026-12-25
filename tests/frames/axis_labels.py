@@ -13,6 +13,9 @@
   a warning beyond) and the labels of points_text, and warns for data that writes no values (Data::SetTextFormat likewise); x labels
   running into each other are said once for each pad
 - bin labels in another order than those of the frame are drawn by position, as in ROOT, with a warning
+- the power of ten ROOT takes out of the labels of a linear axis and writes beyond its end (right of an x axis, above a y axis or a colour
+  scale) is warned about where the pad ends there and it is not drawn or cut (the lower of touching panels, an x axis without right
+  margin, a scale reaching the top of the plot), with the remedy (for the cell of a colour scale in the panel it belongs to); none where it is drawn, or for labels without one
 Cases: a ratio layout (linear and log main pad, log axes with the labels between the decades) and panels side by side with labels at the shared edges × the flag on or off; layouts of
 one, two and three panels, an hbars side panel, 3d views × the divisions set or not; every angle of ROOT's orientations and others.
 Reference: the pixels of each pad painted alone at its edges; ROOT's scaling of the divisions; ROOT's angles of its label orientations.
@@ -422,4 +425,47 @@ run = order.plot("orders")
 for name, (*_, warning) in ORDERS.items():
     lines = [line for line in run.warnings("bin labels of") if f"Plot {name} " in line]
     check(f"bin labels beside a frame with labels, {name}: {'one warning that they differ' if warning else 'no warning'}", (len(lines) == 1 and warning in lines[0]) if warning else not lines, f"{lines}")
+# the power of ten of the labels (ROOT writes it beyond the end of the axis) outside the pad: a warning, none where it is drawn
+powers = Project("powers", bases=("1d", "1d_ratio", "1d_1x2", "2d", "2d_2x1"))
+objects = {}
+for name, height in (("large", 5e4), ("small", 5.0)):
+    hist = ROOT.TH1D(name, "", 20, 0.0, 0.004)
+    for b in range(1, 21):
+        hist.SetBinContent(b, height * (1.0 + 0.04 * b))
+    objects[name] = hist
+    hist2 = ROOT.TH2D(f"{name}_map", "", 10, 0.0, 1.0, 10, 0.0, 1.0)
+    for bx in range(1, 11):
+        for by in range(1, 11):
+            hist2.SetBinContent(bx, by, height * (bx + by) / 20.0)
+    objects[f"{name}_map"] = hist2
+powers.source("in", objects)
+POWERS = {
+    # name: (base plot, data of pads 1 and 2, x exponent on, exponent off on the warned axis, [(axis, pad) warned])
+    "single": ("1d", ("large", None), False, False, []),
+    "x_end": ("1d", ("large", None), True, False, [("X", 1)]),
+    "x_off": ("1d", ("small", None), False, False, []),
+    "lower": ("1d_ratio", ("large", "large"), False, False, [("Y", 2)]),
+    "lower_small": ("1d_ratio", ("large", "small"), False, False, []),
+    "lower_written": ("1d_ratio", ("large", "large"), False, True, []),
+    "column": ("1d_1x2", ("small", "large"), False, False, [("Y", 2)]),
+    "map": ("2d", ("large_map", None), False, False, []),
+    "maps": ("2d_2x1", ("large_map", "large_map"), False, False, [("Z", 3)]),
+    "maps_small": ("2d_2x1", ("small_map", "small_map"), False, False, []),
+    "maps_written": ("2d_2x1", ("large_map", "large_map"), False, True, []),
+}
+for name, (base, data, xExponent, written, _) in POWERS.items():
+    plot = S.Plot(name, "powers", base)
+    for padID, hist in enumerate(data, start=1):
+        if hist:
+            plot[padID].AddData(hist, "in").SetDrawOption(S.colz if "map" in hist else S.hist)
+    if xExponent:
+        plot[1]["X"].SetNoExponent(False)
+    if written:
+        plot[0]["Z" if "map" in name else "Y"].SetNoExponent()
+    powers.pm.AddPlot(plot)
+powersRun = powers.plot("powers")
+for name, (_, _, _, _, warned) in POWERS.items():
+    said = [m for m in powersRun.messages(name, "powers") if "The power of ten of the" in m]
+    good = len(said) == len(warned) and all(any(f"of the {axis} axis of pad {padID} " in m and any(f"plot[{setter}]['{axis}'].SetNoExponent()" in m for setter in ((1, 2) if axis == "Z" else (padID,))) for m in said) for axis, padID in warned)
+    check(f"a power of ten of the labels outside the pad is warned about ({name})", good, " | ".join(said))
 finish()

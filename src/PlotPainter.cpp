@@ -1583,6 +1583,25 @@ void PlotPainter::HintAxisLabels(pad_state_t& padState)
       }
     }
   }
+  // the power of ten ROOT takes out of the labels of a linear axis is written once beyond the end of the axis (right of an x axis, above
+  // a y axis or a colour scale): where the pad ends there (a panel touching the next one, a scale at the top of the plot) it is not
+  // drawn or cut, and the labels read wrong by that factor
+  if (padState.FlatFrame()) {
+    const auto [padWidthPixel, padHeightPixel] = PadSizePixel(pad_ptr);
+    for (const char axisLabel : {'X', 'Y'}) {
+      if (IsLogAxis(pad_ptr, axisLabel)) continue;
+      const TAxis* axis = ((axisLabel == 'X') != hbarFrame) ? axisHist_ptr->GetXaxis() : axisHist_ptr->GetYaxis();
+      if (axis->GetNoExponent() || axis->GetLabels() || axis->GetTimeDisplay() || axis->GetLabelSize() <= 0.f) continue;
+      const int32_t exponent = LabelExponent(axis, LabelValues(pad_ptr, axis, axisLabel), false);
+      if (exponent == 0) continue;
+      if (axisLabel == 'X') {
+        ReportHiddenExponent(pad_ptr, padID, padID, axis, axisLabel, exponent, padWidthPixel * (1. - pad_ptr->GetRightMargin()), padHeightPixel * pad_ptr->GetBottomMargin());
+      } else {
+        ReportHiddenExponent(pad_ptr, padID, padID, axis, axisLabel, exponent, padWidthPixel * pad_ptr->GetLeftMargin(), padHeightPixel * (1. - pad_ptr->GetTopMargin()));
+      }
+    }
+    ReportHiddenScaleExponent(pad_ptr, padID, padID);
+  }
   // a log axis without a power of ten in its range: ROOT labels only the powers of ten (unless MoreLogLabels), so it draws no labels on it
   if (padState.FlatFrame()) {
     for (const char axisLabel : {'X', 'Y'}) {
@@ -9040,28 +9059,61 @@ double_t PlotPainter::TimeOffset(const TAxis* axis)
 
 //**************************************************************************************************
 /**
- * The texts of the labels at the given values as TGaxis writes them in the usual cases: decades of a log axis as 1, 10 and
- * 10^{n} (without exponent as numbers), the labels between them (MoreLogLabels) as 2, 20 and 2#times10^{n}, values beyond the maximum
- * number of digits with the common power of ten taken out, a minus sign as #minus, times by the format of the axis.
+ * Warns of a power of ten of the labels of an axis (written from the given point in pixels of the pad, a tenth of the label height
+ * beyond the end of the axis) that lies outside its pad: cut by more than a tenth its exponent cannot be read. The remedy names the
+ * pad the axis is set in (settingPad: for the cell of a colour scale the panel it belongs to).
  */
 //**************************************************************************************************
-vector<string> PlotPainter::LabelTexts(const TAxis* axis, const vector<double_t>& values, bool isLog)
+void PlotPainter::ReportHiddenExponent(TPad* pad, uint8_t padID, uint8_t settingPad, const TAxis* axis, char axisLabel, int32_t exponent, double_t leftPixel, double_t bottomPixel) const
 {
-  if (axis->GetTimeDisplay() && !isLog) {
-    const string format = axis->GetTimeFormatOnly();
-    const bool isGmt = str_contains(axis->GetTimeFormat(), "GMT");
-    vector<string> times;
-    for (double_t value : values) {
-      array<char, 256> text{};
-      const double_t seconds = value + TimeOffset(axis);
-      if (std::abs(seconds) <= kLargestTime) {
-        const auto time = static_cast<time_t>(seconds);
-        if (const std::tm* parts = (isGmt) ? std::gmtime(&time) : std::localtime(&time)) std::strftime(text.data(), text.size(), format.data(), parts);
-      }
-      times.emplace_back(text.data());
-    }
-    return times;
+  const auto [padWidthPixel, padHeightPixel] = PadSizePixel(pad);
+  pad->cd();  // texts are measured in the current pad
+  TLatex factor(0, 0, fmt::format("#times10^{{{}}}", exponent).data());
+  factor.SetTextFont(axis->GetLabelFont());
+  factor.SetTextSize(axis->GetLabelSize());
+  const auto [width, height] = GetTextDimensions(factor, pad);
+  if (width == 0 || height == 0) return;
+  // (TGaxis measures the distance as a fraction of the pad along the axis, the label size as one of its shorter side)
+  const double_t labelHeight = TextHeightPixel(axis->GetLabelFont(), axis->GetLabelSize(), pad) / std::min(padWidthPixel, padHeightPixel);
+  const bool vertical = axisLabel != 'X';
+  const double_t beyondRight = (leftPixel + (vertical ? 0. : 0.1 * labelHeight * padWidthPixel) + width - padWidthPixel) / width;
+  const double_t beyondTop = (bottomPixel + (vertical ? 0.1 * labelHeight * padHeightPixel : 0.) + height - padHeightPixel) / height;
+  constexpr double_t tolerance = 0.1;
+  if (beyondRight <= tolerance && beyondTop <= tolerance) return;
+  const string remedy = (axisLabel == 'Z') ? "room above the scale (a top margin)" : (vertical ? "room above the frame (a top margin, or a gap between the panels of a layout)" : fmt::format("room right of the frame (plot[{}].SetRightMargin)", padID));
+  logger::warning("The power of ten of the {} axis of pad {} (labels in units of 10^{}) lies {} the pad and is {}, so its labels read wrong by that factor: plot[{}]['{}'].SetNoExponent() writes the numbers out, or give it {}, or scale the data and name the factor in the axis title.", axisLabel, padID, exponent, (beyondTop > tolerance) ? "above" : "beyond the right edge of", (std::max(beyondRight, beyondTop) >= 1.) ? "not drawn" : "cut off", settingPad, axisLabel, remedy);
+}
+
+//**************************************************************************************************
+/**
+ * The same for the colour scale of a pad (linear z): its power of ten is written above the scale.
+ */
+//**************************************************************************************************
+void PlotPainter::ReportHiddenScaleExponent(TPad* pad, uint8_t padID, uint8_t settingPad) const
+{
+  if (pad->GetLogz()) return;
+  const auto [padWidthPixel, padHeightPixel] = PadSizePixel(pad);
+  for (TObject* primitive : *pad->GetListOfPrimitives()) {
+    auto* hist = dynamic_cast<TH1*>(primitive);
+    TObject* found = (hist) ? hist->GetListOfFunctions()->FindObject("palette") : nullptr;
+    if (!found || !found->InheritsFrom("TPaletteAxis")) continue;
+    const auto* palette = static_cast<TPave*>(found);  // (TPaletteAxis lives in libHistPainter, which is not linked)
+    const TAxis* axis = hist->GetZaxis();
+    if (axis->GetNoExponent() || axis->GetLabelSize() <= 0.f || !(hist->GetMaximum() > hist->GetMinimum())) return;
+    const int32_t exponent = LabelExponent(axis, LabelValues(axis, hist->GetMinimum(), hist->GetMaximum(), false), false);
+    if (exponent != 0) ReportHiddenExponent(pad, padID, settingPad, axis, 'Z', exponent, padWidthPixel * palette->GetX2NDC(), padHeightPixel * palette->GetY2NDC());
+    return;
   }
+}
+
+//**************************************************************************************************
+/**
+ * The power of ten TGaxis takes out of the labels at the given values and writes once at the end of the axis (0 for none: a log
+ * axis, an axis without exponent, labels within the maximum number of digits).
+ */
+//**************************************************************************************************
+int32_t PlotPainter::LabelExponent(const TAxis* axis, const vector<double_t>& values, bool isLog)
+{
   double_t largest{};
   for (double_t value : values) {
     largest = std::max(largest, std::abs(value));
@@ -9098,7 +9150,34 @@ vector<string> PlotPainter::LabelTexts(const TAxis* axis, const vector<double_t>
       }
     }
   }
-  const double_t factor = TMath::Power(10., exponent);
+  return exponent;
+}
+
+//**************************************************************************************************
+/**
+ * The texts of the labels at the given values as TGaxis writes them in the usual cases: decades of a log axis as 1, 10 and
+ * 10^{n} (without exponent as numbers), the labels between them (MoreLogLabels) as 2, 20 and 2#times10^{n}, values beyond the maximum
+ * number of digits with the common power of ten taken out, a minus sign as #minus, times by the format of the axis.
+ */
+//**************************************************************************************************
+vector<string> PlotPainter::LabelTexts(const TAxis* axis, const vector<double_t>& values, bool isLog)
+{
+  if (axis->GetTimeDisplay() && !isLog) {
+    const string format = axis->GetTimeFormatOnly();
+    const bool isGmt = str_contains(axis->GetTimeFormat(), "GMT");
+    vector<string> times;
+    for (double_t value : values) {
+      array<char, 256> text{};
+      const double_t seconds = value + TimeOffset(axis);
+      if (std::abs(seconds) <= kLargestTime) {
+        const auto time = static_cast<time_t>(seconds);
+        if (const std::tm* parts = (isGmt) ? std::gmtime(&time) : std::localtime(&time)) std::strftime(text.data(), text.size(), format.data(), parts);
+      }
+      times.emplace_back(text.data());
+    }
+    return times;
+  }
+  const double_t factor = TMath::Power(10., LabelExponent(axis, values, isLog));
   vector<string> texts;
   texts.reserve(values.size());
   for (double_t value : values) {
@@ -9556,6 +9635,7 @@ void PlotPainter::DrawColorScaleCell(TCanvas* canvas, Plot& plot, uint8_t padID)
     palette->SetX2NDC(scaleOffset.value_or(0.005f) + scaleWidth.value_or(0.045f));
     palette->ConvertNDCtoPad();
   }
+  ReportHiddenScaleExponent(cellPad, padID, static_cast<uint8_t>(memberPad->GetNumber()));
   cellPad->Modified();
 }
 
