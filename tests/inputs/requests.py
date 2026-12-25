@@ -610,6 +610,22 @@ for source in ("tree", "csv", "rntuple", "table"):
     plot[1].AddData("t", source).Project1D(("x", 20, [-3.0, 3.0])).Filter("y > 5").SetShowOverflowBins()
     p.pm.AddPlot(plot)
     valids[plotName] = source
+# expressions written as in mathematics mean something else in C++: warned about once, the others not
+PITFALLS = {
+    "-1 < x < 1": "write a < x && x < b",
+    "(y > 0) && (1 > x > -1)": "write a > x && x > b",
+    "x > 0, y > 0": "only what follows the comma counts",
+    "n == 1 || -1": "a number after || or && is a condition of its own",
+    "x > 1/2*2": "1/2 is 0",
+}
+SOUND = ["x > -1 && x < 1", "(x < 0) == (y < 0)", "std::max<float>(x, 0) < 1", "static_cast<int>(x) > 0 && static_cast<int>(y) > 0", "x*1/2 > 0", "x > 4/2", "x > 0 ? y < 0 : y > 0", "[](double a) { return a < 1; }(x)", "(int(x) >> 1) < 3"]
+for i, expression in enumerate([*PITFALLS, *SOUND]):
+    plot = S.Plot(f"pitfall{i}", "pitfalls", "1d")
+    plot[1].AddData("t", "tree").Project1D(("x", 20, [-3.0, 3.0])).Filter(expression)
+    p.pm.AddPlot(plot)
+plot = S.Plot("function", "pitfalls", "1d")
+plot[1].AddFunction("2,5*x")
+p.pm.AddPlot(plot)
 # a warning of a request read beside one that fails while the rows are read (they are then read again one by one)
 for source in ("tree", "csv"):
     plot = S.Plot(f"once_{source}", "errors", "1d")
@@ -696,6 +712,13 @@ mergedRun = p.plot("merged")
 for plotName, (_, ref) in merged.items():
     diff = drawn_diff([ref], mergedRun.objects(plotName, "merged"))
     check(f"{plotName} with weights, read in parallel from inputs with weights of 1 only in some: the rows filled directly", not diff, diff)
+
+pitfallRun = p.plot("pitfalls")
+said = [w for w in pitfallRun.warnings() if "may not mean what it says" in w]
+for expression, text in {**PITFALLS, "Function '2,5*x'": "only what follows the comma counts"}.items():
+    given = [w for w in said if expression in w and text in w]
+    check(f"an expression that means something else in C++ is warned about once: {expression}", len(given) == 1, " | ".join(said))
+check("sound expressions are not warned about", len(said) == len(PITFALLS) + 1, " | ".join(said))
 
 errorRun = p.plot("errors")
 for plotName, (what, text) in errors.items():

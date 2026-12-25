@@ -18,7 +18,12 @@
 
 #include "util/Strings.h"
 
+#include "SciRooPlot/Logger.h"
+
 #include <algorithm>
+#include <cctype>
+#include <cstdint>
+#include <regex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -88,5 +93,59 @@ vector<string> split_words(const string& line)
     words.back() += c;
   }
   return words;
+}
+
+string expression_pitfall(const string& expression)
+{
+  // without strings and characters, and without the types of templates (static_cast<int>(x), std::pow<2, 3>(x)): their < and commas are none
+  static const std::regex literals(R"("(\\.|[^"\\])*"|'(\\.|[^'\\])*')");
+  static const std::regex templates(R"(([A-Za-z_]\w*)<[\w:,\s\*&]*>\s*(?=[({:>,]))");
+  string code = std::regex_replace(expression, literals, "\"\"");
+  if (str_contains(code, "return") || str_contains(code, ";")) return "";  // the body of a function, not a formula
+  if (code.find("::") != string::npos || code.find("_cast") != string::npos) {
+    for (string previous; previous != code;) {
+      previous = code;
+      code = std::regex_replace(code, templates, "$1");
+    }
+  }
+  // per level of brackets the < or > since the last && , || or comma
+  vector<char> comparisons{0};
+  for (size_t i = 0; i < code.size(); ++i) {
+    const char c = code[i];
+    const char next = (i + 1 < code.size()) ? code[i + 1] : ' ';
+    if (c == '(' || c == '[' || c == '{') {
+      comparisons.push_back(0);
+    } else if (c == ')' || c == ']' || c == '}') {
+      if (comparisons.size() > 1) comparisons.pop_back();
+    } else if (c == ',') {
+      if (comparisons.size() == 1) return "only what follows the comma counts (write a number with a decimal point, conditions with && between them)";
+      comparisons.back() = 0;
+    } else if ((c == '&' || c == '|') && next == c) {
+      comparisons.back() = 0;
+      ++i;
+    } else if (c == '?' || c == ':') {
+      comparisons.back() = 0;
+    } else if ((c == '<' || c == '>') && next == c) {
+      ++i;  // a shift
+    } else if (c == '-' && next == '>') {
+      ++i;
+    } else if (c == '<' || c == '>') {
+      if (comparisons.back() == c) return fmt::format("a {0} x {0} b compares the result of a {0} x (0 or 1) with b (write a {0} x && x {0} b)", c);
+      comparisons.back() = c;
+    }
+  }
+  static const std::regex loneNumber(R"((\|\||&&)\s*[-+]?\d+(\.\d*)?\s*(?=$|\)|\|\||&&))");
+  std::smatch match;
+  if (std::regex_search(code, match, loneNumber)) return "a number after || or && is a condition of its own, always true but for 0 (write x == 1 || x == -1)";
+  // not after a factor: x*1/2 is (x*1)/2
+  static const std::regex wholeNumbers(R"((^|[(+\-,<>=&|?:])\s*(\d+)\s*/\s*(\d+)(?![\w.]))");
+  for (std::sregex_iterator it(code.begin(), code.end(), wholeNumbers), end; it != end; ++it) {
+    const string numerator = (*it)[2].str();
+    const string denominator = (*it)[3].str();
+    if (numerator.size() > 9 || denominator.size() > 9) continue;
+    const int64_t divisor = std::stoll(denominator);
+    if (divisor && std::stoll(numerator) % divisor) return fmt::format("{0}/{1} is {2}, a division of whole numbers (write {0}./{1})", numerator, denominator, std::stoll(numerator) / divisor);
+  }
+  return "";
 }
 }  // end namespace SciRooPlot::util

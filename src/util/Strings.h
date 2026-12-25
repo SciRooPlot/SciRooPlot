@@ -49,6 +49,10 @@ std::string join_strings(const std::vector<std::string>& items, const std::strin
 // alignment distance): how far a mistyped name is from the meant one
 size_t edit_distance(const std::string& a, const std::string& b);
 
+// what is written in a C++ expression as in mathematics but means something else, with the way to write it ("" for none): a < x < b
+// compares the true or false of a < x with b, a comma drops what stands before it, 1/2 is 0, a number after || or && is a condition of its own
+std::string expression_pitfall(const std::string& expression);
+
 // a count with its noun: 1 file, 2 files (2 passes with suffix "es")
 inline std::string plural(size_t n, const std::string& word, const std::string& suffix = "s")
 {

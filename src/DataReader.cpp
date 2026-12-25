@@ -1523,6 +1523,9 @@ void PlotManager::DataReader::MakeUserData(const string& dataSource, const strin
     logger::error("'{}' is not a valid function expression.", dataName);
     return;
   }
+  if (const string pitfall = (isLambda) ? "" : util::expression_pitfall(dataName); !pitfall.empty()) {
+    logger::warning("Function '{}' may not mean what it says: {}.", dataName, pitfall);
+  }
   // parameters ([0], [a], or those of predefined functions like gaus and pol2) cannot be set and would all be 0
   if (nParameters > 0) {
     logger::error("Function '{}' uses parameters, which cannot be set: write their values into the function.", dataName);
@@ -3229,6 +3232,22 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
     for (auto* element : *chain->GetListOfFiles()) {
       const string file = element->GetTitle();  // the title of a chain element is its file
       oneThread = oneThread || str_starts_with(file, "alien:") || file.find_first_of("*[]") != string::npos;
+    }
+  }
+  set<string> expressionsReported;
+  for (const auto& group : {parallelInfos, sequentialInfos}) {
+    for (const auto* info : group) {
+      vector<string> expressions{info->weight.value_or("")};
+      for (const auto& dim : info->dataDims)
+        expressions.push_back(dim.var);
+      for (const auto& list : {info->filters, info->definitions.values}) {
+        if (list) expressions.insert(expressions.end(), list->begin(), list->end());
+      }
+      for (const auto& expression : expressions) {
+        const string pitfall = util::expression_pitfall(expression);
+        if (pitfall.empty() || !expressionsReported.insert(expression).second) continue;
+        if (!makeDataFrame()->HasColumn(expression)) logger::warning("Expression {} for {} may not mean what it says: {}.", expression, what, pitfall);
+      }
     }
   }
   if (!parallelInfos.empty()) processGroup(parallelInfos, oneThread);
