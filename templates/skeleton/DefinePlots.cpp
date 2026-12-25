@@ -20,7 +20,7 @@ void DefineDataSources(PlotManager& pm)
 {
   // pm.AddDataSource("myData", "/path/to/file.root");                     // whole file
   // pm.AddDataSource("myList", "/path/to/file.root:dir/list");            // directory or TList inside the file
-  // pm.AddDataSource("merged", {"/path/to/a.root", "/path/to/b.root"});   // several files, first match wins
+  // pm.AddDataSource("merged", {"/path/to/a.root", "/path/to/b.root"}).CombineInputs();  // several files read together (without CombineInputs: the first that holds the data)
   // pm.AddDataSource("table", "/path/to/table.csv");                      // trees and tables work the same way
   // pm.AddDataSource("local", SRC_DIR + "../rel/path/to/file.root");      // relative to this file
 }

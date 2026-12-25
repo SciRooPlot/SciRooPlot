@@ -19,6 +19,7 @@ SKILL = ROOT / "docs/skill/scirooplot/SKILL.md"
 # classes in the order they are listed; (header, declaration, title, remark)
 CLASSES = [
     ("PlotManager.h", "class PlotManager", "PlotManager", "central object: data sources, plots, base plots, project files"),
+    ("PlotManager.h", "class PlotManager::DataSource", "PlotManager::DataSource", "returned by AddDataSource; combined, data is read from all inputs holding it instead of the first"),
     ("Plot.h", "class Plot", "Plot", "plot[padID] gives the Pad (padID 0: defaults for all pads); plot += other adds another plot; also has the fill setters"),
     (
         "Plot.h",

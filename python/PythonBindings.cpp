@@ -409,11 +409,14 @@ struct NotebookDisplay {
 //**************************************************************************************************
 void export_plot_manager(py::module_& m)
 {
-  py::class_<PlotManager>(m, "PlotManager")
+  py::class_<PlotManager> plotManager(m, "PlotManager");
+  py::class_<PlotManager::DataSource>(plotManager, "DataSource")
+    .def("CombineInputs", &PlotManager::DataSource::CombineInputs, arg("combine") = true, ref_int);
+  plotManager
     .def(py::init<const string&>(), arg("projectName") = "")
     // one entry point for file names and ROOT objects: separate overloads let pybind11 try to convert a
     // ROOT object into a list of strings first, which fails with a TypeError for objects like TGraph
-    .def("AddDataSource", [](PlotManager& self, const string& dataSource, py::object input, bool replace) {
+    .def("AddDataSource", [](PlotManager& self, const string& dataSource, py::object input, bool replace) -> PlotManager::DataSource {
       // looked up in every call: a static object would lock threads of python adding their first data sources at the same time (importing
       // releases the lock of the interpreter)
       const py::object ROOT = py::module_::import("ROOT");
@@ -440,9 +443,9 @@ void export_plot_manager(py::module_& m)
         }
       };
       if (py::isinstance<py::str>(input)) {
-        self.AddDataSource(dataSource, input.cast<string>(), replace);
+        return self.AddDataSource(dataSource, input.cast<string>(), replace);
       } else if (py::isinstance(input, TObjectClass)) {
-        self.AddDataSource(dataSource, toTObject(input), replace);
+        return self.AddDataSource(dataSource, toTObject(input), replace);
       } else if (py::isinstance<py::list>(input) || py::isinstance<py::tuple>(input)) {
         vector<string> files;
         vector<TObject*> objects;
@@ -459,15 +462,11 @@ void export_plot_manager(py::module_& m)
         if (!files.empty() && !objects.empty()) {
           throw py::type_error("A data source cannot mix file names and ROOT objects.");
         }
-        if (!objects.empty()) {
-          self.AddDataSource(dataSource, objects, replace);
-        } else {
-          self.AddDataSource(dataSource, files, replace);
-        }
-      } else {
-        notConvertible(input);
-        throw py::type_error("Inputs must be a file name, a ROOT TObject, or a list of either.");
-      } }, arg("dataSource"), arg("inputs"), arg("replace") = false)
+        if (!objects.empty()) return self.AddDataSource(dataSource, objects, replace);
+        return self.AddDataSource(dataSource, files, replace);
+      }
+      notConvertible(input);
+      throw py::type_error("Inputs must be a file name, a ROOT TObject, or a list of either."); }, arg("dataSource"), arg("inputs"), arg("replace") = false, py::keep_alive<0, 1>())
     .def("SaveDataSources", &PlotManager::SaveDataSources, arg("file") = py::none())
     .def("LoadDataSources", &PlotManager::LoadDataSources, arg("file") = py::none(), arg("replace") = false)
     .def("ExpandInputs", &PlotManager::ExpandInputs, arg("dataSource"))

@@ -39,9 +39,12 @@ bool has_table_ending(const std::string& name);
 struct table_file_t {
   std::string fileName;  // the file ROOT is to read
   ROOT::RDF::RCsvDS::ROptions options;
-  std::shared_ptr<void> copy;  // removes the copy, if there is one, once nobody reads it anymore
+  std::vector<std::string> columns;  // their names
+  std::shared_ptr<void> copy;        // removes the copy, if there is one, once nobody reads it anymore
 };
 std::optional<table_file_t> open_table(const std::string& inputFileName);
+// the rows of several tables with the same columns and delimiter one after the other, as a temporary copy (one table: open_table)
+std::optional<table_file_t> open_table(const std::vector<std::string>& inputFileNames);
 }  // end namespace SciRooPlot::util
 
 #endif  // SRC_UTIL_TABLES_H_

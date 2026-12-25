@@ -204,6 +204,7 @@ add_library(SciRooPlot SHARED
   src/OutputWriter.cpp
   src/PanelLayout.cpp
   src/PlotPainter.cpp
+  src/DataSum.cpp
   src/DataTransforms.cpp
   src/BoxPlacer.cpp
   src/PlotHints.cpp
@@ -226,6 +227,7 @@ add_library(SciRooPlot SHARED
   src/WindowBrowser.h
   src/OutputWriter.h
   src/PlotPainter.h
+  src/DataSum.h
   src/DataTransforms.h
   src/BoxPlacer.h
   src/PlotHints.h
