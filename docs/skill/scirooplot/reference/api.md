@@ -9,10 +9,10 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 
 - `PlotManager(const std::string& projectName = "")`
 - `bool SaveProject()`
-- `void AddDataSource(const std::string& dataSource, const std::vector<std::string>& inputs, bool replace = false)`
-- `void AddDataSource(const std::string& dataSource, const std::string& input, bool replace = false)`
-- `void AddDataSource(const std::string& dataSource, const std::vector<TObject*>& inputs, bool replace = false)`
-- `void AddDataSource(const std::string& dataSource, TObject* input, bool replace = false)`
+- `DataSource AddDataSource(const std::string& dataSource, const std::vector<std::string>& inputs, bool replace = false)`
+- `DataSource AddDataSource(const std::string& dataSource, const std::string& input, bool replace = false)`
+- `DataSource AddDataSource(const std::string& dataSource, const std::vector<TObject*>& inputs, bool replace = false)`
+- `DataSource AddDataSource(const std::string& dataSource, TObject* input, bool replace = false)`
 - `bool SaveDataSources(const std::optional<std::string>& file = {})`
 - `void LoadDataSources(const std::optional<std::string>& file = {}, bool replace = false)`
 - `std::vector<std::string> ExpandInputs(const std::string& dataSource)`
@@ -35,6 +35,11 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `void SetOutputDirectory(const std::string& path)`
 - `void SetDataRootFile(const std::string& fileName)`
 - `color_t`: a ROOT colour (`kRed + 1`, `632`), `"#rrggbb"` or `{r, g, b}` from 0 to 1 (Python: tuple); transparency with the alpha setters
+
+## PlotManager::DataSource
+*returned by AddDataSource; merged, data is read from all inputs holding it instead of the first*
+
+- `DataSource& MergeInputs(bool merge = true)`
 
 ## Plot
 *plot[padID] gives the Pad (padID 0: defaults for all pads); plot += other adds another plot; also has the fill setters*

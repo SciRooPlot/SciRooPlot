@@ -1,8 +1,8 @@
 """Every form of input of a data source gives the documented data (skill, Data sources): a file (the ending .root in any case), a folder
 in a file (file.root:folder, slashes around it ignored, also with wildcards: every matching folder), a directory (every ROOT and table file below it, alphabetically), wildcards in file names
 (alphabetically: run10.root before run2.root), environment variables, paths with spaces, unicode and parentheses, symlinked files and
-directories. Within a data source the first input holding a name wins, and trees found in several inputs are chained (a later input holding
-a histogram of the name of a tree leaves its requests as they are, without an error); the same file
+directories. Within a data source the first input holding a name wins, unless its inputs are merged (merged.py; here: which files and folders the
+inputs are, by a tree chained over them); the same file
 reached by several paths (a symlink, a hard link, ./ in the path) is read once, with a warning naming the skipped spelling. An input that
 cannot be read (a broken symlink, a corrupt file, an unset environment variable, an empty path, no file or folder matching a wildcard,
 a file with ? or # in its path, which ROOT reads as a URL: with that reason)
@@ -169,6 +169,8 @@ sources = {
 }
 for name, inputs in sources.items():
     p.pm.AddDataSource(name, inputs)
+for name in ("two", "dir", "wildcard", "folders", "filelinks", "hardlink", "dotted", "linked_twice", "dir_and_linked_file"):
+    p.pm.AddDataSource(f"{name}_all", sources[name]).MergeInputs()
 
 expected = {}  # plot: (what, [(data name, data source, value or entries; None: missing)], kind of value)
 
@@ -189,26 +191,26 @@ def case(what, items, value="content"):
 case("a file", [("h", "file", 1)])
 case("two files: the first holding a name wins", [("h", "two", 1), ("only_b", "two", 12)])
 case("two files in the other order", [("h", "reversed", 2), ("only_a", "reversed", 11)])
-case("two files: a tree chained over both", [("t", "two", 20)], "entries")
+case("two files: a tree merged, chained over both", [("t", "two_all", 20)], "entries")
 case("a tree in the first file whose name is a histogram in the second: its requests are read from the tree", [("h", "tree_first", 7)], "entries")
 case("a directory: its files alphabetically without the hidden ones, the first holding a name wins", [("h", "dir", 110)])
-case("a directory: a tree chained over its files, a symlink beside its file read once, hidden files left out", [("t", "dir", 20)], "entries")
+case("a directory: a tree merged, chained over its files, a symlink beside its file read once, hidden files left out", [("t", "dir_all", 20)], "entries")
 case("wildcards in file names: alphabetically", [("h", "wildcard", 110)])
-case("wildcards in file names: a tree chained over the matches", [("t", "wildcard", 20)], "entries")
+case("wildcards in file names: a tree merged, chained over the matches", [("t", "wildcard_all", 20)], "entries")
 case("a wildcard for one character", [("h", "wildcard_one", 102)])
 case("a folder in a file", [("h", "folder", 203)])
 case("a folder in a file with slashes before and after it", [("h", "folder_slashes", 203)])
 case("a wildcard for folders: the first matching folder wins", [("h", "folders", 201)])
-case("a wildcard for folders: a tree chained over the matching folders", [("t", "folders", 20)], "entries")
+case("a wildcard for folders: a tree merged, chained over the matching folders", [("t", "folders_all", 20)], "entries")
 case("spaces, unicode and parentheses in paths and names", [("hist with space", "odd", 301), ("h-minus+plus", "odd", 302), ("folder with space/inner", "odd", 303)])
 case("a wildcard in a path with spaces", [("hist with space", "odd_wildcard", 301)])
 case("an environment variable", [("h", "env", 1)])
 case("a symlinked file", [("h", "symlink", 1)])
 for source, how in (("hardlink", "a hard link"), ("dotted", "./ in the path"), ("linked_twice", "a symlink")):
-    case(f"the same file through {how}: read once", [("t", source, 10)], "entries")
+    case(f"the same file through {how}: read once", [("t", source + "_all", 10)], "entries")
 case("a symlinked directory inside a directory input: skipped, the other inputs are read", [("h", "linkdir", 2)])
-case("a directory of symlinks to files elsewhere: every file", [("t", "filelinks", 30)], "entries")
-case("a directory and one of its files through a symlinked directory: read once", [("t", "dir_and_linked_file", 20)], "entries")
+case("a directory of symlinks to files elsewhere: every file", [("t", "filelinks_all", 30)], "entries")
+case("a directory and one of its files through a symlinked directory: read once", [("t", "dir_and_linked_file_all", 20)], "entries")
 case("a broken symlink: the other inputs are read", [("h", "broken", 2)])
 case("a corrupt file: the other inputs are read", [("h", "corrupt", 2)])
 for source in marked:
@@ -272,8 +274,8 @@ def reported_once(text):
 
 
 for what, text in (
-    ("a skipped spelling of the same file is named", f"Skipping input {p.path('in')}/./a.root of data source dotted: same file as input {a}"),
-    ("a skipped hard link of the same file is named", f"Skipping input {p.path('hardlink.root')} of data source hardlink"),
+    ("a skipped spelling of the same file is named", f"Skipping input {p.path('in')}/./a.root of data source dotted_all: same file as input {a}"),
+    ("a skipped hard link of the same file is named", f"Skipping input {p.path('hardlink.root')} of data source hardlink_all"),
     ("a broken symlink is reported", f"Input file {p.path('broken.root')} not found"),
     ("a corrupt file is reported", f"Could not open input file {p.path('corrupt.root')} (data source corrupt)"),
     *((f"a file with a {source.replace('_', ' ')} in its path is reported with the reason", f"Could not open input file {path} (data source {source}): ROOT reads ? and # in the path of a file as") for source, path in marked.items()),
@@ -358,7 +360,7 @@ def report(step):
 report("first")
 shutil.copy({b!r}, {a!r} + ".new")
 report("unchanged")
-pm.AddDataSource("s", {b!r})
+pm.AddDataSource("s", {b!r}).MergeInputs()
 pm.AddDataSource("r", {b!r}, True)
 report("added")
 shutil.copy({a!r}, {b!r})

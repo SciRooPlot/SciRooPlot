@@ -60,10 +60,10 @@ bool has_table_ending(const string& name)
 /**
  * How ROOT's csv reader is to read a table file, checked as the data sources read it (see the header): fileName is the file read,
  * inputFileName the one named in messages (another one where fileName is the copy of a table with aligned columns). Where the columns are
- * aligned with several blanks the result is empty and isAligned set, without a message.
+ * aligned with several blanks the result is empty and isAligned set, without a message. The names of the columns are given in columns.
  */
 //**************************************************************************************************
-static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileName, const string& inputFileName, bool& isAligned)
+static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileName, const string& inputFileName, bool& isAligned, vector<string>& columns)
 {
   std::error_code existsError;
   if (!std::filesystem::exists(inputFileName, existsError)) {
@@ -455,6 +455,7 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
   };
   for (size_t column = 0; column < columnNames.size(); ++column) {
     const string name = columnName(columnNames[column]);
+    columns.push_back(name);
     if (name.empty()) continue;
     if (badCell[column].line) {
       options.fColumnTypes[name] = 'T';
@@ -485,6 +486,25 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
 
 //**************************************************************************************************
 /**
+ * A temporary file for the copy of a table: its name and what removes it once nobody holds that anymore (null: it cannot be made).
+ */
+//**************************************************************************************************
+static std::pair<string, shared_ptr<void>> make_table_copy()
+{
+  std::error_code tempError;
+  string copyName = (std::filesystem::temp_directory_path(tempError) / "scirooplot-table-XXXXXX").string();
+  const int descriptor = (tempError) ? -1 : mkstemp(copyName.data());
+  if (descriptor < 0) return {};
+  close(descriptor);
+  return {copyName, shared_ptr<void>(new string(copyName), [](void* name) {
+            std::error_code removeError;
+            std::filesystem::remove(*static_cast<string*>(name), removeError);
+            delete static_cast<string*>(name);
+          })};
+}
+
+//**************************************************************************************************
+/**
  * A table file as ROOT's csv reader is to read it (see the header); columns aligned with several blanks are written to a temporary copy
  * with one space between the values, line by line, so that messages name the lines of the table.
  */
@@ -492,21 +512,15 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
 optional<table_file_t> open_table(const string& inputFileName)
 {
   bool isAligned{};
-  if (const auto options = table_options(inputFileName, inputFileName, isAligned)) return table_file_t{inputFileName, *options, nullptr};
+  vector<string> columns;
+  if (const auto options = table_options(inputFileName, inputFileName, isAligned, columns)) return table_file_t{inputFileName, *options, columns, nullptr};
   if (!isAligned) return nullopt;
 
-  std::error_code tempError;
-  string copyName = (std::filesystem::temp_directory_path(tempError) / "scirooplot-table-XXXXXX").string();
-  const int descriptor = (tempError) ? -1 : mkstemp(copyName.data());
-  if (descriptor < 0) {
+  const auto [copyName, copy] = make_table_copy();
+  if (!copy) {
     logger::error("Could not read table {}: its columns are aligned with several blanks, and no temporary file can be made to read them; use exactly one delimiter between the values.", inputFileName);
     return nullopt;
   }
-  close(descriptor);
-  shared_ptr<void> copy(nullptr, [copyName](void*) {
-    std::error_code removeError;
-    std::filesystem::remove(copyName, removeError);
-  });
   std::ifstream input(inputFileName);
   std::ofstream output(copyName);
   for (string line; std::getline(input, line);) {
@@ -523,7 +537,61 @@ optional<table_file_t> open_table(const string& inputFileName)
     logger::error("Could not read table {}: its columns are aligned with several blanks, and the temporary copy {} cannot be written (disk full?).", inputFileName, copyName);
     return nullopt;
   }
-  const auto options = table_options(copyName, inputFileName, isAligned);
-  return (options) ? optional<table_file_t>{{copyName, *options, std::move(copy)}} : nullopt;
+  columns.clear();
+  const auto options = table_options(copyName, inputFileName, isAligned, columns);
+  return (options) ? optional<table_file_t>{{copyName, *options, columns, copy}} : nullopt;
+}
+
+//**************************************************************************************************
+/**
+ * Several tables read as one (see the header): each is checked for itself, the types of the columns are then those of all rows.
+ */
+//**************************************************************************************************
+optional<table_file_t> open_table(const vector<string>& inputFileNames)
+{
+  if (inputFileNames.size() == 1) return open_table(inputFileNames.front());
+  const auto [copyName, copy] = make_table_copy();
+  if (!copy) {
+    logger::error("Could not read table {} with those of the same name: no temporary file can be made to merge them.", inputFileNames.front());
+    return nullopt;
+  }
+  std::ofstream output(copyName);
+  optional<table_file_t> first;
+  for (const auto& inputFileName : inputFileNames) {
+    const auto table = open_table(inputFileName);
+    if (!table) return nullopt;
+    if (!first) {
+      first = table;
+      output << join_strings(table->columns, string(1, table->options.fDelimiter)) << '\n';
+    } else if (table->columns != first->columns || table->options.fDelimiter != first->options.fDelimiter) {
+      if (table->columns != first->columns) {
+        logger::error("Cannot merge table {} with {}: its columns are {} instead of {}.", inputFileName, inputFileNames.front(), join_strings(table->columns, ", "), join_strings(first->columns, ", "));
+      } else {
+        logger::error("Cannot merge table {} with {}: its columns have another delimiter.", inputFileName, inputFileNames.front());
+      }
+      return nullopt;
+    }
+    std::ifstream input(table->fileName);
+    string line;
+    // the lines before the rows, with the names of the columns (written once)
+    const int64_t nLinesAbove = table->options.fSkipFirstNLines + ((table->options.fHeaders) ? 1 : 0);
+    for (int64_t number = 0; number < nLinesAbove && std::getline(input, line);)
+      ++number;
+    while (std::getline(input, line)) {
+      const auto start = line.find_first_not_of(" \t\r");
+      if (start != string::npos && line[start] != '#') output << line << '\n';
+    }
+  }
+  output.close();
+  if (!output) {
+    logger::error("Could not read table {} with those of the same name: the temporary copy {} cannot be written (disk full?).", inputFileNames.front(), copyName);
+    return nullopt;
+  }
+  bool isAligned{};
+  vector<string> columns;
+  // what is to be said of the single tables has been said
+  logger::mute_scope muted;
+  const auto options = table_options(copyName, copyName, isAligned, columns);
+  return (options) ? optional<table_file_t>{{copyName, *options, columns, copy}} : nullopt;
 }
 }  // end namespace SciRooPlot::util

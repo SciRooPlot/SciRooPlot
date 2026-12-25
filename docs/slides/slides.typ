@@ -977,7 +977,7 @@
 
       - Relative paths start at the current directory, `SRC_DIR` gives paths relative to #plot-def-file; environment variables are expanded.
 
-      - Inputs are searched in the order they were added (files from directories or wildcards alphabetically) and the first match counts -- but trees and RNTuples found in several inputs are chained.
+      - Inputs are searched in the order they were added (files from directories or wildcards alphabetically) and the first match counts; `.MergeInputs()` reads all of them together.
 
       - Local ROOT objects can be added directly; lists and TDirectories become folders.
 
@@ -1155,7 +1155,7 @@
       #v(0.3em)
       #card("Data", main-color, title-size: 20pt, width: 100%)[
         #set text(size: 15pt)
-        Histograms and profiles (1D--3D, `THnSparse` via projections), graphs (incl. `TGraph2D`), `TF1`/`TF2`/`TF3`, `TEfficiency`, trees and RNTuples (chained over all inputs if stored in folders; trees in a list are processed in memory).
+        Histograms and profiles (1D--3D, `THnSparse` via projections), graphs (incl. `TGraph2D`), `TF1`/`TF2`/`TF3`, `TEfficiency`, trees and RNTuples, tables.
       ]
       #v(0.3em)
       #card("Not readable", accent-color, title-size: 20pt, width: 100%)[
@@ -1191,13 +1191,13 @@
           row-gutter: 0.55em,
           align: (left, right),
           raw("AddData(\"h\", \"src\")"), found[h of 1 (first input)],
-          raw("AddData(\"t\", \"src\")"), found[t of 1+2+3 chained],
+          raw("AddData(\"t\", \"src\")"), found[t of 1 (first input)],
         )
       ]
       #v(0.4em)
       #terminal(size: 15pt)[
         #show raw: set text(size: 1.25em)
-        #raw("AddDataSource(\"ao2d\", \"AO2D_*.root:DF_*\")")
+        #raw("AddDataSource(\"ao2d\", \"AO2D_*.root:DF_*\").MergeInputs()")
         #grid(
           columns: (auto, 1fr),
           row-gutter: 0.55em,
@@ -1219,9 +1219,9 @@
 
       - Within each input the search works as on the previous slide.
 
-      - Histograms, graphs, functions: the first input containing the name counts.
+      - Data of any kind is read from the first input containing the name -- fast while working on the look of a plot.
 
-      - Trees stored in folders: all inputs containing the tree are chained and processed together (e.g. one file per run, one folder per time frame). A tree stored in a list cannot be chained: the first one found is used. RNTuples are chained only if their path is the same in every input.
+      - `.MergeInputs()` reads it from all inputs that have it at the same path: trees and RNTuples are chained, table rows appended, histograms, profiles and efficiencies added (same axes; counts only, nothing normalised). Graphs and functions stay those of the first input.
 
       - `"src:folder"` in `AddData` restricts the search to that folder in each input (wildcards allowed, e.g. `"results:cent_*"`); inputs without it are skipped.
 

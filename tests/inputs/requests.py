@@ -122,13 +122,13 @@ ROOT.SetOwnership(memoryList, False)
 table = S.table("t", {k: (np.array(list(v)) if isinstance(v, Texts) else v) for k, v in COLUMNS.items() if k not in ("cstr", "vec")})
 p.pm.AddDataSource("tree", p.path("tree.root"))
 p.pm.AddDataSource("tree_again", p.path("tree.root"))
-p.pm.AddDataSource("chain", p.path("chain", "part*.root"))
-p.pm.AddDataSource("folders", p.path("folders.root") + ":DF_*")
+p.pm.AddDataSource("chain", p.path("chain", "part*.root")).MergeInputs()
+p.pm.AddDataSource("folders", p.path("folders.root") + ":DF_*").MergeInputs()
 p.pm.AddDataSource("memory", memoryList)
 p.pm.AddDataSource("table", [table])
 p.pm.AddDataSource("csv", p.path("csv", "t.csv"))
 p.pm.AddDataSource("rntuple", p.path("rntuple.root"))
-p.pm.AddDataSource("rntuple_chain", p.path("rn", "part*.root"))
+p.pm.AddDataSource("rntuple_chain", p.path("rn", "part*.root")).MergeInputs()
 
 
 # ---------------------------------------------------------------------------------------------
@@ -519,7 +519,7 @@ for i, (a, b) in enumerate(SPLITS):
     write_tree(p.path("alias_chain", f"part{i}.root"), COLUMNS, rows=slice(a, b))
     with_aliases(p.path("alias_chain", f"part{i}.root"))
 p.pm.AddDataSource("aliases", p.path("aliases.root"))
-p.pm.AddDataSource("alias_chain", p.path("alias_chain", "part*.root"))
+p.pm.AddDataSource("alias_chain", p.path("alias_chain", "part*.root")).MergeInputs()
 for source in ("aliases", "alias_chain"):
     same_tree(f"{source}: an alias as axis", filled(ROOT.TH1D("ref", "", 20, -6.0, 6.0), [xs * 2], np.ones(N)), lambda d: d.Project1D(("twox", 20, [-6.0, 6.0])), "t", source)
     same_tree(f"{source}: an alias naming another alias", filled(ROOT.TH1D("ref", "", 20, -12.0, 12.0), [xs * 4], np.ones(N)), lambda d: d.Project1D(("fourx", 20, [-12.0, 12.0])), "t", source)
@@ -537,8 +537,8 @@ for i, (a, b) in enumerate(SPLITS):
     t.SetWeight(0.25)
     t.Write("", ROOT.TObject.kOverwrite)
     f.Close()
-p.pm.AddDataSource("tree_weights", p.path("tree_weights", "part*.root"))
-p.pm.AddDataSource("tree_weights_applied", p.path("tree_weights", "part*.root"))
+p.pm.AddDataSource("tree_weights", p.path("tree_weights", "part*.root")).MergeInputs()
+p.pm.AddDataSource("tree_weights_applied", p.path("tree_weights", "part*.root")).MergeInputs()
 for name, source, weight in (("unweighted", "tree_weights", ()), ("unweighted_2", "tree_weights", ()), ("applied", "tree_weights_applied", ("0.25",)), ("no_weight", "tree", ())):
     plot = S.Plot(name, "tree_weights", "1d")
     plot[1].AddData("t", source).Project1D(("x" if name != "unweighted_2" else "y", 20, [-3.0, 3.0]), *weight)
@@ -559,7 +559,7 @@ ones = {"x": rng.normal(size=8 * NP), "y": rng.normal(size=8 * NP), "z": rng.nor
 ones["w"][:NP] = rng.integers(1, 4, NP)
 for i in range(8):
     write_tree(p.path("ones", f"part{i}.root"), ones, rows=slice(i * NP, (i + 1) * NP))
-p.pm.AddDataSource("ones", p.path("ones", "part*.root"))
+p.pm.AddDataSource("ones", p.path("ones", "part*.root")).MergeInputs()
 merged = {
     "Profile1D": (lambda d: d.Profile1D(("x", 10, [-2.0, 2.0]), "y", "w"), filled(ROOT.TProfile("ref", "", 10, -2.0, 2.0), [ones["x"], ones["y"]], ones["w"])),
     "Profile2D": (lambda d: d.Profile2D(("x", 4, [-2.0, 2.0]), ("y", 4, [-2.0, 2.0]), "z", "w"), filled(ROOT.TProfile2D("ref", "", 4, -2.0, 2.0, 4, -2.0, 2.0), [ones["x"], ones["y"], ones["z"]], ones["w"])),

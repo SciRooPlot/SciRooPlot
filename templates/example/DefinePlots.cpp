@@ -162,7 +162,7 @@ void DefineDataSources(PlotManager& pm)
   pm.AddDataSource("glauber", vector<TObject*>{&npart, &ncoll});
 
   // more options:
-  // pm.AddDataSource("merged", {"/path/to/a.root", "/path/to/b.root"});  // several files, first match wins
+  // pm.AddDataSource("merged", {"/path/to/a.root", "/path/to/b.root"}).MergeInputs();  // several files read together (without MergeInputs: the first that holds the data)
   // pm.AddDataSource("folder", "/path/to/folder/");                       // all files in a directory
   // pm.AddDataSource("local", SRC_DIR + "../rel/path/to/file.root");      // relative to this file
 }

@@ -68,15 +68,16 @@ class PlotManager
   // the save functions return false if something could not be saved (reported as an error)
   bool SaveProject() const;
 
-  // create or append to a dataSource; replace = true clears existing entries from the dataSource first
-  void AddDataSource(const std::string& dataSource, const std::vector<std::string>& inputs, bool replace = false);
-  void AddDataSource(const std::string& dataSource, std::initializer_list<std::string> inputs, bool replace = false);
-  void AddDataSource(const std::string& dataSource, const std::string& input, bool replace = false);
+  class DataSource;  // what AddDataSource returns, to merge its inputs (see below)
+  // create or append to a dataSource; replace = true defines it anew (existing entries and MergeInputs are cleared first)
+  DataSource AddDataSource(const std::string& dataSource, const std::vector<std::string>& inputs, bool replace = false);
+  DataSource AddDataSource(const std::string& dataSource, std::initializer_list<std::string> inputs, bool replace = false);
+  DataSource AddDataSource(const std::string& dataSource, const std::string& input, bool replace = false);
   // in-memory objects are copied into the project: a named list or a directory becomes a folder of the dataSource,
   // the contents of a nameless list or of a file are added directly
-  void AddDataSource(const std::string& dataSource, const std::vector<TObject*>& inputs, bool replace = false);
-  void AddDataSource(const std::string& dataSource, std::initializer_list<TObject*> inputs, bool replace = false) { AddDataSource(dataSource, std::vector<TObject*>(inputs), replace); }
-  void AddDataSource(const std::string& dataSource, TObject* input, bool replace = false);
+  DataSource AddDataSource(const std::string& dataSource, const std::vector<TObject*>& inputs, bool replace = false);
+  DataSource AddDataSource(const std::string& dataSource, std::initializer_list<TObject*> inputs, bool replace = false);
+  DataSource AddDataSource(const std::string& dataSource, TObject* input, bool replace = false);
 
   bool SaveDataSources(const std::optional<std::string>& file = {}) const;
   void LoadDataSources(const std::optional<std::string>& file = {}, bool replace = false);
@@ -138,6 +139,27 @@ class PlotManager
   std::unique_ptr<Impl> mImpl;
 };
 
+//**************************************************************************************************
+/**
+ * A data source as AddDataSource returns it: pm.AddDataSource("data", "run*.root").MergeInputs().
+ */
+//**************************************************************************************************
+class PlotManager::DataSource
+{
+ public:
+  // Data is read from the first input holding it; merged, it is read as if hadd had merged the inputs (nothing is written), from all of
+  // them holding it at the same path: trees are chained, the rows of tables appended, histograms, profiles and efficiencies added
+  // (counts, not normalised histograms); graphs and functions are those of the first input. Set for the data source as a whole, also
+  // for inputs added to it later.
+  DataSource& MergeInputs(bool merge = true);
+
+ private:
+  friend class PlotManager;
+  DataSource(PlotManager& manager, const std::string& name) : mManager(&manager), mName(name) {}
+  PlotManager* mManager;
+  std::string mName;
+};
+
 namespace detail
 {
 // The layout of the public classes (their sizes and alignments) as the code including these headers sees it. Code compiled against other
@@ -147,7 +169,7 @@ constexpr std::size_t HeaderLayout()
 {
   std::size_t layout = 0;
   for (const std::size_t value :
-       {sizeof(PlotManager), alignof(PlotManager), sizeof(BasePlotShape), sizeof(Plot), alignof(Plot), sizeof(Plot::Pad), sizeof(Plot::Pad::Data),
+       {sizeof(PlotManager), alignof(PlotManager), sizeof(PlotManager::DataSource), sizeof(BasePlotShape), sizeof(Plot), alignof(Plot), sizeof(Plot::Pad), sizeof(Plot::Pad::Data),
         sizeof(Plot::Pad::Ratio), sizeof(Plot::Pad::Axis), sizeof(Plot::Pad::LegendEntry), sizeof(Plot::Pad::TextBox), sizeof(Plot::Pad::ImageBox),
         sizeof(Plot::Pad::StatsBox), sizeof(Plot::Pad::LegendBox), sizeof(Plot::Pad::Shape), sizeof(Panel), sizeof(PanelLayout)}) {
     layout = layout * 1000003 + value;

@@ -81,7 +81,7 @@ def DefineDataSources(pm: PlotManager):
     pm.AddDataSource("glauber", [graph("npart", centre, nPart, halfWidth), graph("ncoll", centre, nColl, halfWidth)])
 
     # more options:
-    # pm.AddDataSource("merged", ["/path/to/a.root", "/path/to/b.root"])  # several files, first match wins
+    # pm.AddDataSource("merged", ["/path/to/a.root", "/path/to/b.root"]).MergeInputs()  # several files read together (without MergeInputs: the first that holds the data)
     # pm.AddDataSource("folder", "/path/to/folder/")                      # all files in a directory
     # pm.AddDataSource("local", SRC_DIR + "../rel/path/to/file.root")     # relative to this file
     # pm.AddDataSource("numbers", histo("myHist", [1.2, 3.4, 2.2]))       # histograms can be made in-memory, too

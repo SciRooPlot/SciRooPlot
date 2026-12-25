@@ -19,6 +19,8 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 
 | Old | New | Kind | Action |
 |---|---|---|---|
+| Trees and RNTuples found in several inputs of a data source were chained, while histograms, tables and everything else were read from the first input holding them, without a word | Everything is read from the first input holding it. `PlotManager::AddDataSource(...).MergeInputs()` reads all inputs holding it at the same path: trees and RNTuples are chained, table rows appended, histograms, profiles and efficiencies added | behaviour | Add `.MergeInputs()` where trees of several files or folders (`DF_*`) are to be read together. |
+| `PlotManager::AddDataSource()` returned nothing | Returns the data source, for `MergeInputs()` | signature | Nothing. |
 | A graph drawn as `area` without a fill (only its line is drawn) gave a frame reaching down to zero, and the hint about flat data came at the automatic range | Its frame is that of the line through its points | behaviour | Nothing. |
 | `Data::DivideBinWidth()` (and `Data::Density()`) replaced the statistics of a histogram by those of its divided contents: the statistics box and `<entries>`, `<mean>`, `<stddev>` showed the effective entries, mean and standard deviation of the densities | The histogram keeps the entries, mean and standard deviation of its input | behaviour | Check statistics boxes and placeholders of histograms with `DivideBinWidth`. |
 | `Data::DivideBinWidth()` (and `Data::Density()`) of a histogram with Poisson errors (`TH1::kPoisson`) drew the Poisson errors of its densities, as if they were counts | The errors of the counts divided by the bin widths, as for `Data::Scale()` | behaviour | Nothing. |

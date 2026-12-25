@@ -11,7 +11,7 @@ SRC_DIR = str(Path(__file__).resolve().parent) + "/"
 def DefineDataSources(pm: PlotManager):
     # pm.AddDataSource("myData", "/path/to/file.root")                     # whole file
     # pm.AddDataSource("myList", "/path/to/file.root:dir/list")            # directory or TList inside the file
-    # pm.AddDataSource("merged", ["/path/to/a.root", "/path/to/b.root"])   # several files, first match wins
+    # pm.AddDataSource("merged", ["/path/to/a.root", "/path/to/b.root"]).MergeInputs()  # several files read together (without MergeInputs: the first that holds the data)
     # pm.AddDataSource("table", "/path/to/table.csv")                      # trees and tables work the same way
     # pm.AddDataSource("local", SRC_DIR + "../rel/path/to/file.root")      # relative to this file
     pass
