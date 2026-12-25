@@ -303,7 +303,6 @@ SETTER_VALUES = {
     "SetSize.width": {"plain": 0.3, "precise": 1 / 3},
     "Axis.SetColorScaleWidth.width": {"plain": 0.04, "precise": 1 / 30},
     "hide": FLAG,
-    "isDensity": FLAG,
     "isGrid": FLAG,
     "isLog": FLAG,
     "isMoreLogLabels": FLAG,

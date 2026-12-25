@@ -629,14 +629,14 @@ void DefineDetectorPlots(PlotManager& pm)
   }  // -----------------------------------------------------------------------------------
   {  // the pi0 peak in six bins of pair pT, each panel with its own axes (_gap) ----------------
     // ProjectX(from, to) takes the mass of the pairs with pT in [from, to] (axis units); the background from mixed
-    // events is scaled to the same-event pairs in the normalisation region: Normalize(false, 190.0, 240.0) normalises
+    // events is scaled to the same-event pairs in the normalisation region: Normalize(190.0, 240.0) normalises
     // both to their integral there (shown as a line)
     Plot plot("pi0PeakVsPt", "detector/calorimeter", "1d_3x2_gap");
     const vector<std::pair<double, double>> ptBins = {{1.0, 1.5}, {1.5, 2.0}, {2.0, 3.0}, {3.0, 4.0}, {4.0, 6.0}, {6.0, 10.0}};
     for (size_t i = 0; i < ptBins.size(); ++i) {
       const auto& [low, high] = ptBins[i];
-      plot[i + 1].AddData("hInvMassGGVsPtMixed", "CaloQA", "mixed event").ProjectX(low, high).ScaleX(1000.0).Normalize(false, 190.0, 240.0).SetDrawOption(hist).SetFill(1001, "#b9d3ee").SetLineColor("#b9d3ee");
-      plot[i + 1].AddData("hInvMassGGVsPt", "CaloQA", "same event").ProjectX(low, high).ScaleX(1000.0).Normalize(false, 190.0, 240.0).SetColor(kBlack).SetMarkerStyle(kFullCircle).SetMarkerSize(1.0).SetDefinesFrame();
+      plot[i + 1].AddData("hInvMassGGVsPtMixed", "CaloQA", "mixed event").ProjectX(low, high).ScaleX(1000.0).Normalize(190.0, 240.0).SetDrawOption(hist).SetFill(1001, "#b9d3ee").SetLineColor("#b9d3ee");
+      plot[i + 1].AddData("hInvMassGGVsPt", "CaloQA", "same event").ProjectX(low, high).ScaleX(1000.0).Normalize(190.0, 240.0).SetColor(kBlack).SetMarkerStyle(kFullCircle).SetMarkerSize(1.0).SetDefinesFrame();
       plot[i + 1].AddPoints({190.0, 240.0}, {0.05, 0.05}, "norm. region").SetDrawOption(line).SetLine(kSolid, 5.0, "#d6403a");  // 20 bins: 1/20 each
       plot[i + 1].AddText(0.56, 0.93, Form("%g < #it{p}_{T} < %g GeV/#it{c}", low, high));
     }
@@ -1372,7 +1372,7 @@ void DefineMLPlots(PlotManager& pm)
   }  // -----------------------------------------------------------------------------------
   {  // at 2 < pT_gen < 2.5 GeV/c: the predicted density, its weighted components and the simulated electrons
     Plot plot("mixtureSlice", "ml", "1d");
-    plot[1].AddData("electrons", "mdn", "simulated electrons").Filter("ptGen > 2.0 && ptGen < 2.5").Project1D({"deltaPt", 115, {-1.0, 0.15}}).Normalize(true).SetColor(kBlack).SetMarkerStyle(kFullCircle).SetMarkerSize(0.9);
+    plot[1].AddData("electrons", "mdn", "simulated electrons").Filter("ptGen > 2.0 && ptGen < 2.5").Project1D({"deltaPt", 115, {-1.0, 0.15}}).NormalizeArea().SetColor(kBlack).SetMarkerStyle(kFullCircle).SetMarkerSize(0.9);
     for (size_t k = 1; k <= components.size(); ++k) {
       const auto& [label, color] = components[k - 1];
       plot[1].AddData("slice_component_" + std::to_string(k), "mdn", label + ", weight <title>").SetDrawOption(area).SetFill(1001, color, 0.3).SetLineColor(color);

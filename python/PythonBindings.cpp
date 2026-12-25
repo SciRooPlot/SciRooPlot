@@ -106,6 +106,10 @@ struct setting_int_t {
 struct setting_bool_t {
   bool value;
 };
+// a number but no bool, for a number where another overload takes a bool
+struct setting_double_t {
+  double_t value;
+};
 
 namespace pybind11::detail
 {
@@ -143,6 +147,22 @@ struct type_caster<setting_bool_t> {
   }
 
   static handle cast(const setting_bool_t& src, return_value_policy, handle) { return py::bool_(src.value).release(); }
+};
+
+// custom caster for setting_double_t
+template <>
+struct type_caster<setting_double_t> {
+  PYBIND11_TYPE_CASTER(setting_double_t, const_name("float"));
+
+  bool load(handle src, bool convert)
+  {
+    make_caster<double_t> number;
+    if (make_caster<setting_bool_t>().load(src, false) || !number.load(src, convert)) return false;
+    value.value = cast_op<double_t>(number);
+    return true;
+  }
+
+  static handle cast(const setting_double_t& src, return_value_policy, handle) { return py::float_(src.value).release(); }
 };
 
 // custom caster for Data::data_dim_t: accepts "var", (var, nBins), (var, edges), (var, nBins, range)
@@ -842,9 +862,10 @@ void def_data_setters(py::class_<Self, Options...>& cls)
     .def("SetContours", [](Self& self, const vector<double>& contours) -> Self& { return self.SetContours(contours); }, arg("contours"), ref_int)
     .def("SetContours", [](Self& self, int32_t nContours) -> Self& { return self.SetContours(nContours); }, arg("nContours"), ref_int)
     .def("SetNpx", [](Self& self, int32_t nx, optional<int32_t> ny) -> Self& { return self.SetNpx(nx, ny); }, arg("nx"), arg("ny") = nullopt, ref_int)
-    // isDensity only as a bool: a range without it (Normalize(2., 6.)) would be taken as isDensity and min
-    .def("Normalize", [](Self& self, setting_bool_t isDensity, optional<double_t> min, optional<double_t> max) -> Self& { return self.Normalize(isDensity.value, min, max); }, arg("isDensity") = setting_bool_t{false}, arg("min") = nullopt, arg("max") = nullopt, ref_int)
-    .def("NormalizeToMaximum", [](Self& self, optional<double_t> min, optional<double_t> max) -> Self& { return self.NormalizeToMaximum(min, max); }, arg("min") = nullopt, arg("max") = nullopt, ref_int)
+    // a bool is no limit of the range
+    .def("Normalize", [](Self& self, optional<setting_double_t> min, optional<setting_double_t> max) -> Self& { return self.Normalize((min) ? optional<double_t>(min->value) : nullopt, (max) ? optional<double_t>(max->value) : nullopt); }, arg("min") = nullopt, arg("max") = nullopt, ref_int)
+    .def("NormalizeArea", [](Self& self, optional<setting_double_t> min, optional<setting_double_t> max) -> Self& { return self.NormalizeArea((min) ? optional<double_t>(min->value) : nullopt, (max) ? optional<double_t>(max->value) : nullopt); }, arg("min") = nullopt, arg("max") = nullopt, ref_int)
+    .def("NormalizeToMaximum", [](Self& self, optional<setting_double_t> min, optional<setting_double_t> max) -> Self& { return self.NormalizeToMaximum((min) ? optional<double_t>(min->value) : nullopt, (max) ? optional<double_t>(max->value) : nullopt); }, arg("min") = nullopt, arg("max") = nullopt, ref_int)
     .def("NormalizeColumns", [](Self& self) -> Self& { return self.NormalizeColumns(); }, ref_int)
     .def("NormalizeRows", [](Self& self) -> Self& { return self.NormalizeRows(); }, ref_int)
     .def("Scale", [](Self& self, double_t scaleFactor) -> Self& { return self.Scale(scaleFactor); }, arg("scaleFactor"), ref_int)

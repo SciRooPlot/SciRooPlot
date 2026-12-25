@@ -126,7 +126,7 @@ MEDIAN = {
     "median_counts": lambda data: data,
     "median_divided": lambda data: data.DivideBinWidth(),
     "median_density": lambda data: data.Density(),
-    "median_as_density": lambda data: data.DivideBinWidth().Normalize(True),
+    "median_as_density": lambda data: data.DivideBinWidth().NormalizeArea(),
     "median_scaled": lambda data: data.DivideBinWidth().Scale(7.0),
     "median_range": lambda data: data.DivideBinWidth().SetRangeX(0.5, 7.0),
 }

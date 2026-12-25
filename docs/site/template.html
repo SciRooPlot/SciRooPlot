@@ -894,7 +894,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
         <tr><td>counts you already have (<code>counts, edges = np.histogram(...)</code>, <code>plt.stairs</code>, <code>plt.bar</code>)</td><td><code>histo("name", counts=counts, edges=edges)</code>, with <code>errors=…</code> if they are not √N</td></tr>
         <tr><td><code>plt.plot(x, y)</code>, <code>plt.errorbar(x, y, yerr)</code></td><td><code>graph("name", x, y, xerr=…, yerr=…)</code></td></tr>
         <tr><td>a DataFrame and boolean masks</td><td><code>table("name", df)</code>, then <code>Project1D(("pt", 50, [0.0, 10.0])).Filter("label == 1")</code> per curve; a 2D array with <code>columns=["a", "b"]</code></td></tr>
-        <tr><td><code>density=True</code></td><td><code>.Density()</code> (data that already is a density: <code>.Normalize(True)</code>); <code>.Normalize()</code> scales the integral to 1</td></tr>
+        <tr><td><code>density=True</code></td><td><code>.Density()</code> (data already divided by the bin widths: <code>.NormalizeArea()</code>); <code>.Normalize()</code> scales the sum of the bins to 1</td></tr>
         <tr><td><code>plt.subplots(2, 2)</code>, a residual panel</td><td>the base plots <code>"1d_2x2"</code>, <code>"1d_ratio"</code>; pads are <code>plot[1]</code>, <code>plot[2]</code>…, <code>plot[0]</code> sets all of them</td></tr>
         <tr><td><code>ax.set_yscale("log")</code>, <code>ax.set_xlim(a, b)</code>, <code>ax.set_xlabel</code></td><td><code>plot[1]['Y'].SetLog()</code>, <code>['X'].SetRange(a, b)</code>, <code>['X'].SetTitle("…")</code></td></tr>
         <tr><td><code>color="#d62728"</code>, <code>ls="--"</code>, <code>lw=2</code></td><td><code>.SetColor("#d62728")</code> or ROOT's <code>kRed + 1</code>; <code>.SetLine(kDashed, 2.0, kRed + 1)</code></td></tr>
@@ -1063,8 +1063,8 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
       <tr><td><code>.SetCorrelated()</code></td><td>binomial errors (efficiencies)</td></tr>
       <tr><td><code>.SetErrors(numer_errors)</code></td><td>errors of one side only (data / simulation)</td></tr>
       <tr><td><code>AddFunction("2*exp(-x)", "label")</code></td><td>formula</td></tr></table></section>
-    <section><h4>Modifiers, in this order</h4><p class="chain">ScaleX/Y/Z › RebinX/Y/Z › DivideBinWidth › Smooth › Normalize › NormalizeColumns/Rows › Cumulative › NormalizeToMaximum, Scale › SetRangeX/Y</p>
-      <p><code>Density()</code> = DivideBinWidth + Normalize · <code data-py="Normalize(False, lo, hi)" data-cpp="Normalize(false, lo, hi)">Normalize(False, lo, hi)</code> in a range</p></section>
+    <section><h4>Modifiers, in this order</h4><p class="chain">ScaleX/Y/Z › RebinX/Y/Z › DivideBinWidth › Smooth › Normalize, NormalizeArea › NormalizeColumns/Rows › Cumulative › NormalizeToMaximum, Scale › SetRangeX/Y</p>
+      <p><code>Density()</code> = DivideBinWidth + Normalize · <code>Normalize(lo, hi)</code> in a range</p></section>
     <section><h4>Look</h4><table>
       <tr><td><code>.SetColor(kRed + 1)</code></td><td>marker, line and fill</td></tr>
       <tr><td><code>.SetLine(kDashed, 3.0, c)</code></td><td>style, width, colour</td></tr>
@@ -1988,7 +1988,12 @@ srp set myProject syst off                # pm.Setting("syst", True, "draw syste
     <p class="small muted"><code>Both().…</code> applies to numerator and denominator. Rebinning, cumulating or normalising the ratio itself is rarely what you want, and SciRooPlot warns.</p></div>
 </div>
 <div class="code"><pre data-snip="modifiers"></pre></div>
-<p><code>Density()</code> is <code>DivideBinWidth().Normalize()</code>: a probability density from counts; <code>Normalize(True)</code> is for data that already is a density. After <code>DivideBinWidth()</code> the statistics box, <code>&lt;entries&gt;</code>, <code>&lt;mean&gt;</code> and <code>&lt;stddev&gt;</code> stay those of the input over the whole axis; over an x range that cuts bins, ROOT computes mean and standard deviation from the bin contents, which then are the densities. <code>Normalize().Cumulative()</code> gives a CDF, <code>Cumulative().NormalizeToMaximum()</code> ends at 1.</p>
+<div class="tablewrap"><table><tr><th>call</th><th>what it does</th><th>what is 1 afterwards</th></tr>
+<tr><td><code>Normalize()</code></td><td>scales</td><td>the sum of the bins</td></tr>
+<tr><td><code>NormalizeToMaximum()</code></td><td>scales</td><td>the highest bin</td></tr>
+<tr><td><code>NormalizeArea()</code></td><td>scales</td><td>the area (contents times bin widths, added up)</td></tr>
+<tr><td><code>Density()</code></td><td>divides by the bin widths, then scales</td><td>the area</td></tr></table></div>
+<p><code>Density()</code> is <code>DivideBinWidth().Normalize()</code>: a probability density from counts. For data already divided by the bin widths (e.g. dN/dp<sub>T</sub>) use <code>NormalizeArea()</code>. After <code>DivideBinWidth()</code> the statistics box, <code>&lt;entries&gt;</code>, <code>&lt;mean&gt;</code> and <code>&lt;stddev&gt;</code> stay those of the input over the whole axis; over an x range that cuts bins, ROOT computes mean and standard deviation from the bin contents, which then are the densities. <code>Normalize().Cumulative()</code> gives a CDF, <code>Cumulative().NormalizeToMaximum()</code> ends at 1.</p>
 <p>Projections and profiles follow ROOT's conventions per class: a profile over the whole range leaves out the under- and overflow of the axis it averages over (<code>ProfileX(0, n + 1, bin_numbers)</code>, n its number of bins, takes them in), while a projection without a range counts the under- and overflow of the axes it integrates out (a range of axis values never does); the entries shown in a statistics box are ROOT's (every fill for a THn, the effective entries in range for a TH2 or TH3). A profile is the mean of the only axis besides the kept ones, or of the axis named first: <code>Profile(averagedAxis, {dims}, ...)</code>, needed for a THn or THnSparse with more axes (<code>Profile(4, {0})</code>: the mean of axis 4 along axis 0, the other axes integrated out) and for a TH3 profiled onto one axis.</p>` },
   { id: "ratios", g: "data", t: "Ratios", body: `<div class="code"><pre data-snip="ratios"></pre></div><p class="small muted">Where the modifiers act on a ratio: <a href="#ref-modifiers">Modifiers and projections</a>.</p><p>Incompatible binnings are divided via spline interpolation of the denominator, through the logarithms of its values if all have the same sign (a histogram through its filled bins: inside an empty bin of the denominator the ratio has no value); a profile is divided as the histogram of its means. A function as numerator is evaluated where the denominator has its values (graph points, bin centres) and takes its errors; a formula written in the plot definition is addressed with <code>Function(formula)</code> or the data source <code>kUserFunctions</code>. The line at 1 of a ratio pad is its reference function: change it with <code>plot[2].SetRefFunc("1").SetLine(…)</code> (a dashed one comes out solid in png unless it has few points: <code>.SetNpx(100)</code>). Settings on the ratio itself act on the result; write <code>Numer()</code>, <code>Denom()</code> or <code>Both()</code> before modifiers that belong to the inputs.</p>` },
   { id: "trees", g: "data", t: "Trees and tables", body: `<div class="code"><pre data-snip="trees"></pre></div><p>Expressions and filters are C++ over the column names, evaluated with RDataFrame when the plot is drawn. Without explicit bins, 100 bins over the observed range are used. CSV and other text tables work the same way: the first row holds the names of the columns, one delimiter stands between the values, and text in a filter goes in double quotes (<code>.Filter("model == \\"small\\"")</code>). So do RNTuples, ROOT's newer format for tables (written e.g. by uproot); RNTuples cannot be joined, and <code>MergeInputs()</code> chains them only when they have the same path in every file.</p>` },
@@ -2202,14 +2207,14 @@ plot[1].AddData("h", "src").SetDrawOption(points_text).SetTextFormat("4.1f");  /
 plot[1].AddData("h2", "src").SetDrawOption(text).SetTextAngle(45.0);           // tilted values, 0 to 90 degrees` },
   modifiers: { py: `plot[1].AddData("h", "src").RebinX(2).Normalize()
 plot[1].AddData("h", "src").Density()                       # counts → probability density
-plot[1].AddData("h", "src").Normalize(False, 0.6, 0.9)      # integral taken only in that range
+plot[1].AddData("h", "src").Normalize(0.6, 0.9)             # integral taken only in that range
 plot[1].AddData("h", "src").Cumulative(False)               # summed from the right
 plot[1].AddData("h", "src").ScaleX(1000.0).Scale(0.5)
 plot[1].AddData("h2", "src").ProjectY(10, 20)               # y for x in [10, 20] (bin numbers: ProjectY(10, 20, bin_numbers))
 plot[1].AddData("h2", "src").ProfileX()
 plot[1].AddData("h2", "src").RebinX(4).ProjectX(0.0, 1.0)          # projected first, whatever the order`, cpp: `plot[1].AddData("h", "src").RebinX(2).Normalize();
 plot[1].AddData("h", "src").Density();                      // counts → probability density
-plot[1].AddData("h", "src").Normalize(false, 0.6, 0.9);     // integral taken only in that range
+plot[1].AddData("h", "src").Normalize(0.6, 0.9);            // integral taken only in that range
 plot[1].AddData("h", "src").Cumulative(false);              // summed from the right
 plot[1].AddData("h", "src").ScaleX(1000.0).Scale(0.5);
 plot[1].AddData("h2", "src").ProjectY(10, 20);              // y for x in [10, 20] (bin numbers: ProjectY(10, 20, bin_numbers))
@@ -2668,10 +2673,10 @@ plot = Plot("pi0PeakVsPt", "detector/calorimeter", "1d_3x2_gap")
 for i, (low, high) in enumerate([(1.0, 1.5), (1.5, 2.0), (2.0, 3.0), (3.0, 4.0), (4.0, 6.0), (6.0, 10.0)]):
     pad = plot[i + 1]
     pad.AddData("hInvMassGGVsPtMixed", "CaloQA", "mixed event") \\
-       .ProjectX(low, high).ScaleX(1000.0).Normalize(False, 190.0, 240.0) \\
+       .ProjectX(low, high).ScaleX(1000.0).Normalize(190.0, 240.0) \\
        .SetDrawOption(hist).SetFill(1001, "#b9d3ee").SetLineColor("#b9d3ee")
     pad.AddData("hInvMassGGVsPt", "CaloQA", "same event") \\
-       .ProjectX(low, high).ScaleX(1000.0).Normalize(False, 190.0, 240.0) \\
+       .ProjectX(low, high).ScaleX(1000.0).Normalize(190.0, 240.0) \\
        .SetColor(kBlack).SetMarkerStyle(kFullCircle).SetMarkerSize(1.0).SetDefinesFrame()
     pad.AddPoints([190.0, 240.0], [0.05, 0.05], "norm. region").SetDrawOption(line).SetLine(kSolid, 5.0, "#d6403a")
     pad.AddText(0.56, 0.93, f"{low:g} < #it{{p}}_{{T}} < {high:g} GeV/#it{{c}}")
@@ -2690,10 +2695,10 @@ for (size_t i = 0; i < ptBins.size(); ++i) {
   const auto& [low, high] = ptBins[i];
   auto& pad = plot[i + 1];
   pad.AddData("hInvMassGGVsPtMixed", "CaloQA", "mixed event")
-     .ProjectX(low, high).ScaleX(1000.0).Normalize(false, 190.0, 240.0)
+     .ProjectX(low, high).ScaleX(1000.0).Normalize(190.0, 240.0)
      .SetDrawOption(hist).SetFill(1001, "#b9d3ee").SetLineColor("#b9d3ee");
   pad.AddData("hInvMassGGVsPt", "CaloQA", "same event")
-     .ProjectX(low, high).ScaleX(1000.0).Normalize(false, 190.0, 240.0)
+     .ProjectX(low, high).ScaleX(1000.0).Normalize(190.0, 240.0)
      .SetColor(kBlack).SetMarkerStyle(kFullCircle).SetMarkerSize(1.0).SetDefinesFrame();
   pad.AddPoints({190.0, 240.0}, {0.05, 0.05}, "norm. region").SetDrawOption(line).SetLine(kSolid, 5.0, "#d6403a");
   pad.AddText(0.56, 0.93, Form("%g < #it{p}_{T} < %g GeV/#it{c}", low, high));

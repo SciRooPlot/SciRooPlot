@@ -1654,7 +1654,7 @@
     [
       - `Scale(factor)` multiplies the object's values (`y` for 1D data, `z` for 2D data); `Normalize()` and `NormalizeToMaximum()` pick that factor automatically, from the integral or the peak.
 
-      - `DivideBinWidth()` divides the contents by the bin widths; `Density()` does that and normalizes the integral to one (a probability density from counts). For data that already is a density (e.g. dN/dpT) use `Normalize(true)`, which normalizes with the bin-width-weighted integral.
+      - `DivideBinWidth()` divides the contents by the bin widths; `Density()` does that and normalizes the integral to one (a probability density from counts). For data already divided by the bin widths (e.g. dN/dpT) use `NormalizeArea()`: its area becomes one.
 
       - `RebinX()` / `RebinY()` / `RebinZ()` -- and the `RebinXY()` / `RebinXYZ()` shortcuts -- merge neighboring bins along an axis, a number of them or into the bins between new edges (edges of the input). Histograms only.
 
@@ -2250,7 +2250,7 @@
     gutter: 2%,
     [
       #api-section("Transform existing data", (
-        [`Normalize(isDensity = false, min, max)` / `NormalizeToMaximum(min, max)`], [Normalize the integral or the maximum to one, optionally within an x range (`isDensity`: the data already is a density); `NormalizeColumns()`, `NormalizeRows()`: each column, row of a 2D histogram.],
+        [`Normalize(min, max)` / `NormalizeArea(min, max)` / `NormalizeToMaximum(min, max)`], [Scale the sum of the bins, the area (contents times bin widths) or the highest bin to one, optionally within an x range; `NormalizeColumns()`, `NormalizeRows()`: each column, row of a 2D histogram.],
         [`Scale(scaleFactor)`], [Scale the object's contents.],
         [`DivideBinWidth(divideBinWidth = true)`], [Divide contents by bin width.],
         [`Density()`], [Divide by bin width and normalize the integral to one: a probability density from counts.],

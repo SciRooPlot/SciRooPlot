@@ -29,7 +29,7 @@ STYLE = {
 }  # fmt: skip
 NOT_STYLE = {
     "SetDataSource", "SetLegendLabel", "SetLegend", "SetDefinesFrame", "SetShowStats", "SetStatsBox", "ApplyStyle",
-    "Normalize", "NormalizeToMaximum", "NormalizeColumns", "NormalizeRows", "Scale", "ScaleX", "ScaleY", "ScaleZ", "DivideBinWidth", "Density", "RebinX", "RebinY", "RebinZ", "RebinXY", "RebinXYZ",
+    "Normalize", "NormalizeArea", "NormalizeToMaximum", "NormalizeColumns", "NormalizeRows", "Scale", "ScaleX", "ScaleY", "ScaleZ", "DivideBinWidth", "Density", "RebinX", "RebinY", "RebinZ", "RebinXY", "RebinXYZ",
     "Smooth", "Cumulative", *S.SELECTIONS, *S.TREE_SELECTIONS,
 }  # fmt: skip
 REFERENCES = ("dataID", "dataIDs", "refDataID", "legendID", "padID", "pads")  # numbers of data, legends and pads: shifted by +=

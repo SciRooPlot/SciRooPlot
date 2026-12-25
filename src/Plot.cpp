@@ -2985,10 +2985,18 @@ void Plot::Pad::Data::CheckNormRange(optional<double_t>& min, optional<double_t>
     max.reset();
   }
 }
-auto Plot::Pad::Data::Normalize(bool isDensity, optional<double_t> min, optional<double_t> max) -> decltype(*this)
+auto Plot::Pad::Data::Normalize(optional<double_t> min, optional<double_t> max) -> decltype(*this)
 {
   CheckNormRange(min, max, "Normalize");
-  mModify.scaleBinWidthNorm = isDensity;
+  mModify.scaleBinWidthNorm = false;
+  mModify.normMin = min;
+  mModify.normMax = max;
+  return *this;
+}
+auto Plot::Pad::Data::NormalizeArea(optional<double_t> min, optional<double_t> max) -> decltype(*this)
+{
+  CheckNormRange(min, max, "NormalizeArea");
+  mModify.scaleBinWidthNorm = true;
   mModify.normMin = min;
   mModify.normMax = max;
   return *this;

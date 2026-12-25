@@ -23,7 +23,7 @@ where it has a name (the axis, the data, the plot with its group, which margin o
 Style numbers (markers, lines, fills) are not checked: ROOT draws an unknown style in its default style.
 Covers: the same tree joined again, a selection of data that is not projected, pad margins without room for the
 frame, ranges inverted by single-end setters, calls replacing each other, a projection range in bin numbers with a fraction,
-Normalize(min, max) without isDensity, a Define column name that is no identifier, an empty base plot name, an enum value where a
+the range of Normalize and NormalizeArea, a Define column name that is no identifier, an empty base plot name, an enum value where a
 number is expected.
 """
 
@@ -370,9 +370,33 @@ NAMED = {
 for what, (call, text) in NAMED.items():
     _, printed = S.captured(call)
     S.check(f"the message names what it refers to: {what}", text in printed, printed.strip())
-# a normalization range without isDensity would be taken as isDensity and minimum: refused by the conversion (in C++ a deleted overload)
-result, _ = S.captured(lambda: S.S.Data("h", "s").Normalize(2.0, 6.0))
-S.check("Normalize(min, max) without isDensity is refused", isinstance(result, TypeError), repr(result))
+
+
+# Normalize and NormalizeArea: numbers are the range, a bool is refused (in C++ deleted overloads)
+def modifiers_of(call):
+    data = S.S.Plot("a", "g", "1d")[1].AddData("h", "s")
+    call(data)
+    lines = S.captured(data.Print)[1].splitlines()
+    return sorted(line.split("|")[-1].strip() for line in lines if "norm" in line)
+
+
+RANGE_CALLS = {
+    "()": (lambda d: d.Normalize(), 1),
+    "Area()": (lambda d: d.NormalizeArea(), 1),
+    "(2.0, 6.0)": (lambda d: d.Normalize(2.0, 6.0), 3),
+    "(0, 1)": (lambda d: d.Normalize(0, 1), 3),
+    "(2.0)": (lambda d: d.Normalize(2.0), 2),
+    "(1)": (lambda d: d.Normalize(1), 2),
+    "(None, 6.0)": (lambda d: d.Normalize(None, 6.0), 2),
+    "Area(2.0, 6.0)": (lambda d: d.NormalizeArea(2.0, 6.0), 3),
+}
+for what, (call, nLines) in RANGE_CALLS.items():
+    lines = modifiers_of(call)
+    S.check(f"Normalize{what}: range and kind as given", len(lines) == nLines and any("true" in line for line in lines) == ("Area" in what), str(lines))
+for method in ("Normalize", "NormalizeArea", "NormalizeToMaximum"):
+    for arguments in ((True,), (False, 2.0, 6.0), (True, 2.0), (2.0, True), (2.0, 6.0, True)):
+        result, _ = S.captured(lambda method=method, arguments=arguments: getattr(S.S.Data("h", "s"), method)(*arguments))
+        S.check(f"{method}{arguments} is refused", isinstance(result, TypeError), repr(result))
 for flag in (True, False):
     result, _ = S.captured(lambda flag=flag: S.S.Data("h", "s").ProjectX(1, 5, flag))
     S.check(f"a projection range with {flag} is refused: only bin_numbers says what its numbers are", isinstance(result, TypeError), repr(result))

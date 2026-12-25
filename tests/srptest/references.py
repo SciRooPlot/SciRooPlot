@@ -318,8 +318,8 @@ REBIN = {"rebin_x": "X", "rebin_y": "Y", "rebin_z": "Z", "rebin_xy": "XY", "rebi
 SLICES = {"norm_columns": "NormalizeColumns", "norm_rows": "NormalizeRows"}  # each slice of a 2d histogram to a sum of 1
 MODIFIERS = {  # name: setter of the data
     "normalize": lambda d: d.Normalize(),
-    "normalize_density": lambda d: d.Normalize(True),
-    "normalize_range": lambda d: d.Normalize(False, *RANGE),
+    "normalize_area": lambda d: d.NormalizeArea(),
+    "normalize_range": lambda d: d.Normalize(*RANGE),
     "density": lambda d: d.Density(),
     "divide_width": lambda d: d.DivideBinWidth(),
     "norm_max": lambda d: d.NormalizeToMaximum(),
@@ -344,7 +344,7 @@ COMBINATIONS = (  # set in this order, applied in the fixed one
     ("cumulative", "normalize"),  # a cumulative distribution ending at 1
     ("norm_max", "cumulative"),
     ("normalize", "rebin_x"),
-    ("normalize_density", "divide_width"),
+    ("normalize_area", "divide_width"),
     ("scale", "scale_x", "norm_max"),
     ("divide_width", "norm_columns"),  # a density along each column
     ("norm_rows", "scale"),
@@ -352,8 +352,13 @@ COMBINATIONS = (  # set in this order, applied in the fixed one
 )
 
 
+def normalize_name(mods):
+    """the call that messages name (Density() counts as Normalize())"""
+    return "NormalizeArea" if "normalize_area" in mods else "Normalize"
+
+
 def in_normalize_range(mods):
-    """whether the range of Normalize(False, min, max) counts: a Density() set after it (as in COMBINATIONS) normalizes over everything"""
+    """whether the range of Normalize(min, max) counts: a Density() set after it (as in COMBINATIONS) normalizes over everything"""
     return "normalize_range" in mods and "density" not in mods
 
 
@@ -500,7 +505,7 @@ def reference_hist(base, mods, exp):
             else:
                 for axis in axes:
                     getattr(h, f"Rebin{axis}" if dim > 1 else "Rebin")(GROUP)
-    density = "normalize_density" in mods
+    density = "normalize_area" in mods
     if "divide_width" in mods or "density" in mods:
         if profile:
             exp.unsupported("DivideBinWidth", cls)
@@ -550,7 +555,7 @@ def reference_hist(base, mods, exp):
         cells = bins_in_range_x(h) if in_normalize_range(mods) else inner_cells(h)
         integral = sum_in_order(h.GetBinContent(c) * (cell_width(h, c) if density else 1.0) for c in cells)
         if not cells:
-            exp.warn(f"Normalize of {exp.name} is ignored: its range contains no bins")
+            exp.warn(f"{normalize_name(mods)} of {exp.name} is ignored: its range contains no bins")
         elif integral == 0:
             exp.warn(f"Cannot normalize {exp.name} because its integral is zero")
         else:
@@ -651,15 +656,15 @@ def reference_graph(base, mods, exp):
     if any(m.startswith("normalize") for m in mods) or "density" in mods:
         inside = [y for x, y in zip(v["x"], v["y"]) if not in_normalize_range(mods) or RANGE[0] <= x <= RANGE[1]]
         if not inside and n:
-            exp.warn(f"Normalize of {exp.name} is ignored: its range contains no points")
+            exp.warn(f"{normalize_name(mods)} of {exp.name} is ignored: its range contains no points")
         elif not n:
             exp.warn(f"Cannot normalize graph {exp.name} because it has no points")
         elif sum_in_order(inside) == 0:
             exp.warn(f"Cannot normalize graph {exp.name} because the sum of its values is zero")
         else:
             factor = 1.0 / sum_in_order(inside)
-        if "normalize_density" in mods:
-            exp.warn(f"Cannot normalize graph {exp.name} by width")
+        if "normalize_area" in mods:
+            exp.warn(f"NormalizeArea of {exp.name} works like Normalize: the points of a graph have no widths")
     if "norm_max" in mods or "norm_max_range" in mods:
         inside = [y for x, y in zip(v["x"], v["y"]) if "norm_max_range" not in mods or RANGE[0] <= x <= RANGE[1]]
         if not n:
@@ -701,7 +706,7 @@ def reference_graph2d(base, mods, exp):
         if mod in mods:
             exp.unsupported(what, cls)
     if any(m.startswith("normalize") for m in mods) or "density" in mods:
-        exp.unsupported("Normalize", cls)
+        exp.unsupported(normalize_name(mods), cls)
     for axis in "xy":
         if f"scale_{axis}" in mods:
             for key in [k for k in v if k == axis or k.startswith(f"e{axis}")]:
@@ -736,7 +741,7 @@ def reference_func(base, mods, exp):
     if "norm_max" in mods or "norm_max_range" in mods:
         exp.unsupported("NormalizeToMaximum", cls)
     if any(m.startswith("normalize") for m in mods) or "density" in mods:
-        exp.unsupported("Normalize", cls)
+        exp.unsupported(normalize_name(mods), cls)
     domain = [AXIS_FACTOR if f"scale_{a}" in mods else 1.0 for a in "xyz"[:dim]]
     content = FACTOR if "scale" in mods else 1.0
     if f"scale_{'xyz'[dim]}" in mods if dim < 3 else False:
