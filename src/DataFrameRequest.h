@@ -24,6 +24,7 @@
 
 #include <ROOT/RDataFrame.hxx>
 #include <ROOT/RResultHandle.hxx>
+#include <TClass.h>
 #include <TEfficiency.h>
 #include <TGraph.h>
 #include <TGraph2D.h>
@@ -443,6 +444,23 @@ bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, shared_nodes_t& 
     node = node.Define(colName, (util::str_contains(code, "return")) ? fmt::format("return static_cast<double>([&]() {{ {} }}());", code) : fmt::format("static_cast<double>({})", code));
     return keep({colName, type, true});
   };
+  // reports a value that is no number: a text, or a collection of texts, collections or objects. ROOT would find out while it compiles the
+  // action, after which it compiles no further expression in the process: the other requests failed too
+  auto isNumeric = [&](const std::string& expression, const std::string& type) {
+    if (!util::str_contains(type, "RVec") && !util::str_contains(type, "vector")) {
+      if (!util::str_contains(type, "string")) return true;
+      logger::error("Expression {} for {} is not numeric.", expression, mContext);
+      return false;
+    }
+    const size_t begin = type.find('<') + 1;
+    std::string element = type.substr(begin, type.find_last_of('>') - begin);
+    const size_t comma = element.find(',');  // before the allocator
+    if (comma < element.find('<')) element.erase(comma);
+    element.erase(element.find_last_not_of(' ') + 1);
+    const bool isObject = util::str_contains(element, "<") || util::str_contains(element, "string") || TClass::GetClass(element.data(), true, true);
+    if (isObject) logger::error("Expression {} for {} is not numeric: its elements are of type {}.", expression, mContext, element);
+    return !isObject;
+  };
   // the axis titles are separated by ';', inside a title (an expression that is a function body) ROOT reads it as #;
   auto asTitle = [](const std::string& var) {
     std::string title;
@@ -463,10 +481,7 @@ bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, shared_nodes_t& 
     const std::string& colName = value.column;
     const std::string& columnType = value.type;
     const bool isDouble = value.isDouble;
-    if (util::str_contains(columnType, "string")) {
-      logger::error("Expression {} for {} is not numeric.", dataDim.var, mContext);
-      return false;
-    }
+    if (!isNumeric(dataDim.var, columnType)) return false;
     mColumns.push_back(colName);
     mIsIntegerAxis[axisID - 1] = isIntegerType(columnType);
     mIsTyped = mIsTyped && isDouble;
@@ -535,6 +550,7 @@ bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, shared_nodes_t& 
   if (dataInfo.weight && !mIsScatter) {
     try {
       const auto value = defineValue(*dataInfo.weight);
+      if (!isNumeric(*dataInfo.weight, value.type)) return false;
       mWeightColumn = value.column;
       mIsTyped = value.isDouble && mIsTyped;
     } catch (const std::runtime_error& e) {

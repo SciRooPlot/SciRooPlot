@@ -10,7 +10,7 @@ floating point, integer and bool type and an expression). The automatic range ta
 in the order of their filters give the same. C strings also as members of a leaf list are strings, an array of Char_t stays numbers.
 A weight stored with a tree is not applied, with a warning. Aliases stored with a tree (also naming other aliases, in a file and chained) can be used in every expression; a column keeps its name.
 Weighted profiles read in parallel, where some inputs hold weights of 1 only, have the errors of the profile filled directly. An invalid request (a column that is a string, unknown columns, an expression throwing while
-the rows are read, a scatter in 3d of a collection, a profile with too many axes, a tree without request) loses only its own plot, with
+the rows are read, a scatter in 3d of a collection, a collection of collections or texts, a profile with too many axes, a tree without request) loses only its own plot, with
 the reason (once); the others of the same tree are read as usual, their warnings given once. A binning ROOT cannot make (an end or edge that is not finite, edges
 not increasing, an inverted range) is refused where it is defined, with the reason. The reading summary names the rows, the inputs a tree is chained from and
 the loops over the rows (at most two per group of requests: the automatic ranges, then the results). Equal filters and expressions of several
@@ -585,6 +585,12 @@ def invalid(what, source, name, setup, text):
 write_tree(p.path("largest.root"), {"x": np.array([0.5, 1.5, np.finfo(float).max])})
 p.pm.AddDataSource("largest", p.path("largest.root"))
 invalid("automatic binning of a column holding the largest double", "largest", "t", lambda d: d.Project1D("x"), "The values of x in tree largest:t reach from 0.5 to 1.79769e+308, too far for an axis: give it a range")
+# collections of collections: refused before ROOT compiles their action, which would leave it unable to compile the expressions of all others
+nested = "std::vector<std::vector<float>>(2, std::vector<float>(1, x))"
+invalid("tree: a collection of collections as axis", "tree", "t", lambda d: d.Project1D((nested, 10, [0.0, 1.0])), f"Expression {nested} for tree tree:t is not numeric: its elements are of type")
+invalid("tree: a collection of collections as weight", "tree", "t", lambda d: d.Project1D(("vec", 10, [0.0, 1.0]), nested.replace("2", "3")), f"Expression {nested.replace('2', '3')} for tree tree:t is not numeric: its elements are of type")
+invalid("tree: a collection of texts as axis", "tree", "t", lambda d: d.Scatter("std::vector<std::string>{s}", "x"), "Expression std::vector<std::string>{s} for tree tree:t is not numeric: its elements are of type")
+invalid("tree: a text as weight", "tree", "t", lambda d: d.Project1D(("x", 10, [0.0, 1.0]), "cstr + s"), "Expression cstr + s for tree tree:t is not numeric.")
 for source, kind in (("tree", "tree"), ("csv", "table"), ("rntuple", "tree"), ("table", "tree")):
     invalid(f"{source}: a string column as axis", source, "t", lambda d: d.Project1D(("s", 10, [0.0, 1.0])), f"Expression s for {kind} {source}:t is not numeric.")
     invalid(f"{source}: an unknown column", source, "t", lambda d: d.Project1D(("nope", 10, [0.0, 1.0])), f"Illegal expression nope for {kind} {source}:t: use of undeclared identifier 'nope' (available columns:")
