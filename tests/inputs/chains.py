@@ -11,7 +11,7 @@ type or missing in one input (the error names what the tree is chained from and 
 an RNTuple in others. The reading summary names the inputs a chain is made of. A tree in a file whose folders have * [ ] in their
 names (run[1]/) is read like any other, also by requests that are read on several threads.
 Covers: chained trees (AO2D-like folders in the order of the file, wildcards in directories, ordering by
-Entries, the first match per whole file, schema problems), RNTuple chains.
+Entries, the first match per whole file, schema problems), RNTuple chains, an RNTuple without rows.
 """
 
 import os
@@ -229,4 +229,27 @@ else:
     for source in ("WILDCARD", "DIRECTORY"):
         got = next((line.split()[1:] for line in out.text.splitlines() if line.startswith(source)), None)
         check(f"a program with a locale, {source.lower()} input: the files in the order of their bytes", got == ["B_2.root", "a_1.root", "c_3.root"], f"{got}")
+
+# an RNTuple without rows (ROOT crashes reading it on one thread, as scatter plots and entry ranges are): as a tree without rows
+emptyInputs = Project("no_rows")
+N0 = p.path("rn", "without_rows.root")
+write_tree(N0, {"idx": np.zeros(0, dtype=np.int64), "v": np.zeros(0)}, name="nt", ntuple=True)
+emptyInputs.pm.AddDataSource("no_rows", N0)
+emptyInputs.pm.AddDataSource("no_rows_first", [N0, RA])
+REQUESTS = {
+    "scatter": lambda data: data.Scatter("idx", "v"),
+    "range": lambda data: data.Project1D(("idx", 10, [0.0, 10000.0])).Entries(0, 5),
+    "projection": lambda data: data.Project1D(("idx", 10, [0.0, 10000.0])),
+}
+for source in ("no_rows", "no_rows_first"):
+    for what, request in REQUESTS.items():
+        plot = S.Plot(f"{source}_{what}", "no_rows", "1d")
+        request(plot[1].AddData("nt", source))
+        emptyInputs.pm.AddPlot(plot)
+read = emptyInputs.plot("no_rows")
+said = read.warnings("No entries selected in tree no_rows:nt")
+check("an RNTuple without rows: warned about for each request, no crash", read.rc == 0 and len(said) == len(REQUESTS), f"exit status {read.rc} | {read.log[-300:]}")
+counts = [read.drawn(f"no_rows_first_{what}", "no_rows")[0][0] if read.drawn(f"no_rows_first_{what}", "no_rows") else None for what in REQUESTS]
+got = [None if obj is None else obj.GetN() if obj.InheritsFrom("TGraph") else obj.GetEntries() for obj in counts]
+check("an RNTuple without rows chained with one that has some: their rows are read", got == [10, 5, 10], str(got))
 finish()
