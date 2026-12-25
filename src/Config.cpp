@@ -25,8 +25,10 @@
 #include <boost/property_tree/info_parser.hpp>
 
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
@@ -290,12 +292,21 @@ void Config::LoadConfig()
 void Config::ReadProjects(std::map<string, Project>& projects, string& current, bool report) const
 {
   ptree projectsTree;
-  read_info(mProjectsFile, projectsTree);
+  std::ifstream file(mProjectsFile);
+  if (!file) throw std::runtime_error(std::strerror(errno));
+  // a byte order mark written by an editor would become part of the first name
+  if (string mark(3, ' '); !file.read(mark.data(), 3) || mark != "\xEF\xBB\xBF") {
+    file.clear();
+    file.seekg(0);
+  }
+  read_info(file, projectsTree);
   for (const auto& [name, node] : projectsTree) {
     if (name == "@current") {
       current = node.data();
       continue;
     }
+    // text that is no project (also a file saved as UTF-16): the file is not taken for an empty one, which the next command would write
+    if (node.empty() && (!node.data().empty() || find_illegal_name_char(name))) throw std::runtime_error("it holds text that is no project");
     if (node.empty()) continue;
     // the name is a directory in the config path: one written by hand could be '..' or '.',
     // and remove, clean and reset would then delete the folder above the config path or the config path itself

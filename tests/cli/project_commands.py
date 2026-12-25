@@ -139,6 +139,22 @@ for args in (("projects",), ("projects", "A"), ("select", "A"), ("add", "C", pro
         f"rc {out.rc}: {out.tail()}",
     )
 
+# projects.info saved by an editor in another encoding, or holding other text: with a byte order mark it is read, else it is not
+# taken for an empty one, which the next command would write
+for what, change in (("with a byte order mark", lambda text: b"\xef\xbb\xbf" + text), ("as UTF-16", lambda text: text.decode().encode("utf-16")), ("replaced by other text", lambda text: b"some notes of mine\n")):
+    config = setup()
+    path = os.path.join(config, "projects.info")
+    with open(path, "rb") as f:
+        text = f.read()
+    with open(path, "wb") as f:
+        f.write(change(text))
+    out = run(SRP, "add", "C", program("C"), config=config)
+    with open(path, "rb") as f:
+        after = f.read()
+    if what == "with a byte order mark":
+        check(f"projects.info saved {what} is read: no project is lost", out.rc == 0 and all(name in after for name in (b"A\n", b"B\n", b"C\n")), out.tail())
+    else:
+        check(f"projects.info saved {what}: srp add fails and leaves the file alone", out.rc == 1 and after == change(text) and "Cannot load projects file" in out.text, out.tail())
 TEXT_FILE = os.path.join(PROGRAMS, "notes.txt")
 CPP_SOURCE = os.path.join(PROGRAMS, "DefinePlots.cpp")
 for path in (TEXT_FILE, CPP_SOURCE):
