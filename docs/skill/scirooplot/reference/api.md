@@ -240,7 +240,9 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Data& SetContours(const std::vector<double>& contours)` — colour levels (also of the colour scale, if this is the first map of the pad)
 - `Data& SetContours(int32_t nContours)` — n equal colour levels (a 3d histogram: its boxes too)
 - `Data& SetNpx(int32_t nx, std::optional<int32_t> ny = {})`
-- `Data& Normalize(bool isDensity = false, std::optional<double_t> min = {}, std::optional<double_t> max = {})`
+- `Data& Normalize(bool isDensity = false)` — isDensity: the data already is a density (contents per bin width)
+- `Data& Normalize(std::optional<double_t> min, std::optional<double_t> max, bool isDensity = false)`
+- `return Normalize(std::optional<double_t>(min), {})`
 - `Data& NormalizeToMaximum(std::optional<double_t> min = {}, std::optional<double_t> max = {})`
 - `Data& NormalizeColumns()`
 - `Data& NormalizeRows()`

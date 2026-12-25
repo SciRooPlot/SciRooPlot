@@ -197,7 +197,7 @@ for name in ranged:
         p.pm.AddPlot(plot)
 MODIFIERS = {
     "normalize": lambda data: data.Normalize(),
-    "normalize_in_range": lambda data: data.Normalize(False, 1.0, 3.0),
+    "normalize_in_range": lambda data: data.Normalize(1.0, 3.0),
     "to_maximum": lambda data: data.NormalizeToMaximum(),
     "cumulative": lambda data: data.Cumulative(),
     "cumulative_backward": lambda data: data.Cumulative(False),

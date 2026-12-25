@@ -23,7 +23,7 @@ where it has a name (the axis, the data, the plot with its group, which margin o
 Style numbers (markers, lines, fills) are not checked: ROOT draws an unknown style in its default style.
 Covers: the same tree joined again, a selection of data that is not projected, pad margins without room for the
 frame, ranges inverted by single-end setters, calls replacing each other, a projection range in bin numbers with a fraction,
-Normalize(min, max) without isDensity, a Define column name that is no identifier, an empty base plot name, an enum value where a
+a normalization range with and without isDensity, a Define column name that is no identifier, an empty base plot name, an enum value where a
 number is expected.
 """
 
@@ -370,9 +370,31 @@ NAMED = {
 for what, (call, text) in NAMED.items():
     _, printed = S.captured(call)
     S.check(f"the message names what it refers to: {what}", text in printed, printed.strip())
-# a normalization range without isDensity would be taken as isDensity and minimum: refused by the conversion (in C++ a deleted overload)
-result, _ = S.captured(lambda: S.S.Data("h", "s").Normalize(2.0, 6.0))
-S.check("Normalize(min, max) without isDensity is refused", isinstance(result, TypeError), repr(result))
+
+
+# Normalize: a bool is isDensity, numbers are the range, the flag comes after them; before them it is refused (in C++ deleted overloads)
+def modifiers_of(call):
+    data = S.S.Plot("a", "g", "1d")[1].AddData("h", "s")
+    call(data)
+    lines = S.captured(data.Print)[1].splitlines()
+    return sorted(line.split("|")[-1].strip() for line in lines if "norm" in line)
+
+
+RANGE_CALLS = {
+    "(True)": (lambda d: d.Normalize(True), 1),
+    "(2.0, 6.0)": (lambda d: d.Normalize(2.0, 6.0), 3),
+    "(0, 1)": (lambda d: d.Normalize(0, 1), 3),
+    "(2.0)": (lambda d: d.Normalize(2.0), 2),
+    "(1)": (lambda d: d.Normalize(1), 2),
+    "(None, 6.0)": (lambda d: d.Normalize(None, 6.0), 2),
+    "(2.0, 6.0, True)": (lambda d: d.Normalize(2.0, 6.0, True), 3),
+}
+for what, (call, nLines) in RANGE_CALLS.items():
+    lines = modifiers_of(call)
+    S.check(f"Normalize{what}: flag and range as given", len(lines) == nLines and any("true" in line for line in lines) == ("True" in what), str(lines))
+for arguments in ((False, 2.0, 6.0), (True, 2.0), (2.0, 6.0, 1.0)):
+    result, _ = S.captured(lambda arguments=arguments: S.S.Data("h", "s").Normalize(*arguments))
+    S.check(f"Normalize{arguments} is refused", isinstance(result, TypeError), repr(result))
 # an enum value (a box placement, a drawing option) is no number: refused where a number is expected, in a position, a style, a
 # colour or the number of a pad; it stays what it is where it is meant, equal to itself only, a key of a dict, and can be copied
 pad = S.S.Plot("enum_values", "g", "1d")[1]

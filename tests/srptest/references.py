@@ -290,7 +290,7 @@ SLICES = {"norm_columns": "NormalizeColumns", "norm_rows": "NormalizeRows"}  # e
 MODIFIERS = {  # name: setter of the data
     "normalize": lambda d: d.Normalize(),
     "normalize_density": lambda d: d.Normalize(True),
-    "normalize_range": lambda d: d.Normalize(False, *RANGE),
+    "normalize_range": lambda d: d.Normalize(*RANGE),
     "density": lambda d: d.Density(),
     "divide_width": lambda d: d.DivideBinWidth(),
     "norm_max": lambda d: d.NormalizeToMaximum(),
@@ -324,7 +324,7 @@ COMBINATIONS = (  # set in this order, applied in the fixed one
 
 
 def in_normalize_range(mods):
-    """whether the range of Normalize(False, min, max) counts: a Density() set after it (as in COMBINATIONS) normalizes over everything"""
+    """whether the range of Normalize(min, max) counts: a Density() set after it (as in COMBINATIONS) normalizes over everything"""
     return "normalize_range" in mods and "density" not in mods
 
 

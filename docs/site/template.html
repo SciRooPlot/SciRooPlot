@@ -1064,7 +1064,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
       <tr><td><code>.SetErrors(numer_errors)</code></td><td>errors of one side only (data / simulation)</td></tr>
       <tr><td><code>AddFunction("2*exp(-x)", "label")</code></td><td>formula</td></tr></table></section>
     <section><h4>Modifiers, in this order</h4><p class="chain">ScaleX/Y/Z › RebinX/Y/Z › DivideBinWidth › Smooth › Normalize › NormalizeColumns/Rows › Cumulative › NormalizeToMaximum, Scale › SetRangeX/Y</p>
-      <p><code>Density()</code> = DivideBinWidth + Normalize · <code data-py="Normalize(False, lo, hi)" data-cpp="Normalize(false, lo, hi)">Normalize(False, lo, hi)</code> in a range</p></section>
+      <p><code>Density()</code> = DivideBinWidth + Normalize · <code>Normalize(lo, hi)</code> in a range</p></section>
     <section><h4>Look</h4><table>
       <tr><td><code>.SetColor(kRed + 1)</code></td><td>marker, line and fill</td></tr>
       <tr><td><code>.SetLine(kDashed, 3.0, c)</code></td><td>style, width, colour</td></tr>
@@ -2204,14 +2204,14 @@ plot[1].AddData("h", "src").SetDrawOption(points_text).SetTextFormat("4.1f");  /
 plot[1].AddData("h2", "src").SetDrawOption(text).SetTextAngle(45.0);           // tilted values, 0 to 90 degrees` },
   modifiers: { py: `plot[1].AddData("h", "src").RebinX(2).Normalize()
 plot[1].AddData("h", "src").Density()                       # counts → probability density
-plot[1].AddData("h", "src").Normalize(False, 0.6, 0.9)      # integral taken only in that range
+plot[1].AddData("h", "src").Normalize(0.6, 0.9)             # integral taken only in that range
 plot[1].AddData("h", "src").Cumulative(False)               # summed from the right
 plot[1].AddData("h", "src").ScaleX(1000.0).Scale(0.5)
 plot[1].AddData("h2", "src").ProjectY(10, 20)               # y for x in [10, 20] (bin numbers: ProjectY(10, 20, False))
 plot[1].AddData("h2", "src").ProfileX()
 plot[1].AddData("h2", "src").RebinX(4).ProjectX(0.0, 1.0)          # projected first, whatever the order`, cpp: `plot[1].AddData("h", "src").RebinX(2).Normalize();
 plot[1].AddData("h", "src").Density();                      // counts → probability density
-plot[1].AddData("h", "src").Normalize(false, 0.6, 0.9);     // integral taken only in that range
+plot[1].AddData("h", "src").Normalize(0.6, 0.9);            // integral taken only in that range
 plot[1].AddData("h", "src").Cumulative(false);              // summed from the right
 plot[1].AddData("h", "src").ScaleX(1000.0).Scale(0.5);
 plot[1].AddData("h2", "src").ProjectY(10, 20);              // y for x in [10, 20] (bin numbers: ProjectY(10, 20, false))
@@ -2670,10 +2670,10 @@ plot = Plot("pi0PeakVsPt", "detector/calorimeter", "1d_3x2_gap")
 for i, (low, high) in enumerate([(1.0, 1.5), (1.5, 2.0), (2.0, 3.0), (3.0, 4.0), (4.0, 6.0), (6.0, 10.0)]):
     pad = plot[i + 1]
     pad.AddData("hInvMassGGVsPtMixed", "CaloQA", "mixed event") \\
-       .ProjectX(low, high).ScaleX(1000.0).Normalize(False, 190.0, 240.0) \\
+       .ProjectX(low, high).ScaleX(1000.0).Normalize(190.0, 240.0) \\
        .SetDrawOption(hist).SetFill(1001, "#b9d3ee").SetLineColor("#b9d3ee")
     pad.AddData("hInvMassGGVsPt", "CaloQA", "same event") \\
-       .ProjectX(low, high).ScaleX(1000.0).Normalize(False, 190.0, 240.0) \\
+       .ProjectX(low, high).ScaleX(1000.0).Normalize(190.0, 240.0) \\
        .SetColor(kBlack).SetMarkerStyle(kFullCircle).SetMarkerSize(1.0).SetDefinesFrame()
     pad.AddPoints([190.0, 240.0], [0.05, 0.05], "norm. region").SetDrawOption(line).SetLine(kSolid, 5.0, "#d6403a")
     pad.AddText(0.56, 0.93, f"{low:g} < #it{{p}}_{{T}} < {high:g} GeV/#it{{c}}")
@@ -2692,10 +2692,10 @@ for (size_t i = 0; i < ptBins.size(); ++i) {
   const auto& [low, high] = ptBins[i];
   auto& pad = plot[i + 1];
   pad.AddData("hInvMassGGVsPtMixed", "CaloQA", "mixed event")
-     .ProjectX(low, high).ScaleX(1000.0).Normalize(false, 190.0, 240.0)
+     .ProjectX(low, high).ScaleX(1000.0).Normalize(190.0, 240.0)
      .SetDrawOption(hist).SetFill(1001, "#b9d3ee").SetLineColor("#b9d3ee");
   pad.AddData("hInvMassGGVsPt", "CaloQA", "same event")
-     .ProjectX(low, high).ScaleX(1000.0).Normalize(false, 190.0, 240.0)
+     .ProjectX(low, high).ScaleX(1000.0).Normalize(190.0, 240.0)
      .SetColor(kBlack).SetMarkerStyle(kFullCircle).SetMarkerSize(1.0).SetDefinesFrame();
   pad.AddPoints({190.0, 240.0}, {0.05, 0.05}, "norm. region").SetDrawOption(line).SetLine(kSolid, 5.0, "#d6403a");
   pad.AddText(0.56, 0.93, Form("%g < #it{p}_{T} < %g GeV/#it{c}", low, high));

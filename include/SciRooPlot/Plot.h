@@ -1069,10 +1069,18 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
 
   // data modifiers
   // the optional range in x restricts the integral or the maximum to the bins reaching into it (points within it for graphs)
-  Data& Normalize(bool isDensity = false, std::optional<double_t> min = {}, std::optional<double_t> max = {});
-  // a range without isDensity would be taken as isDensity and min: Normalize(isDensity, min, max)
+  Data& Normalize(bool isDensity = false);  // isDensity: the data already is a density (contents per bin width)
+  Data& Normalize(std::optional<double_t> min, std::optional<double_t> max, bool isDensity = false);
+  // (a single number would otherwise be taken as isDensity, and a bool before a range as its minimum)
   template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T> && !std::is_same_v<T, bool>>>
-  Data& Normalize(T min, double_t max) = delete;
+  Data& Normalize(T min)
+  {
+    return Normalize(std::optional<double_t>(min), {});
+  }
+  template <typename T, typename... Args, typename = std::enable_if_t<std::is_same_v<T, bool> && (sizeof...(Args) > 0)>>
+  Data& Normalize(T isDensity, Args... range) = delete;
+  template <typename T, typename = std::enable_if_t<std::is_same_v<T, bool>>>
+  Data& Normalize(T isDensity, std::optional<double_t> min, std::optional<double_t> max) = delete;
   Data& NormalizeToMaximum(std::optional<double_t> min = {}, std::optional<double_t> max = {});
   // 2d histograms: the contents of each column (the bins at one x) or of each row (at one y) sum up to 1
   Data& NormalizeColumns();
@@ -1482,7 +1490,7 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   Ratio& RebinX(const std::vector<double_t>& edges) { return RebinX<std::vector<double_t>>(edges); }
   Ratio& RebinY(const std::vector<double_t>& edges) { return RebinY<std::vector<double_t>>(edges); }
   Ratio& RebinZ(const std::vector<double_t>& edges) { return RebinZ<std::vector<double_t>>(edges); }
-  Ratio& Normalize(bool isDensity, std::optional<double_t> min, std::optional<double_t> max) { return Normalize<bool, std::optional<double_t>, std::optional<double_t>>(isDensity, min, max); }
+  Ratio& Normalize(std::optional<double_t> min, std::optional<double_t> max, bool isDensity = false) { return Normalize<std::optional<double_t>, std::optional<double_t>, bool>(min, max, isDensity); }
   Ratio& NormalizeToMaximum(std::optional<double_t> min, std::optional<double_t> max) { return NormalizeToMaximum<std::optional<double_t>, std::optional<double_t>>(min, max); }
 
   Ratio& Numer();   // following modifiers act on the numerator, before the division
