@@ -2264,7 +2264,7 @@
       #v(0.6em)
       #api-section("Projections & profiles", (
         [`Project(dims, ranges = {}, isUserCoord = {})`], [Generic N-dimensional projection.],
-        [`ProjectX(...)` / `ProjectY(...)`], [Standard projection of a 2D histogram.],
+        [`ProjectX(...)` / `ProjectY(...)`], [Standard projection of a 2D or 3D histogram.],
         [`Profile([averagedAxis,] dims, ranges = {}, isUserCoord = {})`], [Generic multi-dimensional profile.],
         [`ProfileX(...)` / `ProfileY(...)`], [Standard profile of a 2D histogram.],
       ), text-size: 11.5pt)
@@ -2408,7 +2408,7 @@
 #slide[
   #[]<appx-drawing-options>
   #slide-title("Appendix: Drawing Options – Histograms & Graphs")
-  - Pass any alias below to `SetDrawOption()` instead of a raw ROOT draw-option string -- the table shows the actual ROOT string it expands to for each data kind. Without an option: `hist` with a fill (graphs: `area`), `points` with a marker set or errors, else `hist` (graphs: `line`); 2D: `colz`.
+  - Pass any alias below to `SetDrawOption()` instead of a raw ROOT draw-option string -- the table shows the actual ROOT string it expands to for each data kind. Without an option: `hist` with a fill (graphs: `area`), `points` with a marker set, errors or from `Scatter`, else `hist` (graphs: `line`); 2D: `colz`.
   - The base word names the appearance, suffixes add one feature: `_xerr` also draws the x errors, `_endcaps` draws end caps, `_text` writes the values, `_arrows` ends the error bars with arrows (limits), `_smooth` smooths, `_nomarkers` omits the markers, `_clipped` cuts the line at the frame instead of drawing it along the frame edge. Every alias works for both kinds: where ROOT has no option for one of them, the data is converted and drawn as the other.
   #v(0.4em)
   #block(
