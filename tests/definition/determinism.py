@@ -7,8 +7,10 @@ four pads sharing their axes. References:
   test process does;
 - a plot run twice draws every plot the same: the same primitives in the same order, with the same values, positions, sizes, styles,
   colours (as rgb and alpha) and pad ranges, the same palette;
-- a plot drawn among only half of the plots (every other one) is drawn as among all of them.
-Covers: the same file from processes with other hash seeds, a plot drawn among half of the plots.
+- a plot drawn among only half of the plots (every other one) is drawn as among all of them;
+- the plots drawn after the calling program changed gStyle and forced it (gROOT->ForceStyle) are drawn as before, and the program keeps
+  its style and its palette.
+Covers: the same file from processes with other hash seeds, a plot drawn among half of the plots, a style changed by the program.
 """
 
 import os
@@ -16,7 +18,7 @@ import re
 
 import numpy as np
 
-from srptest import DATA_KINDS, FORMULAS, Project, S, WORK, axis_range, base_of, check, fingerprint, fingerprint_diff, finish, formula, given_points, has_variant, python, source_of, write_tree
+from srptest import DATA_KINDS, FORMULAS, ROOT, Project, S, WORK, axis_range, base_of, check, fingerprint, fingerprint_diff, finish, formula, given_points, has_variant, python, source_of, write_tree
 
 p = Project("determinism", bases=())
 p.inputs(("normal", "negative"))
@@ -89,4 +91,27 @@ for half, pattern in (("odd", r"p\d\d[13579]"), ("even", r"p\d\d[02468]")):
         if re.fullmatch(pattern, name):
             diff = fingerprint_diff(reference[name], fingerprint(run, name, "g"))
             check(f"plot {name} drawn among the {half} plots only is drawn as among all", not diff, diff)
+
+style = ROOT.gStyle
+style.SetLabelColor(ROOT.kRed, "xyz")
+style.SetTickLength(0.1, "xyz")
+style.SetNdivisions(3, "xyz")
+style.SetPadLeftMargin(0.4)
+style.SetOptLogy(1)
+style.SetEndErrorSize(12)
+style.SetLineStyleString(2, "100 100")
+style.SetPalette(ROOT.kSunset)
+palette = list(ROOT.TColor.GetPalette())
+ROOT.gROOT.ForceStyle()
+canvas = ROOT.TCanvas("of_the_program", "")  # the current pad of the program
+styled = p.plot("g")
+check("the plots are made without errors in a program with its own style", not styled.errors(), " | ".join(styled.errors()[:3]))
+kept = (ROOT.gStyle.GetName(), style.GetLabelColor("x"), style.GetOptLogy(), style.GetEndErrorSize(), str(style.GetLineStyleString(2)), ROOT.gROOT.GetForceStyle())
+check("the program keeps its style", kept == ("Modern", ROOT.kRed, 1, 12, " 100 100", True), str(kept))
+check("the program keeps its palette", list(ROOT.TColor.GetPalette()) == palette)
+check("the program keeps its current pad", bool(ROOT.gPad) and ROOT.gPad.GetName() == "of_the_program")
+ROOT.gROOT.ForceStyle(False)  # it would also change the plots read back
+for name in names:
+    diff = fingerprint_diff(reference[name], fingerprint(styled, name, "g"))
+    check(f"plot {name} is drawn the same in a program with its own style", not diff, diff)
 finish()
