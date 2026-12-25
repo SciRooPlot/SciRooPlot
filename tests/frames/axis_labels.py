@@ -452,6 +452,9 @@ POWERS = {
     "maps": ("2d_2x1", ("large_map", "large_map"), False, False, [("Z", 3)]),
     "maps_small": ("2d_2x1", ("small_map", "small_map"), False, False, []),
     "maps_written": ("2d_2x1", ("large_map", "large_map"), False, True, []),
+    # (the range of the shared scale is known after a first paint: the warning comes with the second one)
+    "maps_ranges": ("2d_2x1", ("large_map", "small_map"), False, False, [("Z", 3)]),
+    "maps_ranges_swapped": ("2d_2x1", ("small_map", "large_map"), False, False, [("Z", 3)]),
 }
 for name, (base, data, xExponent, written, _) in POWERS.items():
     plot = S.Plot(name, "powers", base)

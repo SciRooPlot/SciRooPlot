@@ -1448,6 +1448,13 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
       logger::detail::give_hint(hint.about, std::move(hint.text));
     }
   });
+  // the warnings of the first paint are remembered: a second paint gives those it adds (about what only the final picture shows)
+  logger::warning_memory_t firstWarnings;
+  const bool remembersWarnings = !logger::muted() && !logger::warning_memory();
+  if (remembersWarnings) logger::warning_memory() = &firstWarnings;
+  auto forgetFirstWarnings = make_scope_guard([remembersWarnings]() {
+    if (remembersWarnings) logger::warning_memory() = nullptr;
+  });
   Plot firstPlot = fullPlot;  // painting changes the plot (e.g. the legend rows of the data)
   std::unique_ptr<TCanvas> firstCanvas = Paint(painter, firstPlot);
   if (!firstCanvas) return nullptr;
@@ -1614,6 +1621,7 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
   std::unique_ptr<TCanvas> canvas;
   {
     logger::mute_scope muted;
+    if (remembersWarnings) firstWarnings.givesNew = true;
     canvas = Paint(painter, fullPlot);
   }
   if (!canvas) return nullptr;
