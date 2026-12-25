@@ -4,7 +4,7 @@ image the plot is saved as. A relative path is taken from where the plot is defi
 missing file, an image beyond its pad and an image in pad 0 are warned about and left out, the plot is made; an empty path is refused
 when the image is added; a pad holding
 only an image is drawn. The image is in every file
-format that can hold one (svg, eps, png); a pdf holds none before ROOT 6.42, which is said once per run.
+format that can hold one (svg from ROOT 6.40 on, eps, png); a pdf holds none before ROOT 6.42, which is said once per run.
 Cases: png and jpg pictures wide and tall × the size set by width, height, both or neither × pad and frame coordinates × a wide and a
 tall canvas (the sizes that reach beyond the pad: warned and left out), and the named cases.
 Reference: the size of the image box against the size of the picture in pixels, and the picture's colour in the png of the plot.
@@ -159,6 +159,9 @@ for fmt, marker in (("svg", b"<image"), ("eps", b"/WT"), ("png", None)):  # eps:
     out = p.plot("images", "i0", fmt)
     path = p.path("out", "images", f"i0.{fmt}")
     has = os.path.exists(path) and (marker is None or marker in open(path, "rb").read())
+    if fmt == "svg" and ROOT.gROOT.GetVersionInt() < 64000:
+        check("mode svg before ROOT 6.40: ROOT says that the image is missing", not has and "SVG not implemented" in out.log, out.log[-500:])
+        continue
     check(f"mode {fmt}: the file holds the image, no warning", has and not out.warnings(), " | ".join(out.warnings()))
 pdf = p.plot("images", "i[01]", "pdf")
 said = [line for line in pdf.warnings() if "Images are missing in the pdf files" in line]

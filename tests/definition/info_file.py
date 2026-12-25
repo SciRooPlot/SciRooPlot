@@ -86,7 +86,8 @@ for (kind, isNode), (name, n, key, value) in sorted(places.items()):
     plotName = name.split(":")[0]
     indent = lines[n][: len(lines[n]) - len(lines[n].lstrip())]
     if isNode:
-        changes = {"renamed": f"{indent}{re.sub(r'_(\d+|[A-Z])$', '_x', key) if re.search(r'_(\d+|[A-Z])$', key) else key + '_x'}"}
+        number = re.compile(r"_(\d+|[A-Z])$")
+        changes = {"renamed": indent + (number.sub("_x", key) if number.search(key) else key + "_x")}
     else:
         # a quoted value gets its letter inside the quotes (after the closing quote the reader of the format stops)
         trailing = f'{value[:-1]}x"' if value.startswith('"') and value.endswith('"') else f"{value}x"
