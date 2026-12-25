@@ -5477,7 +5477,7 @@ void PlotPainter::NormalizeHist(item_state_t& state, PtrT& ptr, const Plot::Pad:
   // normalize to the integral before Cumulative, then normalized distribution results in CDF ending at 1
   if (m.scaleBinWidthNorm) {
     string scaleMode = (isDensity) ? "width" : "";
-    const optional<double_t> integral = inRangeX(m.normMin, m.normMax, "Normalize", [&]() { return ptr->Integral(scaleMode.data()); });
+    const optional<double_t> integral = inRangeX(m.normMin, m.normMax, (*m.scaleBinWidthNorm) ? "NormalizeArea" : "Normalize", [&]() { return ptr->Integral(scaleMode.data()); });
     if (integral) {
       if (*integral == 0.) {
         Warn(state, "Cannot normalize {} because its integral is zero.", ptr->GetName());
@@ -5622,7 +5622,7 @@ void PlotPainter::ApplyGraphModifiers(item_state_t& state, PtrT ptr, const Plot:
     const vector<double_t> values = valuesInRangeX(m.normMin, m.normMax);
     const double_t integral = std::accumulate(values.begin(), values.end(), 0.);
     if (values.empty() && ptr->GetN() > 0) {
-      IgnoreModifier(state, ptr, "Normalize", "its range contains no points");
+      IgnoreModifier(state, ptr, (*m.scaleBinWidthNorm) ? "NormalizeArea" : "Normalize", "its range contains no points");
     } else if (ptr->GetN() == 0) {
       Warn(state, "Cannot normalize graph {} because it has no points.", ptr->GetName());
     } else if (integral == 0.) {
@@ -5631,7 +5631,7 @@ void PlotPainter::ApplyGraphModifiers(item_state_t& state, PtrT ptr, const Plot:
       scaleFactor = 1. / integral;
     }
     if (*m.scaleBinWidthNorm) {
-      Warn(state, "Cannot normalize graph {} by width.", ptr->GetName());
+      Warn(state, "NormalizeArea of {} works like Normalize: the points of a graph have no widths.", ptr->GetName());
     }
   }
   if (m.normMaximum.value_or(false)) {
@@ -5661,7 +5661,7 @@ void PlotPainter::ApplyGraph2DModifiers(item_state_t& state, PtrT ptr, const Plo
 {
   WarnUnsupportedBinning(state, ptr, m);
   WarnUnsupported(state, ptr, m.nIterSmooth.has_value(), "Smooth");
-  WarnUnsupported(state, ptr, m.scaleBinWidthNorm.has_value(), "Normalize");
+  WarnUnsupported(state, ptr, m.scaleBinWidthNorm.has_value(), (m.scaleBinWidthNorm.value_or(false)) ? "NormalizeArea" : "Normalize");
   optional<double_t> scaleFactor;
   if (m.normMaximum.value_or(false)) {
     // the largest value of the points within the range in x (all points without a range)
@@ -5699,7 +5699,7 @@ void PlotPainter::ApplyFuncModifiers(item_state_t& state, PtrT& ptr, const Plot:
   WarnUnsupportedBinning(state, ptr, m);
   WarnUnsupported(state, ptr, m.nIterSmooth.has_value(), "Smooth");
   WarnUnsupported(state, ptr, m.normMaximum.value_or(false), "NormalizeToMaximum");
-  WarnUnsupported(state, ptr, m.scaleBinWidthNorm.has_value(), "Normalize");
+  WarnUnsupported(state, ptr, m.scaleBinWidthNorm.has_value(), (m.scaleBinWidthNorm.value_or(false)) ? "NormalizeArea" : "Normalize");
   if constexpr (is_func_1d<ptr_type>()) {
     WarnUnsupported(state, ptr, m.scaleAxisZ.has_value(), "ScaleZ");
   }

@@ -1072,11 +1072,16 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
 
   // data modifiers
   // the optional range in x restricts the integral or the maximum to the bins reaching into it (points within it for graphs)
-  Data& Normalize(bool isDensity = false, std::optional<double_t> min = {}, std::optional<double_t> max = {});
-  // a range without isDensity would be taken as isDensity and min: Normalize(isDensity, min, max)
-  template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T> && !std::is_same_v<T, bool>>>
-  Data& Normalize(T min, double_t max) = delete;
+  Data& Normalize(std::optional<double_t> min = {}, std::optional<double_t> max = {});      // the sum of the bins becomes 1
+  Data& NormalizeArea(std::optional<double_t> min = {}, std::optional<double_t> max = {});  // the area (contents times bin widths, added up) becomes 1; for data already divided by the bin widths (e.g. dN/dpT), counts need Density()
   Data& NormalizeToMaximum(std::optional<double_t> min = {}, std::optional<double_t> max = {});
+  // a bool is no limit of the range
+  template <typename T, typename = std::enable_if_t<std::is_same_v<T, bool>>>
+  Data& Normalize(T, std::optional<double_t> = {}) = delete;
+  template <typename T, typename = std::enable_if_t<std::is_same_v<T, bool>>>
+  Data& NormalizeArea(T, std::optional<double_t> = {}) = delete;
+  template <typename T, typename = std::enable_if_t<std::is_same_v<T, bool>>>
+  Data& NormalizeToMaximum(T, std::optional<double_t> = {}) = delete;
   // 2d histograms: the contents of each column (the bins at one x) or of each row (at one y) sum up to 1
   Data& NormalizeColumns();
   Data& NormalizeRows();
@@ -1458,6 +1463,7 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
     return *this;                                                              \
   }
   FORWARD_MODIFIER(Normalize)
+  FORWARD_MODIFIER(NormalizeArea)
   FORWARD_MODIFIER(NormalizeToMaximum)
   FORWARD_MODIFIER(NormalizeColumns)
   FORWARD_MODIFIER(NormalizeRows)
@@ -1482,7 +1488,8 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   Ratio& RebinX(const std::vector<double_t>& edges) { return RebinX<std::vector<double_t>>(edges); }
   Ratio& RebinY(const std::vector<double_t>& edges) { return RebinY<std::vector<double_t>>(edges); }
   Ratio& RebinZ(const std::vector<double_t>& edges) { return RebinZ<std::vector<double_t>>(edges); }
-  Ratio& Normalize(bool isDensity, std::optional<double_t> min, std::optional<double_t> max) { return Normalize<bool, std::optional<double_t>, std::optional<double_t>>(isDensity, min, max); }
+  Ratio& Normalize(std::optional<double_t> min, std::optional<double_t> max) { return Normalize<std::optional<double_t>, std::optional<double_t>>(min, max); }
+  Ratio& NormalizeArea(std::optional<double_t> min, std::optional<double_t> max) { return NormalizeArea<std::optional<double_t>, std::optional<double_t>>(min, max); }
   Ratio& NormalizeToMaximum(std::optional<double_t> min, std::optional<double_t> max) { return NormalizeToMaximum<std::optional<double_t>, std::optional<double_t>>(min, max); }
 
   Ratio& Numer();   // following modifiers act on the numerator, before the division

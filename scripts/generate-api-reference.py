@@ -135,7 +135,7 @@ def methods(section: str, class_name: str):
             lines.append(line)
     for line in lines:
         stripped = line.strip()
-        if not stripped or stripped.startswith(("//", "#", "friend", "using", "template", "class", "struct", "enum")):
+        if not stripped or stripped.startswith(("//", "#", "friend", "using", "template", "class", "struct", "enum", "return ")):
             continue
         decl = line.split("//", 1)[0]  # a comment may hold parentheses too
         if re.search(r"\{\s*return\s+\w+<", decl):

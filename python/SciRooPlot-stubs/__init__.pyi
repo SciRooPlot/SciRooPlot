@@ -794,11 +794,9 @@ class Data:
     @typing.overload
     def JoinByIndex(self, tree: list[str], indexColumn: str, alias: str = '', keepUnmatched: bool = False) -> Data:
         ...
-    @typing.overload
-    def Normalize(self, isDensity: bool = False) -> Data:
+    def Normalize(self, min: float | None = None, max: float | None = None) -> Data:
         ...
-    @typing.overload
-    def Normalize(self, min: float | None, max: float | None = None, isDensity: bool = False) -> Data:
+    def NormalizeArea(self, min: float | None = None, max: float | None = None) -> Data:
         ...
     def NormalizeColumns(self) -> Data:
         ...
@@ -1037,11 +1035,9 @@ class Ratio(Data):
     @typing.overload
     def JoinByIndex(self, tree: list[str], indexColumn: str, alias: str = '', keepUnmatched: bool = False) -> Ratio:
         ...
-    @typing.overload
-    def Normalize(self, isDensity: bool = False) -> Ratio:
+    def Normalize(self, min: float | None = None, max: float | None = None) -> Ratio:
         ...
-    @typing.overload
-    def Normalize(self, min: float | None, max: float | None = None, isDensity: bool = False) -> Ratio:
+    def NormalizeArea(self, min: float | None = None, max: float | None = None) -> Ratio:
         ...
     def NormalizeColumns(self) -> Ratio:
         ...

@@ -238,7 +238,8 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Data& SetContours(const std::vector<double>& contours)` — colour levels (also of the colour scale, if this is the first map of the pad)
 - `Data& SetContours(int32_t nContours)` — n equal colour levels (a 3d histogram: its boxes too)
 - `Data& SetNpx(int32_t nx, std::optional<int32_t> ny = {})`
-- `Data& Normalize(bool isDensity = false, std::optional<double_t> min = {}, std::optional<double_t> max = {})`
+- `Data& Normalize(std::optional<double_t> min = {}, std::optional<double_t> max = {})` — the sum of the bins becomes 1
+- `Data& NormalizeArea(std::optional<double_t> min = {}, std::optional<double_t> max = {})` — the area (contents times bin widths, added up) becomes 1; for data already divided by the bin widths (e.g. dN/dpT), counts need Density()
 - `Data& NormalizeToMaximum(std::optional<double_t> min = {}, std::optional<double_t> max = {})`
 - `Data& NormalizeColumns()`
 - `Data& NormalizeRows()`

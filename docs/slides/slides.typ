@@ -1654,7 +1654,7 @@
     [
       - `Scale(factor)` multiplies the object's values (`y` for 1D data, `z` for 2D data); `Normalize()` and `NormalizeToMaximum()` pick that factor automatically, from the integral or the peak.
 
-      - `DivideBinWidth()` divides the contents by the bin widths; `Density()` does that and normalizes the integral to one (a probability density from counts). For data that already is a density (e.g. dN/dpT) use `Normalize(true)`, which normalizes with the bin-width-weighted integral.
+      - `DivideBinWidth()` divides the contents by the bin widths; `Density()` does that and normalizes the integral to one (a probability density from counts). For data already divided by the bin widths (e.g. dN/dpT) use `NormalizeArea()`: its area becomes one.
 
       - `RebinX()` / `RebinY()` / `RebinZ()` -- and the `RebinXY()` / `RebinXYZ()` shortcuts -- merge neighboring bins along an axis, a number of them or into the bins between new edges (edges of the input). Histograms only.
 
@@ -1720,7 +1720,7 @@
 
       - Standard projections (`ProjectX()`, `ProjectY()`, ...) are available for 2D and 3D histograms.
 
-      - Projections can be restricted to selected ranges of the remaining axes, given as axis values or -- with `false` as last argument -- as bin numbers.
+      - Projections can be restricted to selected ranges of the remaining axes, given as axis values or -- with `bin_numbers` as last argument -- as bin numbers.
 
       - The generic `Project(dims, ranges)` function supports arbitrary-dimensional histograms: `dims` lists the axes to keep (in order), `ranges` restricts any other axis via `(axis, low, high)` tuples.
 
@@ -2250,21 +2250,22 @@
     gutter: 2%,
     [
       #api-section("Transform existing data", (
-        [`Normalize(isDensity = false, min, max)` / `NormalizeToMaximum(min, max)`], [Normalize the integral or the maximum to one, optionally within an x range (`isDensity`: the data already is a density); `NormalizeColumns()`, `NormalizeRows()`: each column, row of a 2D histogram.],
+        [`Normalize(min, max)` / `NormalizeArea(min, max)` / `NormalizeToMaximum(min, max)`], [Scale the sum of the bins, the area or the highest bin to one, optionally within an x range.],
+        [`NormalizeColumns()` / `NormalizeRows()`], [Scale each column or row of a 2D histogram to a sum of one.],
         [`Scale(scaleFactor)`], [Scale the object's contents.],
         [`DivideBinWidth(divideBinWidth = true)`], [Divide contents by bin width.],
-        [`Density()`], [Divide by bin width and normalize the integral to one: a probability density from counts.],
+        [`Density()`], [Divide by bin width and scale the area to one: a probability density from counts.],
         [`Cumulative(forward = true)`], [Replace with the running sum. 1D histograms only.],
         [`RebinX(n)` / `RebinY(n)` / `RebinZ(n)`], [Rebin one axis: n bins merged, or to a list of new edges (edges of the input). Histograms only.],
         [`RebinXY(nx, ny)` / `RebinXYZ(nx, ny, nz)`], [Rebin two or three axes at once.],
         [`Smooth(nIterSmooth = 1)`], [Apply smoothing.],
-        [`ScaleX(factor)` / `ScaleY(factor)` / `ScaleZ(factor)`], [Rescale an axis itself (e.g. a unit conversion) -- unlike `Scale()`, which rescales the values.],
+        [`ScaleX(factor)` / `ScaleY(factor)` / `ScaleZ(factor)`], [Rescale an axis itself (e.g. a unit conversion).],
       ), text-size: 11.5pt)
       #v(0.6em)
       #api-section("Projections & profiles", (
-        [`Project(dims, ranges = {}, unit = {})`], [Generic N-dimensional projection; ranges in axis values, with `bin_numbers` in bins.],
-        [`ProjectX(...)` / `ProjectY(...)`], [Standard projection of a 2D or 3D histogram; without a range with the under- and overflow of the other axes.],
-        [`Profile([averagedAxis,] dims, ranges = {}, unit = {})`], [Generic multi-dimensional profile.],
+        [`Project(dims, ranges = {}, unit = {})`], [N-dimensional projection; ranges in axis values or `bin_numbers`.],
+        [`ProjectX(...)` / `ProjectY(...)`], [Standard projection of a 2D or 3D histogram.],
+        [`Profile([averagedAxis,] dims, ranges = {}, unit = {})`], [Multi-dimensional profile.],
         [`ProfileX(...)` / `ProfileY(...)`], [Standard profile of a 2D histogram.],
       ), text-size: 11.5pt)
     ],
