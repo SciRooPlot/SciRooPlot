@@ -1159,7 +1159,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
 <section class="view wrap" id="v-install" hidden>
   <div style="display:grid;gap:14px">
     <h2 class="title">Installation</h2>
-    <p class="lede">Pick one of three ways. Each gives you the <code>srp</code> and <code>plot</code> commands, on Linux and macOS.</p>
+    <p class="lede">Pick one of three ways, on Linux or macOS. Each gives you the <code>srp</code> and <code>plot</code> commands. Homebrew and conda install ROOT along with SciRooPlot; from source, it uses the ROOT you have.</p>
   </div>
   <div class="opts">
     <div class="opt"><span class="badge">A</span><div><h3>Homebrew</h3><p><span>The prebuilt package</span> <span>from the SciRooPlot tap.</span></p></div><div class="code"><pre data-shell="brew"></pre></div></div>
@@ -1171,20 +1171,20 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
     <p class="key"><b>Updates</b>Later on, <code>srp update</code> upgrades SciRooPlot in place, whichever way you installed it. This page describes version /*VERSION*/; <code>srp info</code> shows the one you have.</p>
   </div>
   <div style="display:grid;gap:12px">
+    <h2 class="title">Your first project</h2>
+    <div class="term-line"><span class="p">$ </span>srp init-py myPlots      <span class="c"># or init-cpp</span><br><span class="p">$ </span>plot myGroup myFirstPlot<br><span class="p">$ </span>srp example-py examples  <span class="c"># the commented example plots with their data</span></div>
+    <p>Edit <code>DefinePlots.py</code> (or <code>.cpp</code>) and run <code>plot</code> again; C++ projects are rebuilt automatically, for which CMake 3.27 or newer and a C++17 compiler are needed.</p>
+    <p class="basics"><b>What is a project?</b>A folder with your <code>DefinePlots</code> program, registered under a name. <code>srp projects</code> lists them with their folders and plots, <code>srp select &lt;name&gt;</code> switches between them; <code>plot</code> always works on the selected one, wherever you are in the terminal. More in <a href="#ref-projects">Projects: create, select, switch</a>.</p>
+  </div>
+  <div style="display:grid;gap:12px">
     <h2 class="title">Building ROOT yourself</h2>
-    <p>For the installer, ROOT 6.36.04 or newer has to be installed. If your package manager does not provide it, build it from source (this takes a while) and source its <code>thisroot.sh</code>, also in <code>~/.bashrc</code> or <code>~/.zshrc</code>: the installer then finds it.</p>
+    <p>Only for an installation from source (C) on a system without ROOT: it needs ROOT 6.36.04 or newer. If your package manager does not provide it, build it from source (this takes a while) and source its <code>thisroot.sh</code>, also in <code>~/.bashrc</code> or <code>~/.zshrc</code>: the installer then finds it.</p>
     <div class="code"><pre data-shell="root"></pre></div>
     <p class="small muted">SciRooPlot and your plotting projects are compiled with the C++ standard ROOT was built with. The two small dependencies fmt and pybind11 are fetched during the installation if they are missing or too old. <code>./scripts/install.sh --prefix &lt;dir&gt;</code> installs somewhere else than <code>SciRooPlot/install</code>. Building with CMake directly instead of the installer, <code>-DROOT_DIR=$HOME/root/cmake</code> points to ROOT and <code>-DCMAKE_DISABLE_FIND_PACKAGE_fmt=ON</code> uses the fetched fmt even if one is installed.</p>
   </div>
   <div style="display:grid;gap:12px">
     <h2 class="title">With an AI coding agent</h2>
     <p>A coding agent writes and runs code from a request in plain words. With SciRooPlot's skill it writes a few lines of plot definition instead of a long ROOT macro: plots that look good from the start and stay in your project, for you to show with <code>plot</code> and keep editing. Import <a href="https://scirooplot.github.io/SciRooPlot/skill/scirooplot.skill">scirooplot.skill</a> into your agent as a skill, or point the agent to <a href="https://scirooplot.github.io/SciRooPlot/llms.txt">llms.txt</a>. Why this pays off: <a href="#ref-agents">With an AI coding agent</a>.</p>
-  </div>
-  <div style="display:grid;gap:12px">
-    <h2 class="title">Your first project</h2>
-    <div class="term-line"><span class="p">$ </span>srp init-py myPlots      <span class="c"># or init-cpp</span><br><span class="p">$ </span>plot myGroup myFirstPlot<br><span class="p">$ </span>srp example-py examples  <span class="c"># the commented example plots with their data</span></div>
-    <p>Edit <code>DefinePlots.py</code> (or <code>.cpp</code>) and run <code>plot</code> again; C++ projects are rebuilt automatically, for which CMake 3.27 or newer and a C++17 compiler are needed.</p>
-    <p class="basics"><b>What is a project?</b>A folder with your <code>DefinePlots</code> program, registered under a name. <code>srp projects</code> lists them with their folders and plots, <code>srp select &lt;name&gt;</code> switches between them; <code>plot</code> always works on the selected one, wherever you are in the terminal. More in <a href="#ref-projects">Projects: create, select, switch</a>.</p>
   </div>
 </section>
 <section class="view wrap" id="v-updating" hidden>
