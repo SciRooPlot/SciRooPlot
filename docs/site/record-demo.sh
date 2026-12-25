@@ -174,7 +174,7 @@ edit_scene DefinePlots.py
 stop; clean
 
 start 4  # files for a paper or slides
-t 'plot higgs .* pdf'; sleep 0.6; run waitfile "$EXDIR/output/higgs/brazilPlot.pdf"; sleep 2.0  # the last plot of the group (plot prints nothing)
+t 'plot higgs .+ pdf'; sleep 0.6; run waitfile "$EXDIR/output/higgs/brazilPlot.pdf"; sleep 2.0  # the last plot of the group (plot prints nothing)
 t 'ls my-analysis/output/higgs'; sleep 0.5; key Return; sleep 4.5
 stop; clean
 
@@ -207,7 +207,7 @@ texts=("Type \`plot\`, then the group and the name of a plot. {Tab} completes bo
   "Group and name are patterns: \`mass.*\` means every name starting with mass, \`.*\` every plot. Press {s} for the next plot, {a} to go back."
   "Plots are defined in a short Python program. Edit it and just run \`plot\` again: it reruns the program by itself."
   "A mode as third word writes files instead: \`pdf\`, \`png\`, \`svg\`, a ROOT macro and more, one per plot, in folders by group.")
-commands=("plot higgs brazilPlot" "plot higgs mass.*" "plot higgs massFourLepton" "plot higgs .* pdf")
+commands=("plot higgs brazilPlot" "plot higgs mass.*" "plot higgs massFourLepton" "plot higgs .+ pdf")
 echo "[" > "$OUT/demos.json"
 text3cpp="Plots are defined in a short C++ program. Edit it and just run \`plot\` again: it rebuilds and reruns the program by itself."
 for n in 1 2 3 4 3-cpp; do

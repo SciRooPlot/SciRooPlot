@@ -154,6 +154,7 @@ html, body { overflow-x: clip }
 #v-start { padding-top: 0 }
 .hero .wrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 40px; align-items: center }
 .hero h1 { color: var(--hero-fg); margin-bottom: 14px }
+.hero .what { margin-top: 14px; max-width: 54ch; color: var(--hero-text, #fff) }
 .hero .tag-line { font-size: 1.45rem; color: var(--hero-muted); line-height: 1.35 }
 @media (min-width: 761px) { .hero .tag-line > span { display: block; white-space: nowrap } .hero .tag-line > span:first-child { color: var(--hero-text, #fff); margin-bottom: 4px } }
 .hero .logo-big { justify-self: center; width: min(440px, 100%); height: auto }
@@ -667,7 +668,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
       <div id="sres" class="sres" hidden></div>
     </div>
     <div class="switches">
-      <div class="seg" role="group" aria-label="Level of detail"><button id="lvl-b" data-level="beginner">Beginner</button><button id="lvl-e" data-level="expert">Expert</button></div>
+      <div class="seg" role="group" aria-label="Level of detail"><button id="lvl-b" data-level="beginner" title="With boxes that explain the terms of ROOT and SciRooPlot">Beginner</button><button id="lvl-e" data-level="expert" title="Without the explanations, with details for daily users">Expert</button></div>
       <div class="seg" role="group" aria-label="Language"><button id="lang-py" data-lang="py">Python</button><button id="lang-cpp" data-lang="cpp">C++</button></div>
       <button class="gh" id="themebtn" type="button" title="Switch between light and dark" aria-label="Switch between light and dark"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 1.5v11a5.5 5.5 0 0 1 0-11z"/></svg></button>
       <a class="gh" href="https://github.com/SciRooPlot/SciRooPlot" title="SciRooPlot on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path id="gh-mark" fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
@@ -684,6 +685,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
       <div>
         <h1>SciRooPlot</h1>
         <p class="tag-line"><span>ROOT-based C++ and Python framework</span> <span>to define, organize and generate plots.</span></p>
+        <p class="what">Describe a figure in a few lines of Python or C++. One command draws it from your data, in a window or as a pdf, and all your figures share one look.</p>
         <div class="paths">
           <button class="path" data-go="tour" data-set-level="beginner"><strong>New to ROOT</strong><span>A guided tour from an empty project to a spectrum with a ratio panel, with every ROOT term explained.</span></button>
           <button class="path" data-go="from-root" data-set-level="expert"><strong>Coming from ROOT</strong><span>The same plot as a ROOT macro and in SciRooPlot, side by side.</span></button>
@@ -699,20 +701,21 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
   <div class="demo">
     <div class="head">
       <h2 class="title">Plots from the command line</h2>
-      <p>Every plot of a project is one command away: <code>plot</code>, the group and the name of the plot. Four short scenes show what that looks like.</p>
+      <p>Every plot of a project has a name and belongs to a group. <code>plot</code> with the group and the name draws it, from any folder. Four short scenes show what that looks like.</p>
     </div>
     <div class="player"><figure class="screen"><video id="demovid" muted playsinline preload="auto" poster="img/demo/demo-1.png" src="img/demo/demo-1.mp4" aria-label="A terminal session with SciRooPlot: plots found by tab completion, browsed, changed and saved as files."></video></figure>
     <ol class="scenes" id="demoscenes" aria-label="Scenes of the demo"></ol></div>
     <div class="cmdglance" aria-label="The commands at a glance">
       <div class="cg"><h3><code>plot</code> makes plots</h3><dl>
         <dt><code>plot higgs brazilPlot</code></dt><dd>one plot, in a window</dd>
-        <dt><code>plot higgs .*</code></dt><dd>every plot of a group, browsed with <kbd>s</kbd> and <kbd>a</kbd></dd>
-        <dt><code>plot higgs .* pdf</code></dt><dd>files instead: <code>pdf</code>, <code>png</code>, <code>svg</code>, a macro, a gif</dd>
-        <dt><code>plot higgs .* list</code></dt><dd>only the names of the matching plots</dd></dl></div>
-      <div class="cg"><h3><code>srp</code> manages projects</h3><dl>
+        <dt><code>plot higgs .+</code></dt><dd>every plot of a group (<code>.+</code> matches any name), browsed with <kbd>s</kbd> and <kbd>a</kbd></dd>
+        <dt><code>plot higgs .+ pdf</code></dt><dd>files instead: <code>pdf</code>, <code>png</code>, <code>svg</code>, a macro, a gif</dd>
+        <dt><code>plot higgs .+ list</code></dt><dd>only the names of the matching plots</dd></dl></div>
+      <div class="cg"><h3><code>srp</code> manages projects and settings</h3><dl>
         <dt><code data-py="srp init-py thesis" data-cpp="srp init-cpp thesis">srp init-py thesis</code></dt><dd>a new project with a first program, <code data-py="DefinePlots.py" data-cpp="DefinePlots.cpp">DefinePlots.py</code></dd>
         <dt><code>srp projects</code></dt><dd>your projects with their programs and folders</dd>
         <dt><code>srp select thesis</code></dt><dd>the project <code>plot</code> works on, from any folder</dd>
+        <dt><code>srp plot results.root .+</code></dt><dd>a quick look into a file, without a project</dd>
         <dt><code>srp settings</code></dt><dd>defaults such as the plot mode and the window size</dd></dl></div>
       <p class="more">Every command and mode: <a href="#ref-cli">Command line</a>, <a href="#ref-projects">Projects</a>, <a href="#ref-settings">Settings</a>; <kbd>Tab</kbd> completes them in the terminal.</p>
     </div>
