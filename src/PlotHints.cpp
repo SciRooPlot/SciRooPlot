@@ -432,7 +432,9 @@ void PlotHints::ReportUnseen(TPad* pad, const TH1* axisHist) const
         }
       } else {
         const auto shown = [&](const TAxis* axis, double_t min, double_t max, int32_t bin) {
-          return (inView) ? bin >= axis->GetFirst() && bin <= axis->GetLast() : axis->GetBinUpEdge(bin) > min && axis->GetBinLowEdge(bin) < max;
+          if (inView) return bin >= axis->GetFirst() && bin <= axis->GetLast();
+          const double_t edge = 1e-3 * axis->GetBinWidth(bin);  // a bin that ends where the frame begins is not in it
+          return axis->GetBinUpEdge(bin) - min > edge && max - axis->GetBinLowEdge(bin) > edge;
         };
         // colours and boxes start at the minimum of the scale, texts are written whatever it is
         const bool fromMinimum = !inView && axisHist->GetDimension() == 2 && axisHist->GetMinimumStored() != kUnsetRange && !TString(link->GetOption()).Contains("TEXT", TString::kIgnoreCase);

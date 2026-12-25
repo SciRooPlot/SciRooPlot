@@ -227,6 +227,15 @@ for name, (option, yRange, _) in EMPTY_INSIDE.items():
     plot[1]["X"].SetRange(0, 5)
     plot[1]["Y"].SetRange(*yRange)
     p.pm.AddPlot(plot)
+# a map whose only bin with content ends where the frame begins, or begins where it ends
+for i, content in enumerate((1, 4)):
+    lone = own(ROOT.TH2D(f"lone{i}", "", 4, 0, 4, 1, 0, 1))
+    lone.SetBinContent(content, 1, 5.0)
+    p.pm.AddDataSource("steps", lone)
+    plot = S.Plot(f"lone{i}", "ranges", "2d")
+    plot[1].AddData(f"lone{i}", "steps")
+    plot[1]["X"].SetRange(*((1, 4), (0, 3))[i])
+    p.pm.AddPlot(plot)
 # 2d data and functions drawn flat: ranges that leave nothing of them in the frame, and one that leaves a part: (name, message)
 UNSEEN = {
     "X": ((20, 30), "lies entirely left of the frame|has no bin with content within the frame"),
@@ -419,6 +428,9 @@ for name, (_, alias, beyond) in UNDRAWN_ERRORS.items():
 for name, (alias, flat) in HOLLOW.items():
     said = [m for m in run.messages(name, "ranges") if "look flat" in m]
     check(f"bars without a fill count down to zero: {name}", len(said) == int(flat), " | ".join(said))
+for i in range(2):
+    said = [m for m in run.messages(f"lone{i}", "ranges") if "has no bin with content within the frame" in m]
+    check(f"a map whose only bin with content touches the {('lower', 'upper')[i]} end of the frame is empty: said", len(said) == 1, " | ".join(run.messages(f"lone{i}", "ranges")))
 for name, (_, yRange, warned) in EMPTY_INSIDE.items():
     said = [m for m in run.messages(name, "ranges") if "far:steps" in m and "nothing of it is visible" in m]
     nothing = [m for m in said if "has no bin with content within the x range of the frame" in m]
