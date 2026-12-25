@@ -18,7 +18,7 @@ Covers: unknown projects, confdir of an unknown project, unset program, confdir 
 add with an unset variable: one message, nothing left, program before srp add, concurrent
 srp add, SaveProject keeping changes made meanwhile, rename with in-memory data, srp set while a program saves, rename
 with the configuration reached through a symlink, unreadable projects.info: exit 1, reported once, a project saved by its program but not
-registered (SaveProject and every srp command on it name srp add), a project folder that is a symlink loop."""
+registered (SaveProject and every srp command on it name srp add), a project folder that is a symlink loop, the libraries loaded at the start."""
 
 import os
 import shutil
@@ -471,4 +471,10 @@ check(
     out.rc == 0 and os.path.islink(os.path.join(config, "projects.info")) and "C" in open(linkTarget).read().split() and not [f for f in os.listdir(os.path.dirname(linkTarget)) if f.endswith(".tmp")],
     out.tail(),
 )
+
+# ROOT's GUI library starts the interpreter and connects to the display when it is loaded, which takes longer than most commands
+if os.path.isdir("/proc/self"):
+    out = run(SRP, "get", env={"LD_DEBUG": "files"})
+    libraries = {os.path.basename(line.split("file=")[1].split()[0]) for line in out.text.splitlines() if "file=" in line}
+    check("srp starts without the libraries of ROOT's windows", any("libCore" in lib for lib in libraries) and not any("libGui" in lib for lib in libraries), out.text[-300:])
 finish()

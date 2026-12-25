@@ -215,6 +215,7 @@ add_library(SciRooPlot SHARED
   src/util/HepData.cpp
   src/util/Tables.cpp
   src/util/PaintCommand.cpp
+  src/util/CanvasWindow.cpp
   include/SciRooPlot/Plot.h
   include/SciRooPlot/PlotManager.h
   include/SciRooPlot/PanelLayout.h
@@ -236,6 +237,7 @@ add_library(SciRooPlot SHARED
   src/util/Paths.h
   src/util/PropertyTree.h
   src/util/PaintCommand.h
+  src/util/CanvasWindow.h
   src/util/Regex.h
   src/util/RootContainers.h
   src/util/ScopeGuard.h
@@ -253,6 +255,9 @@ set(SCIROOPLOT_TABLE_ENDINGS csv dat txt tsv tab)
 list(JOIN SCIROOPLOT_TABLE_ENDINGS " " SCIROOPLOT_TABLE_ENDINGS_TEXT)
 target_compile_definitions(SciRooPlot PRIVATE SCIROOPLOT_TABLE_ENDINGS="${SCIROOPLOT_TABLE_ENDINGS_TEXT}")
 
+# this check of the sanitizer needs the types of ROOT's windows, whose library is not linked (loaded with the first window)
+set_source_files_properties(src/util/CanvasWindow.cpp PROPERTIES COMPILE_OPTIONS "-fno-sanitize=vptr")
+
 target_include_directories(SciRooPlot
   PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -263,7 +268,6 @@ target_include_directories(SciRooPlot
 
 target_link_libraries(SciRooPlot
   PUBLIC
-    ROOT::Gui
     ROOT::Hist
     ROOT::Gpad
     ROOT::Net

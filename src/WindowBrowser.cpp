@@ -26,11 +26,10 @@
 #endif
 #include <TCanvas.h>
 #include <TError.h>
-#include <TGClient.h>
 #include <TH1.h>
 #include <TROOT.h>
-#include <TRootCanvas.h>
 #include <TSystem.h>
+#include <TVirtualX.h>
 #include <termios.h>
 
 #include <algorithm>
@@ -53,6 +52,7 @@
 #include "PlotPainter.h"
 #include "Validation.h"
 #include "WindowBrowser.h"
+#include "util/CanvasWindow.h"
 #include "util/Paths.h"
 #include "util/ScopeGuard.h"
 #include "util/Strings.h"
@@ -84,12 +84,12 @@ bool PlotManager::WindowBrowser::HasDisplay()
   if (!mHasDisplay) {
     mHasDisplay = false;
     TCanvas dummyCanvas("dummyCanvas", "dummyCanvas", 1, 1);
-    if (auto* canvasImp = dynamic_cast<TRootCanvas*>(dummyCanvas.GetCanvasImp())) {
+    if (util::CanvasWindow window(dummyCanvas); window) {
       mHasDisplay = true;
-      canvasImp->UnmapWindow();
+      window.Unmap();
       dummyCanvas.SetCanvasSize(1, 1);
       dummyCanvas.SetWindowPosition(50, 50);
-      mWindowOffsetY = dummyCanvas.GetWindowTopY() - canvasImp->GetY();
+      mWindowOffsetY = dummyCanvas.GetWindowTopY() - window.GetY();
     }
   }
   return *mHasDisplay;
@@ -329,10 +329,8 @@ void PlotManager::WindowBrowser::BrowseShown()
 void PlotManager::WindowBrowser::KeepOnClose(TCanvas* canvas)
 {
   canvas->SetUniqueID(0);
-  if (auto* rc = dynamic_cast<TRootCanvas*>(canvas->GetCanvasImp())) {
-    rc->DontCallClose();
-    rc->Connect("CloseWindow()", "TCanvas", canvas, "SetUniqueID(=1)");
-    rc->Connect("CloseWindow()", "TRootCanvas", rc, "UnmapWindow()");
+  if (util::CanvasWindow window(*canvas); window) {
+    window.HideOnClose(canvas, "SetUniqueID(=1)");
   }
 }
 bool PlotManager::WindowBrowser::IsClosed(const TCanvas* canvas)
@@ -346,7 +344,9 @@ void PlotManager::WindowBrowser::Close(TCanvas* canvas)
 }
 void PlotManager::WindowBrowser::Hide(TCanvas* canvas)
 {
-  if (auto* rc = dynamic_cast<TRootCanvas*>(canvas->GetCanvasImp())) rc->UnmapWindow();
+  if (util::CanvasWindow window(*canvas); window) {
+    window.Unmap();
+  }
 }
 void PlotManager::WindowBrowser::CloseOpenWindows()
 {
@@ -379,8 +379,8 @@ void PlotManager::WindowBrowser::ShowAt(TCanvas* canvas, int32_t topX, int32_t t
   int32_t y = topY - mWindowOffsetY;  // first guess, SetWindowPosition places the window frame
   canvas->SetWindowPosition(x, y);
   canvas->Show();
-  auto* canvasImp = dynamic_cast<TRootCanvas*>(canvas->GetCanvasImp());
-  for (int32_t i = 0; i < 25 && canvasImp && !canvasImp->IsMapped(); ++i) {
+  const util::CanvasWindow window(*canvas);
+  for (int32_t i = 0; i < 25 && window && !window.IsMapped(); ++i) {
     gSystem->ProcessEvents();
     gSystem->Sleep(20);
   }
@@ -428,8 +428,11 @@ void PlotManager::WindowBrowser::OpenWindow(shared_ptr<TCanvas> canvas, optional
   int32_t topY = followTop->second + step;
   auto first = std::find_if(mOpenWindows.begin(), mOpenWindows.end(), [](const auto& window) { return !IsClosed(window.canvas.get()); });
   if (first != mOpenWindows.end()) {
-    if (topY + static_cast<int32_t>(canvas->GetWindowHeight()) > static_cast<int32_t>(gClient->GetDisplayHeight())) topY = first->canvas->GetWindowTopY();
-    if (topX + static_cast<int32_t>(canvas->GetWindowWidth()) > static_cast<int32_t>(gClient->GetDisplayWidth())) topX = first->canvas->GetWindowTopX();
+    Int_t displayX{}, displayY{};
+    UInt_t displayWidth{}, displayHeight{};
+    gVirtualX->GetGeometry(-1, displayX, displayY, displayWidth, displayHeight);
+    if (topY + static_cast<int32_t>(canvas->GetWindowHeight()) > static_cast<int32_t>(displayHeight)) topY = first->canvas->GetWindowTopY();
+    if (topX + static_cast<int32_t>(canvas->GetWindowWidth()) > static_cast<int32_t>(displayWidth)) topX = first->canvas->GetWindowTopX();
   }
   ShowAt(canvas.get(), topX, topY);
   const auto event = CanvasEvent(canvas.get());  // e.g. the key that detached it

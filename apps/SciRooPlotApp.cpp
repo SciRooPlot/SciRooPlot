@@ -26,6 +26,7 @@
 #include <TBranch.h>
 #include <TBrowser.h>
 #include <TCanvas.h>
+#include <TCanvasImp.h>
 #include <TChain.h>
 #include <TClass.h>
 #include <TColorWheel.h>
@@ -43,9 +44,8 @@
 #include <THashList.h>
 #include <THnBase.h>
 #include <TKey.h>
+#include <TQObject.h>
 #include <TROOT.h>
-#include <TRootBrowser.h>
-#include <TRootCanvas.h>
 #include <TSystem.h>
 #include <TTree.h>
 
@@ -399,7 +399,7 @@ int command_open(const vector<string>& words)
   auto app = open_window_application("open");
   if (!app) return 1;
   TBrowser* browser = new TBrowser("TBrowser", file, "SciRooPlot", 1200, 1000);
-  if (auto* rb = dynamic_cast<TRootBrowser*>(browser->GetBrowserImp())) {
+  if (auto* rb = dynamic_cast<TQObject*>(browser->GetBrowserImp())) {
     rb->Connect("CloseWindow()", "TApplication", gApplication, "Terminate()");
   }
   app->Run();
@@ -770,7 +770,7 @@ int command_colorwheel(const vector<string>& words)
     return 0;
   }
   canvas->ToggleEventStatus();  // the status bar names the colour under the mouse
-  if (auto* imp = dynamic_cast<TRootCanvas*>(canvas->GetCanvasImp())) {
+  if (auto* imp = dynamic_cast<TQObject*>(canvas->GetCanvasImp())) {
     imp->Connect("CloseWindow()", "TApplication", gApplication, "Terminate()");
   }
   app->Run();

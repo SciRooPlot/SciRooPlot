@@ -72,7 +72,6 @@
 #include <TProfile2D.h>
 #include <TProfile3D.h>
 #include <TROOT.h>
-#include <TRootCanvas.h>
 #include <TStyle.h>
 #include <TText.h>
 #include <TTimeStamp.h>
@@ -107,6 +106,7 @@
 #include "Placeholders.h"
 #include "PlotHints.h"
 #include "Validation.h"
+#include "util/CanvasWindow.h"
 #include "util/Optional.h"
 #include "util/PaintCommand.h"
 #include "util/Paths.h"
@@ -342,18 +342,18 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   // set actual name after ctor to avoid potential deletion of canvas with same name in root session
   canvas_ptr->SetName(plot.GetUniqueName().data());
   // the window of the classic GUI (none in batch mode) is fitted to the canvas size
-  auto canvasImp = (gROOT->IsBatch()) ? nullptr : dynamic_cast<TRootCanvas*>(canvas_ptr->GetCanvasImp());
-  if (!canvasImp) {
+  util::CanvasWindow window(*canvas_ptr);
+  if (!window) {
     canvas_ptr->SetCanvasSize(canvasWidth, canvasHeight);
   } else {
-    canvasImp->UnmapWindow();
+    window.Unmap();
     canvas_ptr->SetCanvasSize(canvasWidth, canvasHeight);
     canvas_ptr->SetWindowPosition(gStyle->GetCanvasDefX(), gStyle->GetCanvasDefY());
     // define window size such that canvas size is correct
-    canvasImp->Resize(canvasWidth, canvasHeight);
-    canvasImp->FitCanvas();
-    canvasImp->Resize(canvasWidth + (canvasWidth - canvas_ptr->GetWw()), canvasHeight + (canvasHeight - canvas_ptr->GetWh()));
-    canvasImp->FitCanvas();
+    window.Resize(canvasWidth, canvasHeight);
+    window.FitCanvas();
+    window.Resize(canvasWidth + (canvasWidth - canvas_ptr->GetWw()), canvasHeight + (canvasHeight - canvas_ptr->GetWh()));
+    window.FitCanvas();
   }
 
   canvas_ptr->SetMargin(0., 0., 0., 0.);
