@@ -811,7 +811,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
     <div class="tablewrap"><table>
       <thead><tr><th style="width:42%">In a ROOT macro you…</th><th>In SciRooPlot you…</th></tr></thead>
       <tbody>
-        <tr><td>open files, <code>Get&lt;TH1&gt;("dir/h")</code> and check for <code>nullptr</code></td><td>name inputs once: <code>pm.AddDataSource("data", "/path/run.root")</code>, then <code>AddData("h", "data")</code>. The name is searched through all folders and lists; several files form one source, trees are chained.</td></tr>
+        <tr><td>open files, <code>Get&lt;TH1&gt;("dir/h")</code> and check for <code>nullptr</code></td><td>name inputs once: <code>pm.AddDataSource("data", "/path/run.root")</code>, then <code>AddData("h", "data")</code>. The name is searched through all folders and lists; several files form one source, <code>CombineInputs()</code> chains their trees and adds their histograms.</td></tr>
         <tr><td>size a <code>TCanvas</code>, divide <code>TPad</code>s, tune margins and text sizes per pad</td><td>pick a base plot: <code>"1d"</code>, <code>"1d_ratio"</code>, <code>"1d_2x2"</code>, <code>"2d"</code>… Text sizes, ticks and line widths are equal in every panel.</td></tr>
         <tr><td>call <code>Draw("E1 SAME")</code> in the right order, different strings for TH1 and TGraph</td><td>add data in drawing order with one alias for both types: <code>SetDrawOption(points_endcaps)</code>. Raw strings still work: <code>SetDrawOption("E1")</code>.</td></tr>
         <tr><td>place a <code>TLegend</code> by trial and error, <code>AddEntry(h, "", "lp")</code></td><td><code>AddLegend()</code> finds a free corner; symbols follow what is drawn. Double-click a box or shape in <code>show</code> mode to print its name and coordinates.</td></tr>
@@ -1926,17 +1926,24 @@ srp set myProject syst off                # pm.Setting("syst", True, "draw syste
 <tr><td><a href="https://scirooplot.github.io/SciRooPlot/skill/scirooplot/SKILL.md">SKILL.md</a></td><td>the skill as text, readable for people as well</td></tr>
 </tbody></table></div>
 <p>The skill describes the workflow, the API and the common pitfalls of the current version, with the method reference generated from the headers. Still look at the plots yourself before you use them. When an agent adapts code written for an older version, point it to <a href="#updating">Updating</a>.</p>` },
-  { id: "sources", g: "data", t: "Data sources and finding data", body: `<p>A data source is one data set made of its inputs. Within it, the first input containing a requested name wins; trees and RNTuples found in several inputs are chained. The files of a directory or wildcard are taken in alphabetical order (<code>run10.root</code> before <code>run2.root</code>). Train and test samples therefore belong in separate sources.</p>
+  { id: "sources", g: "data", t: "Data sources and finding data", body: `<p>A data source is one data set made of its inputs. Whatever kind of data you ask for, it is read from the first input that holds it. Add <code>CombineInputs()</code> to read it from all of them. The files of a directory or wildcard are taken in alphabetical order (<code>run10.root</code> before <code>run2.root</code>). Train and test samples therefore belong in separate sources.</p>
 <div class="code"><pre data-snip="sources"></pre></div>
+<h3>First input or all of them</h3>
+<div class="code"><pre data-snip="combine"></pre></div>
+<div class="tablewrap"><table><tbody><tr><td>Trees, RNTuples</td><td>chained</td></tr>
+<tr><td>Tables</td><td>rows appended; the columns must be the same</td></tr>
+<tr><td>Histograms, profiles, efficiencies</td><td>added; the axes must be the same, otherwise an error names the file</td></tr>
+<tr><td>Graphs, functions</td><td>taken from the first input, they cannot be added</td></tr></tbody></table></div>
+<p>The other inputs are searched at the path the data has in the first one, so nothing of the same name in another folder is mixed in; folders matching a wildcard (<code>DF_*</code>) are inputs like files. One line tells you when only some inputs hold it. Counts can be added, a normalised histogram, a spectrum or a ratio cannot: do not combine inputs that hold such data. Until you need the full statistics, the first input alone is faster: tie it to a setting, <code>CombineInputs(pm.Setting("fullStats", False))</code>. If you need one histogram of the first file beside a combined tree, define two data sources over the same files.</p>
 <h3>What it reads</h3>
 <div class="tablewrap"><table><tbody><tr><td>Histograms</td><td><code>TH1</code>, <code>TH2</code>, <code>TH3</code>, <code>TProfile</code>, <code>TProfile2D</code>, <code>TProfile3D</code>, <code>TH2Poly</code>; <code>THn</code> and <code>THnSparse</code> through projections and profiles</td></tr>
 <tr><td>Graphs</td><td><code>TGraph</code>, <code>TGraphErrors</code>, <code>TGraphAsymmErrors</code>, <code>TGraphBentErrors</code>, <code>TGraph2D</code> (with errors)</td></tr>
 <tr><td>Functions</td><td><code>TF1</code>, <code>TF2</code>, <code>TF3</code>, or a formula written in the definition</td></tr>
 <tr><td>Efficiencies</td><td><code>TEfficiency</code></td></tr>
-<tr><td>Trees and tables</td><td><code>TTree</code> and <code>RNTuple</code> (chained over all inputs) and text tables <code>.csv</code> <code>.tsv</code> <code>.txt</code> <code>.dat</code> <code>.tab</code>: histograms, profiles and graphs are filled from their columns</td></tr>
+<tr><td>Trees and tables</td><td><code>TTree</code> and <code>RNTuple</code> and text tables <code>.csv</code> <code>.tsv</code> <code>.txt</code> <code>.dat</code> <code>.tab</code>: histograms, profiles and graphs are filled from their columns</td></tr>
 <tr><td>Where it can sit</td><td>ROOT files, in directories, <code>TList</code>s and folders at any depth, also inside a stored <code>THStack</code> or <code>TMultiGraph</code> (<code>"myStack/hPion"</code>; <code>srp print file.root</code> lists the names); whole folders of files and wildcards; remote files (<code>root://</code>, <code>https://</code>, <code>alien://</code>, read through ROOT; tables only locally); records of hepdata.net (<code>"hepdata:ins1419244"</code>, downloaded once, or a table downloaded from there as ROOT file, <code>"hepdata:/path/table.root"</code>: <code>"Table 1/y1"</code> with the total errors, <code>"Table 1/y1_stat"</code> with one error source); objects made in your own program (<a href="#ref-memory">Data made in your program</a>)</td></tr></tbody></table></div>
 <div class="dg find" role="img" aria-label="How a name is found: inputs in order, inside a file the current level first, then each folder completely">
-  <div class="dg-src"><b>data source "data"</b><ol><li><code>a.root</code></li><li><code>b.root</code></li><li><code>more/*.root</code></li></ol><p>Inputs are tried in this order; the first one that has the name wins. A tree found in several inputs is chained over all of them.</p></div>
+  <div class="dg-src"><b>data source "data"</b><ol><li><code>a.root</code></li><li><code>b.root</code></li><li><code>more/*.root</code></li></ol><p>Inputs are tried in this order; the first one that has the name wins. With <code>CombineInputs()</code> the others are read as well.</p></div>
   <div class="dg-file"><b>inside <code>a.root</code>, looking for <code>"hMult"</code></b>
     <ul class="ftree">
       <li><span class="st">1</span>top level: <code>hVertexZ</code>, <code>EventQA/</code>, <code>CaloQA/</code> <em>no hMult here</em>
@@ -2132,6 +2139,10 @@ pm.AddDataSource("tf", "/path/AO2D_*.root:DF_*");            // wildcards for fi
 pm.AddDataSource("eos", "root://host//path/run*.root");      // remote files: XRootD, http, AliEn
 pm.AddDataSource("merged", {"/path/a.root", "/path/b.root"});
 pm.AddDataSource("table", "/path/results.csv");              // data name: results` },
+  combine: { py: `pm.AddDataSource("data", "/path/run*.root")                    # the first file that holds the data
+pm.AddDataSource("data", "/path/run*.root").CombineInputs()    # all files together`,
+    cpp: `pm.AddDataSource("data", "/path/run*.root");                   // the first file that holds the data
+pm.AddDataSource("data", "/path/run*.root").CombineInputs();   // all files together` },
   adding: { py: `plot[1].AddData("hist", "src", "label")         # histogram, graph, function, tree or table
 plot[1].AddData("folder/hist", "src")           # a path inside the input; no label: no legend row
 plot[1].AddFunction("sin(x)/x", "formula")

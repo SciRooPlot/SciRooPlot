@@ -29,6 +29,7 @@
 #include <TClass.h>
 #include <TClonesArray.h>
 #include <TCollection.h>
+#include <TEfficiency.h>
 #include <TError.h>
 #include <TF1.h>
 #include <TF2.h>
@@ -37,7 +38,9 @@
 #include <TFolder.h>
 #include <TFriendElement.h>
 #include <TGraphMultiErrors.h>
+#include <TH1.h>
 #include <THStack.h>
+#include <THnBase.h>
 #include <TKey.h>
 #include <TLeaf.h>
 #include <TLeafC.h>
@@ -87,6 +90,7 @@
 
 #include "Config.h"
 #include "DataFrameRequest.h"
+#include "DataSum.h"
 #include "PlotPainter.h"
 #include "Validation.h"
 #include "util/HepData.h"
@@ -269,7 +273,10 @@ bool PlotManager::DataReader::IsValidDataSourceName(const string& dataSource)
 void PlotManager::DataReader::AddDataSource(const string& dataSource, const vector<string>& inputs, bool replace)
 {
   if (!IsValidDataSourceName(dataSource)) return;
-  if (replace) mInputs.erase(dataSource);
+  if (replace) {
+    mInputs.erase(dataSource);
+    mCombineInputs.erase(dataSource);
+  }
   // data read before is read again from the changed inputs (a tree is then chained over the added file too)
   if (replace || !inputs.empty()) ForgetBufferedData(dataSource);
   for (const auto& input : inputs) {
@@ -511,6 +518,20 @@ void PlotManager::DataReader::AddDataSource(const string& dataSource, TObject* i
 
 //**************************************************************************************************
 /**
+ * Whether data is combined from all inputs of a data source or read from the first one that holds it.
+ */
+//**************************************************************************************************
+void PlotManager::DataReader::CombineInputs(const string& dataSource, bool combine)
+{
+  if (!IsValidDataSourceName(dataSource)) return;
+  auto [setting, isNew] = mCombineInputs.try_emplace(dataSource, combine);
+  if (!isNew && setting->second == combine) return;
+  setting->second = combine;
+  ForgetBufferedData(dataSource);
+}
+
+//**************************************************************************************************
+/**
  * Data read from the inputs of a data source (also of its folders, dataSource:folder) is read again by the next GeneratePlots.
  */
 //**************************************************************************************************
@@ -561,6 +582,8 @@ bool PlotManager::DataReader::SaveDataSources(const optional<string>& file) cons
       hasProcessFile = hasProcessFile || inProcessFile;
       inputsOfDataSource.add("INPUT", (inProcessFile) ? mUserDataFile + input.substr(processFile.size()) : input);
     }
+    const auto setting = mCombineInputs.find(dataSource);
+    if (setting != mCombineInputs.end()) inputsOfDataSource.put("COMBINE_INPUTS", setting->second);
     dataSourcesTree.put_child(dataSource, inputsOfDataSource);
   }
   for (const auto& dataSource : unsaved) {
@@ -598,10 +621,11 @@ void PlotManager::DataReader::LoadDataSources(const optional<string>& file, bool
   }
   for (const auto& [dataSource, inputsTree] : dataSourcesTree) {
     vector<string> inputs;  // as they were added (directories and wildcards are expanded when reading)
-    for (const auto& input : inputsTree) {
-      inputs.push_back(input.second.get_value<string>());
+    for (const auto& [key, input] : inputsTree) {
+      if (key == "INPUT") inputs.push_back(input.get_value<string>());
     }
     AddDataSource(dataSource, inputs, replace);
+    if (auto combine = inputsTree.get_optional<bool>("COMBINE_INPUTS")) CombineInputs(dataSource, *combine);
   }
 }
 
@@ -1206,6 +1230,17 @@ void PlotManager::DataReader::ReadSourceGroup(const string& baseSource, const ve
   // open all input files belonging to the data source and extract the data
   mTreeInputs.clear();
   mNoTrees.clear();
+  mFound.clear();
+  mSearchedInputs.clear();
+  map<string, vector<string>> combinedTables;  // name -> the tables of that name, for data combined from all inputs
+  // whether data found before is still looked for in further inputs
+  auto isIncomplete = [&](const string& dataSource) {
+    auto found = mFound.find(dataSource);
+    return CombinesInputs(dataSource) && found != mFound.end() && std::any_of(found->second.begin(), found->second.end(), [&](const auto& entry) { return !entry.second.isComplete; });
+  };
+  set<string> notCombined;  // names read from the first input holding them although a later one holds them too, as far as the inputs were opened
+  set<string> usedInputs;   // the inputs holding the data that is read from the first of them only
+  bool hasUnread{};         // whether there are further inputs that were not opened
   // consecutive inputs in the same file (e.g. its expanded folders) share one open file: the cache of the lists and folders
   // read from it is cleared before the file is closed
   struct open_file_t {
@@ -1221,17 +1256,26 @@ void PlotManager::DataReader::ReadSourceGroup(const string& baseSource, const ve
     ~open_file_t() { Close(); }
   } openFile;
   for (const auto& inputRaw : mExpandedInputs[baseSource]) {
-    if (allFound()) break;
+    if (allFound() && combinedTables.empty() && std::none_of(dataSources.begin(), dataSources.end(), isIncomplete)) {
+      hasUnread = hasUnread || is_root_input(split_input_path(expand_path(inputRaw).value_or(""))[0]);
+      continue;
+    }
     string input = expand_path(inputRaw).value_or("");
     if (has_table_ending(input)) {
       // tables have no folders: only part of the data source itself, and only read if requested
       // (a directory source also contains tables nobody asked for, or text files that are no tables at all)
+      const string name = std::filesystem::path(input).stem().string();
+      const auto table = combinedTables.find(name);
+      if (table != combinedTables.end()) table->second.push_back(input);
       if (auto it = requiredData.find(baseSource); it != requiredData.end()) {
         if (auto wantedIt = it->second.find(""); wantedIt != it->second.end()) {
           set<string>& wantedNames = wantedIt->second;
-          const string name = std::filesystem::path(input).stem().string();
           if (wantedNames.erase(name)) {
-            ReadTableData(input, name, baseSource);
+            if (CombinesInputs(baseSource)) {
+              combinedTables[name].push_back(input);
+            } else {
+              ReadTableData({input}, name, baseSource);
+            }
             if (wantedNames.empty()) it->second.erase(wantedIt);
           }
         }
@@ -1257,12 +1301,13 @@ void PlotManager::DataReader::ReadSourceGroup(const string& baseSource, const ve
     read_cache_t& readCache = openFile.readCache;
 
     for (auto& [dataSource, required] : requiredData) {
-      if (required.empty()) continue;
+      if (required.empty() && !isIncomplete(dataSource) && mFound[dataSource].empty()) continue;
       const bool isRestricted = (dataSource.find(':') != string::npos);
       for (const auto& folderPath : SearchedFolders(&inputFile, dataSource, fileNamePath)) {
         mIsFolderInput = !folderPath.empty();
         mInputFile = fileName;
         TObject* folder = &inputFile;
+        auto& found = mFound[dataSource];
 
         // find top level entry point for this input file
         if (!folderPath.empty()) {
@@ -1283,6 +1328,28 @@ void PlotManager::DataReader::ReadSourceGroup(const string& baseSource, const ve
           }
         }
 
+        mSearchedInputs[dataSource].push_back((folderPath.empty()) ? fileName : fileName + ":" + folderPath);
+        // data found in an input before: looked for at the same path only
+        for (auto& [name, first] : found) {
+          const string leaf = split_path(name).second;
+          if (!CombinesInputs(dataSource)) {
+            if (notCombined.count(name)) continue;
+            // whether this input, opened for other data, holds it too (not looked for in lists, which would have to be read)
+            auto* directory = dynamic_cast<TDirectory*>(folder);
+            if (directory && !first.folders.empty()) directory = directory->GetDirectory(join_strings(first.folders, "/").data());
+            if (directory && directory->GetKey(leaf.data())) notCombined.insert(name);
+            continue;
+          }
+          if (first.isComplete) continue;
+          if (TObject* subfolder = FindSubDirectory(folder, first.folders, readCache)) {
+            mSearchedFolder = subfolder;
+            mAddsToFound = true;
+            auto addGuard = make_scope_guard([this]() { mAddsToFound = false; });
+            set<string> names{leaf};
+            ReadData(subfolder, names, name.substr(0, name.size() - leaf.size()), ":" + dataSource, dataSource, readCache);
+          }
+        }
+
         vector<string> emptySubDirs;
         for (auto& [pathStr, names] : required) {
           if (TObject* subfolder = FindSubDirectory(folder, path_levels(pathStr), readCache)) {
@@ -1290,6 +1357,7 @@ void PlotManager::DataReader::ReadSourceGroup(const string& baseSource, const ve
             string prefix = (pathStr.empty()) ? "" : pathStr + "/";
             string suffix = ":" + dataSource;
             mSearchedFolder = subfolder;
+            mFoldersOnPath = path_levels(pathStr);
             ReadData(subfolder, names, prefix, suffix, dataSource, readCache);
           }
           if (names.empty()) emptySubDirs.push_back(pathStr);
@@ -1301,9 +1369,9 @@ void PlotManager::DataReader::ReadSourceGroup(const string& baseSource, const ve
         // a tree found in a folder of a whole file: the folders beside it that hold the tree too are not read (said once per file);
         // not for a tree asked for with its folder (reco/events): that folder is the one meant
         for (const auto& [treeName, treeInputs] : mTreeInputs[dataSource]) {
-          const auto& found = treeInputs.back();
-          if (found.file != fileName || found.isFolderInput || found.isRNTuple || treeName.find('/') != string::npos) continue;
-          const auto [treeDir, treeLeaf] = split_path(found.treePath);
+          const auto& treeInput = treeInputs.back();
+          if (treeInputs.size() > 1 || treeInput.file != fileName || treeInput.isFolderInput || treeInput.isRNTuple || treeName.find('/') != string::npos) continue;
+          const auto [treeDir, treeLeaf] = split_path(treeInput.treePath);
           if (treeDir.empty()) continue;
           const auto [parentPath, folderName] = split_path(treeDir);
           TDirectory* parent = (parentPath.empty()) ? static_cast<TDirectory*>(&inputFile) : inputFile.GetDirectory(parentPath.data());
@@ -1318,13 +1386,24 @@ void PlotManager::DataReader::ReadSourceGroup(const string& baseSource, const ve
           }
           if (siblings.size() > 1) WarnTreeInOtherFolders(dataSource, fileName, treeName, (parentPath.empty()) ? "" : parentPath + "/", siblings);
         }
-        // trees can also be in further inputs: keep looking for them
-        for (const auto& [treeName, treeInputs] : mTreeInputs[dataSource]) {
-          auto [path, name] = split_path(treeName);
-          required[path].insert(std::move(name));
-        }
       }
     }
+  }
+  for (const auto& [name, tables] : combinedTables) {
+    ReadTableData(tables, name, baseSource);
+  }
+  for (const auto& dataSource : dataSources) {
+    ReportInputs(dataSource);
+  }
+  // said once: data of all kinds comes from the first input holding it
+  for (const auto& [dataSource, found] : mFound) {
+    for (const auto& [name, first] : found) {
+      usedInputs.insert(split_input_path(mSearchedInputs[dataSource][first.places.front()])[0]);
+    }
+  }
+  const bool isOpen = !mCombineInputs.count(baseSource);
+  if (isOpen && (!notCombined.empty() || (hasUnread && usedInputs.size() == 1))) {
+    logger::info("Data source {} has {}: each name is read from the first one that holds it. To combine all of them: AddDataSource(\"{}\", ...).CombineInputs().", baseSource, plural(mExpandedInputs[baseSource].size(), "input"), baseSource);
   }
   for (const auto& dataSource : dataSources) {
     const auto names = mInOtherFolders.find(dataSource);
@@ -1779,6 +1858,85 @@ void PlotManager::DataReader::ReportNoTree(const string& dataSource, const strin
 
 //**************************************************************************************************
 /**
+ * Whether data is combined from all inputs of a data source rather than read from the first one that holds it.
+ */
+//**************************************************************************************************
+bool PlotManager::DataReader::CombinesInputs(const string& dataSource) const
+{
+  auto setting = mCombineInputs.find(BaseSource(dataSource));
+  return setting != mCombineInputs.end() && setting->second;
+}
+
+//**************************************************************************************************
+/**
+ * Notes that the input currently read holds the data, the first time with its path in it: further inputs are searched at that path only.
+ */
+//**************************************************************************************************
+void PlotManager::DataReader::NoteFound(const string& dataSource, const string& name)
+{
+  auto [found, isNew] = mFound[dataSource].try_emplace(name);
+  if (isNew) found->second.folders = mFoldersOnPath;
+  found->second.places.push_back(mSearchedInputs[dataSource].size() - 1);
+}
+
+//**************************************************************************************************
+/**
+ * Adds data of the input currently read to that of the inputs before it (reported if it cannot be added: the data is then missing).
+ */
+//**************************************************************************************************
+void PlotManager::DataReader::AddToFound(const string& dataSource, const string& name, TObject& further)
+{
+  auto& sum = mDataBuffer[dataSource][name];
+  const string storedName = sum->GetName();
+  if (auto reason = add_data(sum, further)) {
+    CannotCombine(dataSource, name, *reason);
+    return;
+  }
+  static_cast<TNamed*>(sum.get())->SetName(storedName.data());
+  NoteFound(dataSource, name);
+}
+void PlotManager::DataReader::CannotCombine(const string& dataSource, const string& name, const string& reason)
+{
+  auto& found = mFound[dataSource][name];
+  const auto& inputs = mSearchedInputs[dataSource];
+  logger::error("Cannot combine {} from all inputs: in {} {} (first found in {}).", DataLocation(dataSource, name), inputs.back(), reason, inputs[found.places.front()]);
+  found.isComplete = true;
+  mDataBuffer[dataSource][name].reset(nullptr);
+}
+
+void PlotManager::DataReader::ReportTreeInList(const string& dataSource, const string& name)
+{
+  mFound[dataSource][name].isComplete = true;
+  logger::warning("Cannot combine tree {} (data source {}) from all inputs: a tree stored in a list cannot be chained; it is read from {}.", name, dataSource,
+                  (mTreeInputs[dataSource].count(name)) ? "the inputs holding it outside of a list" : "the first input holding it");
+}
+
+//**************************************************************************************************
+/**
+ * Says which data combined from several inputs of a data source others do not hold (data in one of them only is meant to be there).
+ */
+//**************************************************************************************************
+void PlotManager::DataReader::ReportInputs(const string& dataSource) const
+{
+  auto foundIt = mFound.find(dataSource);
+  if (foundIt == mFound.end() || foundIt->second.empty()) return;
+  constexpr size_t kMaxListed = 3;
+  const auto& inputs = mSearchedInputs.at(dataSource);
+  vector<string> descriptions;
+  size_t nIncomplete{};
+  for (const auto& [name, found] : foundIt->second) {
+    if (found.isComplete || !CombinesInputs(dataSource) || found.places.size() == 1 || found.places.size() == inputs.size()) continue;
+    if (++nIncomplete > kMaxListed) continue;
+    size_t missing{};  // the first input without it
+    while (missing < found.places.size() && found.places[missing] == missing)
+      ++missing;
+    descriptions.push_back(fmt::format("{} in {} of {} (not in {}{})", name, found.places.size(), plural(inputs.size(), "input"), inputs[missing], (inputs.size() - found.places.size() > 1) ? ", ..." : ""));
+  }
+  if (nIncomplete) logger::info("Data source {}: found {}{}.", dataSource, join_strings(descriptions, ", "), (nIncomplete > kMaxListed) ? fmt::format(" and {}", plural(nIncomplete - kMaxListed, "other name")) : "");
+}
+
+//**************************************************************************************************
+/**
  * Recursively reads data from a directory, folder or collection and adds it to the data buffer. Found dataNames are removed from the set.
  * The first match is the one in the current level; deeper levels are searched only for names not found there.
  * Nothing is taken out of the containers searched (data is read from a file key or copied), so they can be searched again for other names.
@@ -1792,10 +1950,16 @@ void PlotManager::DataReader::ReadData(TObject* folder, set<string>& dataNames, 
     dataNames.erase(dataName);
     const string fullName = prefix + dataName;
     if (auto* tree = dynamic_cast<TTree*>(obj)) {
+      if (mAddsToFound && mDataBuffer[dataSource][fullName]) {
+        AddToFound(dataSource, fullName, *tree);
+        if (isOwned) delete tree;
+        return;
+      }
       mDataBuffer[dataSource][fullName].reset(nullptr);
-      if (mTreeInputs[dataSource].find(fullName) != mTreeInputs[dataSource].end()) {
-        logger::warning("Ignoring tree {} (data source {}) in a list: a tree stored in a list cannot be chained with the same tree in other inputs.", fullName, dataSource);
+      if (mAddsToFound) {
+        ReportTreeInList(dataSource, fullName);
       } else {
+        NoteFound(dataSource, fullName);
         // trees in lists live in memory only, which RDataFrame can process only single-threaded
         auto mtGuard = disable_implicit_mt();
         ProcessDataRequests("tree", dataSource, fullName, suffix, [tree]() { return std::make_unique<ROOT::RDataFrame>(*tree); }, tree);
@@ -1814,7 +1978,7 @@ void PlotManager::DataReader::ReadData(TObject* folder, set<string>& dataNames, 
         if (isOwned) delete obj;
         return;
       }
-      if (mTreeInputs[dataSource].find(fullName) == mTreeInputs[dataSource].end()) ReportNoTree(dataSource, fullName, obj->ClassName());
+      if (!mAddsToFound) ReportNoTree(dataSource, fullName, obj->ClassName());
     }
     if (!dynamic_cast<TNamed*>(obj)) {
       logger::error("Input data {} (data source {}) is of unsupported type {}.", fullName, dataSource, obj->ClassName());
@@ -1831,8 +1995,16 @@ void PlotManager::DataReader::ReadData(TObject* folder, set<string>& dataNames, 
       delete obj;
       return;
     }
+    if (mAddsToFound) {
+      if (mDataBuffer[dataSource][fullName]) AddToFound(dataSource, fullName, *obj);
+      delete obj;
+      return;
+    }
     static_cast<TNamed*>(obj)->SetName((fullName + suffix).data());
     mDataBuffer[dataSource][fullName].reset(obj);
+    NoteFound(dataSource, fullName);
+    // graphs and functions cannot be added: those of the first input are taken
+    mFound[dataSource][fullName].isComplete = !(obj->InheritsFrom(TH1::Class()) || obj->InheritsFrom(THnBase::Class()) || obj->InheritsFrom(TEfficiency::Class()));
   };
 
   if (auto* directory = dynamic_cast<TDirectory*>(folder)) {
@@ -1841,6 +2013,7 @@ void PlotManager::DataReader::ReadData(TObject* folder, set<string>& dataNames, 
       if (directory != mSearchedFolder && !foundHere.empty()) NoteOtherFolders(directory, foundHere, prefix, dataSource);
     });
     for (bool traverse : {false, true}) {
+      if (traverse && mAddsToFound) break;
       set<string> visited;  // lists and folders can appear in several cycles: only the latest one (first in the keys) is searched
       for (auto* key : TRangeDynCast<TKey>(directory->GetListOfKeys())) {
         if (dataNames.empty()) return;
@@ -1854,6 +2027,8 @@ void PlotManager::DataReader::ReadData(TObject* folder, set<string>& dataNames, 
             if (keyClass->InheritsFrom(TDirectory::Class())) WarnHiddenDirectory(directory, name);
             continue;
           }
+          mFoldersOnPath.push_back(name);
+          auto pathGuard = make_scope_guard([this]() { mFoldersOnPath.pop_back(); });
           if (keyClass->InheritsFrom(TDirectory::Class())) {
             if (auto* subDir = open_directory(directory, key)) {
               ReadData(subDir, dataNames, prefix, suffix, dataSource, readCache);
@@ -1872,8 +2047,17 @@ void PlotManager::DataReader::ReadData(TObject* folder, set<string>& dataNames, 
           continue;
         }
         if (isRNTuple || (keyClass->InheritsFrom(TTree::Class()) && !keyClass->InheritsFrom(TChain::Class()))) {
-          // trees stored in files are chained over all files of the data source (processed once all files are searched)
+          // trees stored in files are processed once all inputs are searched, chained where the inputs are combined
           dataNames.erase(name);
+          if (mAddsToFound && mDataBuffer[dataSource][prefix + name]) {
+            CannotCombine(dataSource, prefix + name, fmt::format("it is a {} instead of a {}", key->GetClassName(), mDataBuffer[dataSource][prefix + name]->ClassName()));
+            continue;
+          }
+          if (mAddsToFound && !mTreeInputs[dataSource].count(prefix + name)) {  // that of the first input is in a list
+            ReportTreeInList(dataSource, prefix + name);
+            continue;
+          }
+          NoteFound(dataSource, prefix + name);
           mDataBuffer[dataSource][prefix + name].reset(nullptr);
           string dirPath = directory->GetPath();  // file.root:/some/folder
           dirPath.erase(0, strlen(directory->GetFile()->GetPath()));
@@ -1896,8 +2080,11 @@ void PlotManager::DataReader::ReadData(TObject* folder, set<string>& dataNames, 
     }
     auto onPathGuard = make_scope_guard([this, folder]() { mContainersOnPath.erase(folder); });
     for (bool traverse : {false, true}) {
+      if (traverse && mAddsToFound) break;
       for_each_item(folder, [&](const string& name, TObject* obj) {
         if (traverse && is_container(obj->IsA())) {
+          mFoldersOnPath.push_back(name);
+          auto pathGuard = make_scope_guard([this]() { mFoldersOnPath.pop_back(); });
           ReadData(obj, dataNames, prefix, suffix, dataSource, readCache);
         } else if (!traverse && dataNames.count(name) && !is_container(obj->IsA())) {
           store(obj, name, false);
@@ -1990,14 +2177,14 @@ bool PlotManager::DataReader::PrepareInput(TObject*& obj, const string& location
 
 //**************************************************************************************************
 /**
- * Reads table data from file (how: util::open_table).
+ * Reads a table, or the rows of several with the same columns one after the other (how: util::open_table).
  */
 //**************************************************************************************************
-void PlotManager::DataReader::ReadTableData(const string& inputFileName, const string& name, const string& dataSource)
+void PlotManager::DataReader::ReadTableData(const vector<string>& inputFileNames, const string& name, const string& dataSource)
 {
-  const auto table = util::open_table(inputFileName);
+  const auto table = util::open_table(inputFileNames);
   if (!table) return;
-  ProcessDataRequests("table", dataSource, name, ":" + dataSource, [&]() { return std::make_unique<ROOT::RDataFrame>(ROOT::RDF::FromCSV(table->fileName, table->options)); }, nullptr);
+  ProcessDataRequests("table", dataSource, name, ":" + dataSource, [&]() { return std::make_unique<ROOT::RDataFrame>(ROOT::RDF::FromCSV(table->fileName, table->options)); }, nullptr, (inputFileNames.size() > 1) ? plural(inputFileNames.size(), "file") : "");
 }
 
 //**************************************************************************************************
@@ -2072,8 +2259,8 @@ void PlotManager::DataReader::WarnTreeInOtherFolders(const string& dataSource, c
   for (const auto& folder : folders) {
     common.resize(std::mismatch(common.begin(), common.end(), folder.begin(), folder.end()).first - common.begin());
   }
-  logger::warning("Tree {} is in {} folders of {} ({}, {}{}): only the one in {} is read (data source {}). To read all of them, give the folders in the data source, e.g. {}:{}{}*.",
-                  treeName, folders.size(), fileName, folders[0], folders[1], (folders.size() > 2) ? ", ..." : "", folders[0], dataSource, fileName, inFolder, common);
+  logger::warning("Tree {} is in {} folders of {} ({}, {}{}): only the one in {} is read (data source {}). To read all of them, give the folders in the data source, e.g. {}:{}{}*{}.",
+                  treeName, folders.size(), fileName, folders[0], folders[1], (folders.size() > 2) ? ", ..." : "", folders[0], dataSource, fileName, inFolder, common, (CombinesInputs(dataSource)) ? "" : ", and combine them: AddDataSource(...).CombineInputs()");
 }
 
 //**************************************************************************************************
@@ -2130,6 +2317,7 @@ vector<PlotManager::DataReader::tree_input_t> PlotManager::DataReader::FindTreeI
   // a data source only joined is expanded once per GeneratePlots call too (its warnings said once)
   auto expandedIt = mExpandedInputs.find(dataSource);
   if (expandedIt == mExpandedInputs.end()) expandedIt = mExpandedInputs.emplace(dataSource, ExpandInputs(dataSource)).first;
+  optional<string> foundPath;  // the folder below the input the tree was first found in
   for (const auto& inputRaw : expandedIt->second) {
     const auto fileNamePath = split_input_path(expand_path(inputRaw).value_or(""));
     const string& fileName = fileNamePath[0];
@@ -2139,11 +2327,23 @@ vector<PlotManager::DataReader::tree_input_t> PlotManager::DataReader::FindTreeI
     if (!file || file->IsZombie()) continue;
     TDirectory* dir = file.get();
     if (fileNamePath.size() > 1) dir = subDirectory(dir, fileNamePath[1]);
-    if (dir && !path.empty()) dir = subDirectory(dir, path);
+    // as when reading: searched for below the path given, in further inputs only at the path it was first found at
+    if (dir && !foundPath.value_or(path).empty()) dir = subDirectory(dir, foundPath.value_or(path));
     if (!dir) continue;
     siblings.clear();
-    if (auto treePath = find(dir)) treeInputs.push_back({fileName, *treePath, fileNamePath.size() > 1, false});
+    if (foundPath) {
+      auto* key = dir->GetKey(name.data());
+      if (key && key_inherits(key, TTree::Class())) treeInputs.push_back({fileName, ((fileNamePath.size() > 1) ? fileNamePath[1] + "/" : "") + ((foundPath->empty()) ? "" : *foundPath + "/") + name, fileNamePath.size() > 1, false});
+      continue;
+    }
+    if (auto treePath = find(dir)) {
+      auto levels = path_levels(split_path(*treePath).first);
+      if (fileNamePath.size() > 1) levels.erase(levels.begin(), levels.begin() + path_levels(fileNamePath[1]).size());
+      foundPath = join_strings(levels, "/");
+      treeInputs.push_back({fileName, *treePath, fileNamePath.size() > 1, false});
+    }
     if (!siblings.empty()) WarnTreeInOtherFolders(dataSource, fileName, treeName, (fileNamePath.size() > 1) ? fileNamePath[1] + "/" : "", siblings);
+    if (foundPath && !CombinesInputs(dataSource)) break;
   }
   return treeInputs;
 }
