@@ -101,6 +101,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A graph whose points all lie at one place was drawn as a line, which shows nothing | It is drawn as points | behaviour | Nothing. |
 | A message that could not be printed (`2>&1 \| head` after `head` has ended, a full disk, a closed output) ended the program with an exception; the plots after it were not made | The message is lost, the plots are made | behaviour | Nothing. |
 | Modes `root` and `macro` called a plot created whose file was cut short by a full disk or quota | An error names the file, the run fails | behaviour | Nothing. |
+| A scatter plot or an entry range (`Entries`) of an RNTuple without any rows crashed the program | A warning that no entries are selected, as for a tree without rows | behaviour | Nothing. |
 
 ### Input validation
 

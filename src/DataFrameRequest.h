@@ -363,7 +363,7 @@ bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, shared_nodes_t& 
       }
     }
   }
-  if (dataInfo.entries.max) {
+  if (dataInfo.entries.max && !ROOT::IsImplicitMTEnabled()) {  // (enabled here only for data without rows, see ProcessDataRequests)
     const auto first = dataInfo.entries.min.value_or(0);
     const auto last = *dataInfo.entries.max;
     advance(fmt::format("range {} {}", first, last), [&]() -> ROOT::RDF::RNode { return node.Range(first, last); });
