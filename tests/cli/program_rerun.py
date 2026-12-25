@@ -259,6 +259,20 @@ else:
         os.replace(path + ".backup", path)
         out = shell("plot '.+' '.+' list", sh, config=config)
         check(f"{sh}: a C++ source put back from an older backup is compiled and run", " - editedPlot" in edited.stdout and " - myFirstPlot" in out.stdout and " - editedPlot" not in out.stdout, edited.tail() + out.tail())
+    # the project folder copied (the original stays as it is), and moved: its build folder is set up again
+    for sh in SHELLS:
+        for how in ("copied", "moved"):
+            source_folder, target = (folder, f"{folder}_{sh}_copied") if how == "copied" else (f"{folder}_{sh}_copied", f"{folder}_{sh}_moved")
+            (shutil.copytree if how == "copied" else os.rename)(source_folder, target)
+            path = os.path.join(target, "src", "DefinePlots.cpp")
+            with open(path) as f:
+                text = f.read()
+            with open(path, "w") as f:
+                f.write(text.replace('PlotManager pm("cpp")', f'PlotManager pm("{how}_{sh}")').replace(f'PlotManager pm("copied_{sh}")', f'PlotManager pm("{how}_{sh}")').replace('"myFirstPlot"', f'"{how}Plot"').replace('"copiedPlot"', f'"{how}Plot"'))
+            run(SRP, "add", f"{how}_{sh}", os.path.join(target, "out-of-tree", "definePlots"), os.path.join(target, "plots"), config=config)
+            out = shell("plot '.+' '.+' list", sh, config=config)
+            check(f"{sh}: the build folder of a C++ project {how} is set up again, its own sources are run", out.rc == 0 and f" - {how}Plot" in out.stdout and len(out.warnings()) == 1 and "is set up again" in out.warnings()[0], out.tail())
+    run(SRP, "select", "cpp", config=config)
     # the build folder deleted, the sources still there: the warning names the commands that build the program again (they do), the
     # stored definitions are used meanwhile; srp cd goes to the sources
     for sh in SHELLS:
