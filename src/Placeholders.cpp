@@ -290,7 +290,8 @@ string Placeholders::Text(const string& word, TNamed* drawn) const
       if (projInfo) {
         for (const auto& [axis, low, high] : projInfo->ranges) {
           if (projInfo->isUserCoord.value_or(false)) {
-            parts.push_back(fmt::format("{} < {} < {}", low, axisName(axis), high));
+            if (!std::isfinite(low) && !std::isfinite(high)) continue;  // all values
+            parts.push_back(((std::isfinite(low)) ? fmt::format("{} < ", low) : "") + axisName(axis) + ((std::isfinite(high)) ? fmt::format(" < {}", high) : ""));
           } else if (low < 1. && high < 1.) {
             continue;  // all bins (ProfileX() and the like)
           } else if (high < 0.) {
