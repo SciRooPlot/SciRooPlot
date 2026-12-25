@@ -481,14 +481,36 @@ bool Divide(TGraph* numerator, TGraph* denominator, bool binomialErrors, bool ve
     const double_t* knotY = denominator->GetY();
     const bool allPositive = std::all_of(knotY, knotY + denomN, [](double_t y) { return y > 0.; });
     const bool allNegative = !allPositive && std::all_of(knotY, knotY + denomN, [](double_t y) { return y < 0.; });
+    int32_t nFlipped{};
     if (verbose && (allPositive || allNegative)) {
-      int32_t nFlipped{};
       for (int32_t i = 0; i < numN; ++i) {
         if (shown.Contains(numX[i]) && !(denominatorBins && inEmptyBin[i]) && ((allPositive) ? denomY[i] <= 0. : denomY[i] >= 0.)) ++nFlipped;
       }
       if (nFlipped) {
         logger::warning("The interpolation of {} for {} of {} points of {} has the wrong sign (the spline overshoots): the ratio there is not meaningful.",
                         denominator->GetName(), nFlipped, numN, numerator->GetName());
+      }
+    }
+    // few points of a steep denominator do not tell what lies between them: a cubic through the logarithms of its values then gives
+    // something else than the one through the values, by more than their errors
+    if (verbose && allPositive && !nFlipped) {
+      constexpr double_t kApart{0.05};
+      vector<double_t> logY(denomN);
+      std::transform(knotY, knotY + denomN, logY.begin(), [](double_t y) { return std::log(y); });
+      const TSpline3 logSpline("logSpline", denomX, logY.data(), denomN);
+      int32_t nApart{};
+      double_t furthest{}, furthestX{};
+      for (int32_t i = 0; i < numN; ++i) {
+        if (numX[i] < denomX[0] || numX[i] > denomX[denomN - 1] || !shown.Contains(numX[i]) || (denominatorBins && inEmptyBin[i]) || denomY[i] <= 0.) continue;
+        const double_t apart = std::abs(std::exp(logSpline.Eval(numX[i])) / denomY[i] - 1.);
+        const double_t error = (denomEy) ? denomEy[i] : ((denomEyLow && denomEyHigh) ? std::max(denomEyLow[i], denomEyHigh[i]) : 0.);
+        if (apart <= std::max(kApart, error / denomY[i])) continue;
+        ++nApart;
+        if (apart > furthest) furthest = apart, furthestX = numX[i];
+      }
+      if (nApart) {
+        logger::warning("{} cannot be interpolated reliably for {} of {} points of {}: its values change strongly between its few points, and the ratio there is uncertain (by {} at x = {:.3g}). Divide by data with more points or at the same x values.",
+                        denominator->GetName(), nApart, numN, numerator->GetName(), (furthest < 1.) ? fmt::format("{:.0f}%", 100. * furthest) : "more than 100%", furthestX);
       }
     }
   }

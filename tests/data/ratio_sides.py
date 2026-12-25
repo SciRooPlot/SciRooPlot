@@ -266,7 +266,9 @@ for i, case in enumerate(todo):
     diff = graph_diff(ref, obs, 1e-9) if fam in ("graph", "graph2d") else compare(ref, obs)
     check(f"as plain ROOT: {what}", not diff, diff)
 
-unmatched, unexpected = match_messages(run.warnings(), expectedWarnings, True)
+# whether a steep denominator is interpolated reliably is checked in data/ratios.py
+warnings = [line for line in run.warnings() if "cannot be interpolated reliably" not in line]
+unmatched, unexpected = match_messages(warnings, expectedWarnings, True)
 check("every warning expected", not unexpected, first_five(unexpected))
 check("every expected warning given", not unmatched, first_five(unmatched))
 unmatched, unexpected = match_messages(run.errors(), expectedErrors, False)

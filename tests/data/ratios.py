@@ -329,4 +329,26 @@ for name, expected in (("by_edges", 2 / 3), ("by_number", 3 / 2)):
     check(f"the same bins given by number and by edges divided bin by bin: {name}", drawn and all(math.isclose(drawn.GetBinContent(k), expected) for k in range(1, 5)), f"{drawn and drawn.GetBinContent(1)}")
 said = [line for line in binsRun.log.splitlines() if "Warning in <" in line or "[ WARN" in line]
 check("the same bins given by number and by edges: no warning", not said, " | ".join(said))
+# a steep denominator with few points cannot be interpolated reliably: warned about, unless it has many points, is flat, its errors are
+# larger than what is uncertain, or the points are at the same x values
+steep = Project("steep_denominator", bases=("1d_ratio",))
+
+
+def power_law(n, power, error, low=0.15, high=50.0):
+    """n points of x^power from low to high with these relative errors"""
+    x = np.geomspace(low, high, n)
+    y = x**power
+    return ROOT.TGraphErrors(n, x, y, np.zeros(n), error * y)
+
+
+steep.source("st", {"numer": power_law(60, -2.0, 0.001, 0.2, 45.0), "few": power_law(20, -2.0, 0.001), "many": power_law(200, -2.0, 0.001), "flat": power_law(20, 0.1, 0.001), "uncertain": power_law(20, -2.0, 0.9), "same": power_law(60, -3.0, 0.001, 0.2, 45.0)})
+for name in ("few", "many", "flat", "uncertain", "same"):
+    plot = S.Plot(name, "steep", "1d_ratio")
+    plot[1].AddData("numer", "st")
+    plot[2].AddRatio(["numer", "st"], [name, "st"])
+    steep.pm.AddPlot(plot)
+steepRun = steep.plot("steep")
+for name in ("few", "many", "flat", "uncertain", "same"):
+    said = [w for w in steepRun.warnings() if f"{name}:st cannot be interpolated reliably" in w]
+    check(f"a ratio by a denominator that is {name}: {'a' if name == 'few' else 'no'} warning that its interpolation is uncertain", steepRun.objects(name, "steep", 2) and len(said) == (name == "few"), " | ".join(steepRun.warnings()))
 finish()
