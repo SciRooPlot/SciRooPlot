@@ -3,10 +3,15 @@ objects ROOT makes of the input:
 - a stored efficiency (TEfficiency) has the interval of the statistic option and confidence level stored with it: Clopper-Pearson,
   normal, Wilson, Agresti-Coull, Feldman-Cousins, mid-p, and the Bayesian ones with Jeffreys' and the uniform prior (the mean of the
   posterior with its central interval), each computed from the passed and total counts of a bin; a 2d efficiency is a histogram of
-  the fractions, each with the mean of its lower and upper error (none for a fraction of 0, which is drawn as an empty cell).
-Covers: the frequentist options of an efficiency read from a file, the errors of a 2d efficiency.
+  the fractions, each with the mean of its lower and upper error (none for a fraction of 0, which is drawn as an empty cell);
+- the mean and standard deviation of a histogram (statistics box, <mean>, <stddev>) are those of the values filled, also along an axis
+  scaled with ScaleX, ScaleY or ScaleZ: the factor times those of the input, not the moments of the bin centres.
+Covers: the frequentist options of an efficiency read from a file, the errors of a 2d efficiency, the statistics of scaled axes.
 """
 
+import math
+
+import numpy as np
 from srptest import ROOT, Project, S, check, close, finish
 
 p = Project("raw_values")
@@ -56,6 +61,46 @@ for name in efficiencies:
     plot[1].AddData(name, "eff")
     p.pm.AddPlot(plot)
 
+# ---------------------------------------------------------------------------------------------
+# statistics: the moments of the values filled, along scaled axes too
+# ---------------------------------------------------------------------------------------------
+rng = np.random.default_rng(1)
+VALUES = {axis: rng.uniform(0.0, 10.0, 500) ** (1.0 + 0.5 * i) / 10.0 ** (0.5 * i) for i, axis in enumerate("xyz")}  # skewed: not at the bin centres on average
+WEIGHTS = rng.uniform(0.5, 2.0, 500)
+FACTORS = {"x": 2.5, "y": 0.2, "z": 30.0}
+filled = {
+    "h1": ROOT.TH1D("h1", "", 8, 0.0, 10.0),
+    "h1_var": ROOT.TH1D("h1_var", "", 5, np.array([0.0, 0.5, 2.0, 4.0, 7.0, 10.0])),
+    "h2": ROOT.TH2D("h2", "", 8, 0.0, 10.0, 6, 0.0, 10.0),
+    "h3": ROOT.TH3D("h3", "", 8, 0.0, 10.0, 6, 0.0, 10.0, 5, 0.0, 10.0),
+    "prof": ROOT.TProfile("prof", "", 8, 0.0, 10.0),
+}
+for x, y, z, w in zip(VALUES["x"], VALUES["y"], VALUES["z"], WEIGHTS):
+    filled["h1"].Fill(x, w)
+    filled["h1_var"].Fill(x, w)
+    filled["h2"].Fill(x, y, w)
+    filled["h3"].Fill(x, y, z, w)
+    filled["prof"].Fill(x, y, w)
+p.source("filled", filled)
+SCALED = {  # plot: (input, the axes scaled)
+    "stats_h1": ("h1", ""),
+    "stats_h1_x": ("h1", "x"),
+    "stats_h1_var_x": ("h1_var", "x"),
+    "stats_h2_x": ("h2", "x"),
+    "stats_h2_xy": ("h2", "xy"),
+    "stats_h3": ("h3", ""),
+    "stats_h3_xyz": ("h3", "xyz"),
+    "stats_h3_z": ("h3", "z"),
+    "stats_prof_x": ("prof", "x"),
+}
+for name, (source, axes) in SCALED.items():
+    plot = S.Plot(name, "stats", "1d" if filled[source].GetDimension() == 1 else "2d")
+    data = plot[1].AddData(source, "filled", "<mean[.12g]> <stddev[.12g]>")
+    for axis in axes:
+        getattr(data, f"Scale{axis.upper()}")(FACTORS[axis])
+    plot[1].AddLegend()
+    p.pm.AddPlot(plot)
+
 run = p.plot()
 
 for option, (_, bound) in INTERVALS.items():
@@ -89,5 +134,31 @@ for iy, (totals, passeds) in enumerate(zip(TOTAL2D, PASSED2D)):
         if not close(got[0], value, 1e-6) or not close(got[1], error, 1e-6):
             wrong.append(f"{passed} of {total}: {got[0]:.6g} +-{got[1]:.6g}, expected {value:.6g} +-{error:.6g}")
 check("2d efficiency: the fractions with the mean of their lower and upper errors", not wrong, "; ".join(wrong[:2]))
+
+
+def moments(axis, factor):
+    values = factor * VALUES[axis]
+    mean = np.average(values, weights=WEIGHTS)
+    return mean, math.sqrt(np.average((values - mean) ** 2, weights=WEIGHTS))
+
+
+for name, (source, axes) in SCALED.items():
+    drawn = run.drawn(name, "stats")
+    hist = drawn[0][0] if drawn else None
+    wrong = [] if hist else ["not drawn"]
+    for axis in "XYZ"[: filled[source].GetDimension()] if hist else "":
+        getattr(hist, f"Get{axis}axis")().SetRange(0, 0)  # the statistics stored with it, not those of the bins of the range a 3d view is drawn with
+    for i, axis in enumerate("xyz"[: filled[source].GetDimension()] if hist else ""):
+        expected = moments(axis, FACTORS[axis] if axis in axes else 1.0)
+        got = (hist.GetMean(i + 1), hist.GetStdDev(i + 1))
+        if not close(got[0], expected[0], 1e-9) or not close(got[1], expected[1], 1e-9):
+            wrong.append(f"{axis}: mean {got[0]:.9g}, standard deviation {got[1]:.9g}, expected {expected[0]:.9g} and {expected[1]:.9g}")
+    if hist and filled[source].GetDimension() == 1:
+        legend = next((prim for prim in run.pad(name, "stats").GetListOfPrimitives() if prim.InheritsFrom("TLegend")), None)
+        label = legend.GetListOfPrimitives().First().GetLabel() if legend else ""
+        expected = moments("x", FACTORS["x"] if "x" in axes else 1.0)
+        if label != f"{expected[0]:.12g} {expected[1]:.12g}":
+            wrong.append(f"<mean> <stddev> written as {label}, expected {expected[0]:.12g} {expected[1]:.12g}")
+    check(f"mean and standard deviation of {source} with the axes '{axes}' scaled: those of the values filled, times the factors", not wrong, "; ".join(wrong[:2]))
 
 finish()

@@ -988,6 +988,23 @@ bool RemoveGraphPointsOutside(TGraph2D* graph, optional<double_t> minX, optional
 //**************************************************************************************************
 void ScaleAxis(TH1* hist, int16_t axisIndex, double_t scaleFactor)
 {
+  // the statistics follow the axis: the sums over the entries (their means and spreads are exact, as those of the input), each times
+  // the factor for every power of the scaled coordinate
+  double_t stats[TH1::kNstat] = {};
+  hist->GetStats(stats);
+  const int32_t dim = hist->GetDimension();
+  // the sums of w·x and w·x² of the axis, then those of its products with the other axes (TH1::GetStats: w, w², wx, wx², wy, wy², wxy,
+  // wz, wz², wxz, wyz)
+  static const int32_t first[3] = {2, 4, 7};
+  static const int32_t mixed[3][2] = {{6, 9}, {6, 10}, {9, 10}};
+  stats[first[axisIndex]] *= scaleFactor;
+  stats[first[axisIndex] + 1] *= scaleFactor * scaleFactor;
+  if (dim >= 2 && axisIndex < 2) stats[6] *= scaleFactor;
+  if (dim == 3) {
+    for (const int32_t index : mixed[axisIndex]) {
+      if (index != 6) stats[index] *= scaleFactor;
+    }
+  }
   TAxis* axis = GetAxis(hist, axisIndex);
   if (axis->GetXbins()->GetSize() > 0) {
     // variable bin widths
@@ -1002,11 +1019,7 @@ void ScaleAxis(TH1* hist, int16_t axisIndex, double_t scaleFactor)
     // fixed bin width
     axis->Set(axis->GetNbins(), axis->GetXmin() * scaleFactor, axis->GetXmax() * scaleFactor);
   }
-  // the statistics follow the new axis; the entries stay (ResetStats takes the sum of the contents, which may be zero: TH1::Sumw2 of a
-  // later Scale then sets every error to zero)
-  const double_t entries = hist->GetEntries();
-  hist->ResetStats();
-  hist->SetEntries(entries);
+  hist->PutStats(stats);
 }
 
 //**************************************************************************************************
