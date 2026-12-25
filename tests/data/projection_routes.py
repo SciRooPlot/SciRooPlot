@@ -10,6 +10,8 @@ Covers: projected axes named by the axis titles of the input, the projections (P
 THnSparse with a range), profiles of a THn and THnSparse and of a TH3 onto one axis, the axis titles of projections and profiles of TProfile2D and TProfile3D, and the errors for a profile whose averaged axis is not clear, a dimension the input does not have and a type without projections (the reason, said once).
 """
 
+import math
+
 import numpy as np
 from srptest import ROOT, Project, S, cases, check, describe, finish, first_five, hist_diff, match_messages
 
@@ -37,6 +39,9 @@ SELECTIONS = {
     "inside_y": [(1, 2.5, 6.5, True)],
     "beyond": [(1, -100.0, 4.0, True), (2, 6.5, 1000.0, True)],  # reaching beyond the axis: its first and last bin, not the flows
     "beyond_y": [(1, -100.0, 4.0, True)],
+    "from_value": [(1, 5.0, math.inf, True)],  # one side left open: as a range reaching beyond the axis
+    "up_to_value": [(1, -math.inf, 4.0, True)],
+    "all_values": [(1, -math.inf, math.inf, True)],  # every bin without the flows
 }
 TARGETS = {"x": [0], "y": [1], "xy": [0, 1], "yx": [1, 0], "xyz": [0, 1, 2], "zxy": [2, 0, 1], "profile_x": [0], "profile_xy": [0, 1]}  # profiles: the mean of the next axis (named for x, the only one left for xy)
 INPUTS = ("TH3D", "THnD", "THnSparseD", "TH2D", "tree")

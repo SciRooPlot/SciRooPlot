@@ -121,6 +121,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | Filled triangles, stars, diamonds and crosses reaching over the lower edge of a png, jpg or gif, and markers with a thick outline over its left edge (points at the end of an axis in a pad without margin), crashed the program | The margin is made as large as the markers need, with a warning | behaviour | Set a larger margin or `SetRoomBelowMin` to avoid the warning. |
 | A 3d view (lego, surf, a 3d histogram) with an axis or a range reaching about 1e16 crashed the program | The plot is not made, with an error naming the axis | behaviour | Scale the axis (`ScaleX`). |
 | An expression of a tree with an unclosed brace or `/*` never returned | It is refused with the reason, as are unmatched brackets and quotation marks | behaviour | Nothing. |
+| A projection or profile range with an infinite limit (`Data::ProjectX(5, INFINITY)`, `inf` in Python) was ignored with a warning: the whole axis was projected | This side is open: all bins from 5 on, without the overflow | behaviour | Nothing. |
 
 ### Input validation
 

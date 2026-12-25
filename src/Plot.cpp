@@ -3168,21 +3168,23 @@ void Plot::Pad::Data::SetProjInfo(const vector<uint8_t>& dims, const vector<tupl
   auto isWholeAxis = [isOpen](const auto& range) { return isOpen && std::get<1>(range) == 0. && std::get<2>(range) == -1.; };
   const bool hasValues = !std::all_of(ranges.begin(), ranges.end(), isWholeAxis);
   if (hasValues && !isUserCoord) isUserCoord = true;
-  vector<tuple<uint8_t, double_t, double_t>> finite;
+  vector<tuple<uint8_t, double_t, double_t>> valid;
   for (const auto& range : ranges) {
     const auto& [axis, min, max] = range;
     if (hasValues && isWholeAxis(range)) continue;
-    if (std::isfinite(min) && std::isfinite(max)) {
-      finite.push_back(range);
+    // an infinite limit leaves this side of a range of axis values open
+    const bool isOpenEnd = isUserCoord.value_or(false) && min < max && (std::isfinite(min) || min < 0.) && (std::isfinite(max) || max > 0.);
+    if ((std::isfinite(min) && std::isfinite(max)) || isOpenEnd) {
+      valid.push_back(range);
       // bin numbers are whole: ROOT cuts the fraction off (bins 0 to 0 are the whole axis)
       if (!isUserCoord.value_or(true) && (min != std::trunc(min) || max != std::trunc(max))) {
         logger::warning("The projection range [{}, {}] of axis {} is given in bin numbers (false), which are whole numbers: leave false out for axis values.", min, max, static_cast<int>(axis));
       }
     } else {
-      logger::warning("The projection range [{}, {}] of axis {} is ignored: a limit is not a finite number.", min, max, static_cast<int>(axis));
+      logger::warning("The projection range [{}, {}] of axis {} is ignored: a limit is not a number (or infinite, which only axis values can be).", min, max, static_cast<int>(axis));
     }
   }
-  mProjInfo = {dims, finite, isUserCoord, isProfile, averagedAxis};
+  mProjInfo = {dims, valid, isUserCoord, isProfile, averagedAxis};
 }
 auto Plot::Pad::Data::ProfileX(double_t startY, double_t endY, optional<bool> isUserCoord) -> decltype(*this)
 {
