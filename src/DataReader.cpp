@@ -1540,9 +1540,12 @@ void PlotManager::DataReader::MakeUserData(const string& dataSource, const strin
   }
   bool isValid{};
   int32_t nParameters{};
+  const string formulaError = (isLambda) ? "" : util::formula_error(dataName);
   {
     auto quiet = ignore_root_messages_below(kFatal);
-    if (isLambda) {
+    if (!formulaError.empty()) {
+      isValid = false;
+    } else if (isLambda) {
       isValid = TFormula("tmp", dataName.data(), dim, 0, false).IsValid();
     } else {
       TFormula formula("tmp", dataName.data(), false);
@@ -1552,7 +1555,7 @@ void PlotManager::DataReader::MakeUserData(const string& dataSource, const strin
     }
   }
   if (!isValid) {
-    logger::error("'{}' is not a valid function expression.", dataName);
+    logger::error("'{}' is not a valid function expression{}.", dataName, (formulaError.empty()) ? "" : ": " + formulaError);
     return;
   }
   if (const string pitfall = (isLambda) ? "" : util::expression_pitfall(dataName); !pitfall.empty()) {
@@ -1566,7 +1569,12 @@ void PlotManager::DataReader::MakeUserData(const string& dataSource, const strin
   // the lambda constructors of ROOT take the number of parameters and dimensions
   constexpr int32_t nPar = 0;
   if (dim <= 1) {
-    auto* func = (isLambda) ? new TF1(dataName.data(), dataName.data(), 0., 1., nPar, 1) : new TF1(dataName.data(), dataName.data());
+    // a constant ROOT knows by name (pi, e): in the formula of a function of the same name ROOT takes it for that function, without end
+    static const std::regex word(R"(\s*[A-Za-z_]\w*\s*)");
+    const bool isConstant = (dim == 0 && std::regex_match(dataName, word));
+    const string formula = (isConstant) ? fmt::format("{:.17g}", TFormula("tmp", dataName.data(), false).Eval(0.)) : dataName;
+    auto* func = (isLambda) ? new TF1(dataName.data(), dataName.data(), 0., 1., nPar, 1) : new TF1(dataName.data(), formula.data());
+    func->SetTitle(dataName.data());
     func->SetNpx(1000);  // drawn across the whole frame, where ROOT's default of 100 points looks angular
     dataPtr.reset(func);
   } else if (dim == 2) {
