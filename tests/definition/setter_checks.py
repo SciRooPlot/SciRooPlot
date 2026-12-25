@@ -365,7 +365,7 @@ NAMED = {
     "axis label font": (lambda: S.S.Plot("a", "g", "1d")[1]["Y"].SetLabelFont(999), "label font of axis Y (999)"),
     "text alignment": (lambda: S.S.Plot("a", "g", "1d")[1].AddText(0.5, 0.5, "t").SetTextAlign(5), "0 for the default"),
     "shape kind": (lambda: S.S.Plot("a", "g", "1d")[1].AddRegionX(1.0, 2.0).SetArc(0.0, 90.0), "ignored on this region X"),
-    "projection range in bin numbers with a fraction": (lambda: S.S.Data("h", "s").ProjectX(-0.8, 0.8), "range [-0.8, 0.8] of axis 1 is given in bin numbers"),
+    "projection range in bin numbers with a fraction": (lambda: S.S.Data("h", "s").ProjectX(-0.8, 0.8, False), "range [-0.8, 0.8] of axis 1 is given in bin numbers"),
 }
 for what, (call, text) in NAMED.items():
     _, printed = S.captured(call)

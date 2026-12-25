@@ -3166,56 +3166,63 @@ auto Plot::Pad::Data::ScaleZ(double_t scaleFactor) -> decltype(*this)
 auto Plot::Pad::Data::Project(const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord) -> decltype(*this)
 {
   if (dims.empty()) logger::throw_invalid_argument("Project needs at least one axis to project onto.");
-  mProjInfo = {dims, FiniteRanges(ranges, isUserCoord), isUserCoord};
+  SetProjInfo(dims, ranges, isUserCoord);
   return *this;
 }
 auto Plot::Pad::Data::ProjectX(double_t startY, double_t endY, optional<bool> isUserCoord) -> decltype(*this)
 {
-  mProjInfo = {{0}, FiniteRanges({{1, startY, endY}}, isUserCoord), isUserCoord};
+  SetProjInfo({0}, {{1, startY, endY}}, isUserCoord);
   return *this;
 }
 auto Plot::Pad::Data::ProjectY(double_t startX, double_t endX, optional<bool> isUserCoord) -> decltype(*this)
 {
-  mProjInfo = {{1}, FiniteRanges({{0, startX, endX}}, isUserCoord), isUserCoord};
+  SetProjInfo({1}, {{0, startX, endX}}, isUserCoord);
   return *this;
 }
 auto Plot::Pad::Data::Profile(const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord) -> decltype(*this)
 {
   if (dims.empty()) logger::throw_invalid_argument("Profile needs at least one axis to profile along.");
-  mProjInfo = {dims, FiniteRanges(ranges, isUserCoord), isUserCoord, true};
+  SetProjInfo(dims, ranges, isUserCoord, true);
   return *this;
 }
 auto Plot::Pad::Data::Profile(uint8_t averagedAxis, const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord) -> decltype(*this)
 {
   if (dims.empty()) logger::throw_invalid_argument("Profile needs at least one axis to profile along.");
   if (std::find(dims.begin(), dims.end(), averagedAxis) != dims.end()) logger::throw_invalid_argument("Profile cannot average axis {}, which it profiles along.", static_cast<int>(averagedAxis));
-  mProjInfo = {dims, FiniteRanges(ranges, isUserCoord), isUserCoord, true, averagedAxis};
+  SetProjInfo(dims, ranges, isUserCoord, true, averagedAxis);
   return *this;
 }
-vector<tuple<uint8_t, double_t, double_t>> Plot::Pad::Data::FiniteRanges(const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord)
+void Plot::Pad::Data::SetProjInfo(const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord, optional<bool> isProfile, optional<uint8_t> averagedAxis)
 {
+  // ranges are axis values unless false is given; 0, -1 (ProjectX() etc. without arguments) is the whole axis
+  const bool isOpen = !isUserCoord;
+  auto isWholeAxis = [isOpen](const auto& range) { return isOpen && std::get<1>(range) == 0. && std::get<2>(range) == -1.; };
+  const bool hasValues = !std::all_of(ranges.begin(), ranges.end(), isWholeAxis);
+  if (hasValues && !isUserCoord) isUserCoord = true;
   vector<tuple<uint8_t, double_t, double_t>> finite;
-  for (const auto& [axis, min, max] : ranges) {
+  for (const auto& range : ranges) {
+    const auto& [axis, min, max] = range;
+    if (hasValues && isWholeAxis(range)) continue;
     if (std::isfinite(min) && std::isfinite(max)) {
-      finite.emplace_back(axis, min, max);
+      finite.push_back(range);
       // bin numbers are whole: ROOT cuts the fraction off (bins 0 to 0 are the whole axis)
-      if (!isUserCoord.value_or(false) && (min != std::trunc(min) || max != std::trunc(max))) {
-        logger::warning("The projection range [{}, {}] of axis {} is given in bin numbers, which are whole numbers: pass true for axis values.", min, max, static_cast<int>(axis));
+      if (!isUserCoord.value_or(true) && (min != std::trunc(min) || max != std::trunc(max))) {
+        logger::warning("The projection range [{}, {}] of axis {} is given in bin numbers (false), which are whole numbers: leave false out for axis values.", min, max, static_cast<int>(axis));
       }
     } else {
       logger::warning("The projection range [{}, {}] of axis {} is ignored: a limit is not a finite number.", min, max, static_cast<int>(axis));
     }
   }
-  return finite;
+  mProjInfo = {dims, finite, isUserCoord, isProfile, averagedAxis};
 }
 auto Plot::Pad::Data::ProfileX(double_t startY, double_t endY, optional<bool> isUserCoord) -> decltype(*this)
 {
-  mProjInfo = {{0}, FiniteRanges({{1, startY, endY}}, isUserCoord), isUserCoord, true};
+  SetProjInfo({0}, {{1, startY, endY}}, isUserCoord, true);
   return *this;
 }
 auto Plot::Pad::Data::ProfileY(double_t startX, double_t endX, optional<bool> isUserCoord) -> decltype(*this)
 {
-  mProjInfo = {{1}, FiniteRanges({{0, startX, endX}}, isUserCoord), isUserCoord, true};
+  SetProjInfo({1}, {{0, startX, endX}}, isUserCoord, true);
   return *this;
 }
 auto Plot::Pad::Data::Project(std::initializer_list<uint8_t> dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord) -> decltype(*this)
