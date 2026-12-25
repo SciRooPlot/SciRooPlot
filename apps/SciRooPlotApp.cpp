@@ -1447,7 +1447,10 @@ std::unique_ptr<TFile> open_root_file(const string& fileName, const string& read
     file = util::open_input_file(fileName);
   }
   if (!file || file->IsZombie()) {
-    if (!reads.empty()) logger::error("Cannot read {}: {}.", fileName, reads);
+    if (!reads.empty()) {
+      const string reason = util::open_failure_reason(fileName);
+      logger::error("Cannot read {}{}.", fileName, (reason.empty()) ? ": " + reads : reason + " (" + reads + ")");
+    }
     return nullptr;
   }
   return file;

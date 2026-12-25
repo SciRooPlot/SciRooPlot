@@ -30,6 +30,7 @@
 #include <TMultiGraph.h>
 
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <memory>
 #include <string>
@@ -46,6 +47,14 @@ inline std::string open_failure_reason(const std::string& fileName)
   std::error_code existsError;
   if (fileName.find_first_of("?#") != std::string::npos && std::filesystem::exists(fileName, existsError)) {
     return ": ROOT reads ? and # in the path of a file as the start of the options and the anchor of a URL (rename the file or its folder)";
+  }
+  if (std::filesystem::is_directory(fileName, existsError)) return ": it is a folder";
+  if (std::filesystem::is_regular_file(fileName, existsError)) {
+    std::ifstream file(fileName, std::ios::binary);
+    if (!file) return ": no permission to read it";
+    std::string start(4, ' ');
+    if (!file.read(start.data(), 4)) return (std::filesystem::file_size(fileName, existsError) == 0) ? ": it is empty" : ": it is no ROOT file";
+    return (start == "root") ? ": it is damaged or incomplete (copy it again)" : ": it is no ROOT file";
   }
   return grid_failure_reason(fileName);
 }

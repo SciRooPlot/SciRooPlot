@@ -340,4 +340,13 @@ with open(os.path.join(sourceFolder, "src"), "w") as fh:
     fh.write("not a ROOT file\n")
 out = run(SRP, "print", "src", config=sourceConfig, cwd=sourceFolder)
 check("srp print: an existing file of the name of a data source is printed as a file", out.rc == 1 and "Cannot read" in " ".join(out.errors()), out.tail())
+# why a file that is there cannot be read
+odd = config_folder("odd_files")
+with open(path, "rb") as f:
+    whole = f.read()
+for name, content, reason in (("empty.root", b"", "it is empty"), ("half.root", whole[: len(whole) // 2], "it is damaged or incomplete"), ("picture.root", b"\xff\xd8\xff\xe0 a picture", "it is no ROOT file"), ("ab.root", b"ab", "it is no ROOT file")):
+    with open(os.path.join(odd, name), "wb") as f:
+        f.write(content)
+    out = run(SRP, "print", os.path.join(odd, name))
+    check(f"srp print of a file that cannot be read says why: {reason}", out.rc == 1 and len(out.errors()) == 1 and f"Cannot read {os.path.join(odd, name)}: {reason}" in out.errors()[0], out.tail())
 finish()
