@@ -190,14 +190,17 @@ void PlotHints::HintAtPlacedBox(TPad* pad, const string& boxType, coordinates_t 
  * Warns about 1d histograms and graphs that lie entirely beyond one edge of the frame of a flat pad (called once the pad is updated,
  * so that its ranges are final): every bin or point with its error bars, a filled histogram, the area filled below a graph and its bars down to zero. Data beyond two edges is
  * not warned about, since its lines may cross the frame. A histogram drawn with markers or error bars whose bins within the x range of
- * the frame are all empty shows nothing either: warned about. At verbosity hint, for data partly in the frame: a hint at the bins (not
- * empty) or points within the x range of the frame whose values lie above or below it, cut off, else at the error bars
- * ending a little beyond it. One pass over the bins or points of each item.
+ * the frame are all empty shows nothing either: warned about. For data partly in the frame: a hint at the bins (not empty) or points
+ * within the x range of the frame whose values lie above or below it, cut off, else at the error bars ending a little beyond it; where
+ * the plot chose no y range (chosenRange) the bins or points are a warning at the verbosities that show no hints. One pass over the bins
+ * or points of each item.
  */
 //**************************************************************************************************
-void PlotHints::ReportOutsideFrame(TPad* pad) const
+void PlotHints::ReportOutsideFrame(TPad* pad, bool chosenRange) const
 {
-  const bool countCut = logger::detail::hints_shown();
+  const bool collectHints = logger::detail::hints_shown();
+  const bool warnCut = !collectHints && !chosenRange && !logger::muted() && !logger::detail::is_accepted({"data-cut-off", pad->GetNumber()});
+  const bool countCut = collectHints || warnCut;
   // values at a range end are on the frame, also when they come back from a log axis a rounding error beyond it
   const auto countFrame = PlotPainter::CountedFrame(pad);
   const double_t xMin = countFrame[0], yMin = countFrame[1], xMax = countFrame[2], yMax = countFrame[3];
@@ -232,7 +235,7 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
     double_t lowestCut{std::numeric_limits<double_t>::max()}, highestCut{std::numeric_limits<double_t>::lowest()};  // of the values cut off
     // the error bars of values in the frame that end a little beyond it (one ending far out belongs to a value that says little)
     constexpr double_t kLittleBeyond{0.25};  // of the height of the frame
-    const bool errorBars = countCut && str_contains(str_upper(PlotPainter::GetLegendSymbol(obj, link->GetOption()).elements), "E");
+    const bool errorBars = collectHints && str_contains(str_upper(PlotPainter::GetLegendSymbol(obj, link->GetOption()).elements), "E");
     const bool fromZero = std::abs(yMin) < 1e-6 * (yMax - yMin);  // (the counted frame is a rounding error larger)
     size_t barsCut{};
     double_t lowestBar{yMin}, highestBar{yMax};
@@ -251,7 +254,7 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
       if (x < xMin || x > xMax || !std::isfinite(y)) return;
       if (y > yMax) highestCut = std::max(highestCut, y);
       if (y < yMin && (!pad->GetLogy() || y > 0.)) lowestCut = std::min(lowestCut, y);
-      if (y < yMin || y > yMax) return;
+      if (y < yMin || y > yMax || !collectHints) return;
       ++pointsInFrame;
       if (x <= xMin + kStartOfAxis * (xMax - xMin)) ++pointsAtStart;
       xFirst = std::min(xFirst, x);
@@ -304,6 +307,14 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
       string reach;
       if (highestCut > yMax) reach = fmt::format("up to {:.3g}", highestCut);
       if (lowestCut < yMin) reach += fmt::format("{}down to {:.3g}", (reach.empty()) ? "" : ", ", lowestCut);
+      // (not for a rounding error: values beyond the frame by less than a pixel)
+      constexpr double_t kVisible{0.002};  // of the height of the frame
+      auto height = [&](double_t y) { return (pad->GetLogy()) ? std::log10(y) : y; };
+      const double_t beyond = std::max((counted.above) ? height(highestCut) - height(yMax) : 0., (counted.below) ? height(yMin) - height(lowestCut) : 0.);
+      if (warnCut && beyond > kVisible * (height(yMax) - height(yMin))) {
+        logger::warning("{} of the {} {} of data {} in pad {} lie {} the frame and are cut off: the first data decides its range. All of them are shown with {}.", counted.above + counted.below, counted.values, unit, dataName, pad->GetNumber(),
+                        (counted.above && counted.below) ? "above or below" : ((counted.above) ? "above" : "below"), RangeCall(pad->GetNumber(), 'Y', std::min(yMin, lowestCut), std::max(yMax, highestCut), pad->GetLogy()));
+      }
       logger::hint({"data-cut-off", pad->GetNumber()}, "{} of the {} {} of data {} ({}) within the x range of the frame of pad {} lie {}: cut off{}.", counted.above + counted.below, counted.values, unit, *number, dataName, pad->GetNumber(), where,
                    (reach.empty()) ? "" : fmt::format(" (they reach {}; the first data, or the data set with SetDefinesFrame, decides the frame: a Y range holding that shows them: {})", reach, RangeCall(pad->GetNumber(), 'Y', std::min(yMin, lowestCut), std::max(yMax, highestCut), pad->GetLogy())));
     } else if (barsCut) {
@@ -325,7 +336,7 @@ void PlotHints::ReportOutsideFrame(TPad* pad) const
                                                      : "above";
     logger::warning("Data {} lies entirely {} the frame of its pad (the first data, or the data set with SetDefinesFrame, decides the frame): nothing of it is visible.", dataName, where);
   }
-  if (!countCut) return;
+  if (!collectHints) return;
   // most points crowd at the start of a linear axis while the values span orders of magnitude: a log axis shows them
   constexpr size_t kEnoughPoints{10};
   constexpr double_t kCrowded{0.5}, kCrowdedY{0.8}, kSpanX{100.}, kSpanY{1000.};  // along y more: the tails of a peak lie low too

@@ -42,8 +42,9 @@ class PlotHints
 {
  public:
   explicit PlotHints(const PlotPainter& painter) : mPainter(painter) {}
-  // 1d histograms and graphs of a flat pad that lie entirely beyond one edge of its frame (the first data decides the frame): warned
-  void ReportOutsideFrame(TPad* pad) const;
+  // 1d histograms and graphs of a flat pad that lie entirely beyond one edge of its frame (the first data decides the frame): warned,
+  // as is data partly cut off at its top or bottom where the plot chose no y range (chosenRange); a hint otherwise
+  void ReportOutsideFrame(TPad* pad, bool chosenRange) const;
   void HintAlikeData(TPad* pad) const;
   void HintSqueezedData(TPad* pad) const;
   void HintHBars(TPad* pad) const;

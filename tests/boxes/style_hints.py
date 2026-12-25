@@ -436,6 +436,31 @@ check("an input drawn as area and as band with the same fill: no hint across plo
 check("the black reference line of the base plot beside a denominator in a default colour: no hint", not [line for line in run.hints("The reference line") if "Plot ratio_to_second " in line], " | ".join(run.hints("The reference line")))
 check("an input with default colours only: no hint across plots", not run.hints("Input decades_y:own is drawn"), " | ".join(run.hints("Input decades_y:own")))
 
+# values cut off at the top are a warning where no hints are shown and the plot chose no y range: not with a range set for the pad or for
+# all pads, data marked to give the frame, a frame of its own or the hint accepted
+CUT = {
+    "nothing_chosen": (True, lambda p: None),
+    "x_range_set": (True, lambda p: p[1]["X"].SetRange(0, 10)),
+    "range_set": (False, lambda p: p[1]["Y"].SetRange(0, 6)),
+    "range_set_for_all": (False, lambda p: p[0]["Y"].SetMaxRange(6)),
+    "frame_data_marked": (False, lambda p: p[1].GetData(1).SetDefinesFrame()),
+    "frame_set": (False, lambda p: p[1].SetFrame("low", "own")),
+    "accepted": (False, lambda p: p[1].AcceptHint("data-cut-off")),
+}
+for name, (_, choose) in CUT.items():
+    plot = S.Plot(name, "cut", "1d")
+    for data in ("mid_errors", "rising"):
+        plot[1].AddData(data, "own")
+    choose(plot)
+    p.pm.AddPlot(plot)
+p.pm.SaveProject()
+for verbosity in ("warning", "info", "hint"):
+    cut = p.plot("^cut$", env={"SCIROOPLOT_VERBOSITY": verbosity})
+    for name, (warns, _) in CUT.items():
+        said = [line for line in cut.warnings() if f"Plot {name} from group cut" in line and "of data rising:own in pad 1 lie above or below the frame and are cut off" in line and "plot[1]['Y'].SetRange(" in line]
+        check(f"values cut off, {name}, verbosity {verbosity}: {'a' if warns and verbosity != 'hint' else 'no'} warning", len(said) == (warns and verbosity != "hint"), " | ".join(cut.warnings()))
+    check(f"values cut off, verbosity {verbosity}: {'a hint' if verbosity == 'hint' else 'no hint'}", bool(cut.hints("[data-cut-off]")) == (verbosity == "hint"), " | ".join(cut.hints()))
+
 # the count at the end of the run, and the strict mode
 check("the run ends with the number of hints and of the plots they are in", re.search(r"\[ HINT \]\S* \d+ hints in \d+ plots\.", run.log) is not None, run.log[-300:])
 strict = {"SCIROOPLOT_STRICT": "1", "SCIROOPLOT_VERBOSITY": "warning"}

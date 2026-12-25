@@ -1208,7 +1208,10 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   HintAxisLabels(padState);
   const PlotHints hints(*this);
   if (padState.FlatFrame() && !hbarFrame) {
-    hints.ReportOutsideFrame(pad_ptr);
+    const auto axesY = AxisSettings(pad, padDefaults, 'Y');
+    const bool chosenRange = pad.GetFrame() || std::any_of(axesY.begin(), axesY.end(), [](const auto* axis) { return axis->GetMinRange() || axis->GetMaxRange(); }) ||
+                             std::any_of(pad.GetData().begin(), pad.GetData().end(), [](const auto& data) { return data->GetDefinesFrame(); });
+    hints.ReportOutsideFrame(pad_ptr, chosenRange);
     hints.HintSqueezedData(pad_ptr);
   } else if (padState.FlatFrame()) {
     hints.HintHBars(pad_ptr);
