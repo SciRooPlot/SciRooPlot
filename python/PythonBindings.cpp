@@ -47,6 +47,7 @@
 #include <numeric>
 #include <optional>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -377,6 +378,32 @@ void export_root_constants(py::module_& m)
 
 //**************************************************************************************************
 /**
+ * The plots shown in the output of a notebook cell.
+ */
+//**************************************************************************************************
+namespace SciRooPlot
+{
+struct NotebookDisplay {
+  static void Show(PlotManager& manager, const Plot& plot)
+  {
+    // only a kernel (Jupyter, JupyterLab, VS Code, SWAN) has an output for pictures; IPython is not imported for the check: in a kernel it is loaded
+    const py::dict modules = py::module_::import("sys").attr("modules");
+    const py::object shell = (modules.contains("IPython")) ? py::object(modules["IPython"].attr("get_ipython")()) : py::none();
+    if (!py::hasattr(shell, "kernel")) {
+      throw std::runtime_error("Show displays a plot in a Jupyter notebook: in a program or a terminal, add the plot with AddPlot and open it in a window with GeneratePlots(\"show\") or the command plot.");
+    }
+    // twice the pixels, shown at the size of the plot: sharp on screens of high resolution too
+    constexpr int32_t scale = 2;
+    const string picture = manager.MakePicture(plot, scale);
+    if (picture.empty()) return;  // the errors say why
+    const py::object display = modules["IPython"].attr("display");
+    display.attr("display")(display.attr("Image")(arg("data") = py::bytes(picture), arg("format") = "png", arg("retina") = true));
+  }
+};
+}  // end namespace SciRooPlot
+
+//**************************************************************************************************
+/**
  * Python interface of PlotManager.
  */
 //**************************************************************************************************
@@ -454,6 +481,7 @@ void export_plot_manager(py::module_& m)
     .def("LoadPlots", &PlotManager::LoadPlots, arg("name") = ".+", arg("group") = ".+", arg("file") = py::none())
     .def("SavePlots", &PlotManager::SavePlots, arg("name") = ".+", arg("group") = ".+", arg("file") = py::none())
     .def("GeneratePlots", &PlotManager::GeneratePlots, arg("mode") = "show", arg("name") = ".+", arg("group") = ".+")
+    .def("Show", &NotebookDisplay::Show, arg("plot"), "Shows the plot below the cell of a Jupyter notebook, without adding it to the manager or writing a file.")
     .def("SetOutputDirectory", &PlotManager::SetOutputDirectory, arg("path"))
     .def("SetDataRootFile", &PlotManager::SetDataRootFile, arg("fileName"))
     .def("SaveProject", &PlotManager::SaveProject)

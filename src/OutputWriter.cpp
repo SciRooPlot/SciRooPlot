@@ -408,6 +408,7 @@ bool PlotManager::OutputWriter::CreateFolder(const string& folderName)
 //**************************************************************************************************
 const string& PlotManager::OutputWriter::OutputFolder() const
 {
+  if (!mPictureFolder.empty()) return mPictureFolder;
   const auto& processFolder = Config::Get().OutputDirOverride();
   return (processFolder) ? *processFolder : mOutputDirectory;
 }
@@ -793,8 +794,10 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     logger::error("Could not write all of {} (is the disk or quota full?).", fullName);
     return false;
   }
-  mLastWrittenFile = fullName;
-  NoteWritten(fullName);
+  if (mPictureFolder.empty()) {
+    mLastWrittenFile = fullName;
+    NoteWritten(fullName);
+  }
   if (isMacroMode) {
     vector<const TLegend*> legends;  // in the order they are written
     for (TPad* pad : PadsOf(canvas.get())) {

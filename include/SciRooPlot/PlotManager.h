@@ -127,6 +127,10 @@ class PlotManager
   void SetDataRootFile(const std::string& fileName);
 
  private:
+  // for Show of the Python module: the plot as png, scale times its size in pixels, without adding it (empty if it cannot be made)
+  friend struct NotebookDisplay;
+  std::string MakePicture(const Plot& plot, double_t scale);
+
   class Impl;           // the state and the work of the manager (src/PlotManagerImpl.h)
   class DataReader;     // its data sources and the reading of their data (src/DataReader.h)
   class OutputWriter;   // its output files (src/OutputWriter.h)

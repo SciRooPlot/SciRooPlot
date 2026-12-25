@@ -91,6 +91,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | C++: assigning data by reference (`p[1](1) = p[2](1)`) mixed two ratios, the numerator of the one with the denominator of the other, and put a ratio in place of other data as its numerator | A ratio takes over the whole ratio; a ratio and other data in place of each other are refused with an exception | behaviour | Add the ratio with `Pad::AddRatio()`. |
 | C++: adding a plot without a name (`Plot settings; ... p += settings;`) erased the name, group, base plot and description of the plot | They stay unless the added plot sets them | behaviour | Nothing. |
 | Python: `copy.copy()` and `copy.deepcopy()` of a plot, pad, axis, data, box or layout raised "cannot pickle" | Both give an independent copy | behaviour | Nothing. |
+| A plot could be seen in a notebook only by writing a file and opening it | `PlotManager.Show(plot)` (Python) displays it below the cell of a Jupyter notebook; the plot is not added to the manager, no file is written | behaviour | Nothing. |
 
 ### Input validation
 

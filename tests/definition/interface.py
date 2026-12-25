@@ -23,6 +23,7 @@ PYTHON_ONLY = {
     ("*", "Print", ()): "the reference leaves Print out",
     ("Data", "GetDataSource", ()): "the reference lists only the getters giving access to parts of the definition",
     ("Data", "__init__", ("nameAndSource",)): "a list [name, data source] wherever a Data is taken",
+    ("PlotManager", "Show", ("plot",)): "a plot below the cell of a notebook, which only Python has",
     ("BasePlotShape", "__init__", ()): "the implicit constructor of C++",
     ("Data", "__init__", ("other",)): "the copy constructor of C++",
     ("Ratio", "__init__", ("other",)): "the copy constructor of C++",

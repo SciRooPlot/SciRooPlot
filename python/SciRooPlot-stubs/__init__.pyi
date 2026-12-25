@@ -1714,6 +1714,10 @@ class PlotManager:
     @typing.overload
     def Setting(self, name: str, defaultValue: str, description: str = '', choices: list[str] = []) -> str:
         ...
+    def Show(self, plot: Plot) -> None:
+        """
+        Shows the plot below the cell of a Jupyter notebook, without adding it to the manager or writing a file.
+        """
     def __init__(self, projectName: str = '') -> None:
         ...
 @typing.overload

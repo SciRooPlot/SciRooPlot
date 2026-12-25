@@ -1854,7 +1854,8 @@ const REF = [
 <tr><td>Start a project</td><td><code>srp init-py &lt;project&gt;</code> or <code>srp init-cpp &lt;project&gt;</code> (minimal), <code>srp example-py &lt;project&gt;</code> (the commented example plots with their data)</td></tr>
 <tr><td>Use a program you already have</td><td><code>srp add &lt;project&gt; &lt;program&gt; [&lt;outdir&gt;]</code></td></tr>
 <tr><td>Take over the project folder of someone else</td><td><code>srp add &lt;folder&gt;</code> (the name is read from the program, plots go to <code>output/</code> in the folder)</td></tr>
-<tr><td>Plot from a notebook, <code>python3 -c</code> or stdin (no program to register)</td><td><code>pm.SetOutputDirectory("plots")</code>, then <code>pm.GeneratePlots("pdf", ".+", ".+")</code> in the same session: mode, name and group</td></tr>
+<tr><td>See a plot in a Jupyter notebook</td><td><code>pm.Show(plot)</code> displays it below the cell, without a file or a window</td></tr>
+<tr><td>Write files from a notebook, <code>python3 -c</code> or stdin (no program to register)</td><td><code>pm.SetOutputDirectory("plots")</code>, then <code>pm.GeneratePlots("pdf", ".+", ".+")</code> in the same session: mode, name and group</td></tr>
 <tr><td>See and switch projects</td><td><code>srp projects [&lt;project&gt;]</code> (program, output folder, settings, plots and inputs), <code>srp select &lt;project&gt;</code></td></tr>
 <tr><td>Set where files go</td><td><code>srp set &lt;project&gt; outdir &lt;dir&gt;</code></td></tr>
 <tr><td>Switch parts of the plots or store a path for your code</td><td><code>srp set &lt;project&gt; &lt;setting&gt; &lt;value&gt;</code> for a setting the program declares and reads with <code>pm.Setting("syst", True, "draw systematics")</code> or <code>pm.Setting("inputDir", "/data")</code>; <kbd>Tab</kbd> completes names and values, <code>plot</code> runs the program again after a change</td></tr>

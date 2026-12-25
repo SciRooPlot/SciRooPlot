@@ -135,6 +135,7 @@ class PlotManager::Impl
   boost::property_tree::ptree mSettings;    // declared with Setting, in their order
   std::set<std::string> mMissingBasePlots;  // reported once each
   std::set<std::string> mReshapedPlots;     // plots whose dimensions change the proportions of their base plot: warned once each
+  std::optional<double_t> mPictureScale;    // while MakePicture runs: the scale of the bitmap instead of srp bitmapscale
   bool mFurtherMode{};                      // a mode after the first of several given at once (pdf,png): the log lines of the first are not repeated
 };
 

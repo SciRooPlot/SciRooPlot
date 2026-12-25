@@ -53,6 +53,7 @@ class PlotManager::OutputWriter
   // the functions of PlotManager (documented there)
   void SetOutputDirectory(const std::string& path);
   void SetDataRootFile(const std::string& fileName);
+  void SetPictureFolder(const std::string& folder) { mPictureFolder = folder; }  // while MakePicture runs: where the file goes instead, unreported
   void ClearCanvasRegistry() { mCanvasRegistry.clear(); }
 
   const std::string& OutputDirectory() const { return mOutputDirectory; }  // as set, stored with the project
@@ -116,6 +117,7 @@ class PlotManager::OutputWriter
   static void PrepareMacro(TCanvas* canvas);
   static void RepairMacro(const std::string& path, const std::vector<const TLegend*>& legends, const std::map<std::string, std::string>& polarGrids, uint32_t width, uint32_t height);
   std::string mOutputDirectory;
+  std::string mPictureFolder;
 };
 
 }  // end namespace SciRooPlot

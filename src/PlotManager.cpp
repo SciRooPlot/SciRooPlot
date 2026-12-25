@@ -54,6 +54,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <iterator>
 #include <limits>
@@ -153,6 +154,36 @@ bool PlotManager::GeneratePlots(const string& mode, const string& name, const st
   const bool passed = mImpl->ReportHints(created && mImpl->mPaintedAny);  // (modes print and data paint nothing to give hints about)
   const bool reported = !reports || mImpl->WriteReport(created && passed);
   return passed && created && reported;
+}
+
+//**************************************************************************************************
+/**
+ * The plot as a png picture of scale times its size in pixels, for showing it in a notebook: made like a plot added to the manager, from its data sources and
+ * base plots, but the manager keeps neither the plot nor a file of it. Empty if the plot cannot be made (reported as an error).
+ */
+//**************************************************************************************************
+string PlotManager::MakePicture(const Plot& plot, double_t scale)
+{
+  std::error_code error;
+  string folder = (std::filesystem::temp_directory_path(error) / "scirooplot-picture-XXXXXX").string();
+  if (error || !mkdtemp(folder.data())) {
+    logger::error("Cannot show plot {}: no folder can be made in the one for temporary files ({}).", Plot::Label(plot), folder);
+    return "";
+  }
+  vector<Plot> plots = std::exchange(mImpl->mPlots, {});
+  mImpl->mPictureScale = scale;
+  mImpl->mWriter.SetPictureFolder(folder);
+  auto guard = make_scope_guard([&]() {
+    mImpl->mPlots = std::move(plots);
+    mImpl->mPictureScale.reset();
+    mImpl->mWriter.SetPictureFolder("");
+    std::filesystem::remove_all(folder, error);
+  });
+  mImpl->AddPlot(plot);
+  if (mImpl->mPlots.empty() || !GeneratePlots("png")) return "";  // (not added: AddPlot said why)
+  const Plot& added = mImpl->mPlots.front();
+  std::ifstream file(folder + "/" + added.GetGroup() + "/" + added.GetName() + ".png", std::ios::binary);
+  return {std::istreambuf_iterator<char>(file), {}};
 }
 void PlotManager::ListPlots() const { mImpl->ListPlots(); }
 void PlotManager::ClearDataBuffer() { mImpl->mReader.ClearDataBuffer(); }
@@ -1135,7 +1166,7 @@ bool PlotManager::Impl::GeneratePlot(Plot& plot, const plot_mode_t& mode, shared
 
   // the personal scale settings only change the number of pixels of plots on screen and of bitmap files, vector files do not depend on them
   const bool isBitmapMode = mode.IsBitmap();
-  PlotPainter painter(isInteractiveMode ? Config::Get().ScreenScale() : (isBitmapMode ? Config::Get().BitmapScale() : 1.), isInteractiveMode);
+  PlotPainter painter(isInteractiveMode ? Config::Get().ScreenScale() : (isBitmapMode ? mPictureScale.value_or(Config::Get().BitmapScale()) : 1.), isInteractiveMode);
   gROOT->SetBatch(!isInteractiveMode && mode != plot_mode_t::macro);
   auto sharedAxes = fullPlot.GetSharedAxes();
   // a pad named by ShareAxis that the plot does not define is left out (it would otherwise be created, covering the whole canvas)
