@@ -49,6 +49,9 @@ class PlotManager::OutputWriter
 {
  public:
   OutputWriter(Impl& manager, std::string outputDirectory) : mManager(manager), mOutputDirectory(std::move(outputDirectory)) {}
+  OutputWriter(const OutputWriter&) = delete;
+  OutputWriter& operator=(const OutputWriter&) = delete;
+  ~OutputWriter() { DropPartFile(); }
 
   // the functions of PlotManager (documented there)
   void SetOutputDirectory(const std::string& path);
@@ -88,9 +91,13 @@ class PlotManager::OutputWriter
   bool IsFreeOfInputs(const std::string& path) const;
   static bool CanWrite(const std::string& path);
   static bool ReplaceOutputFile(const std::string& tmpPath, const std::string& filePath, bool writeError);
+  std::string StartPartFile(const std::string& file);
+  void DropPartFile();
   bool AddGifFrame(Plot& fullPlot, const std::shared_ptr<TCanvas>& canvas);
   bool AddPdfPage(Plot& fullPlot, const std::shared_ptr<TCanvas>& canvas);
   std::string mDataRootFile{"Data.root"};
+  std::string mJoinedFile;  // where the pages or frames of a joined file are written: a temporary file (mPartFile), or the file itself
+  std::string mPartFile;
   std::map<std::string, std::shared_ptr<TCanvas>> mCanvasRegistry;
   std::set<std::string> mNonAsciiTexts;  // reported once each (bitmap modes)
   // the animated gif of mode gif+: its file, the suffixes ROOT reads from the file name of a frame and of the one closing it, and the frame
