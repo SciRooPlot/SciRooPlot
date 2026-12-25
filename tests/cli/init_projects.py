@@ -64,7 +64,7 @@ for i, case in enumerate(todo):
         (("--help",), "begins with '-'"),
         ((), "No project name"),
         (("free", "folder", "junk"), "Too many arguments"),
-        (("free", "afile/sub"), "Cannot create folder"),
+        (("free", "afile/sub"), "Could not create folder"),
         (("free", "new/.."), "already exists"),  # the folder itself, though new/ is not there
         (("n" * 256, "elsewhere"), "is too long"),
     ):

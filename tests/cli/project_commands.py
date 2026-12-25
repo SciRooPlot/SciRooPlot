@@ -132,7 +132,7 @@ for args in (("projects",), ("projects", "A"), ("select", "A"), ("add", "C", pro
     before = config_files(config)
     out = run(SRP, *args, config=config)
     lines = out.text.splitlines()
-    reasons = [line for line in lines if "Cannot load projects file" in line and "unmatched" in line]
+    reasons = [line for line in lines if "Could not load projects file" in line and "unmatched" in line]
     check(
         f"unreadable projects.info: srp {' '.join(args)} fails, the reason given once, nothing written",
         out.rc == 1 and len(reasons) == 1 and len(set(lines)) == len(lines) and sum("could not be read" in line for line in lines) <= 1 and config_files(config) == before,
@@ -154,7 +154,7 @@ for what, change in (("with a byte order mark", lambda text: b"\xef\xbb\xbf" + t
     if what == "with a byte order mark":
         check(f"projects.info saved {what} is read: no project is lost", out.rc == 0 and all(name in after for name in (b"A\n", b"B\n", b"C\n")), out.tail())
     else:
-        check(f"projects.info saved {what}: srp add fails and leaves the file alone", out.rc == 1 and after == change(text) and "Cannot load projects file" in out.text, out.tail())
+        check(f"projects.info saved {what}: srp add fails and leaves the file alone", out.rc == 1 and after == change(text) and "Could not load projects file" in out.text, out.tail())
 TEXT_FILE = os.path.join(PROGRAMS, "notes.txt")
 CPP_SOURCE = os.path.join(PROGRAMS, "DefinePlots.cpp")
 for path in (TEXT_FILE, CPP_SOURCE):
@@ -198,7 +198,7 @@ out = run(SRP, "add", "C", program("C"), "${HOME}/out", config=config)
 check("srp add with a variable in the path stores it as written, expanded by get", out.rc == 0 and get(config, "C", "outdir") == os.path.join(os.environ["HOME"], "out") and "${HOME}/out" in open(os.path.join(config, "projects.info")).read(), out.tail())
 
 out = run("sh", "-c", 'trap "" XFSZ; ulimit -f 0; exec "$@"', "sh", SRP, "add", "U", program("U"), config=config)
-check("srp add that cannot be saved does not say that the project is selected", out.rc == 1 and any("Cannot save" in e for e in out.errors()) and "Selecting" not in out.text, out.tail())
+check("srp add that cannot be saved does not say that the project is selected", out.rc == 1 and any("Could not save" in e for e in out.errors()) and "Selecting" not in out.text, out.tail())
 out = run(SRP, "add", "D", program("D"), config=config)
 check("srp add says that the project is selected", out.rc == 0 and out.text.count("Selecting project D.") == 1, out.tail())
 run(SRP, "remove", "D", config=config)
@@ -314,7 +314,7 @@ for _, path in expected:
         os.remove(path)
     os.makedirs(path, exist_ok=True)
 out = python(WRITING.replace("FILE", repr(blocked)), config=config)
-named = all(sum(f"Cannot save {what} to {path}:" in e for e in out.errors()) == 1 for what, path in expected)
+named = all(sum(f"Could not save {what} to {path}:" in e for e in out.errors()) == 1 for what, path in expected)
 check("saves that failed return False, one error each naming what and the file", "RESULT False False False" in out.stdout and named and len(out.errors()) == 5, out.tail())
 check("SaveProject that failed leaves out its message that the plots were saved", "Saved 1 plot" not in out.stdout, out.tail())
 settings = os.path.join(config, "settings.info")
@@ -322,7 +322,7 @@ if os.path.isfile(settings):
     os.remove(settings)
 os.makedirs(settings)
 out = run(SRP, "verbosity", "warning", config=config)
-check("srp of a setting whose file cannot be written: exit 1, an error naming the settings and the file", out.rc == 1 and any(f"Cannot save the settings to {settings}:" in e for e in out.errors()), out.tail())
+check("srp of a setting whose file cannot be written: exit 1, an error naming the settings and the file", out.rc == 1 and any(f"Could not save the settings to {settings}:" in e for e in out.errors()), out.tail())
 
 # a configuration folder that cannot be written (read-only; root writes there all the same: the commands then run as nobody): the
 # commands changing the projects fail with one error, the projects stay
@@ -335,7 +335,7 @@ if run(sys.executable, "-c", unprivileged, SRP, "projects", config=config).rc !=
 else:
     for args in (("remove", "B"), ("rename", "B", "C"), ("select", "B")):
         out = run(sys.executable, "-c", unprivileged, SRP, *args, config=config)
-        check(f"srp {args[0]} in a read-only configuration folder: exit 1, one error saying the projects cannot be saved, nothing changed", out.rc == 1 and len(out.errors()) == 1 and "Cannot save the projects" in out.errors()[0] and config_files(config) == before, out.tail())
+        check(f"srp {args[0]} in a read-only configuration folder: exit 1, one error saying the projects cannot be saved, nothing changed", out.rc == 1 and len(out.errors()) == 1 and "Could not save the projects" in out.errors()[0] and config_files(config) == before, out.tail())
 os.chmod(config, 0o755)
 
 # removing, renaming, resetting: only SciRooPlot's files

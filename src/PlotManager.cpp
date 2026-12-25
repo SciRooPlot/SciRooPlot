@@ -592,7 +592,7 @@ bool PlotManager::Impl::LoadPlots(const string& name, const string& group, const
     using boost::property_tree::read_info;
     read_info(plotsFile, fileTree);
   } catch (const std::exception& e) {
-    logger::error("Cannot load the plots: {}.", util::without_final_period(e.what()));
+    logger::error("Could not load the plots: {}.", util::without_final_period(e.what()));
     return false;
   }
 
@@ -2143,7 +2143,7 @@ bool PlotManager::Impl::SaveProject() const
   if (fs::create_directories(Config::Get().ProjectPath(mProjectName), ec)) {
     logger::info("Created config folder for project {}: {}.", mProjectName, Config::Get().ProjectPath(mProjectName).string());
   } else if (ec) {
-    logger::error("Cannot create config folder {} of project {}: {}.", Config::Get().ProjectPath(mProjectName).string(), mProjectName, ec.message());
+    logger::error("Could not create config folder {} of project {}: {}.", Config::Get().ProjectPath(mProjectName).string(), mProjectName, ec.message());
     return false;
   }
 
@@ -2154,7 +2154,7 @@ bool PlotManager::Impl::SaveProject() const
   if (!mSettings.empty()) {
     saved = Config::WriteInfoFile(Config::Get().SettingsFile(mProjectName), mSettings, "the settings") && saved;
   } else if (fs::remove(Config::Get().SettingsFile(mProjectName), ec); ec) {
-    logger::warning("Cannot remove {}: srp still offers the settings the program no longer declares.", Config::Get().SettingsFile(mProjectName));
+    logger::warning("Could not remove {}: srp still offers the settings the program no longer declares.", Config::Get().SettingsFile(mProjectName));
   }
 
   if (!Config::Get().Exists(mProjectName)) {
@@ -2173,7 +2173,7 @@ bool PlotManager::Impl::SaveProject() const
     plotNames += plot.GetName() + "," + plot.GetGroup() + "\n";
   }
   if (!util::write_file(tabCompPath.string(), plotNames)) {
-    logger::warning("Cannot write {}: the tab completion of plot misses the plots of project {}.", tabCompPath.string(), mProjectName);
+    logger::warning("Could not write {}: the tab completion of plot misses the plots of project {}.", tabCompPath.string(), mProjectName);
   }
 
   // a program run by hand says what it did and how the plots are made (plot and srp init-* run it with SCIROOPLOT_RUN_BY_PLOT)

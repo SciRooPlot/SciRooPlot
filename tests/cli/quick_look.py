@@ -104,7 +104,7 @@ refused = (
     (("plot", one + ":hA", "hB"), "hA is no folder of"),  # an object where a folder is expected
     (("compare", one), "Not enough arguments for srp compare"),
     (("compare", one, missing), "Could not find file"),
-    (("compare", one, text), "Cannot read"),
+    (("compare", one, text), "Could not read"),
     (("compare", one, two, "h("), "is not a valid pattern"),
     (("compare", one, two, "zz.*"), "no histogram of the same name matching 'zz.*'"),
     (("compare", one, two, "zz*"), "did you mean 'zz.*'"),

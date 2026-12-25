@@ -456,7 +456,7 @@ bool make_hepdata_copy(const string& source, const string& file, const string& l
       output = gSystem->GetFromPipe(("tar -xzf " + shell_quoted(source) + " -C " + shell_quoted(unpacked)).data(), &status, true);
     }
     if (ec || status != 0) {
-      logger::warning("Cannot unpack {}: {}.", label, (ec) ? ec.message() : string(output.Data()));
+      logger::warning("Could not unpack {}: {}.", label, (ec) ? ec.message() : string(output.Data()));
       return false;
     }
     rootFile.clear();
@@ -475,7 +475,7 @@ bool make_hepdata_copy(const string& source, const string& file, const string& l
     in.reset(TFile::Open(rootFile.data(), "READ"));
   }
   if (!in || in->IsZombie()) {
-    logger::warning("Cannot read {}: it is no readable ROOT file.", label);
+    logger::warning("Could not read {}: it is no readable ROOT file.", label);
     return false;
   }
   const string tmpFile = temporary_file(file);
@@ -486,7 +486,7 @@ bool make_hepdata_copy(const string& source, const string& file, const string& l
   {
     TFile out(tmpFile.data(), "RECREATE");
     if (out.IsZombie()) {
-      logger::warning("Cannot write the copy of {} to {}.", label, file);
+      logger::warning("Could not write the copy of {} to {}.", label, file);
       return false;
     }
     static const std::regex doi(R"(hepdata\.\d+\.v(\d+))");
@@ -513,7 +513,7 @@ bool make_hepdata_copy(const string& source, const string& file, const string& l
     return false;
   }
   if (!replace_file(tmpFile, file, ec)) {
-    logger::warning("Cannot write the copy of {} to {} ({}).", label, file, ec.message());
+    logger::warning("Could not write the copy of {} to {} ({}).", label, file, ec.message());
     return false;
   }
   logger::info("Saved {}{} to {}.", label, (version.empty()) ? "" : " (version " + version + ")", file);
@@ -626,7 +626,7 @@ std::optional<string> hepdata_file(const string& recordId, const std::filesystem
       if (!copies.empty()) {
         const auto& [copyVersion, copy] = *copies.rbegin();
         if (!failed_before("latest:" + record)) {
-          logger::warning("Cannot find out the latest version of HEPData record {} ({}): reading the copy {}{}.", record, entry->second.second, copy,
+          logger::warning("Could not find out the latest version of HEPData record {} ({}): reading the copy {}{}.", record, entry->second.second, copy,
                           (copyVersion) ? " (version " + std::to_string(copyVersion) + ")" : "");
           remember_failure("latest:" + record);
         }
@@ -645,7 +645,7 @@ std::optional<string> hepdata_file(const string& recordId, const std::filesystem
   });
   std::filesystem::create_directories(std::filesystem::path(file).parent_path(), ec);
   if (ec) {
-    logger::warning("Cannot download HEPData record {}: cannot create folder {} ({}).", recordId, std::filesystem::path(file).parent_path().string(), ec.message());
+    logger::warning("Could not download HEPData record {}: could not create folder {} ({}).", recordId, std::filesystem::path(file).parent_path().string(), ec.message());
     return std::nullopt;
   }
   const string url = recordUrl + "?format=root" + ((version) ? "&version=" + std::to_string(*version) : "");
@@ -656,7 +656,7 @@ std::optional<string> hepdata_file(const string& recordId, const std::filesystem
     std::filesystem::remove(download, removeError);
   });
   if (string output; !curl("-o " + shell_quoted(download) + " ", url, output)) {
-    logger::warning("Cannot download HEPData record {}: {}.", recordId, output);
+    logger::warning("Could not download HEPData record {}: {}.", recordId, output);
     return std::nullopt;
   }
   made = make_hepdata_copy(download, file, "HEPData record " + recordId);
@@ -696,7 +696,7 @@ std::optional<string> hepdata_local_file(const string& given, const std::filesys
   if (failed_before(file)) return std::nullopt;
   std::filesystem::create_directories(std::filesystem::path(file).parent_path(), ec);
   if (ec) {
-    logger::warning("Cannot convert HEPData file {}: cannot create folder {} ({}).", source.string(), std::filesystem::path(file).parent_path().string(), ec.message());
+    logger::warning("Could not convert HEPData file {}: could not create folder {} ({}).", source.string(), std::filesystem::path(file).parent_path().string(), ec.message());
     remember_failure(file);
     return std::nullopt;
   }
@@ -729,7 +729,7 @@ bool print_hepdata(const string& input, const std::filesystem::path& folder)
   const auto [recordOrFile, tablePart] = split_hepdata_input(input);
   const auto copy = hepdata_copy(recordOrFile, folder);
   if (!copy) {
-    logger::error("Cannot list {}: no copy of it could be made.", input);
+    logger::error("Could not list {}: no copy of it could be made.", input);
     return false;
   }
   std::unique_ptr<TFile> in;
@@ -738,7 +738,7 @@ bool print_hepdata(const string& input, const std::filesystem::path& folder)
     in.reset(TFile::Open(copy->data(), "READ"));
   }
   if (!in || in->IsZombie()) {
-    logger::error("Cannot read the copy {} of {}.", *copy, recordOrFile);
+    logger::error("Could not read the copy {} of {}.", *copy, recordOrFile);
     return false;
   }
   vector<TKey*> tables;

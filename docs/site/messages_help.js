@@ -40,4 +40,4 @@ const MSG_HELP = [
   ["a tree stored in a list cannot be chained", "A tree inside a TList is ignored when the same tree is found in other inputs.", "Store trees directly in the file or a directory, not in a list."],
   ["already exists and will be replaced", "Two plots (or base plots) have the same name in the same group, often from a loop.", "Put the loop variable into the name or the group."],
   ["has no setting", "The name given to <code>srp set</code>, <code>get</code> or <code>unset</code> is not a setting the program of the project declares, or the program has not run since declaring it.", "<code>srp projects &lt;project&gt;</code> lists the settings; declare one in the program with <code>pm.Setting(\"name\", default, \"description\")</code> and run <code>plot</code> once."],
-  ["Cannot find project", "No project of that name is registered.", "<code>srp projects</code> lists them; <code>srp add &lt;project&gt; &lt;program&gt;</code> registers one."]];
+  ["Could not find project", "No project of that name is registered.", "<code>srp projects</code> lists them; <code>srp add &lt;project&gt; &lt;program&gt;</code> registers one."]];

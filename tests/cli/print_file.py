@@ -175,7 +175,7 @@ for start in (":d", ":d/h"):
 text = os.path.join(folder, "notes.log")
 with open(text, "w") as fh:
     fh.write("no ROOT file\n")
-for target, reason in ((os.path.join(folder, "nosuch.root"), "Could not find file"), (text, "Cannot read"), (path + ":nosuch", "Path not found"), (path + ":dir/nosuch", "Path not found")):
+for target, reason in ((os.path.join(folder, "nosuch.root"), "Could not find file"), (text, "Could not read"), (path + ":nosuch", "Path not found"), (path + ":dir/nosuch", "Path not found")):
     out = run(SRP, "print", target)
     check(f"srp print {os.path.basename(target)}: exit 1, one error ({reason})", out.rc == 1 and len(out.errors()) == 1 and reason in out.errors()[0], out.tail())
 # a name written in several cycles is listed once (the latest cycle, as the reader takes it), a value of a map under its key
@@ -193,7 +193,7 @@ check("srp print lists a name written in several cycles once", out.rc == 0 and s
 check("srp print lists the value of a map under its key", listing(out.stdout)[0].get("map/key") == "TGraph", out.tail())
 
 # srp open: a missing argument, a missing file or a file that is no ROOT file, and no graphical display end srp with one error
-for args, reason in (((), "Not enough arguments for srp open: srp open <file>"), ((os.path.join(folder, "nosuch.root"),), "Could not find file"), ((text,), "Cannot read")):
+for args, reason in (((), "Not enough arguments for srp open: srp open <file>"), ((os.path.join(folder, "nosuch.root"),), "Could not find file"), ((text,), "Could not read")):
     out = run(SRP, "open", *args, timeout=60)
     check(f"srp open {' '.join(os.path.basename(a) for a in args) or 'without a file'}: exit {1 if args else 2}, one error ({reason})", out.rc == (1 if args else 2) and len(out.errors()) == 1 and reason in out.errors()[0], out.tail())
 if sys.platform.startswith("linux"):  # X11: without DISPLAY there is no display (macOS draws through Cocoa)
@@ -230,7 +230,7 @@ for name, text in (("broken", "a,b\n1,2\n3\n"), ("one_line", "a,b\r1,2\r3,4\r"))
     with open(broken, "w") as fh:
         fh.write(text)
     out = run(SRP, "print", broken)
-    check(f"srp print of a table that cannot be read ({name}): exit 1, one error naming the table", out.rc == 1 and len(out.errors()) == 1 and f"Cannot read table {broken}" in out.errors()[0], out.tail())
+    check(f"srp print of a table that cannot be read ({name}): exit 1, one error naming the table", out.rc == 1 and len(out.errors()) == 1 and f"Could not read table {broken}" in out.errors()[0], out.tail())
 # a value that is no number in a column of numbers: the column is listed as the text it is read as
 mismatch = os.path.join(folder, "mismatch.csv")
 with open(mismatch, "w") as fh:
@@ -339,7 +339,7 @@ check("srp print of a data source: the inputs only at verbosity debug", "run1.ro
 with open(os.path.join(sourceFolder, "src"), "w") as fh:
     fh.write("not a ROOT file\n")
 out = run(SRP, "print", "src", config=sourceConfig, cwd=sourceFolder)
-check("srp print: an existing file of the name of a data source is printed as a file", out.rc == 1 and "Cannot read" in " ".join(out.errors()), out.tail())
+check("srp print: an existing file of the name of a data source is printed as a file", out.rc == 1 and "Could not read" in " ".join(out.errors()), out.tail())
 # why a file that is there cannot be read
 odd = config_folder("odd_files")
 with open(path, "rb") as f:
@@ -348,5 +348,5 @@ for name, content, reason in (("empty.root", b"", "it is empty"), ("half.root", 
     with open(os.path.join(odd, name), "wb") as f:
         f.write(content)
     out = run(SRP, "print", os.path.join(odd, name))
-    check(f"srp print of a file that cannot be read says why: {reason}", out.rc == 1 and len(out.errors()) == 1 and f"Cannot read {os.path.join(odd, name)}: {reason}" in out.errors()[0], out.tail())
+    check(f"srp print of a file that cannot be read says why: {reason}", out.rc == 1 and len(out.errors()) == 1 and f"Could not read {os.path.join(odd, name)}: {reason}" in out.errors()[0], out.tail())
 finish()

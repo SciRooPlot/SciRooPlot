@@ -391,9 +391,9 @@ check("a record from a server that tells no version is kept without one", os.pat
 check("the cache folder of the config folder is marked as cache", os.path.exists(os.path.join(standard, "CACHEDIR.TAG")), f"{os.listdir(standard) if os.path.isdir(standard) else 'no folder'}")
 lines = run.lines("WARN")
 for what, text in (
-    ("a record that does not exist is reported", "Cannot download HEPData record ins99999"),
+    ("a record that does not exist is reported", "Could not download HEPData record ins99999"),
     ("a malformed record id is reported", "Skipping input hepdata:ins 1"),
-    ("a download that is no ROOT file is reported", "Cannot read HEPData record insbroken: it is no readable ROOT file"),
+    ("a download that is no ROOT file is reported", "Could not read HEPData record insbroken: it is no readable ROOT file"),
     ("a download without tables is reported", "Cannot use HEPData record insnotables: it contains no tables"),
     ("error sources of bins that overlap are reported", "HEPData record ins12345: no objects per error source for Table 8 (y1)"),
     ("a table with three independent variables is reported", "HEPData record ins12345: Table 10 not converted"),
@@ -447,8 +447,8 @@ p.srp("cache", "on", blocked)
 run = p.plot("hepdata")
 p.srp("cache", "off")
 for what, text in (
-    ("a record whose copy cannot be made is reported", "Cannot download HEPData record ins12345: cannot create folder"),
-    ("a downloaded file whose copy cannot be made is reported", f"Cannot convert HEPData file {p.path('table1.root')}: cannot create folder"),
+    ("a record whose copy cannot be made is reported", "Could not download HEPData record ins12345: could not create folder"),
+    ("a downloaded file whose copy cannot be made is reported", f"Could not convert HEPData file {p.path('table1.root')}: could not create folder"),
 ):
     found = [line for line in run.lines("WARN") if text in line]
     check(f"{what}, once", len(found) == 1, f"{len(found)} lines: {[line for line in run.lines('WARN') if 'HEPData' in line][:3]}")
@@ -576,7 +576,7 @@ check("a newer latest version is downloaded, the copies of the others are kept",
 VERSIONS.clear()
 requests.clear()
 unknown = p.srp("print", "hepdata:ins12345:Table 1")
-warned = [line for line in (unknown.stdout + unknown.stderr).splitlines() if "Cannot find out the latest version of HEPData record ins12345" in line]
+warned = [line for line in (unknown.stdout + unknown.stderr).splitlines() if "Could not find out the latest version of HEPData record ins12345" in line]
 check(
     "when the latest version cannot be found out, the newest copy is read, with a warning naming it",
     unknown.returncode == 0 and len(warned) == 1 and "ins12345v4.root (version 4)" in warned[0] and not [r for r in requests if "format=root" in r],

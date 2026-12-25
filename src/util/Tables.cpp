@@ -232,7 +232,7 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
       for (const auto& [number, content] : lines) {
         const size_t n = count(content);
         if (n == nExpected) continue;
-        logger::error("Cannot read table {}: {}.", inputFileName, describeMismatch(guess, nExpected, number, n));
+        logger::error("Could not read table {}: {}.", inputFileName, describeMismatch(guess, nExpected, number, n));
         return nullopt;
       }
     }
@@ -365,7 +365,7 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
         isAligned = true;
         return nullopt;
       }
-      logger::error("Cannot read table {}: {}.", inputFileName, describeMismatch(delimiter, nFields, lineNumber, fields.size()));
+      logger::error("Could not read table {}: {}.", inputFileName, describeMismatch(delimiter, nFields, lineNumber, fields.size()));
       return nullopt;
     }
     checkTypes(fields, lineNumber);
@@ -442,7 +442,7 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
   // ROOT cuts every line at its first comment character: comment lines before the header are skipped by number instead, which keeps a '#'
   // within a value; with comment lines among the rows that cannot be read
   if (commentAmongRows && hashInLine) {
-    logger::error("Cannot read table {}: line {} contains a '#', which starts a comment in a table with comment lines among its rows (line {}); remove the comment lines or the '#'.",
+    logger::error("Could not read table {}: line {} contains a '#', which starts a comment in a table with comment lines among its rows (line {}); remove the comment lines or the '#'.",
                   inputFileName, hashInLine, commentAmongRows);
     return nullopt;
   }
@@ -499,7 +499,7 @@ optional<table_file_t> open_table(const string& inputFileName)
   string copyName = (std::filesystem::temp_directory_path(tempError) / "scirooplot-table-XXXXXX").string();
   const int descriptor = (tempError) ? -1 : mkstemp(copyName.data());
   if (descriptor < 0) {
-    logger::error("Cannot read table {}: its columns are aligned with several blanks, and no temporary file can be made to read them; use exactly one delimiter between the values.", inputFileName);
+    logger::error("Could not read table {}: its columns are aligned with several blanks, and no temporary file can be made to read them; use exactly one delimiter between the values.", inputFileName);
     return nullopt;
   }
   close(descriptor);
@@ -520,7 +520,7 @@ optional<table_file_t> open_table(const string& inputFileName)
   }
   output.close();
   if (!output) {
-    logger::error("Cannot read table {}: its columns are aligned with several blanks, and the temporary copy {} cannot be written (disk full?).", inputFileName, copyName);
+    logger::error("Could not read table {}: its columns are aligned with several blanks, and the temporary copy {} cannot be written (disk full?).", inputFileName, copyName);
     return nullopt;
   }
   const auto options = table_options(copyName, inputFileName, isAligned);

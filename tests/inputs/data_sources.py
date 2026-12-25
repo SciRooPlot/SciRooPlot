@@ -275,13 +275,13 @@ for what, text in (
     ("a skipped spelling of the same file is named", f"Skipping input {p.path('in')}/./a.root of data source dotted: same file as input {a}"),
     ("a skipped hard link of the same file is named", f"Skipping input {p.path('hardlink.root')} of data source hardlink"),
     ("a broken symlink is reported", f"Input file {p.path('broken.root')} not found"),
-    ("a corrupt file is reported", f"Cannot open input file {p.path('corrupt.root')} (data source corrupt)"),
-    *((f"a file with a {source.replace('_', ' ')} in its path is reported with the reason", f"Cannot open input file {path} (data source {source}): ROOT reads ? and # in the path of a file as") for source, path in marked.items()),
+    ("a corrupt file is reported", f"Could not open input file {p.path('corrupt.root')} (data source corrupt)"),
+    *((f"a file with a {source.replace('_', ' ')} in its path is reported with the reason", f"Could not open input file {path} (data source {source}): ROOT reads ? and # in the path of a file as") for source, path in marked.items()),
     ("a symlink beside the file it points to: the skipped spelling is named", f"Skipping input {os.path.join(runs, 'z_latest.root')} of data source dir: same file as input {os.path.join(runs, 'run2.root')}"),
     ("a symlinked directory inside a directory input is reported", f"Skipping symlinked directory {os.path.join(linkdir, 'sub')} (data source linkdir)"),
     ("no file matching a wildcard is reported", f"No files match {p.path('in', 'nothing*.root')} (data source no_match)"),
     ("no folder matching a wildcard is reported", "No folders match XX_*"),
-    ("a corrupt file with a wildcard for folders is reported", f"Cannot open input file {p.path('corrupt.root')} (data source corrupt_folders)"),
+    ("a corrupt file with a wildcard for folders is reported", f"Could not open input file {p.path('corrupt.root')} (data source corrupt_folders)"),
     ("a folder missing in a file is reported with its data source", f"Subdirectory XX not found in file {folders} (data source missing_folder)"),
 ):
     once, lines = reported_once(text)

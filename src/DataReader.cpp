@@ -570,7 +570,7 @@ bool PlotManager::DataReader::SaveDataSources(const optional<string>& file) cons
     std::filesystem::create_directories(std::filesystem::path(mUserDataFile).parent_path(), ec);
     const string tmpFile = util::temporary_file(mUserDataFile);
     if (!std::filesystem::copy_file(processFile, tmpFile, std::filesystem::copy_options::overwrite_existing, ec) || !util::replace_file(tmpFile, mUserDataFile, ec)) {
-      logger::error("Cannot write the in-memory inputs to {}: {}.", mUserDataFile, ec.message());
+      logger::error("Could not write the in-memory inputs to {}: {}.", mUserDataFile, ec.message());
       saved = false;
     }
   }
@@ -592,7 +592,7 @@ void PlotManager::DataReader::LoadDataSources(const optional<string>& file, bool
     using boost::property_tree::read_info;
     read_info(expand_path(*path).value_or(""), dataSourcesTree);
   } catch (const std::exception& e) {
-    logger::error("Cannot load the data sources: {}.", util::without_final_period(e.what()));
+    logger::error("Could not load the data sources: {}.", util::without_final_period(e.what()));
     return;
   }
   for (const auto& [dataSource, inputsTree] : dataSourcesTree) {
@@ -808,7 +808,7 @@ vector<string> PlotManager::DataReader::LocalDirectoryFiles(const string& path, 
   // directories that cannot be read are skipped with a warning: their files are missing then (and reported as such where they are needed)
   auto isReadable = [](const std::filesystem::path& dir) { return access(dir.c_str(), R_OK | X_OK) == 0; };
   if (!isReadable(path)) {
-    logger::warning("Cannot read directory {} (data source {}). Skipping.", entry, dataSource);
+    logger::warning("Could not read directory {} (data source {}). Skipping.", entry, dataSource);
     return {};
   }
   vector<string> dirFileNames;
@@ -827,7 +827,7 @@ vector<string> PlotManager::DataReader::LocalDirectoryFiles(const string& path, 
     }
     if (file->is_directory()) {
       if (!isReadable(file->path())) {
-        logger::warning("Cannot read directory {} (data source {}). Skipping.", file->path().string(), dataSource);
+        logger::warning("Could not read directory {} (data source {}). Skipping.", file->path().string(), dataSource);
         file.disable_recursion_pending();
       }
       continue;
@@ -1494,7 +1494,7 @@ void PlotManager::DataReader::MakeUserData(const string& dataSource, const strin
           dataPtr.reset(new TGraph(static_cast<int32_t>(x.size()), x.data(), y.data()));
           static_cast<TGraph*>(dataPtr.get())->SetName(dataName.data());
         } catch (const std::invalid_argument& e) {
-          logger::error("Cannot read the points {}: {}.", dataName, util::without_final_period(e.what()));
+          logger::error("Could not read the points {}: {}.", dataName, util::without_final_period(e.what()));
         }
       }
     }
@@ -1566,7 +1566,7 @@ void PlotManager::DataReader::MakeUserData(const string& dataSource, const strin
   } else if (dim == 3) {
     dataPtr.reset((isLambda) ? new TF3(dataName.data(), dataName.data(), 0., 1., 0., 1., 0., 1., nPar, 3) : new TF3(dataName.data(), dataName.data()));
   } else {
-    logger::error("Cannot create function {}.", dataName);
+    logger::error("Could not create function {}.", dataName);
   }
 }
 
@@ -2246,7 +2246,7 @@ shared_ptr<TFile> PlotManager::DataReader::OpenInputOrWarn(const string& fileNam
     file = OpenInput(fileName);
   }
   if (file && !file->IsZombie()) return file;
-  logger::warning("Cannot open input file {} (data source {}){}.", fileName, dataSource, util::open_failure_reason(fileName));
+  logger::warning("Could not open input file {} (data source {}){}.", fileName, dataSource, util::open_failure_reason(fileName));
   return nullptr;
 }
 
@@ -3232,9 +3232,9 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
             if (std::find(rejected.begin(), rejected.end(), info) == rejected.end()) processGroup({info}, sequential);
           }
         } else if (beyondRange) {
-          logger::error("Cannot read {} ({}): it contains a number beyond the range of floating point numbers (above 1.8e308, or closer to zero than 2.2e-308), or an expression failed ({}).", what, infos[0]->GetDescription(), util::without_final_period(e.what()));
+          logger::error("Could not read {} ({}): it contains a number beyond the range of floating point numbers (above 1.8e308, or closer to zero than 2.2e-308), or an expression failed ({}).", what, infos[0]->GetDescription(), util::without_final_period(e.what()));
         } else {
-          logger::error("Cannot read {} ({}): it contains a value that does not match the type of its column, or an expression failed ({}).", what, infos[0]->GetDescription(), util::without_final_period(e.what()));
+          logger::error("Could not read {} ({}): it contains a value that does not match the type of its column, or an expression failed ({}).", what, infos[0]->GetDescription(), util::without_final_period(e.what()));
         }
       } else if (requests.size() > 1) {
         // an invalid expression only shows up when the event loop starts and then spoils all requests of this data frame: process them one by one
@@ -3244,7 +3244,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
       } else if (requests.size() == 1) {
         logger::error("Invalid query for {} ({}): {}{}.", what, requests[0].GetInfo()->GetDescription(), error_reason(e, rootOutput.Text()), chainHint);
       } else {
-        logger::error("Cannot read {}: {}{}.", what, error_reason(e, rootOutput.Text()), chainHint);
+        logger::error("Could not read {}: {}{}.", what, error_reason(e, rootOutput.Text()), chainHint);
       }
     }
   };

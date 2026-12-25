@@ -977,7 +977,7 @@ int command_projects(const vector<string>& words)
         for (const auto& [sourceName, dataSource] : dataSources)
           nInputs += dataSource.count("INPUT");
       } catch (const boost::property_tree::ptree_error& e) {
-        logger::error("Cannot read {} ({}).", Config::Get().DataSourcesFile(name), util::without_final_period(e.what()));
+        logger::error("Could not read {} ({}).", Config::Get().DataSourcesFile(name), util::without_final_period(e.what()));
         readable = false;
       }
     }
@@ -1190,9 +1190,9 @@ bool print_table_contents(const string& fileName)
     // ROOT's reason is the bare name of the conversion that failed (stoll, stod): left out, it says nothing to a user
     const string reason = util::without_final_period(e.what());
     if (reason.find("infer column types") != string::npos) {
-      logger::error("Cannot read table {}: the types of its columns cannot be told from its first row.", fileName);
+      logger::error("Could not read table {}: the types of its columns cannot be told from its first row.", fileName);
     } else {
-      logger::error("Cannot read table {}: it contains a value that does not match the type of its column{}.", fileName, (reason.find(' ') == string::npos) ? "" : " (" + reason + ")");
+      logger::error("Could not read table {}: it contains a value that does not match the type of its column{}.", fileName, (reason.find(' ') == string::npos) ? "" : " (" + reason + ")");
     }
     return false;
   }
@@ -1358,7 +1358,7 @@ bool print_data_source(const string& dataSource, const string& path)
     ++nRootInputs;
     const auto file = open_root_file(fileAndFolder[0], "");
     if (!file) {
-      logger::warning("Cannot open input {}.", input);
+      logger::warning("Could not open input {}.", input);
       continue;
     }
     const string folder = (fileAndFolder.size() > 1) ? fileAndFolder[1] : "";
@@ -1449,7 +1449,7 @@ std::unique_ptr<TFile> open_root_file(const string& fileName, const string& read
   if (!file || file->IsZombie()) {
     if (!reads.empty()) {
       const string reason = util::open_failure_reason(fileName);
-      logger::error("Cannot read {}{}.", fileName, (reason.empty()) ? ": " + reads : reason + " (" + reads + ")");
+      logger::error("Could not read {}{}.", fileName, (reason.empty()) ? ": " + reads : reason + " (" + reads + ")");
     }
     return nullptr;
   }
@@ -1484,7 +1484,7 @@ bool print_root_file_contents(const string& inputPath, const string& shownPath)
       for (const auto& column : ntuple.GetColumnNames())
         logger::print("  -> {} ({})", column, ntuple.GetColumnType(column));
     } catch (const std::exception& e) {
-      logger::warning("Cannot read the columns of RNTuple {}: {}.", path, util::without_final_period(e.what()));
+      logger::warning("Could not read the columns of RNTuple {}: {}.", path, util::without_final_period(e.what()));
     }
   };
 

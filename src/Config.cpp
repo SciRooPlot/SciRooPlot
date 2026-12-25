@@ -260,7 +260,7 @@ void Config::LoadConfig()
     try {
       read_info(mSettingsFile, settingsTree);
     } catch (const std::exception& e) {
-      std::cerr << "Cannot load settings file " << mSettingsFile << ": " << util::without_final_period(e.what()) << ". Using default settings." << std::endl;
+      std::cerr << "Could not load settings file " << mSettingsFile << ": " << util::without_final_period(e.what()) << ". Using default settings." << std::endl;
     }
     for (const auto& [key, node] : settingsTree) {
       const auto valid = ApplySetting(key, node.data());
@@ -278,7 +278,7 @@ void Config::LoadConfig()
     try {
       ReadProjects(mProjects, mCurrentProject, true);
     } catch (const std::exception& e) {
-      std::cerr << "Cannot load projects file " << mProjectsFile << ": " << util::without_final_period(e.what()) << ". No projects loaded." << std::endl;
+      std::cerr << "Could not load projects file " << mProjectsFile << ": " << util::without_final_period(e.what()) << ". No projects loaded." << std::endl;
       mProjectsUnreadable = true;
     }
   }
@@ -443,7 +443,7 @@ bool Config::WriteInfoFile(const string& file, const ptree& tree, const string& 
   try {
     util::write_info_file(path.string(), tree);
   } catch (const std::exception& e) {
-    logger::error("Cannot save {} to {}: {}.", what, path.string(), util::without_final_period(e.what()));
+    logger::error("Could not save {} to {}: {}.", what, path.string(), util::without_final_period(e.what()));
     return false;
   }
   return true;
@@ -752,7 +752,7 @@ bool Config::Clean()
     } else {
       const auto program = expand_path(rawProgram);
       if (!program) {
-        logger::warning("Cannot expand program path '{}' of project {}; keeping it.", rawProgram, projectName);
+        logger::warning("Could not expand program path '{}' of project {}; keeping it.", rawProgram, projectName);
       } else {
         // a folder that cannot be checked (no permission, a symlink loop, a stale mount) is kept, not taken as gone
         // the sources of a C++ project outlive its build folder: kept while the folder above holds a CMakeLists.txt (layout of srp init-cpp)
@@ -760,7 +760,7 @@ bool Config::Clean()
         const auto folder = std::filesystem::path(*program).parent_path();
         const bool codeExists = std::filesystem::exists(folder, ec) || (!ec && std::filesystem::exists(folder.parent_path() / "CMakeLists.txt", ec));
         if (ec) {
-          logger::warning("Cannot check the program folder of project {} ({}); keeping it.", projectName, ec.message());
+          logger::warning("Could not check the program folder of project {} ({}); keeping it.", projectName, ec.message());
         } else {
           isStale = !codeExists;
         }
@@ -979,7 +979,7 @@ void Config::ReportUnknown(const string& projectName) const
   if (!ProjectPath(projectName).empty() && std::filesystem::exists(PlotsFile(projectName), ec)) {
     logger::error("Project {} is not registered: its program saved its definitions, register it with srp add {} <program> [<outdir>].", projectName, projectName);
   } else {
-    logger::error("Cannot find project {}. Use srp add or srp init-cpp/init-py to create it.", projectName);
+    logger::error("Could not find project {}. Use srp add or srp init-cpp/init-py to create it.", projectName);
   }
 }
 
@@ -1042,7 +1042,7 @@ optional<ptree> Config::DeclaredSettings(const string& projectName) const
   try {
     read_info(file, settings);
   } catch (const std::exception& e) {
-    logger::error("Cannot read {} ({}).", file, util::without_final_period(e.what()));
+    logger::error("Could not read {} ({}).", file, util::without_final_period(e.what()));
     return std::nullopt;
   }
   return settings;
@@ -1272,7 +1272,7 @@ bool Config::SetProperty(const string& projectName, const string& property, cons
     const string plotsFile = PlotsFile(projectName);
     struct utimbuf epoch{};
     if (std::error_code ec; std::filesystem::exists(plotsFile, ec) && utime(plotsFile.c_str(), &epoch) != 0) {
-      logger::warning("Cannot mark the plots of project {} as outdated: touch its program to run it again at the next plot.", projectName);
+      logger::warning("Could not mark the plots of project {} as outdated: touch its program to run it again at the next plot.", projectName);
     }
   };
   // a project folder moved elsewhere: its plots would go on to the old place (the folder is made again there)
