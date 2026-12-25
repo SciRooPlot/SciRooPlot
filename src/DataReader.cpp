@@ -3132,7 +3132,10 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
     try {
       auto* cerrBuffer = std::cerr.rdbuf(&rootOutput);  // capture ROOT output, only shown if something goes wrong
       auto cerrGuard = make_scope_guard([cerrBuffer]() { std::cerr.rdbuf(cerrBuffer); });
-      auto mtGuard = disable_implicit_mt(sequential);
+      // (an RNTuple without rows, the only tree that has no TTree, always on several threads: ROOT crashes reading it on one)
+      const bool isRNTuple = (type == "tree" && !tree);
+      if (sequential && isRNTuple && !nEntries) nEntries = *makeDataFrame()->Count();
+      auto mtGuard = disable_implicit_mt(sequential && nEntries != 0u);
       auto df = makeDataFrame();
       auto nEntriesTotal = df->Count();
       auto passGuard = make_scope_guard([&]() {
