@@ -630,6 +630,56 @@ bool PlotManager::OutputWriter::AddPdfPage(Plot& fullPlot, const shared_ptr<TCan
 
 //**************************************************************************************************
 /**
+ * Makes room for markers that would reach over the lower or left edge of a picture (points at the end of an axis in a pad without margin):
+ * ROOT crashes painting filled ones other than circles and squares over the lower edge and ones with a thick outline over the left edge.
+ */
+//**************************************************************************************************
+void PlotManager::OutputWriter::KeepMarkersInPicture(TCanvas* canvas)
+{
+  for (TPad* pad : PadsOf(canvas)) {
+    double_t below{}, left{};  // the room needed there in pixels
+    // the distance of the lower and the left end of the frame from those of the picture in pixels
+    const double_t frameBelow = canvas->GetWh() * (pad->GetAbsYlowNDC() + pad->GetBottomMargin() * pad->GetAbsHNDC());
+    const double_t frameLeft = canvas->GetWw() * (pad->GetAbsXlowNDC() + pad->GetLeftMargin() * pad->GetAbsWNDC());
+    for (auto* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
+      auto* graph = dynamic_cast<TGraph*>(link->GetObject());
+      auto* hist = dynamic_cast<TH1*>(link->GetObject());
+      auto* marker = dynamic_cast<TAttMarker*>(link->GetObject());
+      if (!marker || (!graph && (!hist || hist->GetDimension() != 1))) continue;
+      const int32_t style = marker->GetMarkerStyle();
+      static const set<int32_t> filled{kFullTriangleUp, kFullTriangleDown, kFullStar, kFullDiamond, kFullCross, kFullThreeTriangles, kFullDoubleDiamond,
+                                       kFullFourTrianglesX, kFullFourTrianglesPlus, kFullCrossX, kFourSquaresX, kFourSquaresPlus};
+      const bool isFilled = filled.count(style);
+      const double_t outline = TAttMarker::GetMarkerLineWidth(style);
+      if (!isFilled && outline < 2) continue;
+      // (a marker of half the picture and more leaves no room for a frame)
+      if (const double_t largest = std::min(canvas->GetWw(), canvas->GetWh()) / 16.; marker->GetMarkerSize() > largest) {
+        logger::warning("Markers of pad {} larger than half of the picture, which ROOT cannot draw, are made that size.", pad->GetNumber());
+        marker->SetMarkerSize(static_cast<float_t>(largest));
+      }
+      const double_t reach = 4. * marker->GetMarkerSize() + outline + 1.;
+      if (((isFilled) ? frameBelow : frameLeft) >= reach) continue;
+      const int32_t nPoints = (graph) ? graph->GetN() : hist->GetNbinsX();
+      for (int32_t i = 0; i < nPoints; ++i) {
+        const double_t x = pad->XtoPad((graph) ? graph->GetX()[i] : hist->GetBinCenter(i + 1));
+        const double_t y = pad->YtoPad((graph) ? graph->GetY()[i] : hist->GetBinContent(i + 1));
+        if (x < pad->GetUxmin() || x > pad->GetUxmax() || y < pad->GetUymin() || y > pad->GetUymax()) continue;
+        if (isFilled && canvas->GetWh() - pad->YtoAbsPixel(y) < reach) below = std::max(below, reach);
+        if (!isFilled && pad->XtoAbsPixel(x) < reach) left = std::max(left, reach);
+      }
+    }
+    if (below > 0.) pad->SetBottomMargin((below / canvas->GetWh() - pad->GetAbsYlowNDC()) / pad->GetAbsHNDC());
+    if (left > 0.) pad->SetLeftMargin((left / canvas->GetWw() - pad->GetAbsXlowNDC()) / pad->GetAbsWNDC());
+    if (below > 0. || left > 0.) {
+      logger::warning("Markers of pad {} would reach over the {} edge of the picture, which ROOT cannot draw: the {} margin is made as large as they need. SetRoomBelowMin or a larger margin keeps them inside.",
+                      pad->GetNumber(), (below > 0.) ? "lower" : "left", (below > 0.) ? "bottom" : "left");
+      pad->Modified();
+    }
+  }
+}
+
+//**************************************************************************************************
+/**
  * Writes the plot to its file in the output directory, or a frame of the gif or a page of the pdf being made (mode root+ keeps the canvas for the ROOT file
  * written at the end of the run, mode data writes no file per plot). mapPalettes: the pads drawing a map with the commands setting their palettes.
  */
@@ -659,6 +709,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     }
   }
   if (isMacroMode) PrepareMacro(canvas.get());
+  if (mode.IsBitmap()) KeepMarkersInPicture(canvas.get());
 
   if (mode == plot_mode_t::root_joined) {
     mCanvasRegistry[fullPlot.GetUniqueName()] = canvas;
