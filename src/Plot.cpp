@@ -2719,63 +2719,36 @@ Plot::Pad::Ratio& Plot::Pad::Data::AsRatio()
  * User accessors for Data properties.
  */
 //**************************************************************************************************
-auto Plot::Pad::Data::SetLayout(const Data& dataLayout) -> decltype(*this)
+auto Plot::Pad::Data::ApplyStyle(const Data& style) -> decltype(*this)
 {
-  // set all properties related to the appearance of the data exactly as specified in the layout
-  mDrawOption = dataLayout.mDrawOption;
-  mKeepInputStyle = dataLayout.mKeepInputStyle;
-  mDrawOptionAlias = dataLayout.mDrawOptionAlias;
-  mTextFormat = dataLayout.mTextFormat;
-  mTextAngle = dataLayout.mTextAngle;
-  // an entry handed out by GetLegendEntry (also to Python) stays valid: replaced in place, emptied instead of removed
-  if (mLegend.entry) {
-    *mLegend.entry = dataLayout.mLegend.entry.value_or(LegendEntry{});
-  } else {
-    mLegend.entry = dataLayout.mLegend.entry;
+  // apply only the properties of the style which are set
+  if (style.mDrawOption || style.mDrawOptionAlias) {  // string and alias are one setting: the style's replaces both
+    mDrawOption = style.mDrawOption;
+    mDrawOptionAlias = style.mDrawOptionAlias;
   }
-  mRangeX.min = dataLayout.mRangeX.min;
-  mRangeX.max = dataLayout.mRangeX.max;
-  mRangeY.min = dataLayout.mRangeY.min;
-  mRangeY.max = dataLayout.mRangeY.max;
-  mMarker = dataLayout.mMarker;
-  mLine = dataLayout.mLine;
-  mFill = dataLayout.mFill;
-  mContours = dataLayout.mContours;
-  mNContours = dataLayout.mNContours;
-  mNpx = dataLayout.mNpx;
-  mNpy = dataLayout.mNpy;
-  return *this;
-}
-auto Plot::Pad::Data::ApplyLayout(const Data& dataLayout) -> decltype(*this)
-{
-  // apply only the properties of the layout which are set
-  if (dataLayout.mDrawOption || dataLayout.mDrawOptionAlias) {  // string and alias are one setting: the layout's replaces both
-    mDrawOption = dataLayout.mDrawOption;
-    mDrawOptionAlias = dataLayout.mDrawOptionAlias;
-  }
-  if (dataLayout.mKeepInputStyle) mKeepInputStyle = dataLayout.mKeepInputStyle;
-  if (dataLayout.mTextFormat) mTextFormat = dataLayout.mTextFormat;
-  if (dataLayout.mTextAngle) mTextAngle = dataLayout.mTextAngle;
-  if (dataLayout.mLegend.entry) {  // merged like the styles: what the data's own entry sets and the layout does not is kept
+  if (style.mKeepInputStyle) mKeepInputStyle = style.mKeepInputStyle;
+  if (style.mTextFormat) mTextFormat = style.mTextFormat;
+  if (style.mTextAngle) mTextAngle = style.mTextAngle;
+  if (style.mLegend.entry) {  // merged like the styles: what the data's own entry sets and the style does not is kept
     if (mLegend.entry) {
-      *mLegend.entry += *dataLayout.mLegend.entry;
+      *mLegend.entry += *style.mLegend.entry;
     } else {
-      mLegend.entry = dataLayout.mLegend.entry;
+      mLegend.entry = style.mLegend.entry;
     }
   }
-  if (dataLayout.mRangeX.min) mRangeX.min = dataLayout.mRangeX.min;
-  if (dataLayout.mRangeX.max) mRangeX.max = dataLayout.mRangeX.max;
-  if (dataLayout.mRangeY.min) mRangeY.min = dataLayout.mRangeY.min;
-  if (dataLayout.mRangeY.max) mRangeY.max = dataLayout.mRangeY.max;
-  mMarker.Update(dataLayout.mMarker);
-  mLine.Update(dataLayout.mLine);
-  mFill.Update(dataLayout.mFill);
-  if (dataLayout.mContours || dataLayout.mNContours) {  // levels and their number are one setting: the layout's replaces both
-    mContours = dataLayout.mContours;
-    mNContours = dataLayout.mNContours;
+  if (style.mRangeX.min) mRangeX.min = style.mRangeX.min;
+  if (style.mRangeX.max) mRangeX.max = style.mRangeX.max;
+  if (style.mRangeY.min) mRangeY.min = style.mRangeY.min;
+  if (style.mRangeY.max) mRangeY.max = style.mRangeY.max;
+  mMarker.Update(style.mMarker);
+  mLine.Update(style.mLine);
+  mFill.Update(style.mFill);
+  if (style.mContours || style.mNContours) {  // levels and their number are one setting: the style's replaces both
+    mContours = style.mContours;
+    mNContours = style.mNContours;
   }
-  if (dataLayout.mNpx) mNpx = dataLayout.mNpx;
-  if (dataLayout.mNpy) mNpy = dataLayout.mNpy;
+  if (style.mNpx) mNpx = style.mNpx;
+  if (style.mNpy) mNpy = style.mNpy;
   return *this;
 }
 auto Plot::Pad::Data::SetDataSource(const string& dataSource) -> decltype(*this)

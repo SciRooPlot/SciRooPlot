@@ -1,6 +1,6 @@
 """The drawing option of a data item is the last one given: an alias and a raw ROOT option replace each other, SetDrawOption() without an
 argument clears both (the default rule draws the data again), SetDrawOption("") is a value of its own (passed to ROOT as it is: its
-default), and ApplyLayout with a layout that has an option replaces both, one without keeps them. This holds for every data kind with
+default), and ApplyStyle with a style that has an option replaces both, one without keeps them. This holds for every data kind with
 the aliases and raw options of what it is drawn as, for data added directly, from a template (a Data called with name and source) and
 for ratios. The reference is the same plot with only the last call (none after a clear): the drawn type and option must be the same.
 Covers: an alias and a raw option kept side by side, the alias winning over a raw option given later.
@@ -20,7 +20,7 @@ ALIAS = {  # two aliases of what the data is drawn as (None: there is only one),
 }
 # two raw options, both drawn otherwise than the aliases and the default rule
 RAW = {"hist1d": ("E1", "HIST L"), "graph": ("LP", "C P"), "function": ("FC", "LF2"), "hist2d": ("ARR", "CONT4"), "graph2d": ("PCOL", "CONT"), "function2d": ("CONT1", "SURF1"), "hist3d": ("BOX1", "SCAT"), "function3d": ("FB", "BB")}
-# the calls in order: alias a/b, raw a/b, clear (no argument), empty (""), layout_<alias a|raw a|none>
+# the calls in order: alias a/b, raw a/b, clear (no argument), empty (""), style_<alias a|raw a|none>
 SEQUENCES = {
     "alias": ["alias_a"],
     "raw": ["raw_a"],
@@ -32,11 +32,11 @@ SEQUENCES = {
     "alias_then_alias": ["alias_a", "alias_b"],
     "raw_then_raw": ["raw_a", "raw_b"],
     "cleared_then_alias": ["alias_b", "clear", "alias_a"],
-    "layout_alias_over_raw": ["raw_b", "layout_alias_a"],
-    "layout_raw_over_alias": ["alias_b", "layout_raw_a"],
-    "layout_without_option": ["raw_a", "layout_none"],
-    "alias_after_layout": ["layout_raw_a", "alias_a"],
-    "cleared_after_layout": ["layout_alias_a", "clear"],
+    "style_alias_over_raw": ["raw_b", "style_alias_a"],
+    "style_raw_over_alias": ["alias_b", "style_raw_a"],
+    "style_without_option": ["raw_a", "style_none"],
+    "alias_after_style": ["style_raw_a", "alias_a"],
+    "cleared_after_style": ["style_alias_a", "clear"],
 }
 HOSTS = ("data", "template", "ratio")
 
@@ -45,7 +45,7 @@ def last(calls):
     """the call the result must equal: the last value given, None for a cleared option"""
     final = None
     for call in calls:
-        what = call.removeprefix("layout_")
+        what = call.removeprefix("style_")
         if what == "none":
             continue
         final = None if what == "clear" else what
@@ -67,11 +67,11 @@ def apply(data, kind, calls):
     for call in calls:
         if call == "clear":
             data.SetDrawOption()
-        elif call.startswith("layout_"):
-            layout = S.Data().SetColor(2)
-            if call != "layout_none":
-                layout.SetDrawOption(value(kind, call.removeprefix("layout_")))
-            data.ApplyLayout(layout)
+        elif call.startswith("style_"):
+            style = S.Data().SetColor(2)
+            if call != "style_none":
+                style.SetDrawOption(value(kind, call.removeprefix("style_")))
+            data.ApplyStyle(style)
         else:
             data.SetDrawOption(value(kind, call))
     return data
@@ -97,7 +97,7 @@ todo = cases(
         {"kind": "hist", "host": "data", "sequence": "alias_emptied", "why": "an empty option is passed to ROOT as it is"},
         {"kind": "hist", "host": "template", "sequence": "alias_cleared", "why": "the option of a template cleared"},
         {"kind": "hist", "host": "ratio", "sequence": "alias_cleared", "why": "the option of a ratio cleared"},
-        {"kind": "hist", "host": "data", "sequence": "layout_without_option", "why": "a layout without option keeps the raw option"},
+        {"kind": "hist", "host": "data", "sequence": "style_without_option", "why": "a style without option keeps the raw option"},
     ],
 )
 

@@ -211,8 +211,7 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Data operator()(const std::string& name, const std::optional<std::string>& dataSource = {})`
 - `Ratio& AsRatio()`
 - `Data& SetDataSource(const std::string& dataSource)`
-- `Data& SetLayout(const Data& dataLayout)`
-- `Data& ApplyLayout(const Data& dataLayout)`
+- `Data& ApplyStyle(const Data& style)` — takes over what is set of the look of other data: marker, line, fill, drawing option, legend row, ranges, ...
 - `Data& SetRangeX(double_t min, double_t max)`
 - `Data& SetRangeX()` — no range restriction in x
 - `Data& SetMaxRangeX(double_t max)`

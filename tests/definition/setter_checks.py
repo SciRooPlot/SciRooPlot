@@ -14,7 +14,7 @@ not exist ...), the other parameters plain. Reference: the same call with the pl
 - values that mean something in ROOT (VALID: ROOT's default palette, a digit 0 of an alignment, ticks on the other side, no reference
   function, the forms of functions) give no message;
 - a call repeated with another value replaces the first one, in either order (the saved plot equals the one with only the second call);
-  a call that adds something (Filter, Define, Join, AddSymbolOf, ApplyLayout) keeps the first one; named cases of calls replacing each
+  a call that adds something (Filter, Define, Join, AddSymbolOf, ApplyStyle) keeps the first one; named cases of calls replacing each
   other (Entries, a drawing option and an alias, contour levels and their number, also from a layout, SetDefinesFrame(False),
   SetTransparent after a fill colour).
 The messages of the style setters name what was set (the width of SetFrameBorder as "frame border width", SetDefaultLineWidth of a legend
@@ -120,7 +120,7 @@ for case in plains + cases:  # every plot draws something (a pad without data wa
             case[key] = case[key].replace('p = Plot("{name}", "g", "1d")\n', 'p = Plot("{name}", "g", "1d")\np[1].AddData("h", "s")\n')
 
 # a call repeated with another value: the plot is the one with only the second call; one that adds something keeps the first
-ADDERS = ("Filter", "Define", "Join", "JoinByIndex", "AddSymbolOf", "ApplyLayout")  # ApplyLayout merges the layout into what is set
+ADDERS = ("Filter", "Define", "Join", "JoinByIndex", "AddSymbolOf", "ApplyStyle")  # ApplyStyle merges the style into what is set
 repeated = S.S.PlotManager("repeated")
 namespace = dict(vars(S.S), pm=repeated)
 pairs = []
@@ -142,7 +142,7 @@ REPLACING = [
     ("an alias after a drawing option", 'p[1].AddData("h", "s").SetDrawOption("hist e").SetDrawOption(points_line)', 'p[1].AddData("h", "s").SetDrawOption(points_line)'),
     ("a number of contour levels after levels", 'p[1].AddData("h", "s").SetContours([0.0, 5.0, 10.0]).SetContours(30)', 'p[1].AddData("h", "s").SetContours(30)'),
     ("contour levels after a number of them", 'p[1].AddData("h", "s").SetContours(30).SetContours([0.0, 5.0, 10.0])', 'p[1].AddData("h", "s").SetContours([0.0, 5.0, 10.0])'),
-    ("a layout's number of contour levels after levels", 'p[1].AddData("h", "s").SetContours([0.0, 5.0, 10.0]).ApplyLayout(Data("h", "s").SetContours(30))', 'p[1].AddData("h", "s").SetContours(30)'),
+    ("a style's number of contour levels after levels", 'p[1].AddData("h", "s").SetContours([0.0, 5.0, 10.0]).ApplyStyle(Data("h", "s").SetContours(30))', 'p[1].AddData("h", "s").SetContours(30)'),
     ("SetDefinesFrame(False) after SetDefinesFrame()", 'p[1].AddData("h", "s").SetDefinesFrame().SetDefinesFrame(False)', 'p[1].AddData("h", "s")'),
     ("SetDefinesFrame(False) on a ratio", 'p[1].AddRatio("h", "s", "h2", "s2").SetDefinesFrame().SetDefinesFrame(False)', 'p[1].AddRatio("h", "s", "h2", "s2")'),
     ("SetTransparent of a plot keeps its fill colour", "p.SetFillColor(632).SetTransparent()", "p.SetFillColor(632).SetFillStyle(0)"),
