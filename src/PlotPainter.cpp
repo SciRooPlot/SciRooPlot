@@ -2920,7 +2920,7 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
     data_ptr->SetMaximum(axisHist_ptr->GetMaximum());
     if constexpr (is_hist_2d<data_type>() || is_hist_3d<data_type>()) transforms::FitToView(data_ptr, axisHist_ptr, TString(drawOption).Contains("ISO", TString::kIgnoreCase));
     if constexpr (is_func_3d<data_type>()) {
-      // a 3d function is painted over its own range: that of the frame, which on a log axis starts at its first positive bin edge
+      // a 3d function is painted over its own range: that of the frame
       const TAxis* frameZ = axisHist_ptr->GetZaxis();
       data_ptr->SetRange(xmin, ymin, frameZ->GetBinLowEdge(frameZ->GetFirst()), xmax, ymax, frameZ->GetBinUpEdge(frameZ->GetLast()));
     }
@@ -4147,10 +4147,10 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
     const bool isPolygonAxis = histLabel != 'Z' && axisHist_ptr->InheritsFrom(TH2Poly::Class());
     // (a histogram drawn as a graph keeps its labelled bins in the frame: their range is selected as for a histogram)
     const bool isGraphAxis = (is_graph_1d<data_type>() && histLabel == 'X' && !axis_ptr->GetLabels()) || (is_graph_2d<data_type>() && histLabel != 'Z');
-    if (isGraphAxis || isPolygonAxis) {
+    if (isGraphAxis || isPolygonAxis || is_func_3d<data_type>()) {
       // the frame of a graph is an empty histogram whose bins mean nothing (for a 2d graph the grid it is interpolated on, for a
-      // TH2Poly the grid it finds its polygons with): its x (and y) axis is set to the user values instead of the edges of the bins
-      // containing them (the dependent axis has no bins)
+      // TH2Poly the grid it finds its polygons with, for a 3d function ROOT writes the whole axis whatever its range): its x (and y, z)
+      // axis is set to the user values instead of the edges of the bins containing them (the dependent axis has no bins)
       const double_t min = rangeMin.value_or(axis_ptr->GetBinLowEdge(std::max(axis_ptr->GetFirst(), 1)));
       const double_t max = rangeMax.value_or(axis_ptr->GetBinUpEdge(std::min(axis_ptr->GetLast(), axis_ptr->GetNbins())));
       if (min < max) {

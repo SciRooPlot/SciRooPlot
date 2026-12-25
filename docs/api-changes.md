@@ -94,6 +94,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A plot could be seen in a notebook only by writing a file and opening it | `PlotManager.Show(plot)` (Python) displays it below the cell of a Jupyter notebook; the plot is not added to the manager, no file is written | behaviour | Nothing. |
 | The plots changed with ROOT's style: `Canvas.Style` in `~/.rootrc`, or settings of `gStyle` in the program that makes them (axes, margins, log scales, error bars) | They look as defined, whatever the style; the program keeps its style and palette | behaviour | Nothing. |
 | A log scale on an axis of a 3D histogram or function wrote a log axis beside data drawn at linear positions (as ROOT does), or no axis at all where the bins start at 0 | The axis stays linear, with a warning | behaviour | Nothing. For a log look, fill the logarithm of the variable. |
+| `Axis::SetRange()` on a 3D function (`TF3`) stretched the part in the range over axes numbered with the whole range | The axes show the range | behaviour | Nothing. |
 
 ### Input validation
 
