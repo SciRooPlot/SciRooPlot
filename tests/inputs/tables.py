@@ -166,6 +166,9 @@ p.pm.AddPlot(plot)
 plot = S.Plot("quotes", "quotes", "1d")
 plot[1].AddData("hash_text", "hash_text").Filter("c == 'run#3'").Scatter("a", "a")
 p.pm.AddPlot(plot)
+plot = S.Plot("characters", "quotes", "1d")
+plot[1].AddData("hash_text", "hash_text").Filter("a == 'x' || a == 'y'").Scatter("a", "a")
+p.pm.AddPlot(plot)
 for file_name in FAILING:
     name = file_name.rsplit(".", 1)[0]
     plot = S.Plot(name, "failing", "1d")
@@ -206,6 +209,7 @@ check("the reading summary counts the table files read", reading in run.log, f"{
 
 quotes = p.plot("quotes").warnings()
 check("a filter with text in single quotes selects nothing: the warning says which quotes it needs", any("Filter c == 'run#3'): text needs double quotes" in w for w in quotes), " | ".join(quotes))
+check("a filter on single characters that selects nothing gets no advice on quotes", any("No entries selected" in w and w.endswith("Filter a == 'x' || a == 'y').") for w in quotes), " | ".join(quotes))
 failed = p.plot("failing")
 for file_name, (_, text, isWarning) in FAILING.items():
     name = file_name.rsplit(".", 1)[0]

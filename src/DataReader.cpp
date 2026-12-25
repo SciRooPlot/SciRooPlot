@@ -3251,9 +3251,13 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
     if (counts.second) continue;
     const string description = info->GetDescription();
     // valid C++ (a number made of the characters), written by users of Python
-    static const std::regex singleQuotes(R"('[^'\\]{2,}')");
-    std::smatch text;
-    const string hint = (std::regex_search(description, text, singleQuotes)) ? fmt::format(": text needs double quotes, {0} in single quotes is a number", text.str()) : "";
+    // (a single character in single quotes is one, and what stands between two of them is no text: a == 'x' || a == 'y')
+    static const std::regex quoted(R"("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')");
+    string hint;
+    for (std::sregex_iterator text(description.begin(), description.end(), quoted), end; text != end && hint.empty(); ++text) {
+      const string literal = text->str();
+      if (literal[0] == '\'' && literal.size() > 3 && literal[1] != '\\') hint = fmt::format(": text needs double quotes, {0} in single quotes is a number", literal);
+    }
     logger::warning("No entries selected in {} ({}){}.", what, description, hint);
   }
 }
