@@ -626,6 +626,18 @@ for i, expression in enumerate([*PITFALLS, *SOUND]):
 plot = S.Plot("function", "pitfalls", "1d")
 plot[1].AddFunction("2,5*x")
 p.pm.AddPlot(plot)
+# bins beside all values, as for a range in another unit
+BESIDE = {"above": (("x", 20, [-3000.0, -2000.0]), ": all above it"), "below": (("x", 20, [2000.0, 3000.0]), ": all below it"), "profile": ([("x", 20, [2000.0, 3000.0])], ""), "2d": ([("x", 20, [2000.0, 3000.0]), ("y", 20, [-3.0, 3.0])], "")}
+for what, (dims, _) in BESIDE.items():
+    plot = S.Plot(what, "beside", "2d" if what == "2d" else "1d")
+    data = plot[1].AddData("t", "tree")
+    if what == "2d":
+        data.Project2D(*dims)
+    elif what == "profile":
+        data.Profile(dims, "y")
+    else:
+        data.Project1D(dims)
+    p.pm.AddPlot(plot)
 # a warning of a request read beside one that fails while the rows are read (they are then read again one by one)
 for source in ("tree", "csv"):
     plot = S.Plot(f"once_{source}", "errors", "1d")
@@ -672,7 +684,8 @@ warned = chunks.warnings()
 for count, var, where in sorted(nonFinite):
     text = f"{count} value{'s' if count > 1 else ''} of {var} in {where} {'are' if count > 1 else 'is'} not finite (inf or nan)"
     check(f"{where}: values of {var} that are not finite are left out of the automatic range, with a warning", any(text in w for w in warned), f"no '{text}'")
-other = [w for w in warned if "not finite (inf or nan)" not in w]
+# (a column of true and false weighted by itself has entries only at 1, the end of its range, beside the bins)
+other = [w for w in warned if "not finite (inf or nan)" not in w and not ("No entries of" in w and "(projection of b; weight b)" in w)]
 check("the requests give no other warnings", not other, " | ".join(other[:5]))
 check("the requests give no errors", not chunks.errors(), " | ".join(chunks.errors()[:5]))
 
@@ -719,6 +732,12 @@ for expression, text in {**PITFALLS, "Function '2,5*x'": "only what follows the 
     given = [w for w in said if expression in w and text in w]
     check(f"an expression that means something else in C++ is warned about once: {expression}", len(given) == 1, " | ".join(said))
 check("sound expressions are not warned about", len(said) == len(PITFALLS) + 1, " | ".join(said))
+
+besideRun = p.plot("beside")
+for what, (_, side) in BESIDE.items():
+    text = f"are within the range of the bins{side} (is the range in the unit of the data?)"
+    check(f"bins beside all values are warned about: {what}", any(text in w for w in besideRun.warnings()), " | ".join(besideRun.warnings()))
+check("each of them once", len(besideRun.warnings()) == len(BESIDE), " | ".join(besideRun.warnings()))
 
 errorRun = p.plot("errors")
 for plotName, (what, text) in errors.items():

@@ -44,6 +44,8 @@
 #include <TMap.h>
 #include <TMultiGraph.h>
 #include <TNamed.h>
+#include <TProfile.h>
+#include <TProfile2D.h>
 #include <TRefArray.h>
 #include <TSystem.h>
 #include <TTree.h>
@@ -3267,8 +3269,31 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
   string message = fmt::format("{} {} of data source {}: {}{}{}, {}, {}, {:.1f} s", type, name, dataSource, plural(nEntries.value_or(0), "row"), (inputsDescription.empty()) ? "" : " from " + inputsDescription, joinsDescription, plural(nRequests, "data item"), loops, seconds);
   logger::log("{}", message);  // the details of reading
   for (const auto& [info, counts] : entryCounts) {
-    if (counts.second) continue;
     const string description = info->GetDescription();
+    if (counts.second) {
+      // every entry is beside the bins given (e.g. GeV and MeV mixed up): an empty frame would not say so
+      const auto result = mDataBuffer[dataSource].find(name + info->GetNameSuffix());
+      const auto* hist = (result != mDataBuffer[dataSource].end()) ? dynamic_cast<const TH1*>(result->second.get()) : nullptr;
+      if (!hist) continue;
+      auto isFilled = [hist](int32_t cell) {
+        if (const auto* profile = dynamic_cast<const TProfile*>(hist)) return profile->GetBinEntries(cell) != 0.;
+        if (const auto* profile = dynamic_cast<const TProfile2D*>(hist)) return profile->GetBinEntries(cell) != 0.;
+        return hist->GetBinContent(cell) != 0. || hist->GetBinError(cell) != 0.;
+      };
+      bool inside = false;  // found with the first filled bin
+      bool beside = false;
+      for (int32_t cell = 0; cell < hist->GetNcells() && !inside; ++cell) {
+        if (!isFilled(cell)) continue;
+        (hist->IsBinUnderflow(cell) || hist->IsBinOverflow(cell) ? beside : inside) = true;
+      }
+      if (beside && !inside) {
+        const bool isOneDim = hist->GetDimension() == 1;
+        const string side = (isOneDim && !isFilled(0)) ? ": all above it" : (isOneDim && !isFilled(hist->GetNbinsX() + 1)) ? ": all below it"
+                                                                                                                           : "";
+        logger::warning("No entries of {} ({}) are within the range of the bins{} (is the range in the unit of the data?).", what, description, side);
+      }
+      continue;
+    }
     // valid C++ (a number made of the characters), written by users of Python
     // (a single character in single quotes is one, and what stands between two of them is no text: a == 'x' || a == 'y')
     static const std::regex quoted(R"("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')");
