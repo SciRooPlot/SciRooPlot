@@ -75,6 +75,7 @@
 #include <regex>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <sys/stat.h>
@@ -3199,8 +3200,11 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
           // their range refers to all rows of the tree, so they apply the filter after it
           const bool hasEntryRange = info->entries.max.has_value();
           ROOT::RDF::RNode node = (hasEntryRange) ? base : matched;
-          // only a compiler error is a reason: RDataFrame's own message just points to it
-          auto reasonOf = [&](const std::exception&) { return first_error(rootOutput.Text().substr(outputStart), false); };
+          // only a compiler error is a reason: RDataFrame's own message just points to it (a range_error comes from the check of the request)
+          auto reasonOf = [&](const std::exception& e) -> string {
+            if (dynamic_cast<const std::range_error*>(&e)) return e.what();
+            return first_error(rootOutput.Text().substr(outputStart), false);
+          };
           if (defineAliases(node, *info) && request.Prepare(node, sharedNodes, (hasEntryRange) ? matchColumns : vector<string>{}, reasonOf)) {
             requests.push_back(std::move(request));
           } else {

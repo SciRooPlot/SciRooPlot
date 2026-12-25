@@ -54,8 +54,8 @@ size_t edit_distance(const std::string& a, const std::string& b);
 std::string expression_pitfall(const std::string& expression);
 
 // what makes a formula one that ROOT must not see, since it crashes or never returns compiling it: brackets that do not match, a quotation
-// mark without its partner, a comment; empty if there is nothing of that kind
-std::string formula_error(const std::string& formula);
+// mark without its partner, a comment (one that ends is fine in C++ code); empty if there is nothing of that kind
+std::string formula_error(const std::string& formula, bool isCode = false);
 
 // a count with its noun: 1 file, 2 files (2 passes with suffix "es")
 inline std::string plural(size_t n, const std::string& word, const std::string& suffix = "s")
