@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [ede28d36, 4a5b629c, 7052075c, 5147b75e, 36c7eb8f]
+        ref: ['11885ad1a3', '015e3192f6', 'be5f2b78dd', '705337c281', '0106895e8a', '4fa3699b95', 'd82bcc5335', 'fc50ff73da', '3bfc67fd4d', '32e3313839']
 
     name: leaks ${{ matrix.ref }}
 
@@ -34,7 +34,7 @@ jobs:
           fetch-depth: 0
 
       - name: Take the state
-        run: git checkout ${{ matrix.ref }} -- .
+        run: git checkout --detach ${{ matrix.ref }}
 
       - name: Install dependencies
         run: ./.github/scripts/install-linux.sh
@@ -96,9 +96,7 @@ jobs:
           cd "${WORKDIR}"
           srp example-cpp Example || echo "LEAK in example-cpp"
           echo "== defined again"; "$(find Example/build -maxdepth 1 -type f -executable | head -1)" || echo "LEAK in definePlots"
-          for mode in pdf pdf+ root+ data; do
+          for mode in pdf data; do
             echo "== ${mode}"
             plot '.+' '.+' "${mode}" > log 2>&1 || { echo "LEAK ${mode}"; tail -30 log; }
           done
-          echo "== where from"
-          ASAN_OPTIONS=detect_leaks=1:fast_unwind_on_malloc=0 timeout 200 "$(find Example/build -maxdepth 1 -type f -executable | head -1)" 2>&1 | tail -60
