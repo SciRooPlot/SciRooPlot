@@ -38,6 +38,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <sys/file.h>
@@ -256,11 +257,10 @@ void Config::LoadConfig()
   // read global settings: the keys and values are those of the srp commands; a bad value is ignored on its own
   std::error_code existsError;  // a config path that cannot be checked (a symlink loop, no permission) counts as empty instead of aborting
   if (std::filesystem::exists(mSettingsFile, existsError)) {
-    ptree settingsTree;
-    try {
-      read_info(mSettingsFile, settingsTree);
-    } catch (const std::exception& e) {
-      std::cerr << "Could not load settings file " << mSettingsFile << ": " << util::without_final_period(e.what()) << ". Using default settings." << std::endl;
+    string readError;
+    const ptree settingsTree = ReadSettings(&readError);
+    if (!readError.empty()) {
+      std::cerr << "Could not load settings file " << mSettingsFile << ": " << readError << ". " << ((settingsTree.empty()) ? "Using default settings." : "Only its lines that can be read are used.") << std::endl;
     }
     for (const auto& [key, node] : settingsTree) {
       const auto valid = ApplySetting(key, node.data());
@@ -282,6 +282,35 @@ void Config::LoadConfig()
       mProjectsUnreadable = true;
     }
   }
+}
+
+//**************************************************************************************************
+/**
+ * Reads settings.info. In a file that cannot be read as a whole (a stray brace or quotation mark typed into it) every line is read on its
+ * own, a setting each, and those that cannot be are left out.
+ */
+//**************************************************************************************************
+ptree Config::ReadSettings(string* readError) const
+{
+  ptree settings;
+  try {
+    read_info(mSettingsFile, settings);
+    return settings;
+  } catch (const std::exception& e) {
+    if (readError) *readError = util::without_final_period(e.what());
+  }
+  settings.clear();
+  std::ifstream file(mSettingsFile);
+  for (string line; std::getline(file, line);) {
+    try {
+      std::istringstream text(line);
+      ptree setting;
+      read_info(text, setting);
+      settings.insert(settings.end(), setting.begin(), setting.end());
+    } catch (const std::exception&) {
+    }
+  }
+  return settings;
 }
 
 //**************************************************************************************************
@@ -468,12 +497,7 @@ bool Config::Save()
     Lock lock(mPath);
     std::error_code existsError;
     if (std::filesystem::exists(mSettingsFile, existsError)) {
-      ptree settingsTree;
-      try {
-        read_info(mSettingsFile, settingsTree);
-      } catch (const std::exception&) {
-      }
-      for (const auto& [key, node] : settingsTree) {
+      for (const auto& [key, node] : ReadSettings()) {
         if (!mChangedSettings.count(key)) ApplySetting(key, node.data());  // bad entries were reported at start and are dropped
       }
     }

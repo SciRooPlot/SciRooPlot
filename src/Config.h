@@ -180,6 +180,7 @@ class Config
     std::map<std::string, std::string> mProperties;
   };
   // the projects and the current project in projects.info (throws if it cannot be read); report: names the projects left out for their name
+  boost::property_tree::ptree ReadSettings(std::string* readError = nullptr) const;
   void ReadProjects(std::map<std::string, Project>& projects, std::string& current, bool report) const;
 
   std::map<std::string, Project> mProjects;

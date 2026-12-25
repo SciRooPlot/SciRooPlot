@@ -113,6 +113,18 @@ check("the valid entries of an edited settings.info are kept", shown(config).get
 again = run(SRP, "settings", config=config)
 text = read_text(os.path.join(config, "settings.info"))
 check("an edited settings.info is written again without the bad entries", not [line for line in again.text.splitlines() if "settings.info" in line] and "foo" not in text and "loud" not in text and "-3" not in text and "matchmode contains" in text, again.tail() + text)
+# lines that cannot be read (a stray bracket, a quote never closed): the others still count, also after the next change
+for what, line in (("bracket", "{"), ("closing bracket", "}"), ("quote", 'matchmode "contains')):
+    with open(os.path.join(config, "settings.info"), "w") as f:
+        f.write(f"verbosity error\n{line}\nbitmapscale 3\n")
+    out = run(SRP, "settings", config=config)
+    reports = [text for text in out.text.splitlines() if "settings.info" in text]
+    check(f"a stray {what} in settings.info: one message", len(reports) == 1 and "Only its lines that can be read are used" in reports[0], f"{reports}")
+    before = shown(config)
+    check(f"a stray {what} in settings.info: the other settings are kept", before.get("verbosity") == "error" and before.get("bitmapscale") == "3", f"{before}")
+    run(SRP, "screenscale", "0.7", config=config)
+    after = shown(config)
+    check(f"a stray {what} in settings.info: kept by the next change", (after.get("verbosity"), after.get("bitmapscale"), after.get("screenscale")) == ("error", "3", "0.7"), f"{after}")
 # a program setting a locale with a decimal comma (Python's locale.setlocale) reads and keeps the scales (std::stod read 1.5 as 1, and saved that)
 comma = config_folder("comma")
 run(SRP, "screenscale", "1.5", config=comma)
