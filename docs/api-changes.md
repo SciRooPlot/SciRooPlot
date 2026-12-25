@@ -92,6 +92,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | C++: adding a plot without a name (`Plot settings; ... p += settings;`) erased the name, group, base plot and description of the plot | They stay unless the added plot sets them | behaviour | Nothing. |
 | Python: `copy.copy()` and `copy.deepcopy()` of a plot, pad, axis, data, box or layout raised "cannot pickle" | Both give an independent copy | behaviour | Nothing. |
 | A plot could be seen in a notebook only by writing a file and opening it | `PlotManager.Show(plot)` (Python) displays it below the cell of a Jupyter notebook; the plot is not added to the manager, no file is written | behaviour | Nothing. |
+| The plots changed with ROOT's style: `Canvas.Style` in `~/.rootrc`, or settings of `gStyle` in the program that makes them (axes, margins, log scales, error bars) | They look as defined, whatever the style; the program keeps its style and palette | behaviour | Nothing. |
 
 ### Input validation
 

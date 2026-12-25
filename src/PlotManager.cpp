@@ -27,6 +27,7 @@
 #include <RVersion.h>
 #endif
 #include <TApplication.h>
+#include <TArrayI.h>
 #include <TBox.h>
 #include <TCanvas.h>
 #include <TColor.h>
@@ -43,6 +44,8 @@
 #include <TPaveText.h>
 #include <TPolyLine.h>
 #include <TROOT.h>
+#include <TStyle.h>
+#include <TVirtualPad.h>
 
 #include <boost/property_tree/info_parser.hpp>
 
@@ -772,10 +775,25 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
     if (wasWebDisplay) gROOT->SetWebDisplay(webDisplay.Data());
     if (!wasMTEnabled) ROOT::DisableImplicitMT();
   });
-  // gStyle keeps the scaled sizes while canvases are on screen; a program drawing on after writing files gets its own back
-  auto styleGuard = make_scope_guard([isInteractiveMode]() {
-    if (!isInteractiveMode) PlotPainter::RestoreStyle();
+  // the look of the plots comes from their definitions only: they are painted with a style of their own, not with what ~/.rootrc
+  // (Canvas.Style) or the calling program changed in gStyle; the program gets its style, its palette and ForceStyle back
+  TStyle* callersStyle = gStyle;
+  TArrayI callersPalette = TColor::GetPalette();
+  gStyle = nullptr;  // a new style takes its axes from gStyle, if there is one
+  auto plotStyle = std::make_unique<TStyle>("SciRooPlot", "style the plots are painted with");
+  {
+    TVirtualPad::TContext keepCurrentPad(nullptr);  // some of its setters paint the current pad again, one of the calling program
+    plotStyle->Reset("Modern");
+  }
+  plotStyle->cd();
+  auto styleGuard = make_scope_guard([&plotStyle, callersStyle, &callersPalette, wasForced = gROOT->GetForceStyle()]() {
+    PlotPainter::RestoreStyle();
+    gStyle = callersStyle;
+    plotStyle.reset();
+    TColor::SetPalette(callersPalette.GetSize(), callersPalette.GetArray());
+    gROOT->ForceStyle(wasForced);
   });
+  gROOT->ForceStyle(false);
   if (!wasMTEnabled) ROOT::EnableImplicitMT();
   gROOT->SetWebDisplay("off");
   auto quiet = ignore_root_messages_below(kWarning);
