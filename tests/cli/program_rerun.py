@@ -186,8 +186,10 @@ for sh in SHELLS:
     shell("plot g p list", sh, config=config)
     shutil.copy(os.path.join(config, "..", f"other_{sh}", "def.py"), os.path.join(config, "..", f"own_{sh}", "def.py"))
     touch(os.path.join(config, "..", f"own_{sh}"), os.path.join(config, "own", "plots.info"), os.path.join(config, "..", f"own_{sh}", "def.py"))
+    others = plots_info(config, "other")
     out = shell("plot g p list", sh, config=config)
     check(f"{sh}: a program saving another project is named in a warning", out.rc == 0 and any("did not save the plot definitions of the current project" in w for w in out.warnings()), out.tail())
+    check(f"{sh}: the definitions of the other project, which has a program of its own, are kept, an error says what to write", plots_info(config, "other") == others and any("Nothing is saved to project other" in e and 'PlotManager("own")' in e for e in out.errors()), out.tail())
     check(f"{sh}: then the plot binary run by plot does not warn a second time", not any("may be outdated: its program changed" in w for w in out.warnings()), out.tail())
     # a missing program
     os.remove(os.path.join(config, "..", f"own_{sh}", "def.py"))

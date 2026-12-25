@@ -2135,6 +2135,14 @@ bool PlotManager::Impl::SaveProject() const
     logger::error("No valid config path; cannot save project {}.", mProjectName);
     return false;
   }
+  // run by plot for another project (a program copied from it): the definitions of a project with a program of its own are not replaced
+  if (const char* runFor = std::getenv("SCIROOPLOT_RUN_BY_PLOT"); runFor && mProjectName != runFor && Config::Get().Exists(runFor) && Config::Get().Exists(mProjectName)) {
+    const string ownProgram = Config::Get().Property(mProjectName, "program");
+    if (const string program = Config::Get().Property(runFor, "program"); ownProgram != program) {
+      logger::error("Nothing is saved to project {}, which has its own program ({}). To save the plots of {} to project {}, write PlotManager(\"{}\") in it.", mProjectName, ownProgram, program, runFor, runFor);
+      return false;
+    }
+  }
   namespace fs = std::filesystem;
 
   std::error_code ec;
