@@ -2975,38 +2975,54 @@ auto Plot::Pad::Data::SetNpx(int32_t nx, optional<int32_t> ny) -> decltype(*this
   mNpy = ny;
   return *this;
 }
-void Plot::Pad::Data::CheckNormRange(optional<double_t>& min, optional<double_t>& max, const string& setter) const
+void Plot::Pad::Data::SetNormRange(optional<double_t>& normMin, optional<double_t>& normMax, double_t min, double_t max, const string& setter) const
 {
-  if (min && !CheckFinite(*min, setter + " range minimum of " + GetName())) min.reset();
-  if (max && !CheckFinite(*max, setter + " range maximum of " + GetName())) max.reset();
-  if (min && max && !(*min < *max)) {
-    logger::warning("The range [{}, {}] of {} of {} is ignored: it is empty.", *min, *max, setter, GetName());
-    min.reset();
-    max.reset();
+  if (min >= max) {
+    logger::warning("The range [{}, {}] of {} of {} is ignored: it is empty.", min, max, setter, GetName());
+    return;
   }
+  // an infinite limit leaves its side open
+  constexpr double_t inf = std::numeric_limits<double_t>::infinity();
+  if (min != -inf && CheckFinite(min, setter + " range minimum of " + GetName())) normMin = min;
+  if (max != inf && CheckFinite(max, setter + " range maximum of " + GetName())) normMax = max;
 }
-auto Plot::Pad::Data::Normalize(optional<double_t> min, optional<double_t> max) -> decltype(*this)
+auto Plot::Pad::Data::Normalize() -> decltype(*this)
 {
-  CheckNormRange(min, max, "Normalize");
   mModify.scaleBinWidthNorm = false;
-  mModify.normMin = min;
-  mModify.normMax = max;
+  mModify.normMin.reset();
+  mModify.normMax.reset();
   return *this;
 }
-auto Plot::Pad::Data::NormalizeArea(optional<double_t> min, optional<double_t> max) -> decltype(*this)
+auto Plot::Pad::Data::Normalize(double_t min, double_t max) -> decltype(*this)
 {
-  CheckNormRange(min, max, "NormalizeArea");
+  Normalize();
+  SetNormRange(mModify.normMin, mModify.normMax, min, max, "Normalize");
+  return *this;
+}
+auto Plot::Pad::Data::NormalizeArea() -> decltype(*this)
+{
   mModify.scaleBinWidthNorm = true;
-  mModify.normMin = min;
-  mModify.normMax = max;
+  mModify.normMin.reset();
+  mModify.normMax.reset();
   return *this;
 }
-auto Plot::Pad::Data::NormalizeToMaximum(optional<double_t> min, optional<double_t> max) -> decltype(*this)
+auto Plot::Pad::Data::NormalizeArea(double_t min, double_t max) -> decltype(*this)
 {
-  CheckNormRange(min, max, "NormalizeToMaximum");
+  NormalizeArea();
+  SetNormRange(mModify.normMin, mModify.normMax, min, max, "NormalizeArea");
+  return *this;
+}
+auto Plot::Pad::Data::NormalizeToMaximum() -> decltype(*this)
+{
   mModify.normMaximum = true;
-  mModify.normMaximumMin = min;
-  mModify.normMaximumMax = max;
+  mModify.normMaximumMin.reset();
+  mModify.normMaximumMax.reset();
+  return *this;
+}
+auto Plot::Pad::Data::NormalizeToMaximum(double_t min, double_t max) -> decltype(*this)
+{
+  NormalizeToMaximum();
+  SetNormRange(mModify.normMaximumMin, mModify.normMaximumMax, min, max, "NormalizeToMaximum");
   return *this;
 }
 auto Plot::Pad::Data::NormalizeColumns() -> decltype(*this)
@@ -3142,9 +3158,19 @@ auto Plot::Pad::Data::Project(const vector<uint8_t>& dims, const vector<tuple<ui
   SetProjInfo(dims, ranges, unit);
   return *this;
 }
+auto Plot::Pad::Data::ProjectX() -> decltype(*this)
+{
+  SetProjInfo({0}, {{1, 0, -1}}, {});
+  return *this;
+}
 auto Plot::Pad::Data::ProjectX(double_t minY, double_t maxY, optional<range_unit_t> unit) -> decltype(*this)
 {
   SetProjInfo({0}, {{1, minY, maxY}}, unit);
+  return *this;
+}
+auto Plot::Pad::Data::ProjectY() -> decltype(*this)
+{
+  SetProjInfo({1}, {{0, 0, -1}}, {});
   return *this;
 }
 auto Plot::Pad::Data::ProjectY(double_t minX, double_t maxX, optional<range_unit_t> unit) -> decltype(*this)
@@ -3167,7 +3193,7 @@ auto Plot::Pad::Data::Profile(uint8_t averagedAxis, const vector<uint8_t>& dims,
 }
 void Plot::Pad::Data::SetProjInfo(const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<range_unit_t> unit, optional<bool> isProfile, optional<uint8_t> averagedAxis)
 {
-  // 0, -1 in axis values (ProjectX() etc. without arguments) is the whole axis
+  // 0, -1 without bin_numbers (ProjectX() etc. without arguments) is the whole axis
   const bool isBins = unit == bin_numbers;
   auto isWholeAxis = [isBins](const auto& range) { return !isBins && std::get<1>(range) == 0. && std::get<2>(range) == -1.; };
   const bool hasValues = !std::all_of(ranges.begin(), ranges.end(), isWholeAxis);
@@ -3191,9 +3217,19 @@ void Plot::Pad::Data::SetProjInfo(const vector<uint8_t>& dims, const vector<tupl
   }
   mProjInfo = {dims, valid, isUserCoord, isProfile, averagedAxis};
 }
+auto Plot::Pad::Data::ProfileX() -> decltype(*this)
+{
+  SetProjInfo({0}, {{1, 0, -1}}, {}, true);
+  return *this;
+}
 auto Plot::Pad::Data::ProfileX(double_t minY, double_t maxY, optional<range_unit_t> unit) -> decltype(*this)
 {
   SetProjInfo({0}, {{1, minY, maxY}}, unit, true);
+  return *this;
+}
+auto Plot::Pad::Data::ProfileY() -> decltype(*this)
+{
+  SetProjInfo({1}, {{0, 0, -1}}, {}, true);
   return *this;
 }
 auto Plot::Pad::Data::ProfileY(double_t minX, double_t maxX, optional<range_unit_t> unit) -> decltype(*this)
@@ -3851,9 +3887,17 @@ auto Plot::Pad::Ratio::Project(const vector<uint8_t>& dims, const vector<tuple<u
 {
   return SelectInput("Project", [&]() { Data::Project(dims, ranges, unit); });
 }
+auto Plot::Pad::Ratio::ProjectX() -> decltype(*this)
+{
+  return SelectInput("ProjectX", [&]() { Data::ProjectX(); });
+}
 auto Plot::Pad::Ratio::ProjectX(double_t minY, double_t maxY, optional<range_unit_t> unit) -> decltype(*this)
 {
   return SelectInput("ProjectX", [&]() { Data::ProjectX(minY, maxY, unit); });
+}
+auto Plot::Pad::Ratio::ProjectY() -> decltype(*this)
+{
+  return SelectInput("ProjectY", [&]() { Data::ProjectY(); });
 }
 auto Plot::Pad::Ratio::ProjectY(double_t minX, double_t maxX, optional<range_unit_t> unit) -> decltype(*this)
 {
@@ -3867,9 +3911,17 @@ auto Plot::Pad::Ratio::Profile(uint8_t averagedAxis, const vector<uint8_t>& dims
 {
   return SelectInput("Profile", [&]() { Data::Profile(averagedAxis, dims, ranges, unit); });
 }
+auto Plot::Pad::Ratio::ProfileX() -> decltype(*this)
+{
+  return SelectInput("ProfileX", [&]() { Data::ProfileX(); });
+}
 auto Plot::Pad::Ratio::ProfileX(double_t minY, double_t maxY, optional<range_unit_t> unit) -> decltype(*this)
 {
   return SelectInput("ProfileX", [&]() { Data::ProfileX(minY, maxY, unit); });
+}
+auto Plot::Pad::Ratio::ProfileY() -> decltype(*this)
+{
+  return SelectInput("ProfileY", [&]() { Data::ProfileY(); });
 }
 auto Plot::Pad::Ratio::ProfileY(double_t minX, double_t maxX, optional<range_unit_t> unit) -> decltype(*this)
 {

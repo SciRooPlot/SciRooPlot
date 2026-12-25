@@ -238,9 +238,12 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Data& SetContours(const std::vector<double>& contours)` — colour levels (also of the colour scale, if this is the first map of the pad)
 - `Data& SetContours(int32_t nContours)` — n equal colour levels (a 3d histogram: its boxes too)
 - `Data& SetNpx(int32_t nx, std::optional<int32_t> ny = {})`
-- `Data& Normalize(std::optional<double_t> min = {}, std::optional<double_t> max = {})` — the sum of the bins becomes 1
-- `Data& NormalizeArea(std::optional<double_t> min = {}, std::optional<double_t> max = {})` — the area (contents times bin widths, added up) becomes 1; for data already divided by the bin widths (e.g. dN/dpT), counts need Density()
-- `Data& NormalizeToMaximum(std::optional<double_t> min = {}, std::optional<double_t> max = {})`
+- `Data& Normalize()` — the sum of the bins becomes 1
+- `Data& Normalize(double_t min, double_t max)`
+- `Data& NormalizeArea()` — the area (contents times bin widths, added up) becomes 1; for data already divided by the bin widths (e.g. dN/dpT), counts need Density()
+- `Data& NormalizeArea(double_t min, double_t max)`
+- `Data& NormalizeToMaximum()`
+- `Data& NormalizeToMaximum(double_t min, double_t max)`
 - `Data& NormalizeColumns()`
 - `Data& NormalizeRows()`
 - `Data& Scale(double_t scaleFactor)`
@@ -260,12 +263,16 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Data& Smooth(uint16_t nIterSmooth = 1)`
 - `Data& Cumulative(bool forward = true)`
 - `Data& Project(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})`
-- `Data& ProjectX(double_t minY = 0, double_t maxY = -1, std::optional<range_unit_t> unit = {})` — onto x, range in y (2d and 3d histos)
-- `Data& ProjectY(double_t minX = 0, double_t maxX = -1, std::optional<range_unit_t> unit = {})` — onto y, range in x (2d and 3d histos)
+- `Data& ProjectX()` — onto x, range in y (2d and 3d histos)
+- `Data& ProjectX(double_t minY, double_t maxY, std::optional<range_unit_t> unit = {})`
+- `Data& ProjectY()` — onto y, range in x (2d and 3d histos)
+- `Data& ProjectY(double_t minX, double_t maxX, std::optional<range_unit_t> unit = {})`
 - `Data& Profile(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})` — mean of the only axis besides dims, along dims
 - `Data& Profile(uint8_t averagedAxis, const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})` — mean of averagedAxis along dims
-- `Data& ProfileX(double_t minY = 0, double_t maxY = -1, std::optional<range_unit_t> unit = {})` — for 2d histos
-- `Data& ProfileY(double_t minX = 0, double_t maxX = -1, std::optional<range_unit_t> unit = {})` — for 2d histos
+- `Data& ProfileX()` — for 2d histos
+- `Data& ProfileX(double_t minY, double_t maxY, std::optional<range_unit_t> unit = {})`
+- `Data& ProfileY()` — for 2d histos
+- `Data& ProfileY(double_t minX, double_t maxX, std::optional<range_unit_t> unit = {})`
 - `Data& Project(const std::vector<data_dim_t>& dataDims, std::optional<std::string> weight = {})`
 - `Data& Project1D(data_dim_t x, std::optional<std::string> weight = {})`
 - `Data& Project2D(data_dim_t x, data_dim_t y, std::optional<std::string> weight = {})`
@@ -300,12 +307,16 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Ratio& Both()` — following modifiers act on numerator and denominator, before the division
 - `Ratio& Result()` — following modifiers act on the ratio itself (default)
 - `Ratio& Project(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})`
-- `Ratio& ProjectX(double_t minY = 0, double_t maxY = -1, std::optional<range_unit_t> unit = {})`
-- `Ratio& ProjectY(double_t minX = 0, double_t maxX = -1, std::optional<range_unit_t> unit = {})`
+- `Ratio& ProjectX()`
+- `Ratio& ProjectX(double_t minY, double_t maxY, std::optional<range_unit_t> unit = {})`
+- `Ratio& ProjectY()`
+- `Ratio& ProjectY(double_t minX, double_t maxX, std::optional<range_unit_t> unit = {})`
 - `Ratio& Profile(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})`
 - `Ratio& Profile(uint8_t averagedAxis, const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})`
-- `Ratio& ProfileX(double_t minY = 0, double_t maxY = -1, std::optional<range_unit_t> unit = {})`
-- `Ratio& ProfileY(double_t minX = 0, double_t maxX = -1, std::optional<range_unit_t> unit = {})`
+- `Ratio& ProfileX()`
+- `Ratio& ProfileX(double_t minY, double_t maxY, std::optional<range_unit_t> unit = {})`
+- `Ratio& ProfileY()`
+- `Ratio& ProfileY(double_t minX, double_t maxX, std::optional<range_unit_t> unit = {})`
 - `Ratio& Project(const std::vector<data_dim_t>& dataDims, std::optional<std::string> weight = {})`
 - `Ratio& Project1D(data_dim_t x, std::optional<std::string> weight = {})`
 - `Ratio& Project2D(data_dim_t x, data_dim_t y, std::optional<std::string> weight = {})`

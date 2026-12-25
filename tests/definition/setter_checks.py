@@ -372,7 +372,7 @@ for what, (call, text) in NAMED.items():
     S.check(f"the message names what it refers to: {what}", text in printed, printed.strip())
 
 
-# Normalize and NormalizeArea: numbers are the range, a bool is refused (in C++ deleted overloads)
+# Normalize and NormalizeArea: two numbers are the range, one alone or a bool is refused (in C++ no overload or deleted ones)
 def modifiers_of(call):
     data = S.S.Plot("a", "g", "1d")[1].AddData("h", "s")
     call(data)
@@ -385,18 +385,23 @@ RANGE_CALLS = {
     "Area()": (lambda d: d.NormalizeArea(), 1),
     "(2.0, 6.0)": (lambda d: d.Normalize(2.0, 6.0), 3),
     "(0, 1)": (lambda d: d.Normalize(0, 1), 3),
-    "(2.0)": (lambda d: d.Normalize(2.0), 2),
-    "(1)": (lambda d: d.Normalize(1), 2),
-    "(None, 6.0)": (lambda d: d.Normalize(None, 6.0), 2),
+    "(2.0, inf)": (lambda d: d.Normalize(2.0, float("inf")), 2),
+    "(-inf, 6.0)": (lambda d: d.Normalize(float("-inf"), 6.0), 2),
+    "(2.0, 6.0) and ()": (lambda d: d.Normalize(2.0, 6.0).Normalize(), 1),
     "Area(2.0, 6.0)": (lambda d: d.NormalizeArea(2.0, 6.0), 3),
 }
 for what, (call, nLines) in RANGE_CALLS.items():
     lines = modifiers_of(call)
     S.check(f"Normalize{what}: range and kind as given", len(lines) == nLines and any("true" in line for line in lines) == ("Area" in what), str(lines))
 for method in ("Normalize", "NormalizeArea", "NormalizeToMaximum"):
-    for arguments in ((True,), (False, 2.0, 6.0), (True, 2.0), (2.0, True), (2.0, 6.0, True)):
+    for arguments in ((True,), (2.0,), (None, 6.0), (False, 2.0, 6.0), (True, 2.0), (2.0, True), (2.0, 6.0, True)):
         result, _ = S.captured(lambda method=method, arguments=arguments: getattr(S.S.Data("h", "s"), method)(*arguments))
         S.check(f"{method}{arguments} is refused", isinstance(result, TypeError), repr(result))
+    S.check(f"{method}(max=6.0) is refused", isinstance(S.captured(lambda method=method: getattr(S.S.Data("h", "s"), method)(max=6.0))[0], TypeError))
+for method in ("ProjectX", "ProjectY", "ProfileX", "ProfileY"):
+    other = "Y" if method.endswith("X") else "X"
+    for what, call in {"(2)": lambda f: f(2), "(max=3)": lambda f, other=other: f(**{f"max{other}": 3}), "(unit)": lambda f: f(unit=S.S.bin_numbers)}.items():
+        S.check(f"{method}{what} is refused: a range has two limits", isinstance(S.captured(lambda method=method, call=call: call(getattr(S.S.Data("h", "s"), method)))[0], TypeError))
 for flag in (True, False):
     result, _ = S.captured(lambda flag=flag: S.S.Data("h", "s").ProjectX(1, 5, flag))
     S.check(f"a projection range with {flag} is refused: only bin_numbers says what its numbers are", isinstance(result, TypeError), repr(result))
