@@ -2220,14 +2220,16 @@ plot[1].AddData("h", "src").Density()                       # counts → probabi
 plot[1].AddData("h", "src").Normalize(0.6, 0.9)             # integral taken only in that range
 plot[1].AddData("h", "src").Cumulative(False)               # summed from the right
 plot[1].AddData("h", "src").ScaleX(1000.0).Scale(0.5)
-plot[1].AddData("h2", "src").ProjectY(10, 20)               # y for x in [10, 20] (bin numbers: ProjectY(10, 20, bin_numbers))
+plot[1].AddData("h2", "src").ProjectY(10, 20)               # y for x in [10, 20]
+plot[1].AddData("h2", "src").ProjectY(10, 20, bin_numbers)  # y for the x bins 10 to 20
 plot[1].AddData("h2", "src").ProfileX()
 plot[1].AddData("h2", "src").RebinX(4).ProjectX(0.0, 1.0)          # projected first, whatever the order`, cpp: `plot[1].AddData("h", "src").RebinX(2).Normalize();
 plot[1].AddData("h", "src").Density();                      // counts → probability density
 plot[1].AddData("h", "src").Normalize(0.6, 0.9);            // integral taken only in that range
 plot[1].AddData("h", "src").Cumulative(false);              // summed from the right
 plot[1].AddData("h", "src").ScaleX(1000.0).Scale(0.5);
-plot[1].AddData("h2", "src").ProjectY(10, 20);              // y for x in [10, 20] (bin numbers: ProjectY(10, 20, bin_numbers))
+plot[1].AddData("h2", "src").ProjectY(10, 20);              // y for x in [10, 20]
+plot[1].AddData("h2", "src").ProjectY(10, 20, bin_numbers); // y for the x bins 10 to 20
 plot[1].AddData("h2", "src").ProfileX();
 plot[1].AddData("h2", "src").RebinX(4).ProjectX(0.0, 1.0);         // projected first, whatever the order` },
   plots: { py: `plot = Plot("name", "group/sub", "1d")
