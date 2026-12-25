@@ -8343,7 +8343,19 @@ optional<data_ptr_t> PlotPainter::GetDataClone(TObject* obj)
       if (dim == 1) {
         return static_cast<TGraph*>(dropDefaultFill(teff->CreateGraph()));
       } else if (dim == 2) {
-        return static_cast<TH2*>(dropDefaultFill(teff->CreateHistogram()));
+        // the histogram ROOT makes holds the efficiencies without errors (read as the roots of the efficiencies): each bin gets the mean
+        // of its lower and upper error, as a graph drawn as a histogram; a bin of efficiency 0 stays without (with an error ROOT would
+        // colour it, also where no event was counted)
+        auto* hist = dropDefaultFill(teff->CreateHistogram());
+        hist->Sumw2();
+        for (int32_t binX = 1; binX <= hist->GetNbinsX(); ++binX) {
+          for (int32_t binY = 1; binY <= hist->GetNbinsY(); ++binY) {
+            const int32_t bin = teff->GetGlobalBin(binX, binY);
+            const bool isZero = hist->GetBinContent(binX, binY) == 0.;
+            hist->SetBinError(binX, binY, (isZero) ? 0. : 0.5 * (teff->GetEfficiencyErrorLow(bin) + teff->GetEfficiencyErrorUp(bin)));
+          }
+        }
+        return static_cast<TH2*>(hist);
       }
     } else {
       return static_cast<T*>(obj->Clone());

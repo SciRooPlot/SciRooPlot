@@ -311,7 +311,16 @@ def kind_reference(kind, values, rows, integer, rng_, weights):
         efficiency = own(ROOT.TEfficiency(*hists))
         if efficiency.UsesWeights():
             efficiency.SetStatisticOption(ROOT.TEfficiency.kFNormal)
-        return own(efficiency.CreateGraph() if kind != "efficiency2d" else efficiency.CreateHistogram())
+        if kind != "efficiency2d":
+            return own(efficiency.CreateGraph())
+        # ROOT's map has no errors: each bin with a fraction above 0 has the mean of its lower and upper error
+        hist = own(efficiency.CreateHistogram())
+        hist.Sumw2()
+        for ix in range(1, hist.GetNbinsX() + 1):
+            for iy in range(1, hist.GetNbinsY() + 1):
+                cell = efficiency.GetGlobalBin(ix, iy)
+                hist.SetBinError(ix, iy, 0.5 * (efficiency.GetEfficiencyErrorLow(cell) + efficiency.GetEfficiencyErrorUp(cell)) if hist.GetBinContent(ix, iy) else 0.0)
+        return hist
     if kind == "scatter2":
         return {"x": list(values), "y": list(col["y"])}
     if kind == "scatter3":
