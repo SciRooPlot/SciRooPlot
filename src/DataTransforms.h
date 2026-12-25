@@ -111,7 +111,7 @@ void FitToView(TH1* hist, const TH1* frame, bool dropHidden);
 
 //**************************************************************************************************
 /**
- * Copy the line, fill and marker attributes of an object; for functions also title, number of points and contour levels, scaled by the content factor as TH1::Scale scales them
+ * Copies the line, fill and marker attributes of an object; for functions also title, number of points and contour levels, scaled by the content factor as TH1::Scale scales them
  * (CopyFuncAttributes).
  */
 //**************************************************************************************************

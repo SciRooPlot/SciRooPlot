@@ -262,7 +262,7 @@ bool PlotManager::DataReader::IsValidDataSourceName(const string& dataSource)
 
 //**************************************************************************************************
 /**
- * Define the inputs of a data source: files, folders within files (file.root:folder), directories or wildcard patterns.
+ * Defines the inputs of a data source: files, folders within files (file.root:folder), directories or wildcard patterns.
  */
 //**************************************************************************************************
 void PlotManager::DataReader::AddDataSource(const string& dataSource, const vector<string>& inputs, bool replace)
@@ -319,7 +319,7 @@ void PlotManager::DataReader::AddDataSource(const string& dataSource, const stri
 
 //**************************************************************************************************
 /**
- * Define the inputs of a data source by objects in memory: they are copied into the user data file, which becomes an input of it.
+ * Defines the inputs of a data source by objects in memory: they are copied into the user data file, which becomes an input of it.
  */
 //**************************************************************************************************
 void PlotManager::DataReader::AddDataSource(const string& dataSource, const vector<TObject*>& inputs, bool replace)
@@ -538,7 +538,7 @@ void PlotManager::DataReader::ForgetBufferedData(const string& dataSource)
 
 //**************************************************************************************************
 /**
- * Save dataSource properties currently defined in the manager to a config file.
+ * Saves dataSource properties currently defined in the manager to a config file.
  */
 //**************************************************************************************************
 bool PlotManager::DataReader::SaveDataSources(const optional<string>& file) const
@@ -580,7 +580,7 @@ bool PlotManager::DataReader::SaveDataSources(const optional<string>& file) cons
 
 //**************************************************************************************************
 /**
- * Load dataSource properties from config file into manager.
+ * Loads dataSource properties from config file into manager.
  */
 //**************************************************************************************************
 void PlotManager::DataReader::LoadDataSources(const optional<string>& file, bool replace)
@@ -633,7 +633,7 @@ vector<string> PlotManager::DataReader::MatchFolders(TDirectory* topDir, const s
 
 //**************************************************************************************************
 /**
- * Resolve the inputs of a data source as added into the list of inputs to be searched (files or folders within files):
+ * Resolves the inputs of a data source as added into the list of inputs to be searched (files or folders within files):
  * - files keep the order in which they were added, directories are replaced by the files they contain
  *   (recursively, in alphabetical order since directory iteration order is unspecified),
  * - wildcards (*, ?, [...]) in file paths are expanded to all matching files (alphabetical order),
@@ -1681,7 +1681,7 @@ void PlotManager::DataReader::ChainTrees(required_data_t& requiredData)
 
 //**************************************************************************************************
 /**
- * Clear the data loaded for plots of previous GeneratePlots() calls.
+ * Clears the data loaded for plots of previous GeneratePlots() calls.
  */
 //**************************************************************************************************
 void PlotManager::DataReader::ClearDataBuffer()
@@ -1693,7 +1693,7 @@ void PlotManager::DataReader::ClearDataBuffer()
 
 //**************************************************************************************************
 /**
- * Delete a list or folder read from a file with everything in it. Each object is deleted exactly once, also if it is in several lists
+ * Deletes a list or folder read from a file with everything in it. Each object is deleted exactly once, also if it is in several lists
  * (ROOT restores objects shared by several lists as shared), independent of the ownership settings of the collections.
  */
 //**************************************************************************************************
@@ -1973,7 +1973,7 @@ bool PlotManager::DataReader::PrepareInput(TObject*& obj, const string& location
 
 //**************************************************************************************************
 /**
- * Read table data from file (how: util::open_table).
+ * Reads table data from file (how: util::open_table).
  */
 //**************************************************************************************************
 void PlotManager::DataReader::ReadTableData(const string& inputFileName, const string& name, const string& dataSource)
@@ -1985,7 +1985,7 @@ void PlotManager::DataReader::ReadTableData(const string& inputFileName, const s
 
 //**************************************************************************************************
 /**
- * Find the directory, folder or collection at the path below folder (folder itself for an empty path).
+ * Finds the directory, folder or collection at the path below folder (folder itself for an empty path).
  * Nothing is taken out of the structure, so further paths can be looked up in it. Directories belong to their file,
  * lists and folders read from file keys are kept in readCache (shared by all paths into them while the file is read).
  */
@@ -2061,7 +2061,7 @@ void PlotManager::DataReader::WarnTreeInOtherFolders(const string& dataSource, c
 
 //**************************************************************************************************
 /**
- * Find a tree in the inputs of a data source (the same way as when reading the data source).
+ * Finds a tree in the inputs of a data source (the same way as when reading the data source).
  */
 //**************************************************************************************************
 vector<PlotManager::DataReader::tree_input_t> PlotManager::DataReader::FindTreeInputs(const string& dataSource, const string& treeName)
@@ -2769,7 +2769,7 @@ struct PlotManager::DataReader::join_attach_t {
 
 //**************************************************************************************************
 /**
- * Join a tree to a chain: its rows are matched with the rows of the chain either by their number, by the values of key columns
+ * Joins a tree to a chain: its rows are matched with the rows of the chain either by their number, by the values of key columns
  * or by the row number an index column of the chain holds (counted within the joined tree beside each part of the chain).
  * Returns why this is not possible (if so).
  */

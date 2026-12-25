@@ -7339,7 +7339,7 @@ PlotPainter::legend_symbol_t PlotPainter::GetLegendSymbol(TObject* obj, string o
 
 //**************************************************************************************************
 /**
- * Draw the shapes of a pad that belong to one layer, with the final frame (after the axis room): the kinds over the whole frame
+ * Draws the shapes of a pad that belong to one layer, with the final frame (after the axis room): the kinds over the whole frame
  * take its edges, regions in axis values are cut at it, lines and arrows between two points are not cut (as TLine).
  * insertAfter: put the shapes behind this primitive (the frame histogram for the layer behind the data) instead of at the end.
  */

@@ -960,7 +960,7 @@ optional<BoxPlacer::headroom_t> BoxPlacer::Headroom(TPad* pad) const
 
 //**************************************************************************************************
 /**
- * Find a position for a box of the given size (in NDC) within the free area (x1, y1, x2, y2 in NDC) that does not overlap with anything drawn
+ * Finds a position for a box of the given size (in NDC) within the free area (x1, y1, x2, y2 in NDC) that does not overlap with anything drawn
  * (OccupiedCells; replaces TPad::PlaceBox).
  * The box is placed at the free position closest to the given corner of the frame
  * or (for best_corner) closest to the corner where it fits best.

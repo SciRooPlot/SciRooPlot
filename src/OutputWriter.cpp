@@ -161,7 +161,7 @@ void PlotManager::OutputWriter::NoteWritten(const string& path)
 
 //**************************************************************************************************
 /**
- * Save stored plots to .root file.
+ * Saves stored plots to .root file.
  */
 //**************************************************************************************************
 bool PlotManager::OutputWriter::SavePlotsToRootFile()
@@ -267,7 +267,7 @@ void PlotManager::OutputWriter::ReserveColorIndices(TCanvas* canvas)
 
 //**************************************************************************************************
 /**
- * Save the buffered data of the selected plots (keys: data source and name with the suffix of its request) to the data .root file.
+ * Saves the buffered data of the selected plots (keys: data source and name with the suffix of its request) to the data .root file.
  */
 //**************************************************************************************************
 bool PlotManager::OutputWriter::SaveDataToRootFile(const set<std::pair<string, string>>& keys)
@@ -362,7 +362,7 @@ bool PlotManager::OutputWriter::ReplaceOutputFile(const string& tmpPath, const s
 
 //**************************************************************************************************
 /**
- * Create the output directory if needed, with the folders above it.
+ * Creates the output directory if needed, with the folders above it.
  */
 //**************************************************************************************************
 bool PlotManager::OutputWriter::CreateOutputDirectory() const
@@ -438,7 +438,7 @@ void PlotManager::OutputWriter::SetOutputDirectory(const string& path)
 
 //**************************************************************************************************
 /**
- * Set the name of the ROOT file that mode data writes to the output directory (default: Data.root).
+ * Sets the name of the ROOT file that mode data writes to the output directory (default: Data.root).
  */
 //**************************************************************************************************
 void PlotManager::OutputWriter::SetDataRootFile(const string& fileName)

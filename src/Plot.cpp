@@ -343,7 +343,7 @@ void Plot::ReadWidthFromTree(const ptree& tree, optional<float_t>& target, const
 
 //**************************************************************************************************
 /**
- * Read and write the keys of a layout.
+ * Reads and writes the keys of a layout.
  */
 //**************************************************************************************************
 void Plot::ReadLayout(const ptree& tree, layout_t& layout, const string& prefix, const char* style, const char* scale)
@@ -374,7 +374,7 @@ void Plot::PutLayout(ptree& tree, const layout_t& layout, const string& prefix, 
 
 //**************************************************************************************************
 /**
- * Take over the values set in other.
+ * Takes over the values set in other.
  */
 //**************************************************************************************************
 void layout_t::Update(const layout_t& other)
@@ -799,7 +799,7 @@ Plot::Plot(const ptree& plotTree)
 
 //**************************************************************************************************
 /**
- * Update the unique internal name of the plot based on the current name and group.
+ * Updates the unique internal name of the plot based on the current name and group.
  */
 //**************************************************************************************************
 void Plot::UpdateUniqueName()
@@ -820,7 +820,7 @@ uint8_t Plot::CheckedPadID(int64_t padID)
 
 //**************************************************************************************************
 /**
- * Get representation of plot as property tree.
+ * Gets representation of plot as property tree.
  */
 //**************************************************************************************************
 ptree Plot::GetPropertyTree() const
@@ -942,7 +942,7 @@ std::map<char, vector<Plot::shared_group_t>> Plot::GetSharedAxes() const
 
 //**************************************************************************************************
 /**
- * Count number of inputs needed to create the plot.
+ * Counts number of inputs needed to create the plot.
  */
 //**************************************************************************************************
 uint16_t Plot::GetDataCount() const
@@ -1074,7 +1074,7 @@ auto Plot::SetFixAspectRatio(bool fixAspectRatio) -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Set this plot transparent.
+ * Sets this plot transparent.
  */
 //**************************************************************************************************
 auto Plot::SetTransparent() -> decltype(*this)
@@ -1085,7 +1085,7 @@ auto Plot::SetTransparent() -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Apply all settings from plot on top of this plot.
+ * Applies all settings from plot on top of this plot.
  */
 //**************************************************************************************************
 void Plot::operator+=(const Plot& plot)
@@ -1146,7 +1146,7 @@ Plot operator+(const Plot& basePlot, const Plot& plot)
 
 //**************************************************************************************************
 /**
- * Trigger redrawing of axes after all data was drawn to the pad.
+ * Triggers redrawing of axes after all data was drawn to the pad.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetRedrawAxes(bool redraw) -> decltype(*this)
@@ -1157,7 +1157,7 @@ auto Plot::Pad::SetRedrawAxes(bool redraw) -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Accept a hint: what it points at is meant, it is not given again for this pad (for pad 0: for all pads of the plot). The id is the one
+ * Accepts a hint: what it points at is meant, it is not given again for this pad (for pad 0: for all pads of the plot). The id is the one
  * printed after the hint.
  */
 //**************************************************************************************************
@@ -1174,7 +1174,7 @@ auto Plot::Pad::AcceptHint(const string& id) -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Set text size.
+ * Sets text size.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetDefaultTextSize(float_t size) -> decltype(*this)
@@ -1185,7 +1185,7 @@ auto Plot::Pad::SetDefaultTextSize(float_t size) -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Set text colour.
+ * Sets text colour.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetDefaultTextColor(color_t color) -> decltype(*this)
@@ -1201,7 +1201,7 @@ auto Plot::Pad::SetDefaultTextAlpha(float_t alpha) -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Set text font for this pad.
+ * Sets text font for this pad.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetDefaultTextFont(int16_t font) -> decltype(*this)
@@ -1212,7 +1212,7 @@ auto Plot::Pad::SetDefaultTextFont(int16_t font) -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Set default marker size for this pad.
+ * Sets default marker size for this pad.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetDefaultMarkerSize(float_t size) -> decltype(*this)
@@ -1223,7 +1223,7 @@ auto Plot::Pad::SetDefaultMarkerSize(float_t size) -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Set default line width for this pad.
+ * Sets default line width for this pad.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetDefaultLineWidth(float_t width) -> decltype(*this)
@@ -1234,7 +1234,7 @@ auto Plot::Pad::SetDefaultLineWidth(float_t width) -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Set default fill alpha for this pad.
+ * Sets default fill alpha for this pad.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetDefaultFillAlpha(float_t alpha) -> decltype(*this)
@@ -1279,7 +1279,7 @@ vector<tuple<float_t, float_t, float_t, float_t>> Plot::Pad::GradientEndpoints(c
 
 //**************************************************************************************************
 /**
- * Report gradient stops that cannot give the intended colours: fewer than two stops or colours, positions outside [0, 1] or decreasing
+ * Reports gradient stops that cannot give the intended colours: fewer than two stops or colours, positions outside [0, 1] or decreasing
  * (equal neighbours are a hard step), colour components outside [0, 1]. Run once when the gradient is set, which is then ignored (false).
  */
 //**************************************************************************************************
@@ -1360,7 +1360,7 @@ void Plot::Pad::gradient_color_t::Put(ptree& tree, const string& prefix) const
 
 //**************************************************************************************************
 /**
- * Set default marker, line, fill or all colours.
+ * Sets default marker, line, fill or all colours.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetDefaultMarkerColors(const vector<color_t>& colors) -> decltype(*this)
@@ -1427,7 +1427,7 @@ auto Plot::Pad::SetDefaultGradientOf(std::initializer_list<view_defaults_t*> def
 
 //**************************************************************************************************
 /**
- * Set default marker styles.
+ * Sets default marker styles.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetDefaultMarkerStyles(const vector<int16_t>& styles) -> decltype(*this)
@@ -1443,7 +1443,7 @@ auto Plot::Pad::SetDefaultMarkerStyles(const vector<int16_t>& styles) -> decltyp
 
 //**************************************************************************************************
 /**
- * Set default line styles.
+ * Sets default line styles.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetDefaultLineStyles(const vector<int16_t>& styles) -> decltype(*this)
@@ -1454,7 +1454,7 @@ auto Plot::Pad::SetDefaultLineStyles(const vector<int16_t>& styles) -> decltype(
 
 //**************************************************************************************************
 /**
- * Set default fill styles.
+ * Sets default fill styles.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetDefaultFillStyles(const vector<int16_t>& styles) -> decltype(*this)
@@ -1465,7 +1465,7 @@ auto Plot::Pad::SetDefaultFillStyles(const vector<int16_t>& styles) -> decltype(
 
 //**************************************************************************************************
 /**
- * Set default box range option for 2d candle plot.
+ * Sets default box range option for 2d candle plot.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetDefaultCandleBoxRange(float_t range) -> decltype(*this)
@@ -1476,7 +1476,7 @@ auto Plot::Pad::SetDefaultCandleBoxRange(float_t range) -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Set default whisker range option for 2d candle plot.
+ * Sets default whisker range option for 2d candle plot.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetDefaultCandleWhiskerRange(float_t range) -> decltype(*this)
@@ -1509,7 +1509,7 @@ auto Plot::Pad::SetDefaultShapeCoordinates(coordinates_t coordinates) -> decltyp
 
 //**************************************************************************************************
 /**
- * Make this pad transparent.
+ * Makes this pad transparent.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetTransparent() -> decltype(*this)
@@ -1520,7 +1520,7 @@ auto Plot::Pad::SetTransparent() -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Set frame fill properties.
+ * Sets frame fill properties.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetFrameFill(int16_t style, color_t color, float_t alpha) -> decltype(*this)
@@ -1549,7 +1549,7 @@ auto Plot::Pad::SetFrameFillAlpha(float_t alpha) -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Set frame line properties.
+ * Sets frame line properties.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetFrameBorder(int16_t style, float_t width, color_t color, float_t alpha) -> decltype(*this)
@@ -1584,7 +1584,7 @@ auto Plot::Pad::SetFrameBorderWidth(float_t width) -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Set the frame of this pad transparent.
+ * Sets the frame of this pad transparent.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetFrameTransparent() -> decltype(*this)
@@ -1596,7 +1596,7 @@ auto Plot::Pad::SetFrameTransparent() -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Set colour palette for 2d plots.
+ * Sets colour palette for 2d plots.
  * This is a selection of available palettes:
  * - Standard: kBird, 1 (ROOT5 default), kDarkRainBow, kTemperatureMap, kLightTemperature, kRainBow
  * - Gray: kGreyScale, kGreyYellow, kPearl, kPigeon
@@ -1637,7 +1637,7 @@ auto Plot::Pad::SetPalette(const vector<pair<color_t, float_t>>& gradient, optio
 
 //**************************************************************************************************
 /**
- * Set position of pad within plot. The variables are given in fractions of plot width resp. height (between 0 and 1).
+ * Sets position of pad within plot. The variables are given in fractions of plot width resp. height (between 0 and 1).
  * The lower left corner is defined by (xlow, ylow) and the upper right corner by (xup, yup).
  */
 //**************************************************************************************************
@@ -1661,7 +1661,7 @@ auto Plot::Pad::SetPosition(double_t xlow, double_t ylow, double_t xup, double_t
 
 //**************************************************************************************************
 /**
- * Set margins of pad.
+ * Sets margins of pad.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetMargins(float_t top, float_t bottom, float_t left, float_t right) -> decltype(*this)
@@ -1704,7 +1704,7 @@ auto Plot::Pad::SetRightMargin(float_t right) -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Set viewing perspective on pad.
+ * Sets viewing perspective on pad.
  */
 //**************************************************************************************************
 auto Plot::Pad::SetView(double_t theta, double_t phi) -> decltype(*this)
@@ -1859,7 +1859,7 @@ void Plot::Pad::layout_values_t::Put(ptree& padTree) const
 
 //**************************************************************************************************
 /**
- * Get representation of pad as property tree.
+ * Gets representation of pad as property tree.
  */
 //**************************************************************************************************
 ptree Plot::Pad::GetPropertyTree() const
@@ -1950,7 +1950,7 @@ void Plot::Pad::ReplaceData(std::shared_ptr<Data>& slot, const Data& data)
 
 //**************************************************************************************************
 /**
- * Apply all settings from pad on top of this pad.
+ * Applies all settings from pad on top of this pad.
  */
 //**************************************************************************************************
 void Plot::Pad::operator+=(const Pad& pad)
@@ -2129,7 +2129,7 @@ Plot::Pad::ImageBox& Plot::Pad::GetImage(uint8_t imageID)
 
 //**************************************************************************************************
 /**
- * Add data to this pad.
+ * Adds data to this pad.
  */
 //**************************************************************************************************
 Plot::Pad::Data& Plot::Pad::AddData(const string& name, const string& dataSource, const optional<string>& label)
@@ -2153,7 +2153,7 @@ Plot::Pad::Data& Plot::Pad::AddData(const Data& data, const optional<string>& la
 
 //**************************************************************************************************
 /**
- * Add user-defined function to this pad.
+ * Adds user-defined function to this pad.
  */
 //**************************************************************************************************
 Plot::Pad::Data& Plot::Pad::AddFunction(const string& function, const optional<string>& label)
@@ -2165,7 +2165,7 @@ Plot::Pad::Data& Plot::Pad::AddFunction(const string& function, const optional<s
 
 //**************************************************************************************************
 /**
- * Add user-defined points to this pad.
+ * Adds user-defined points to this pad.
  */
 //**************************************************************************************************
 Plot::Pad::Data& Plot::Pad::AddPoints(const vector<double_t>& x, const vector<double_t>& y, const optional<string>& label)
@@ -2196,7 +2196,7 @@ Plot::Pad::Data& Plot::Pad::AddPoints(const vector<pair<double_t, double_t>>& po
 
 //**************************************************************************************************
 /**
- * Add shapes (not data) to this pad.
+ * Adds shapes (not data) to this pad.
  */
 //**************************************************************************************************
 Plot::Pad::Shape& Plot::Pad::AddShape(const Shape& shape)
@@ -2250,7 +2250,7 @@ Plot::Pad::Shape& Plot::Pad::AddEllipse(pair<double_t, double_t> center, double_
 
 //**************************************************************************************************
 /**
- * Add ratio to this pad.
+ * Adds ratio to this pad.
  */
 //**************************************************************************************************
 Plot::Pad::Ratio& Plot::Pad::AddRatio(const string& numeratorName, const string& numeratorDataSource, const string& denominatorName, const string& denominatorDataSource, const optional<string>& label)
@@ -2278,7 +2278,7 @@ Plot::Pad::Ratio& Plot::Pad::AddRatio(const Ratio& ratio, const optional<string>
 
 //**************************************************************************************************
 /**
- * Add reference function. An empty one means none: it hides the reference function of the base plot or of pad 0.
+ * Adds reference function. An empty one means none: it hides the reference function of the base plot or of pad 0.
  */
 //**************************************************************************************************
 Plot::Pad::Data& Plot::Pad::SetRefFunc(const string& refFunc)
@@ -2290,7 +2290,7 @@ Plot::Pad::Data& Plot::Pad::SetRefFunc(const string& refFunc)
 
 //**************************************************************************************************
 /**
- * Set the input that defines the axis frame of this pad without being drawn (e.g. for labelled bins or a given binning).
+ * Sets the input that defines the axis frame of this pad without being drawn (e.g. for labelled bins or a given binning).
  */
 //**************************************************************************************************
 Plot::Pad::Data& Plot::Pad::SetFrame(const string& name, const string& dataSource)
@@ -2313,7 +2313,7 @@ Plot::Pad::Data& Plot::Pad::SetFrame(const Data& data)
 
 //**************************************************************************************************
 /**
- * Add text box to this pad.
+ * Adds text box to this pad.
  */
 //**************************************************************************************************
 Plot::Pad::TextBox& Plot::Pad::AddText(double_t xPos, double_t yPos, const string& text)
@@ -2333,7 +2333,7 @@ Plot::Pad::TextBox& Plot::Pad::AddText(double_t xPos, double_t yPos, std::initia
 
 //**************************************************************************************************
 /**
- * Add text box to this pad and automatically find a position for it.
+ * Adds text box to this pad and automatically finds a position for it.
  */
 //**************************************************************************************************
 Plot::Pad::TextBox& Plot::Pad::AddText(const string& text)
@@ -2353,7 +2353,7 @@ Plot::Pad::TextBox& Plot::Pad::AddText(std::initializer_list<string> lines)
 
 //**************************************************************************************************
 /**
- * Add text box to this pad and automatically find a position for it (close to the given corner of the frame or the one where it fits best).
+ * Adds text box to this pad and automatically finds a position for it (close to the given corner of the frame or the one where it fits best).
  */
 //**************************************************************************************************
 Plot::Pad::TextBox& Plot::Pad::AddText(box_placement_t placement, const string& text)
@@ -2371,7 +2371,7 @@ Plot::Pad::TextBox& Plot::Pad::AddText(box_placement_t placement, std::initializ
 
 //**************************************************************************************************
 /**
- * Add an image (e.g. a logo) to this pad, at the given upper left corner or automatically placed (close to the given corner of the frame).
+ * Adds an image (e.g. a logo) to this pad, at the given upper left corner or automatically placed (close to the given corner of the frame).
  */
 //**************************************************************************************************
 Plot::Pad::ImageBox& Plot::Pad::AddImage(double_t xPos, double_t yPos, const string& path)
@@ -2391,7 +2391,7 @@ Plot::Pad::ImageBox& Plot::Pad::AddImage(box_placement_t placement, const string
 
 //**************************************************************************************************
 /**
- * Add legend box to this pad.
+ * Adds legend box to this pad.
  */
 //**************************************************************************************************
 Plot::Pad::LegendBox& Plot::Pad::AddLegend(double_t xPos, double_t yPos, const optional<string>& title)
@@ -2402,7 +2402,7 @@ Plot::Pad::LegendBox& Plot::Pad::AddLegend(double_t xPos, double_t yPos, const o
 
 //**************************************************************************************************
 /**
- * Add legend box to this pad and automatically find a position for it.
+ * Adds legend box to this pad and automatically finds a position for it.
  */
 //**************************************************************************************************
 Plot::Pad::LegendBox& Plot::Pad::AddLegend(const optional<string>& title)
@@ -2416,7 +2416,7 @@ Plot::Pad::LegendBox& Plot::Pad::AddLegend(const optional<string>& title)
 
 //**************************************************************************************************
 /**
- * Add legend box to this pad and automatically find a position for it (close to the given corner of the frame or the one where it fits best).
+ * Adds legend box to this pad and automatically finds a position for it (close to the given corner of the frame or the one where it fits best).
  */
 //**************************************************************************************************
 Plot::Pad::LegendBox& Plot::Pad::AddLegend(box_placement_t placement, const optional<string>& title)
@@ -2445,7 +2445,7 @@ Plot::Pad::Data::Data(const string& name, const string& dataSource, const option
 
 //**************************************************************************************************
 /**
- * Use this data as template: copy with the given name (and optionally another data source).
+ * Uses this data as template: copy with the given name (and optionally another data source).
  */
 //**************************************************************************************************
 auto Plot::Pad::Data::operator()(const string& name, const optional<string>& dataSource) const -> Data
@@ -2510,7 +2510,7 @@ Plot::Pad::Data::Data(const ptree& dataTree) : Data()
 
 //**************************************************************************************************
 /**
- * Read / write the selection of tree or table data and the projection of histograms (key prefixes: data_ and proj_, for the denominator
+ * Reads / writes the selection of tree or table data and the projection of histograms (key prefixes: data_ and proj_, for the denominator
  * of a ratio denom_data_ and denom_proj_).
  */
 //**************************************************************************************************
@@ -2610,7 +2610,7 @@ void Plot::Pad::Data::PutProjInfo(ptree& tree, const optional<proj_info_t>& proj
 
 //**************************************************************************************************
 /**
- * Read / write the data modifiers (optionally with a key prefix, used for ratio numerator and denominator).
+ * Reads / writes the data modifiers (optionally with a key prefix, used for ratio numerator and denominator).
  */
 //**************************************************************************************************
 void Plot::Pad::Data::ReadModify(const ptree& tree, modify_t& modify, const string& prefix)
@@ -2664,7 +2664,7 @@ void Plot::Pad::Data::PutModify(ptree& tree, const modify_t& modify, const strin
 
 //**************************************************************************************************
 /**
- * Generate property tree for this Data object.
+ * Generates property tree for this Data object.
  */
 //**************************************************************************************************
 ptree Plot::Pad::Data::GetPropertyTree() const
@@ -2705,7 +2705,7 @@ ptree Plot::Pad::Data::GetPropertyTree() const
 
 //**************************************************************************************************
 /**
- * Reinterpret Data as Ratio.
+ * Reinterprets Data as Ratio.
  */
 //**************************************************************************************************
 Plot::Pad::Ratio& Plot::Pad::Data::AsRatio()
@@ -3744,7 +3744,7 @@ Plot::Pad::Ratio::Ratio(const ptree& dataTree) : Data(dataTree)
 
 //**************************************************************************************************
 /**
- * Convert ratio to property tree.
+ * Converts ratio to property tree.
  */
 //**************************************************************************************************
 ptree Plot::Pad::Ratio::GetPropertyTree() const
@@ -3997,7 +3997,7 @@ Plot::Pad::Axis::Axis(const char axisName) : Axis()
 
 //**************************************************************************************************
 /**
- * Construct an axis from its property tree.
+ * Constructs an axis from its property tree.
  */
 //**************************************************************************************************
 Plot::Pad::Axis::Axis(const ptree& axisTree) : Axis()
@@ -4044,7 +4044,7 @@ Plot::Pad::Axis::Axis(const ptree& axisTree) : Axis()
 
 //**************************************************************************************************
 /**
- * Convert axis object to property tree.
+ * Converts axis object to property tree.
  */
 //**************************************************************************************************
 ptree Plot::Pad::Axis::GetPropertyTree() const
@@ -4087,7 +4087,7 @@ ptree Plot::Pad::Axis::GetPropertyTree() const
 
 //**************************************************************************************************
 /**
- * Apply all settings from axis on top of this axis.
+ * Applies all settings from axis on top of this axis.
  */
 //**************************************************************************************************
 void Plot::Pad::Axis::operator+=(const Axis& axis)
@@ -4447,7 +4447,7 @@ Plot::Pad::Box<BoxType>::Box(double_t xPos, double_t yPos) : Box()
 
 //**************************************************************************************************
 /**
- * Construct box from property tree.
+ * Constructs box from property tree.
  */
 //**************************************************************************************************
 template <typename BoxType>
@@ -4463,7 +4463,7 @@ Plot::Pad::Box<BoxType>::Box(const ptree& boxTree) : Box()
 
 //**************************************************************************************************
 /**
- * Get property tree representation of box.
+ * Gets property tree representation of box.
  */
 //**************************************************************************************************
 template <typename BoxType>
@@ -4560,7 +4560,7 @@ Plot::Pad::ImageBox::ImageBox(const ptree& imageBoxTree)
 
 //**************************************************************************************************
 /**
- * Get property tree representation of ImageBox.
+ * Gets property tree representation of ImageBox.
  */
 //**************************************************************************************************
 ptree Plot::Pad::ImageBox::GetPropertyTree() const
@@ -4641,7 +4641,7 @@ Plot::Pad::TextBox::TextBox(const ptree& textBoxTree) : Box(textBoxTree)
 
 //**************************************************************************************************
 /**
- * Get property tree representation of TextBox.
+ * Gets property tree representation of TextBox.
  */
 //**************************************************************************************************
 ptree Plot::Pad::TextBox::GetPropertyTree() const
@@ -4654,7 +4654,7 @@ ptree Plot::Pad::TextBox::GetPropertyTree() const
 
 //**************************************************************************************************
 /**
- * Set text displayed in TextBox.
+ * Sets text displayed in TextBox.
  */
 //**************************************************************************************************
 auto Plot::Pad::TextBox::SetText(const string& text) -> decltype(*this)
@@ -4735,7 +4735,7 @@ Plot::Pad::StatsBox::StatsBox(const ptree& statsBoxTree) : Box(statsBoxTree)
 
 //**************************************************************************************************
 /**
- * Get property tree representation of StatsBox.
+ * Gets property tree representation of StatsBox.
  */
 //**************************************************************************************************
 ptree Plot::Pad::StatsBox::GetPropertyTree() const
@@ -4795,7 +4795,7 @@ Plot::Pad::LegendBox::LegendBox(const ptree& legendBoxTree) : Box(legendBoxTree)
 
 //**************************************************************************************************
 /**
- * Get property tree of LegendBox.
+ * Gets property tree of LegendBox.
  */
 //**************************************************************************************************
 ptree Plot::Pad::LegendBox::GetPropertyTree() const
@@ -4969,7 +4969,7 @@ auto Plot::Pad::LegendBox::SetSymbolColScale(float_t scale) -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Add the row of a data item (dataID: its number in the pad), with the appearance the user set for it.
+ * Adds the row of a data item (dataID: its number in the pad), with the appearance the user set for it.
  */
 //**************************************************************************************************
 void Plot::Pad::LegendBox::AddDataRow(const string& label, uint16_t dataID, const optional<LegendEntry>& appearance)
@@ -4980,7 +4980,7 @@ void Plot::Pad::LegendBox::AddDataRow(const string& label, uint16_t dataID, cons
 
 //**************************************************************************************************
 /**
- * Shift the data the rows refer to, when the pad is added to a pad whose data come first.
+ * Shifts the data the rows refer to, when the pad is added to a pad whose data come first.
  */
 //**************************************************************************************************
 void Plot::Pad::LegendBox::ShiftDataIDs(uint16_t offset)
@@ -5011,7 +5011,7 @@ void Plot::Pad::LegendBox::ShiftDataIDsOfPads(const std::map<uint8_t, uint16_t>&
 
 //**************************************************************************************************
 /**
- * Put the rows added with AddEntry between the rows of the data (nData: number of data in the pad).
+ * Puts the rows added with AddEntry between the rows of the data (nData: number of data in the pad).
  * The rows of the data are in the order of the data unless placed with their legend entry; a row is at the top, before or after the place
  * of a data item (whether or not it has a row in this legend), a row added by the user by default at the end. Rows at the same place:
  * the rows of the data first (in the order of the data), then the rows added by the user in the order in which they were added.
@@ -5044,7 +5044,7 @@ void Plot::Pad::LegendBox::MergeLegendEntries(uint16_t nData)
 
 //**************************************************************************************************
 /**
- * Construct LegendEntry.
+ * Constructs LegendEntry.
  */
 //**************************************************************************************************
 Plot::Pad::LegendEntry::LegendEntry(const optional<string>& label, const optional<uint16_t>& refDataID, const optional<string>& symbolElements)
@@ -5056,7 +5056,7 @@ Plot::Pad::LegendEntry::LegendEntry(const optional<string>& label, const optiona
 
 //**************************************************************************************************
 /**
- * Construct LegendEntry from property tree.
+ * Constructs LegendEntry from property tree.
  */
 //**************************************************************************************************
 Plot::Pad::LegendEntry::LegendEntry(const ptree& legendEntryTree)
@@ -5084,7 +5084,7 @@ Plot::Pad::LegendEntry::LegendEntry(const ptree& legendEntryTree)
 
 //**************************************************************************************************
 /**
- * Get property tree of LegendEntry.
+ * Gets property tree of LegendEntry.
  */
 //**************************************************************************************************
 ptree Plot::Pad::LegendEntry::GetPropertyTree() const
@@ -5108,7 +5108,7 @@ ptree Plot::Pad::LegendEntry::GetPropertyTree() const
 
 //**************************************************************************************************
 /**
- * Apply user defined properties to existing LegendEntry.
+ * Applies user defined properties to existing LegendEntry.
  */
 //**************************************************************************************************
 void Plot::Pad::LegendEntry::operator+=(
@@ -5131,7 +5131,7 @@ void Plot::Pad::LegendEntry::operator+=(
 
 //**************************************************************************************************
 /**
- * Shift the data the position refers to.
+ * Shifts the data the position refers to.
  */
 //**************************************************************************************************
 void Plot::Pad::LegendEntry::ShiftPosition(uint16_t offset)
@@ -5367,7 +5367,7 @@ auto Plot::Pad::Shape::SetRotation(double_t theta) -> decltype(*this)
 
 //**************************************************************************************************
 /**
- * Explicitly instantiate required box and setter-group templates.
+ * Explicitly instantiates required box and setter-group templates.
  */
 //**************************************************************************************************
 template class Plot::Pad::Box<Plot::Pad::TextBox>;

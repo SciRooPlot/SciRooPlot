@@ -246,7 +246,7 @@ bool PlotManager::Impl::Remove(vector<Plot>& plots, const string& uniqueName)
 
 //**************************************************************************************************
 /**
- * Add plot to the manager.
+ * Adds plot to the manager.
  */
 //**************************************************************************************************
 void PlotManager::Impl::AddPlot(Plot plot)
@@ -383,7 +383,7 @@ Plot PlotManager::MakeBasePlot(const string& name, const PanelLayout& sizes, con
 
 //**************************************************************************************************
 /**
- * Add base plot to the manager.
+ * Adds base plot to the manager.
  */
 //**************************************************************************************************
 void PlotManager::Impl::AddBasePlot(Plot basePlot)
@@ -421,7 +421,7 @@ Plot* PlotManager::Impl::FindBasePlot(const string& name)
 
 //**************************************************************************************************
 /**
- * Add a plot showing the colours the data of a pad of a base plot gets when it sets none, in this order: the pad's own colour list
+ * Adds a plot showing the colours the data of a pad of a base plot gets when it sets none, in this order: the pad's own colour list
  * or gradient, else that of pad 0, else SciRooPlot's (as the painter takes them; the marker colours, which SetDefaultColors sets too).
  * A gradient is shown with its number of colours, or with 8 when that depends on the data.
  */
@@ -455,7 +455,7 @@ void PlotManager::Impl::AddColorOverview(const string& name, const string& group
 
 //**************************************************************************************************
 /**
- * Add a plot showing the given colours, by default those SciRooPlot gives to data without a colour of its own, each with its name and index.
+ * Adds a plot showing the given colours, by default those SciRooPlot gives to data without a colour of its own, each with its name and index.
  */
 //**************************************************************************************************
 void PlotManager::Impl::AddColorOverview(const string& name, const string& group, const vector<color_t>& colors)
@@ -548,7 +548,7 @@ std::pair<string, string> PlotManager::Impl::NameAndGroup(const string& uniqueNa
 
 //**************************************************************************************************
 /**
- * Save plots matching name and group regex to file.
+ * Saves plots matching name and group regex to file.
  */
 //**************************************************************************************************
 bool PlotManager::Impl::SavePlots(const string& name, const string& group, const optional<string>& file) const
@@ -569,7 +569,7 @@ bool PlotManager::Impl::SavePlots(const string& name, const string& group, const
 
 //**************************************************************************************************
 /**
- * Load plots matching name and group regex from file.
+ * Loads plots matching name and group regex from file.
  */
 //**************************************************************************************************
 bool PlotManager::Impl::LoadPlots(const string& name, const string& group, const optional<string>& file)
@@ -996,7 +996,7 @@ vector<tuple<string, string, Plot::Pad::Data::data_info_t>> PlotManager::Impl::G
 
 //**************************************************************************************************
 /**
- * Determine which of a plot's required data entries are missing from the buffer.
+ * Determines which of a plot's required data entries are missing from the buffer.
  */
 //**************************************************************************************************
 vector<tuple<string, string, Plot::Pad::Data::data_info_t>> PlotManager::Impl::GetMissingData(Plot& plot)
@@ -2025,7 +2025,7 @@ optional<std::pair<double_t, double_t>> PlotManager::Impl::EllipseRadii(const ve
 
 //**************************************************************************************************
 /**
- * Show which plots are currently loaded in the framework.
+ * Shows which plots are currently loaded in the framework.
  */
 //**************************************************************************************************
 void PlotManager::Impl::ListPlots() const
@@ -2038,7 +2038,7 @@ void PlotManager::Impl::ListPlots() const
 
 //**************************************************************************************************
 /**
- * Clear the canvas registry of already produced canvases that would all be saved in mode root+.
+ * Clears the canvas registry of already produced canvases that would all be saved in mode root+.
  */
 //**************************************************************************************************
 void PlotManager::Impl::ClearCanvasRegistry()
@@ -2049,7 +2049,7 @@ void PlotManager::Impl::ClearCanvasRegistry()
 
 //**************************************************************************************************
 /**
- * Declare a setting of the project and get its value: the one set via 'srp set <project> <name> <value>', otherwise the default.
+ * Declares a setting of the project and gets its value: the one set via 'srp set <project> <name> <value>', otherwise the default.
  * SaveProject saves the declarations, so that srp can check and complete the values.
  */
 //**************************************************************************************************
