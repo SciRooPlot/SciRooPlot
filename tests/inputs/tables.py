@@ -12,7 +12,8 @@ request); spaces around the delimiters, a cell of spaces in a column of numbers 
 tables and writes numbers into its plots as any other, and keeps its locale.
 Covers: decimals after integer rows, inf and a BOM in CSV files, the type inference of CSV columns,
 a value not matching its column reported for each request, a bad CSV value (only its plot lost), the ROOT error for a graph of points with x values that
-are not finite. Columns aligned with several spaces or tabs are read as if one space was between the values.
+are not finite. Columns aligned with several spaces or tabs are read as if one space was between the values; the names of the columns may
+stand in a comment line right above rows of numbers.
 """
 
 import math
@@ -48,6 +49,7 @@ TABLES = {  # file: (content, raw prefix, {column: values})
     "aligned_rows.txt": ("a b\n  10  2\n   3 4\n", b"", {"a": [10, 3], "b": [2, 4]}),
     "aligned_late.dat": ("a b\n" + "".join(f"{i} {i}\n" for i in range(150)) + "# later\n1.5   7\r\n", b"", {"a": [*range(150), 1.5], "b": [*range(150), 7]}),
     "aligned_tabs.txt": ("a\t\tb\n1000\t2.5\n3 \t 4\n", b"\xef\xbb\xbf", {"a": [1000, 3], "b": [2.5, 4]}),
+    "aligned_comment.txt": ("#  a    b\n  10    2\n   3  4.5\n", b"", {"a": [10, 3], "b": [2, 4.5]}),
     "aligned_quoted.txt": ('a   b  c\n1  2.5 "x  y"\n20  3 z\n', b"", {"a": [1, 20], "b": [2.5, 3]}),
     "quoted.csv": ('"a","b"\n1,2.5\n2,3.5\n', b"", {"a": [1, 2], "b": [2.5, 3.5]}),
     "quoted_delimiter.csv": ('a,b,c\n1,2.5,"x, y"\n2,3.5,z\n', b"", {"a": [1, 2], "b": [2.5, 3.5]}),
@@ -82,8 +84,15 @@ TABLES = {  # file: (content, raw prefix, {column: values})
     "tabs_nameless_first.tsv": ("\ta\tb\n0\t1\t2.5\n1\t2\t3.5\n", b"", {"a": [1, 2], "b": [2.5, 3.5]}),
     "tabs_nameless_last.tsv": ("a\tb\t\n1\t2.5\tx\n2\t3.5\ty\n", b"", {"a": [1, 2], "b": [2.5, 3.5]}),
     "nameless_first.csv": (",a,b\n0,1,2.5\n1,2,3.5\n", b"", {"a": [1, 2], "b": [2.5, 3.5]}),
+    # the names in a comment line right above rows of numbers only (the last one of several, with any gaps between the names)
+    "comment_names_spaces.txt": ("# made by hand\n#  a   b\n1 2.5\n3 4\n", b"", {"a": [1, 3], "b": [2.5, 4]}),
+    "comment_names_commas.csv": ("#a, b\n1,2\n0.5,4\n# done\n3,1e3\n", b"", {"a": [1, 0.5, 3], "b": [2, 4, 1000]}),
+    "comment_names_tabs.tsv": ("\n# a b\n\n1\t2.5\n3\t4\n", b"\xef\xbb\xbf", {"a": [1, 3], "b": [2.5, 4]}),
+    "comment_names_title.txt": ("# measured by hand\n# a b\n1 2.5\n3 4\n", b"", {"a": [1, 3], "b": [2.5, 4]}),
+    "comment_above_header.csv": ("# x,y\na,b\n1,2\n", b"", {"a": [1], "b": [2]}),
     "names.csv": ("pT [GeV],y-value\n1.5,2\n2.5,3\n", b"", {"pT [GeV]": [1.5, 2.5], "y-value": [2, 3]}),
 }
+TABLES["comment_units.txt"] = ("# a b\n# GeV mb\n1 2.5\n3 4\n", b"", {"a": [1, 3], "b": [2.5, 4]})  # units below the names: warned about
 for file_name, (text, raw, _) in TABLES.items():
     table(file_name, text, raw)
 TEXT = {  # file: (content, filter on its text column, the values of column a it keeps)
@@ -112,7 +121,7 @@ FAILING = {  # file: (content, the error, it is a warning)
     "tabs_space_last.tsv": ("b\ta\n1\t2\n3\t \n5\t6\n", "has spaces after the tab ending line 3, which are not read as an empty cell", True),
     "tabs_space_cell.tsv": ("b\ta\tc\n1\t2\t3\n3\t \t4\n5\t6\t5\n", "has a cell of spaces in column a (line 3), which is not read as an empty cell", True),
     "space_cell_late.csv": ("b,a,c\n" + "".join(f"{i},{i},{i}\n" for i in range(200)) + "1.5,,2\n2.5,  ,2\n", "has a cell of spaces in column a (line 203), which is not read as an empty cell", True),
-    "no_header.txt": ("# a b\n1 2.5\n3 4\n", "has no header: its first row (line 2) is taken for the names of the columns", True),
+    "no_header.txt": ("# measured by hand\n1 2.5\n3 4\n", "has no header: its first row (line 2) is taken for the names of the columns", True),
     "same_names.csv": ("b,a,c,a\n1,2,3,4\n5,6,7,8\n", "has more than one column named a: the first of them is read; give the others another name", True),
     "decimal_comma.csv": ("a;b\n1,5;2,5\n", "seems to use decimal commas (e.g. '1,5')", True),  # the values are text, the plot of them lost
 }
@@ -186,7 +195,9 @@ obs = run.objects("names", "names")
 check("column names that are no C++ identifiers can be requested and weighted by", obs and all(obs[0].GetBinContent(i) == ref.GetBinContent(i) for i in (1, 2)), [obs[0].GetBinContent(i) for i in (1, 2)] if obs else "not drawn")
 notDrawn = "graph_not_finite has 2 points with NaN or infinite values, which are not drawn."
 check("points that are not finite: not drawn, with a warning", [w for w in run.warnings() if notDrawn in w], " | ".join(run.warnings()))
-check("the tables give no other warnings, no errors", not [w for w in run.warnings() if notDrawn not in w] and not run.errors(), " | ".join(run.warnings() + run.errors()))
+units = "comment_units.txt: 2 comment lines above its values could name the columns; line 1 is taken for their names (a b)."
+check("two comment lines that could name the columns: the upper one does, with a warning", len([w for w in run.warnings() if units in w]) == 1, " | ".join(run.warnings()))
+check("the tables give no other warnings, no errors", not [w for w in run.warnings() if notDrawn not in w and units not in w] and not run.errors(), " | ".join(run.warnings() + run.errors()))
 nSources = len(expected) + 1  # and ints
 reading = f"Reading {nSources} data items from {nSources} files of {nSources} data sources."  # a table is one data item, whatever is requested from it
 check("the reading summary counts the table files read", reading in run.log, f"{[line for line in run.lines('INFO') if 'Reading' in line]}, expected '{reading}'")

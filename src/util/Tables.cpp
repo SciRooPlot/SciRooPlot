@@ -97,6 +97,7 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
   size_t commentAmongRows = 0;                      // the first comment line after the header: ROOT then needs '#' as its comment character
   size_t hashInLine = 0;                            // the first line of the header or the rows with a '#' within it (a value such as a label in ROOT's latex)
   bool hasBom = false;                              // Excel's "CSV UTF-8" starts the file with a byte order mark, which ROOT makes part of the first column name
+  vector<std::pair<size_t, string>> commentsAbove;  // the comment lines before the first data line, without their '#'
   while (lines.size() < 100 && std::getline(file, line)) {
     ++lineNumber;
     if (lineNumber == 1 && str_starts_with(line, "\xEF\xBB\xBF")) {
@@ -107,6 +108,7 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
     if (content.empty()) continue;
     if (content[0] == '#') {
       if (!lines.empty() && !commentAmongRows) commentAmongRows = lineNumber;
+      if (lines.empty()) commentsAbove.emplace_back(lineNumber, content.substr(1));
       continue;
     }
     if (!hashInLine && content.find('#') != string::npos) hashInLine = lineNumber;
@@ -161,12 +163,34 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
   for (auto& entry : lines) {
     entry.second = trimRow(entry.second, entry.first);
   }
+  // the names of the columns in a comment (# x y): the header of a table whose first row holds numbers only
   auto isNumber = [](const string& value) {
     char* end{};
     std::strtod(value.data(), &end);
     return !value.empty() && end == value.data() + value.size();
   };
   auto allNumbers = [&](const vector<string>& fields) { return std::all_of(fields.begin(), fields.end(), [&](const string& field) { return isNumber(trim(field)); }); };
+  bool headerInComment = false;
+  if (nFields > 1 && allNumbers(split(lines[0].second, delimiter))) {
+    // from the comment line right above the rows up, as long as they have a name for each column: units may stand below the names
+    std::pair<size_t, string> header;
+    size_t nFitting{};
+    for (auto comment = commentsAbove.rbegin(); comment != commentsAbove.rend(); ++comment) {
+      auto fields = (delimiter == ' ' || delimiter == '\t') ? split_words(comment->second) : split(comment->second, delimiter);
+      for (auto& field : fields)
+        field = trim(field);
+      const bool fits = fields.size() == nFields && std::none_of(fields.begin(), fields.end(), [&](const string& field) { return field.empty() || isNumber(field); }) &&
+                        std::set<string>(fields.begin(), fields.end()).size() == nFields;
+      if (!fits) break;
+      header = {comment->first, join_strings(fields, string(1, delimiter))};
+      ++nFitting;
+    }
+    headerInComment = nFitting > 0;
+    if (nFitting > 1) {
+      logger::warning("Table {}: {} comment lines above its values could name the columns; line {} is taken for their names ({}).", inputFileName, nFitting, header.first, header.second);
+    }
+    if (headerInComment) lines.insert(lines.begin(), header);
+  }
   // as many words in every line as in the header, but not one blank between them everywhere: aligned columns
   if (nFields == 1 || delimiter == ' ') {
     const size_t nWords = split_words(lines[0].second).size();
@@ -366,7 +390,7 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
     const string name = trim(field);
     if (!name.empty() && !knownNames.insert(name).second) repeatedNames.insert(name);
   }
-  if (!allNumbers && !repeatedNames.empty()) {
+  if (!allNumbers(columnNames) && !repeatedNames.empty()) {
     logger::warning("Table {} has more than one column named {}: the first of them is read; give the others another name.", inputFileName,
                     join_strings(vector<string>(repeatedNames.begin(), repeatedNames.end()), ", "));
   }
@@ -396,7 +420,11 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
   }
   options.fSkipFirstNLines = lines[0].first - 1;  // the blank and comment lines before the header (also one with the byte order mark)
   // (also where ROOT does not trim the lines: the names are those of the trimmed header)
-  if ((hasBom && lines[0].first == 1) || leadingTab || trailingTab) {
+  if (headerInComment) {
+    options.fHeaders = false;
+    options.fSkipFirstNLines = lines[1].first - 1;
+  }
+  if (headerInComment || (hasBom && lines[0].first == 1) || leadingTab || trailingTab) {
     for (const auto& field : columnNames) {
       options.fColumnNames.push_back(columnName(field));
     }
