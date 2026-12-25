@@ -1164,6 +1164,13 @@ bool Config::CheckProgram(const string& program)
     logger::error("The program {} is a folder: give the program file.", program);
     return false;
   }
+  // a Python program is run by the interpreter, any other as it is: a source or data file given by mistake
+  const std::filesystem::path file = *expand_path(program);
+  if (std::filesystem::is_regular_file(file, ec) && file.extension() != ".py" && access(file.c_str(), X_OK) != 0) {
+    static const std::set<string> sources{".cpp", ".cxx", ".cc", ".C", ".h"};
+    logger::error("{} is no program: give a Python program (.py) or a compiled one{}.", program, sources.count(file.extension().string()) ? " (srp init-cpp builds build/definePlots)" : "");
+    return false;
+  }
   // may be written afterwards: stored, but said now rather than at every plot
   if (!std::filesystem::exists(*expand_path(program), ec)) logger::warning("The program {} does not exist (yet): plot runs it to define the plots.", program);
   return true;

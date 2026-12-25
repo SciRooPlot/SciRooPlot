@@ -139,7 +139,11 @@ for args in (("projects",), ("projects", "A"), ("select", "A"), ("add", "C", pro
         f"rc {out.rc}: {out.tail()}",
     )
 
-# srp add: paths are checked before anything is stored (a program is no folder), an unset variable gives one message
+TEXT_FILE = os.path.join(PROGRAMS, "notes.txt")
+CPP_SOURCE = os.path.join(PROGRAMS, "DefinePlots.cpp")
+for path in (TEXT_FILE, CPP_SOURCE):
+    open(path, "w").close()
+# srp add: paths are checked before anything is stored (a program is no folder, no text and no C++ source), an unset variable gives one message
 config = setup()
 before = config_files(config)
 for args, reason in (
@@ -147,6 +151,9 @@ for args, reason in (
     (("add", "C", "${SRP_NO_SUCH_VAR}/def.py"), "SRP_NO_SUCH_VAR"),
     (("add", "C", "relative/def.py"), "must not be relative"),
     (("add", "C", PROGRAMS), "is a folder"),
+    (("add", "C", TEXT_FILE), "is no program"),
+    (("set", "A", "program", TEXT_FILE), "is no program"),
+    (("set", "A", "program", CPP_SOURCE), "srp init-cpp builds"),
     (("set", "A", "program", PROGRAMS), "is a folder"),
     (("add", "@current", program("C")), "@current"),
     (("add", "C"), "Not enough arguments for srp add: srp add <project> <program> [<outdir>]"),
