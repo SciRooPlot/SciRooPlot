@@ -67,6 +67,7 @@ class PlotManager::DataReader
   void AddDataSource(const std::string& dataSource, const std::vector<TObject*>& inputs, bool replace = false);
   void AddDataSource(const std::string& dataSource, std::initializer_list<TObject*> inputs, bool replace = false) { AddDataSource(dataSource, std::vector<TObject*>(inputs), replace); }
   void AddDataSource(const std::string& dataSource, TObject* input, bool replace = false);
+  void CombineInputs(const std::string& dataSource, bool combine = true);
   bool SaveDataSources(const std::optional<std::string>& file = {}) const;
   void LoadDataSources(const std::optional<std::string>& file = {}, bool replace = false);
   std::vector<std::string> ExpandInputs(const std::string& dataSource) const;
@@ -101,6 +102,7 @@ class PlotManager::DataReader
 
  private:
   void ForgetChangedInputs();
+  bool CombinesInputs(const std::string& dataSource) const;
   const std::string mProjectName;
   static std::string UserDataFile(const std::string& projectName, const DataReader* reader);
   std::string UserDataProcessFile() const;
@@ -113,6 +115,7 @@ class PlotManager::DataReader
   data_buffer_t mDataBuffer;
   std::unordered_map<std::string, std::unordered_map<std::string, std::vector<Plot::Pad::Data::data_info_t>>> mDataInfoBuffer;
   std::map<std::string, std::vector<std::string>> mInputs;          // dataSource name -> inputs as added (files, file.root:folder, directories, wildcard patterns)
+  std::map<std::string, bool> mCombineInputs;                       // dataSource name -> whether its inputs are combined, if that was set
   std::map<std::string, std::vector<std::string>> mExpandedInputs;  // dataSource name -> its expanded inputs, determined once per GeneratePlots call
   std::set<std::string> mWarnedHiddenTrees;                         // data source, file and tree of a tree also in folders not read: warned once per GeneratePlots call
   // data source -> its local input files with their modification times when it was last read: data of a rewritten file is read again
@@ -128,6 +131,21 @@ class PlotManager::DataReader
   std::map<std::string, std::map<std::string, std::string>> mNoTrees;                   // data source -> name requested as a tree -> class of the first object of that name that is none (inputs currently read)
   bool mIsFolderInput{};                                                                // the input currently read is a folder within a file
   std::string mInputFile;                                                               // the file of the input currently read (as given: a URL keeps its query)
+  // where data was found in the inputs currently read
+  struct found_t {
+    std::vector<std::string> folders;  // the folders and lists from the input to the data
+    std::vector<size_t> places;        // the inputs holding it (positions in mSearchedInputs)
+    bool isComplete{};                 // not looked for in further inputs, though they are combined
+  };
+  std::map<std::string, std::map<std::string, found_t>> mFound;     // data source -> name -> where it was found
+  std::map<std::string, std::vector<std::string>> mSearchedInputs;  // data source -> its inputs searched so far (file or file:folder)
+  std::vector<std::string> mFoldersOnPath;                          // the folders and lists from the input to the one ReadData searches
+  bool mAddsToFound{};                                              // ReadData looks for data found before, only in the folder given
+  void NoteFound(const std::string& dataSource, const std::string& name);
+  void AddToFound(const std::string& dataSource, const std::string& name, TObject& further);
+  void CannotCombine(const std::string& dataSource, const std::string& name, const std::string& reason);
+  void ReportTreeInList(const std::string& dataSource, const std::string& name);
+  void ReportInputs(const std::string& dataSource) const;
   struct container_deleter_t {
     void operator()(TObject* container) const;  // deletes a list or folder read from a file with all objects in it
   };
@@ -164,7 +182,7 @@ class PlotManager::DataReader
   void ReadData(TObject* folder, std::set<std::string>& dataNames, const std::string& prefix, const std::string& suffix, const std::string& dataSource, read_cache_t& readCache);
   void ReportNoTree(const std::string& dataSource, const std::string& name, const std::string& className) const;
   static bool PrepareInput(TObject*& obj, const std::string& location);
-  void ReadTableData(const std::string& inputFileName, const std::string& name, const std::string& dataSource);
+  void ReadTableData(const std::vector<std::string>& inputFileNames, const std::string& name, const std::string& dataSource);
   // how to tell for a join that keeps rows without a match whether a row has one (defined in the implementation)
   struct join_match_t;
   struct join_attach_t;  // joining a tree to a chain (AttachJoin, defined in the implementation)

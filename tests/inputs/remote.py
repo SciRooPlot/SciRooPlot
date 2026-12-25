@@ -1,7 +1,7 @@
 """Inputs on a remote server (root://, read through ROOT's XRootD plugin) give the same data as the same inputs on the local disk: a
 file, a folder in it (also with wildcards), wildcards in file names and in directory levels (alphabetically, a directory without the
 file is left out), a directory (every ROOT file below it, alphabetically; also a folder in each of them, dir/:folder), an environment variable in the URL, a query after the file
-name (also before a folder), a restricted data source, trees and RNTuples chained over remote files. A remote file that cannot be
+name (also before a folder), a restricted data source, trees and RNTuples chained over remote files (inputs combined). A remote file that cannot be
 opened, a wildcard matching nothing and a remote table are reported and the other inputs are still read.
 Needs the xrootd server and ROOT's XRootD plugin (skipped without them); the server runs on a free local port, serving a temporary directory.
 With srp cache on a remote file is read from a local copy, copied again once it changed on the server; no cache folder is made while
@@ -123,6 +123,8 @@ sources = {
 }
 for name, inputs in sources.items():
     p.pm.AddDataSource(name, inputs)
+for name in ("wildcard", "dir", "dir_folder", "two", "ntuples"):
+    p.pm.AddDataSource(f"{name}_all", sources[name]).CombineInputs()
 
 expected = {}  # plot: (what, [(data name, data source, value or entries)], kind of value)
 
@@ -142,19 +144,19 @@ case("a remote file", [("h", "file", 1), ("DF_1/h", "file", 21)])
 case("a folder in a remote file", [("h", "folder", 22)])
 case("a wildcard for folders in a remote file: the first matching folder wins", [("h", "folders", 21)])
 case("wildcards in remote file names: alphabetically", [("h", "wildcard", 110)])
-case("wildcards in remote file names: a tree chained over the matches", [("t", "wildcard", 20)], "entries")
+case("wildcards in remote file names: a tree combined, chained over the matches", [("t", "wildcard_all", 20)], "entries")
 case("a wildcard for a remote directory level: alphabetically, a directory without the file left out", [("h", "level", 201)])
 case("a remote directory: every ROOT file below it, alphabetically", [("h", "dir", 110)])
-case("a remote directory: a tree chained over every file below it", [("t", "dir", 30)], "entries")
+case("a remote directory: a tree combined, chained over every file below it", [("t", "dir_all", 30)], "entries")
 case("a folder in every file of a remote directory (dir/:folder): alphabetically", [("h", "dir_folder", 301)])
-case("a folder in every file of a remote directory: a tree chained over them", [("t", "dir_folder", 20)], "entries")
+case("a folder in every file of a remote directory: a tree combined, chained over them", [("t", "dir_folder_all", 20)], "entries")
 case("an environment variable in a URL", [("h", "env", 2)])
 case("a query after the file name", [("h", "query", 1)])
 case("a query before a folder", [("h", "query_folder", 21)])
 case("a restricted data source of a remote file", [("h", "file:DF_2", 22)])
 case("two remote files: the first holding a name wins", [("h", "two", 1), ("only_b", "two", 12)])
-case("two remote files: a tree chained over both", [("t", "two", 20)], "entries")
-case("an RNTuple chained over remote files", [("n", "ntuples", 10)], "entries")
+case("two remote files: a tree combined, chained over both", [("t", "two_all", 20)], "entries")
+case("an RNTuple chained over remote files", [("n", "ntuples_all", 10)], "entries")
 case("a remote file that cannot be opened: the other inputs are read", [("h", "missing_file", 2)])
 case("no remote file matching a wildcard: the other inputs are read", [("h", "no_match", 2)])
 case("a remote table: the other inputs are read", [("h", "table", 2)])

@@ -250,9 +250,9 @@ p.pm.AddDataSource("evInfoMissing", [info, p.path("missing_*.root")])  # joined 
 p.pm.AddDataSource("km", km)
 p.pm.AddDataSource("kmOther", km)
 for name, inputs in (("ao2d", [f"{path}:DF_*" for path in ao2d]), ("aoNone", f"{noColl}:DF_*")):
-    p.pm.AddDataSource(name, inputs)
+    p.pm.AddDataSource(name, inputs).CombineInputs()
 for name, inputs in (("A", A), ("other", other), ("trk", tracks), ("evInfo", info), ("gid", items), ("mt", mt), ("tl", listFile), ("csv", p.path("table.csv")), ("rn", p.path("rn.root"))):
-    p.pm.AddDataSource(name, inputs)
+    p.pm.AddDataSource(name, inputs).CombineInputs()
 
 
 def H(nb, lo, hi, values, weights=None):

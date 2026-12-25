@@ -1,9 +1,9 @@
-"""A tree or RNTuple found in several inputs of a data source is read as one chain, its rows in the documented order (skill, Data sources):
+"""A tree or RNTuple found in several inputs of a data source is read as one chain where the inputs are combined (CombineInputs), its rows in the documented order (skill, Data sources):
 the inputs in the order given, the files of a directory and of a wildcard alphabetically (also a wildcard in a directory of the path; by
 the bytes of their names, whatever locale the program set),
 the folders of a wildcard in a file (file.root:DF_*) in the order of the file, also in every file of a directory (dir/:DF_*, also of a
-wildcard in the directory); a whole file contributes its first match of the name (the search: its folder first, then its sub-folders;
-other folders beside the one found that hold the tree too are reported, once per file), a data source restricted to a folder (src:DF_1, src:DF_[45]) that folder of every file
+wildcard in the directory); the first whole file holding the tree contributes its first match of the name (the search: its folder first, then its sub-folders;
+other folders beside the one found that hold the tree too are reported, once), the files after it the tree at the same path in them, a data source restricted to a folder (src:DF_1, src:DF_[45]) that folder of every file
 holding it; inputs without the tree (also with a histogram of its name) and trees without rows add nothing; in-memory trees join the chain where they were added. Entries(n)
 and Entries(a, b) count the rows of the whole chain, across the boundaries of its inputs. RNTuples are chained when they have the same
 path in every input (also given as a path in the name). Inputs that cannot be chained are reported, the plot is lost: a column of another
@@ -11,7 +11,8 @@ type or missing in one input (the error names what the tree is chained from and 
 an RNTuple in others. The reading summary names the inputs a chain is made of. A tree in a file whose folders have * [ ] in their
 names (run[1]/) is read like any other, also by requests that are read on several threads.
 Covers: chained trees (AO2D-like folders in the order of the file, wildcards in directories, ordering by
-Entries, the first match per whole file, schema problems), RNTuple chains, an RNTuple without rows, a damaged column.
+Entries, the first match in the first file and the same path in the others, schema problems), RNTuple chains, an RNTuple without rows,
+a damaged column.
 """
 
 import os
@@ -74,6 +75,7 @@ for fileName, folders in AO2D.items():
     for folder, block in folders:
         tree(p.path("ao", fileName), block, block - 5, folder=folder, name="O2track")
         folderBlocks[(fileName, folder)] = block
+tree(p.path("ao2", "AO2D_1.root"), 32, 9, folder="DF_3", name="O2track")
 E = p.path("empty.root")
 write_tree(E, {"idx": np.zeros(0, dtype=np.int64), "v": np.zeros(0)})
 H = hist_only(p.path("histonly.root"))
@@ -97,17 +99,17 @@ S1 = tree(p.path("schema", "s1.root"), 29, 10, v_type=np.float32)
 S2 = tree(p.path("schema", "s2.root"), 30, 10, columns=("idx", "w"))
 
 aoOrder = [(f, folder) for f in sorted(AO2D) for folder in key_order(p.path("ao", f), "DF_")]
-firstPerFile = [next((f, folder) for folder in key_order(p.path("ao", f)) if (f, folder) in folderBlocks) for f in sorted(AO2D)]
 sources = {  # data source: (inputs, data name, the blocks of the chain in order, what the reading summary names)
     "files": ([B, A], "t", [2, 1], "2 files"),
     "wildcard": ([p.path("parts", "part*.root")], "t", [4, 3, 5], "3 files"),
-    "directory": ([p.path("dir") + "/"], "t", [6, 7, 8], "3 files"),
+    "directory": ([p.path("dir") + "/"], "t", [6, 7], "2 files"),
     "directory_wildcard": ([p.path("runs", "run*", "AO2D.root")], "t", [10, 9, 11], "3 files"),
     "folders": ([p.path("ao", "AO2D_*.root") + ":DF_*"], "O2track", [folderBlocks[k] for k in aoOrder], f"{len(aoOrder)} folders in 3 files"),
     "folders_some": ([p.path("ao", "AO2D_?.root") + ":DF_[13]"], "O2track", [folderBlocks[k] for k in aoOrder if k[0] == "AO2D_1.root" and k[1] in ("DF_1", "DF_3")], "2 folders in 1 file"),
     "directory_folders": ([p.path("ao") + "/:DF_*"], "O2track", [folderBlocks[k] for k in aoOrder], f"{len(aoOrder)} folders in 3 files"),
     "directory_pattern_folders": ([p.path("a?") + "/:DF_*"], "O2track", [folderBlocks[k] for k in aoOrder], f"{len(aoOrder)} folders in 3 files"),
-    "whole_files": ([p.path("ao", "AO2D_*.root")], "O2track", [folderBlocks[k] for k in firstPerFile], "3 files"),
+    "whole_files": ([p.path("ao", "AO2D_*.root")], "O2track", [12], ""),
+    "whole_files_same_folder": ([p.path("ao", "AO2D_1.root"), p.path("ao2", "AO2D_1.root"), p.path("ao", "AO2D_2.root")], "O2track", [12, 32], "2 files"),
     "whole_files:DF_1": (None, "O2track", [13], ""),
     "whole_files:DF_[45]": (None, "O2track", [folderBlocks[k] for k in aoOrder if k[1] in ("DF_4", "DF_5")], "2 folders in 1 file"),
     "with_empty": ([E, A], "t", [1], "2 files"),
@@ -122,7 +124,7 @@ sources = {  # data source: (inputs, data name, the blocks of the chain in order
 }
 for source, (inputs, _, _, _) in sources.items():
     if inputs:
-        p.pm.AddDataSource(source, inputs)
+        p.pm.AddDataSource(source, inputs).CombineInputs()
 p.pm.AddDataSource("file_and_memory", memoryTree)
 failing = {  # data source: (inputs, data name, the error)
     "column_type": ([S0, S1], "t", ("contains data of type float", "the tree is chained from 2 files: do all inputs of the data source have the same columns?")),
@@ -132,7 +134,7 @@ failing = {  # data source: (inputs, data name, the error)
     "tree_and_rntuple": ([RA, TNT], "nt", "it is a TTree in some inputs and an RNTuple in others"),
 }
 for source, (inputs, _, _) in failing.items():
-    p.pm.AddDataSource(source, inputs)
+    p.pm.AddDataSource(source, inputs).CombineInputs()
 # folders with the characters of a wildcard in their names (a path that exists as written is taken as it is)
 special = {"brackets": "run[1]", "bracket_open": "run[1", "bracket_close": "run1]", "star": "run*1"}
 for block, (source, folderName) in enumerate(special.items(), start=40):
@@ -179,7 +181,7 @@ for source, (_, name, order, inputs) in sources.items():
     check(f"{source}: the reading summary names the inputs of the chain", summary and all(want in line for line in summary), f"{summary[:2]}, expected '{want}'")
 # a whole file with the tree in several folders: the folders not read are named once per file, with the data source to give instead
 hidden = [w for w in run.warnings() if "only the one in" in w]
-for f, prefix in (("AO2D_1.root", "DF_"), ("AO2D_2.root", "")):
+for f, prefix in (("AO2D_1.root", "DF_"),):
     folders = [folder for folder in key_order(p.path("ao", f)) if (f, folder) in folderBlocks]
     want = f"Tree O2track is in {len(folders)} folders of {p.path('ao', f)} ({folders[0]}, {folders[1]}{', ...' if len(folders) > 2 else ''}): only the one in {folders[0]} is read (data source whole_files). To read all of them, give the folders in the data source, e.g. {p.path('ao', f)}:{prefix}*."
     check(f"a whole file with the tree in several folders ({f}) is reported once, naming the folders and what to give instead", sum(want in w for w in hidden) == 1, " | ".join(hidden))
@@ -235,7 +237,7 @@ emptyInputs = Project("no_rows")
 N0 = p.path("rn", "without_rows.root")
 write_tree(N0, {"idx": np.zeros(0, dtype=np.int64), "v": np.zeros(0)}, name="nt", ntuple=True)
 emptyInputs.pm.AddDataSource("no_rows", N0)
-emptyInputs.pm.AddDataSource("no_rows_first", [N0, RA])
+emptyInputs.pm.AddDataSource("no_rows_first", [N0, RA]).CombineInputs()
 REQUESTS = {
     "scatter": lambda data: data.Scatter("idx", "v"),
     "range": lambda data: data.Project1D(("idx", 10, [0.0, 10000.0])).Entries(0, 5),

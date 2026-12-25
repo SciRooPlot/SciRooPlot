@@ -125,11 +125,37 @@ const std::regex& shipped_base_plot()
 PlotManager::PlotManager(const string& projectName) : mImpl(std::make_unique<Impl>(projectName)) {}
 PlotManager::~PlotManager() = default;
 bool PlotManager::SaveProject() const { return mImpl->SaveProject(); }
-void PlotManager::AddDataSource(const string& dataSource, const vector<string>& inputs, bool replace) { mImpl->mReader.AddDataSource(dataSource, inputs, replace); }
-void PlotManager::AddDataSource(const string& dataSource, std::initializer_list<string> inputs, bool replace) { mImpl->mReader.AddDataSource(dataSource, inputs, replace); }
-void PlotManager::AddDataSource(const string& dataSource, const string& input, bool replace) { mImpl->mReader.AddDataSource(dataSource, input, replace); }
-void PlotManager::AddDataSource(const string& dataSource, const vector<TObject*>& inputs, bool replace) { mImpl->mReader.AddDataSource(dataSource, inputs, replace); }
-void PlotManager::AddDataSource(const string& dataSource, TObject* input, bool replace) { mImpl->mReader.AddDataSource(dataSource, input, replace); }
+PlotManager::DataSource PlotManager::AddDataSource(const string& dataSource, const vector<string>& inputs, bool replace)
+{
+  mImpl->mReader.AddDataSource(dataSource, inputs, replace);
+  return DataSource(*this, dataSource);
+}
+PlotManager::DataSource PlotManager::AddDataSource(const string& dataSource, std::initializer_list<string> inputs, bool replace)
+{
+  mImpl->mReader.AddDataSource(dataSource, inputs, replace);
+  return DataSource(*this, dataSource);
+}
+PlotManager::DataSource PlotManager::AddDataSource(const string& dataSource, const string& input, bool replace)
+{
+  mImpl->mReader.AddDataSource(dataSource, input, replace);
+  return DataSource(*this, dataSource);
+}
+PlotManager::DataSource PlotManager::AddDataSource(const string& dataSource, const vector<TObject*>& inputs, bool replace)
+{
+  mImpl->mReader.AddDataSource(dataSource, inputs, replace);
+  return DataSource(*this, dataSource);
+}
+PlotManager::DataSource PlotManager::AddDataSource(const string& dataSource, std::initializer_list<TObject*> inputs, bool replace) { return AddDataSource(dataSource, vector<TObject*>(inputs), replace); }
+PlotManager::DataSource PlotManager::AddDataSource(const string& dataSource, TObject* input, bool replace)
+{
+  mImpl->mReader.AddDataSource(dataSource, input, replace);
+  return DataSource(*this, dataSource);
+}
+PlotManager::DataSource& PlotManager::DataSource::CombineInputs(bool combine)
+{
+  mManager->mImpl->mReader.CombineInputs(mName, combine);
+  return *this;
+}
 bool PlotManager::SaveDataSources(const optional<string>& file) const { return mImpl->mReader.SaveDataSources(file); }
 void PlotManager::LoadDataSources(const optional<string>& file, bool replace) { mImpl->mReader.LoadDataSources(file, replace); }
 vector<string> PlotManager::ExpandInputs(const string& dataSource) const { return mImpl->mReader.ExpandInputs(dataSource); }
