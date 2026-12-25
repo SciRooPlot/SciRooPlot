@@ -1113,6 +1113,10 @@ bool Config::CheckProjectName(const string& projectName)
     logger::error("Project name '{}' contains illegal character '{}'.", projectName, *illegal);
     return false;
   }
+  if (projectName[0] == '-') {  // an option meant for srp (srp init-py --help), and a folder commands take for an option
+    logger::error("Project name '{}' begins with '-' (srp help lists the commands).", projectName);
+    return false;
+  }
   // the name is that of the project's folder in the config folder
   if (projectName.size() > 255) {
     logger::error("Project name '{}…' is too long ({} characters, at most 255).", projectName.substr(0, 20), projectName.size());

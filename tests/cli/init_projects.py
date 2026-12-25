@@ -60,6 +60,7 @@ for i, case in enumerate(todo):
         (("@current",), "@current"),
         (("a/b",), "illegal character"),
         (("cache",), "is taken"),
+        (("--help",), "begins with '-'"),
         ((), "No project name"),
         (("free", "folder", "junk"), "Too many arguments"),
         (("free", "afile/sub"), "Cannot create folder"),
