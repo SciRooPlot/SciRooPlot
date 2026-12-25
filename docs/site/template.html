@@ -154,6 +154,7 @@ html, body { overflow-x: clip }
 #v-start { padding-top: 0 }
 .hero .wrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 40px; align-items: center }
 .hero h1 { color: var(--hero-fg); margin-bottom: 14px }
+#stepbody .code:has(.copy) pre { padding-top: 34px }  /* the first line is a long one: keep it clear of the copy button */
 .hero .what { margin-top: 14px; max-width: 54ch; color: var(--hero-text, #fff) }
 .hero .tag-line { font-size: 1.45rem; color: var(--hero-muted); line-height: 1.35 }
 @media (min-width: 761px) { .hero .tag-line > span { display: block; white-space: nowrap } .hero .tag-line > span:first-child { color: var(--hero-text, #fff); margin-bottom: 4px } }
@@ -770,7 +771,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
 <section class="view wrap" id="v-tour" hidden>
   <div style="display:grid;gap:12px">
     <h2 class="title">Tour: your first spectrum</h2>
-    <p class="lede">Short steps from an empty project to a publication-quality figure. Every step adds a few lines (highlighted) and shows the plot they produce. The data ships with SciRooPlot, so you can type along.</p>
+    <p class="lede">Short steps from an empty project to a publication-quality figure. Every step is a plot of its own, with the new lines highlighted and the picture they give. The data ships with SciRooPlot, so you can type along once it is <a href="#install">installed</a>.</p>
   </div>
   <div class="tour">
     <div class="steps" id="steps" role="list"></div>
@@ -1442,10 +1443,9 @@ int main() {
 /* ---------------- tour */
 const STEPS = [
   { title: "A project and a first plot", img: "img/tour/function.png", alt: "The function sin(x)/x",
-    text: `<p>Create a project. SciRooPlot writes a small program, <code>DefinePlots.py</code> (or <code>.cpp</code>), with a first plot to try.</p>
+    text: `<p>Create a project in the terminal. This makes a folder <code>tour</code> with a small program, <code data-py="DefinePlots.py" data-cpp="DefinePlots.cpp">DefinePlots.py</code>, that already defines a first plot to try:</p>
 <div class="term-line"><span class="p">$ </span><span data-py="srp init-py tour" data-cpp="srp init-cpp tour">srp init-py tour</span><br><span class="p">$ </span>plot myGroup myFirstPlot</div>
-<p>Plots go into its function <code>DefinePlots</code> (in Python indented inside it), data sources into <code>DefineDataSources</code>. Add the lines shown here and draw the new plot by its group and name:</p>
-<div class="term-line"><span class="p">$ </span>plot tour function</div>
+<p>Now open the program in your editor (<code>srp edit</code> does it for you) and add a plot of your own: the lines below go into the function <code>DefinePlots</code>, after the plot that is there.</p>
 <p>Every plot has a <b>name</b>, a <button class="term" data-term="group">group</button> and a <button class="term" data-term="baseplot">base plot</button>. <code>plot[1]</code> is its first <button class="term" data-term="pad">pad</button>; everything you add to it is drawn there. Each setter returns the object again, so settings are chained with dots.</p>
 <p class="basics"><b>Text formatting</b><code>#it{x}</code> is ROOT's way of writing an italic x. ROOT uses <button class="term" data-term="latex">#</button> where LaTeX uses a backslash.</p>`,
     py: `+ plot = Plot("function", "tour", "1d")
@@ -1552,8 +1552,8 @@ plot[1].AddText({"My Experiment", "pp, #sqrt{#it{s}} = 13.6 TeV"});
 + plot[0]['X'].SetLog().SetRange(0.15, 15.0).SetTitle("#it{p}_{T} (GeV/#it{c})");
 pm.AddPlot(plot);` },
   { title: "Writing files", img: null,
-    text: `<p>All plots of the tour are now part of your project. Make them all at once, in any format. Files go into the project's output folder, one subfolder per group.</p>
-<div class="term-line"><span class="p">$ </span>srp set tour outdir ~/thesis/figures<br><span class="p">$ </span>plot tour .+ pdf<br><span class="p">$ </span>plot tour '(axes|ratio)' png</div>
+    text: `<p>All plots of the tour are now part of your project. Make them all at once, in any format. Files go into the project's output folder, one subfolder per group: here <code>tour/output/tour</code>. <code>srp set</code> chooses another folder.</p>
+<div class="term-line"><span class="p">$ </span>plot tour .+ pdf<br><span class="p">$ </span>plot tour '(axes|ratio)' png<br><span class="p">$ </span>srp set tour outdir ~/thesis/figures   <span class="c"># if you want them elsewhere</span></div>
 <p class="basics"><b>The patterns</b><code>.+</code> and <code>(axes|ratio)</code> are <button class="term" data-term="regex">regular expressions</button>. In bash, quote patterns that contain brackets or <code>|</code>, and write <code>plot</code> after <code>||</code>, <code>!</code> or <code>time</code> in braces (<code>make || { plot g .+; }</code>): only then does it keep its patterns from being expanded as file names.</p>
 <p>Without a mode, <code>plot</code> opens a window. Browse with <kbd>s</kbd> and <kbd>a</kbd>, press <kbd>d</kbd> to keep the current plot in its own window for comparison, <kbd>q</kbd> to close one window, <kbd>x</kbd> to close all, <kbd>h</kbd> to list the keys. <kbd>c</kbd> copies the plot to the clipboard, ready to paste into slides or a chat; <kbd>p</kbd> saves it as pdf (or in the mode set with <code>srp plotmode</code>); <kbd>l</kbd> with the pointer on an axis switches its log scale and prints the line that sets it.</p>
 `,
@@ -1568,6 +1568,12 @@ pm.AddPlot(plot);` },
     py: null, cpp: null },
 ];
 let cur = 0;
+const stepPlot = s => s.img.split("/").pop().replace(".png", "");
+// where the lines of a step go in the program
+function stepPlace(s) {
+  const place = s[lang].includes("AddDataSource") ? `<p>The ${s[lang].startsWith("+") ? "" : "new "}<code>AddDataSource</code> line goes into the function <code>DefineDataSources</code>, the plot into <code>DefinePlots</code>.</p>` : "";
+  const own = s === STEPS[0] ? (lang === "py" ? `<p>Indent the lines like the ones around them.</p>` : `<p>Put each plot into its own pair of braces <code>{ }</code>, like the first one, since they are all called <code>plot</code>.</p>`) : "";
+  return place + own }
 function renderSteps() {
   const nav = document.getElementById("steps");
   nav.innerHTML = STEPS.map((s, i) => `<button role="listitem" data-step="${i}"${i === cur ? ' aria-current="step"' : ""} class="${i < cur ? "done" : ""}">${s.title}</button>`).join("");
@@ -1575,9 +1581,11 @@ function renderSteps() {
   const s = STEPS[cur];
   document.getElementById("stepbody").innerHTML = `<div class="step">
     <div class="text"><h3 style="font-size:1.3rem">${cur + 1}. ${s.title}</h3>${s.text}
-      ${s[lang] ? `<div class="code"><pre id="stepcode"></pre><span class="tag">DefinePlots.${lang === "py" ? "py" : "cpp"}</span></div>` : ""}
+      ${s[lang] ? `${stepPlace(s)}<div class="code"><pre id="stepcode"></pre><span class="tag">DefinePlots.${lang === "py" ? "py" : "cpp"}</span></div>
+      <p>Save the program and draw the plot by its group and name:</p>
+      <div class="term-line"><span class="p">$ </span>plot tour ${stepPlot(s)}</div>` : ""}
       <div class="stepnav">${cur > 0 ? `<button class="btn" data-mv="-1">Back</button>` : ""}${cur < STEPS.length - 1 ? `<button class="btn primary" data-mv="1">Next: ${STEPS[cur + 1].title}</button>` : ""}</div></div>
-    ${s.img ? `<div class="side"><figure class="plot" style="margin:0"><img src="${s.img}" alt="${s.alt}" width="640" height="${s.img.includes("ratio") ? 832 : 640}"></figure><p class="cap">plot tour ${s.img.split("/").pop().replace(".png", "")}</p></div>` : ""}</div>`;
+    ${s.img ? `<div class="side"><figure class="plot" style="margin:0"><img src="${s.img}" alt="${s.alt}" width="640" height="${s.img.includes("ratio") ? 832 : 640}"></figure></div>` : ""}</div>`;
   if (s[lang]) fill(document.getElementById("stepcode"), s[lang], lang);
   document.querySelectorAll("#stepbody [data-py]").forEach(c => c.textContent = c.dataset[lang]);  // the steps are drawn after renderCode set them
   document.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => location.hash = "tour-" + (cur + +b.dataset.mv + 1));
