@@ -1817,7 +1817,7 @@ void PlotPainter::StyleContentScale(pad_state_t& padState)
       palette->SetY2NDC(place->Y2);
       palette->ConvertNDCtoPad();
     }
-    palette->Execute("SetLog", "1");
+    if (palette->IsA()->GetMethodAny("SetLog")) palette->Execute("SetLog", "1");  // from ROOT 6.38 on
   }
 }
 

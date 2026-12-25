@@ -156,11 +156,12 @@ for i, case in enumerate(todo):
         check(f"{what}: a log scale warned about, not applied", not padObj.GetLogz() and any("The log scale of the C axis of pad 1 is ignored" in m for m in run.messages(f"c{i}", "content")), " | ".join(run.messages(f"c{i}", "content")))
     elif setting == "log_z":
         padObj.cd()
-        linear = bool(palette) and padObj.GetLogz() and palette.GetLog() == 0
+        log = palette.GetLog() if hasattr(palette, "GetLog") else 0  # ROOT before 6.38 has no log option of the scale
+        linear = bool(palette) and padObj.GetLogz() and log == 0
         n = scaleHist.GetContour() if scaleHist else 0
         levels = [scaleHist.GetContourLevel(k) for k in range(n)]
         spread = n > 1 and all(close(b - a, levels[1] - levels[0], 1e-6) for a, b in zip(levels, levels[1:]))
-        check(f"{what}: with a log binned z axis the colour scale stays linear (levels spread linearly)", linear and spread, f"log {palette.GetLog() if palette else None}, levels {levels[:3]}")
+        check(f"{what}: with a log binned z axis the colour scale stays linear (levels spread linearly)", linear and spread, f"log {log}, levels {levels[:3]}")
     elif setting == "divisions":
         scaleDivisions = scaleHist.GetZaxis().GetNdivisions() % 1000000 if scaleHist else None
         check(f"{what}: the divisions of 'C' on the colour scale, those of 'Z' on the binned z axis", scaleDivisions == 4 and frame.GetZaxis().GetNdivisions() % 1000000 == 503, f"scale {scaleDivisions}, z {frame.GetZaxis().GetNdivisions() % 1000000}")
