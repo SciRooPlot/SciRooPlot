@@ -1720,7 +1720,7 @@
 
       - Standard projections (`ProjectX()`, `ProjectY()`, ...) are available for 2D and 3D histograms.
 
-      - Projections can be restricted to selected ranges of the remaining axes, given as bin numbers or -- with `true` as last argument -- as axis values.
+      - Projections can be restricted to selected ranges of the remaining axes, given as axis values or -- with `false` as last argument -- as bin numbers.
 
       - The generic `Project(dims, ranges)` function supports arbitrary-dimensional histograms: `dims` lists the axes to keep (in order), `ranges` restricts any other axis via `(axis, low, high)` tuples.
 
@@ -1736,7 +1736,7 @@
           plot[1].AddData("my2DHist", "input")
                  .ProjectX();
 
-          // Restrict Y to bins 20 to 80 before projecting
+          // Restrict Y to values from 20 to 80 before projecting
           plot[1].AddData("my2DHist", "input")
                  .ProjectX(20, 80);
 
@@ -1750,7 +1750,7 @@
           plot[1].AddData("my2DHist", "input")
                  .ProfileX();
 
-          // Profile: mean of axis 3 along axis 2; axis 0 to bins [10, 50]
+          // Profile: mean of axis 3 along axis 2; axis 0 within [10, 50]
           plot[1].AddData("myNDHist", "input")
                  .Profile(3, {2}, {{0, 10, 50}});
           ```
@@ -1760,7 +1760,7 @@
           # Standard projection of a 2D histogram
           plot[1].AddData("my2DHist", "input").ProjectX()
 
-          # Restrict Y to bins 20 to 80 before projecting
+          # Restrict Y to values from 20 to 80 before projecting
           plot[1].AddData("my2DHist", "input").ProjectX(20, 80)
 
           # Generic N-dim projection: keep axes 2 and 0
@@ -1772,7 +1772,7 @@
           # Profile of a 2D histogram: <Y> as a function of X
           plot[1].AddData("my2DHist", "input").ProfileX()
 
-          # Profile: mean of axis 3 along axis 2; axis 0 to bins [10, 50]
+          # Profile: mean of axis 3 along axis 2; axis 0 within [10, 50]
           plot[1].AddData("myNDHist", "input") \
                  .Profile(3, [2], [[0, 10, 50]])
           ```

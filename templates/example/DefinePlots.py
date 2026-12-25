@@ -223,11 +223,11 @@ def DefineSpectraPlots(pm: PlotManager):
     colors = [kRed + 1, kOrange + 7, kGreen + 2, kAzure + 7, kBlue + 2]
     for (low, high), color in zip(classes, colors):
         label = f"{low} #leq #it{{N}}_{{ch}} #leq {high}"
-        # ProjectY(from, to, True): project onto y for x in [from, to] (in axis units, not bins)
-        plot[1].AddData("ptVsMult", "data", label).ProjectY(low, high, True).Normalize().SetRangeX(0.0, 2.6).SetColor(color)
+        # ProjectY(from, to): project onto y for x in [from, to] (in axis units, not bins)
+        plot[1].AddData("ptVsMult", "data", label).ProjectY(low, high).Normalize().SetRangeX(0.0, 2.6).SetColor(color)
         if low > 1:
             # Numer() / Denom() / Both(): the following settings act on numerator, denominator or both
-            plot[2].AddRatio(["ptVsMult", "data"], ["ptVsMult"]).Numer().ProjectY(low, high, True).Denom().ProjectY(1, 10, True).Both().Normalize().Result().SetRangeX(0.0, 2.6).SetColor(color)
+            plot[2].AddRatio(["ptVsMult", "data"], ["ptVsMult"]).Numer().ProjectY(low, high).Denom().ProjectY(1, 10).Both().Normalize().Result().SetRangeX(0.0, 2.6).SetColor(color)
     plot[1].AddLegend()
     plot[2].SetRefFunc("1").SetLine(kSolid, 2.0, kBlue + 2)
     plot[0]['X'].SetRange(0.0, 2.6)
@@ -245,10 +245,10 @@ def DefineSpectraPlots(pm: PlotManager):
     plot[1]['Y'].SetRange(0.0, 1.1).SetTitle("#it{P}(#leq #it{N}_{ch})")
     pm.AddPlot(plot)
 
-    # ProjectX(from, to, True): multiplicity of events with a track in a given pT range ------------
+    # ProjectX(from, to): multiplicity of events with a track in a given pT range ------------
     plot = Plot("multiplicityForHighPt", "spectra", "1d")
-    plot[1].AddData("ptVsMult", "data", "#it{p}_{T} < 1 GeV/#it{c}").RebinX(3).ProjectX(0.0, 1.0, True).Normalize()
-    plot[1].AddData("ptVsMult", "data", "2 < #it{p}_{T} < 5 GeV/#it{c}").RebinX(3).ProjectX(2.0, 5.0, True).Normalize()
+    plot[1].AddData("ptVsMult", "data", "#it{p}_{T} < 1 GeV/#it{c}").RebinX(3).ProjectX(0.0, 1.0).Normalize()
+    plot[1].AddData("ptVsMult", "data", "2 < #it{p}_{T} < 5 GeV/#it{c}").RebinX(3).ProjectX(2.0, 5.0).Normalize()
     plot[1].AddLegend(0.37, 0.93)
     plot[1]['Y'].SetTitle("normalised counts")
     pm.AddPlot(plot)
@@ -484,13 +484,13 @@ def DefineDetectorPlots(pm: PlotManager):
     plot[1]['Y'].SetRange(0.0, 16e3)
     pm.AddPlot(plot)
 
-    # the pi0 peak in six bins of pair pT, each panel with its own axes (_gap); ProjectX(from, to, True) takes the mass of the
+    # the pi0 peak in six bins of pair pT, each panel with its own axes (_gap); ProjectX(from, to) takes the mass of the
     # pairs with pT in [from, to] (axis units); the background from mixed events is scaled to the same-event pairs in the
     # normalisation region: Normalize(False, 190, 240) normalises both to their integral there (shown as a line)
     plot = Plot("pi0PeakVsPt", "detector/calorimeter", "1d_3x2_gap")
     for i, (low, high) in enumerate([(1.0, 1.5), (1.5, 2.0), (2.0, 3.0), (3.0, 4.0), (4.0, 6.0), (6.0, 10.0)]):
-        plot[i + 1].AddData("hInvMassGGVsPtMixed", "CaloQA", "mixed event").ProjectX(low, high, True).ScaleX(1000.0).Normalize(False, 190.0, 240.0).SetDrawOption(hist).SetFill(1001, "#b9d3ee").SetLineColor("#b9d3ee")
-        plot[i + 1].AddData("hInvMassGGVsPt", "CaloQA", "same event").ProjectX(low, high, True).ScaleX(1000.0).Normalize(False, 190.0, 240.0).SetColor(kBlack).SetMarkerStyle(kFullCircle).SetMarkerSize(1.0).SetDefinesFrame()
+        plot[i + 1].AddData("hInvMassGGVsPtMixed", "CaloQA", "mixed event").ProjectX(low, high).ScaleX(1000.0).Normalize(False, 190.0, 240.0).SetDrawOption(hist).SetFill(1001, "#b9d3ee").SetLineColor("#b9d3ee")
+        plot[i + 1].AddData("hInvMassGGVsPt", "CaloQA", "same event").ProjectX(low, high).ScaleX(1000.0).Normalize(False, 190.0, 240.0).SetColor(kBlack).SetMarkerStyle(kFullCircle).SetMarkerSize(1.0).SetDefinesFrame()
         plot[i + 1].AddPoints([190.0, 240.0], [0.05, 0.05], "norm. region").SetDrawOption(line).SetLine(kSolid, 5.0, "#d6403a")  # 20 bins: 1/20 each
         plot[i + 1].AddText(0.56, 0.93, f"{low:g} < #it{{p}}_{{T}} < {high:g} GeV/#it{{c}}")
     plot[1].AddLegend(0.56, 0.8)  # upper left corner, as fractions of the frame like the texts
@@ -879,11 +879,11 @@ def DefineHeavyIonPlots(pm: PlotManager):
 
     # projections of a THnSparse with ranges on the other axes -----------------------------------
     plot = Plot("ptInCentralityClasses", "heavyion", "1d")
-    # Project([axes to keep], [(axis, from, to), ...], True): the ranges are in axis units;
+    # Project([axes to keep], [(axis, from, to), ...]): the ranges are in axis units;
     # a bin is included if the range overlaps it, so from 0 to 10 takes exactly the bins between these edges
     for low, high in [(0.0, 10.0), (40.0, 50.0), (80.0, 100.0)]:
         label = f"{int(low)}-{int(high)}%"
-        plot[1].AddData("hPtEtaCent", "heavyion", label).Project([0], [(2, low, high)], True).Normalize()
+        plot[1].AddData("hPtEtaCent", "heavyion", label).Project([0], [(2, low, high)]).Normalize()
     plot[1].AddLegend()
     plot[1]['X'].SetRange(0.0, 4.0)
     plot[1]['Y'].SetLog().SetRange(2e-5, 0.5).SetTitle("normalised counts")  # the first data would set the range: the peripheral classes reach further down
@@ -907,7 +907,7 @@ def DefineHeavyIonPlots(pm: PlotManager):
     # four centrality classes in a grid with shared axes
     plot = Plot("ptInCentralityGrid", "heavyion", "1d_2x2")
     for i, (low, high) in enumerate([(0.0, 10.0), (10.0, 30.0), (30.0, 50.0), (50.0, 80.0)]):
-        plot[i + 1].AddData("hPtEtaCent", "heavyion").Project([0], [(2, low, high)], True).Normalize()
+        plot[i + 1].AddData("hPtEtaCent", "heavyion").Project([0], [(2, low, high)]).Normalize()
         plot[i + 1].AddText(0.58, 0.86, f"{int(low)}-{int(high)}%")
     plot[0]['X'].SetRange(0.0, 4.0)
     plot[0]['Y'].SetLog().SetRange(5e-6, 1.0).SetTitle("normalised counts")
@@ -1005,7 +1005,7 @@ def DefineHeavyIonPlots(pm: PlotManager):
 
     # the long-range part projected on Delta phi, with the Fourier fit stored with the data --------------------------
     plot = Plot("longRange", "heavyion/correlations", "1d")
-    plot[1].AddData("correlations/ridge", "heavyion", "2 < #Delta#eta < 4").ProjectX(2.0, 4.0, True).SetColor(kBlack)
+    plot[1].AddData("correlations/ridge", "heavyion", "2 < #Delta#eta < 4").ProjectX(2.0, 4.0).SetColor(kBlack)
     plot[1].AddData("correlations/fourier_longRange", "heavyion", "<title>").SetLine(kSolid, 3.0, "#d6403a")
     plot[1].AddLegend(0.06, 0.95)
     plot[1]['Y'].SetTitle("pairs per trigger (a.u.)").SetRange(7.92, 8.23)  # room for the legend
@@ -1993,12 +1993,12 @@ def DefineAnimations(pm: PlotManager):
     for low in range(1, 60, 4):
         high = low + 3
         plot = Plot(f"nch{low}", "animations/multiplicityClasses", "1d_ratio")
-        plot[1].AddData("ptVsMult", "data", f"{low} #leq #it{{N}}_{{ch}} #leq {high}").ProjectY(low, high, True).Normalize().SetColor("#d6403a").SetRangeX(0.0, 2.6)
-        plot[1].AddData("ptVsMult", "data", "all #it{N}_{ch}").ProjectY(1, 60, True).Normalize().SetDrawOption(hist_open).SetLine(kSolid, 3.0, kBlack)
+        plot[1].AddData("ptVsMult", "data", f"{low} #leq #it{{N}}_{{ch}} #leq {high}").ProjectY(low, high).Normalize().SetColor("#d6403a").SetRangeX(0.0, 2.6)
+        plot[1].AddData("ptVsMult", "data", "all #it{N}_{ch}").ProjectY(1, 60).Normalize().SetDrawOption(hist_open).SetLine(kSolid, 3.0, kBlack)
         plot[1].AddLegend(0.56, 0.92)
         plot[1].AddText(0.06, 0.92, [EXPERIMENT, COLLISIONS])
         plot[1]['Y'].SetLog().SetRange(1e-5, 3.0).SetTitle("normalised counts")
-        plot[2].AddRatio(["ptVsMult", "data"], ["ptVsMult"]).Numer().ProjectY(low, high, True).Denom().ProjectY(1, 60, True).Both().Normalize().Result().SetRangeX(0.0, 2.6).SetColor("#d6403a")
+        plot[2].AddRatio(["ptVsMult", "data"], ["ptVsMult"]).Numer().ProjectY(low, high).Denom().ProjectY(1, 60).Both().Normalize().Result().SetRangeX(0.0, 2.6).SetColor("#d6403a")
         plot[2]['Y'].SetLog().SetRange(0.05, 60.0).SetTitle("class / all")
         plot[0]['X'].SetRange(0.0, 2.6)  # fixed ranges: the frames differ only in the data
         pm.AddPlot(plot)

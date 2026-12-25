@@ -326,11 +326,11 @@ void DefineSpectraPlots(PlotManager& pm)
     for (size_t i = 0; i < classes.size(); ++i) {
       const auto& [low, high] = classes[i];
       const string label = std::to_string(static_cast<int>(low)) + " #leq #it{N}_{ch} #leq " + std::to_string(static_cast<int>(high));
-      // ProjectY(from, to, true): project onto y for x in [from, to] (in axis units, not bins)
-      plot[1].AddData("ptVsMult", "data", label).ProjectY(low, high, true).Normalize().SetRangeX(0.0, 2.6).SetColor(colors[i]);
+      // ProjectY(from, to): project onto y for x in [from, to] (in axis units, not bins)
+      plot[1].AddData("ptVsMult", "data", label).ProjectY(low, high).Normalize().SetRangeX(0.0, 2.6).SetColor(colors[i]);
       if (low > 1) {
         // Numer() / Denom() / Both(): the following settings act on numerator, denominator or both
-        plot[2].AddRatio({"ptVsMult", "data"}, {"ptVsMult"}).Numer().ProjectY(low, high, true).Denom().ProjectY(1, 10, true).Both().Normalize().Result().SetRangeX(0.0, 2.6).SetColor(colors[i]);
+        plot[2].AddRatio({"ptVsMult", "data"}, {"ptVsMult"}).Numer().ProjectY(low, high).Denom().ProjectY(1, 10).Both().Normalize().Result().SetRangeX(0.0, 2.6).SetColor(colors[i]);
       }
     }
     plot[1].AddLegend();
@@ -350,10 +350,10 @@ void DefineSpectraPlots(PlotManager& pm)
     plot[1]['Y'].SetRange(0.0, 1.1).SetTitle("#it{P}(#leq #it{N}_{ch})");
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
-  {  // ProjectX(from, to, true): multiplicity of events with a track in a given pT range
+  {  // ProjectX(from, to): multiplicity of events with a track in a given pT range
     Plot plot("multiplicityForHighPt", "spectra", "1d");
-    plot[1].AddData("ptVsMult", "data", "#it{p}_{T} < 1 GeV/#it{c}").RebinX(3).ProjectX(0.0, 1.0, true).Normalize();
-    plot[1].AddData("ptVsMult", "data", "2 < #it{p}_{T} < 5 GeV/#it{c}").RebinX(3).ProjectX(2.0, 5.0, true).Normalize();
+    plot[1].AddData("ptVsMult", "data", "#it{p}_{T} < 1 GeV/#it{c}").RebinX(3).ProjectX(0.0, 1.0).Normalize();
+    plot[1].AddData("ptVsMult", "data", "2 < #it{p}_{T} < 5 GeV/#it{c}").RebinX(3).ProjectX(2.0, 5.0).Normalize();
     plot[1].AddLegend(0.37, 0.93);
     plot[1]['Y'].SetTitle("normalised counts");
     pm.AddPlot(plot);
@@ -628,15 +628,15 @@ void DefineDetectorPlots(PlotManager& pm)
     pm.AddPlot(plot);
   }  // -----------------------------------------------------------------------------------
   {  // the pi0 peak in six bins of pair pT, each panel with its own axes (_gap) ----------------
-    // ProjectX(from, to, true) takes the mass of the pairs with pT in [from, to] (axis units); the background from mixed
+    // ProjectX(from, to) takes the mass of the pairs with pT in [from, to] (axis units); the background from mixed
     // events is scaled to the same-event pairs in the normalisation region: Normalize(false, 190.0, 240.0) normalises
     // both to their integral there (shown as a line)
     Plot plot("pi0PeakVsPt", "detector/calorimeter", "1d_3x2_gap");
     const vector<std::pair<double, double>> ptBins = {{1.0, 1.5}, {1.5, 2.0}, {2.0, 3.0}, {3.0, 4.0}, {4.0, 6.0}, {6.0, 10.0}};
     for (size_t i = 0; i < ptBins.size(); ++i) {
       const auto& [low, high] = ptBins[i];
-      plot[i + 1].AddData("hInvMassGGVsPtMixed", "CaloQA", "mixed event").ProjectX(low, high, true).ScaleX(1000.0).Normalize(false, 190.0, 240.0).SetDrawOption(hist).SetFill(1001, "#b9d3ee").SetLineColor("#b9d3ee");
-      plot[i + 1].AddData("hInvMassGGVsPt", "CaloQA", "same event").ProjectX(low, high, true).ScaleX(1000.0).Normalize(false, 190.0, 240.0).SetColor(kBlack).SetMarkerStyle(kFullCircle).SetMarkerSize(1.0).SetDefinesFrame();
+      plot[i + 1].AddData("hInvMassGGVsPtMixed", "CaloQA", "mixed event").ProjectX(low, high).ScaleX(1000.0).Normalize(false, 190.0, 240.0).SetDrawOption(hist).SetFill(1001, "#b9d3ee").SetLineColor("#b9d3ee");
+      plot[i + 1].AddData("hInvMassGGVsPt", "CaloQA", "same event").ProjectX(low, high).ScaleX(1000.0).Normalize(false, 190.0, 240.0).SetColor(kBlack).SetMarkerStyle(kFullCircle).SetMarkerSize(1.0).SetDefinesFrame();
       plot[i + 1].AddPoints({190.0, 240.0}, {0.05, 0.05}, "norm. region").SetDrawOption(line).SetLine(kSolid, 5.0, "#d6403a");  // 20 bins: 1/20 each
       plot[i + 1].AddText(0.56, 0.93, Form("%g < #it{p}_{T} < %g GeV/#it{c}", low, high));
     }
@@ -1091,11 +1091,11 @@ void DefineHeavyIonPlots(PlotManager& pm)
   }  // -----------------------------------------------------------------------------------
   {  // projections of a THnSparse with ranges on the other axes ---------------------------
     Plot plot("ptInCentralityClasses", "heavyion", "1d");
-    // Project({axes to keep}, {{axis, from, to}, ...}, true): the ranges are in axis units;
+    // Project({axes to keep}, {{axis, from, to}, ...}): the ranges are in axis units;
     // a bin is included if the range overlaps it, so from 0 to 10 takes exactly the bins between these edges
     for (const auto& [low, high] : vector<std::pair<double, double>>{{0.0, 10.0}, {40.0, 50.0}, {80.0, 100.0}}) {
       const string label = std::to_string(static_cast<int>(low)) + "-" + std::to_string(static_cast<int>(high)) + "%";
-      plot[1].AddData("hPtEtaCent", "heavyion", label).Project({0}, {{2, low, high}}, true).Normalize();
+      plot[1].AddData("hPtEtaCent", "heavyion", label).Project({0}, {{2, low, high}}).Normalize();
     }
     plot[1].AddLegend();
     plot[1]['X'].SetRange(0.0, 4.0);
@@ -1125,7 +1125,7 @@ void DefineHeavyIonPlots(PlotManager& pm)
     for (size_t i = 0; i < classes.size(); ++i) {
       const auto& [low, high] = classes[i];
       const string label = std::to_string(static_cast<int>(low)) + "-" + std::to_string(static_cast<int>(high)) + "%";
-      plot[i + 1].AddData("hPtEtaCent", "heavyion").Project({0}, {{2, low, high}}, true).Normalize();
+      plot[i + 1].AddData("hPtEtaCent", "heavyion").Project({0}, {{2, low, high}}).Normalize();
       plot[i + 1].AddText(0.58, 0.86, label);
     }
     plot[0]['X'].SetRange(0.0, 4.0);
@@ -1225,7 +1225,7 @@ void DefineHeavyIonPlots(PlotManager& pm)
   }  // -----------------------------------------------------------------------------------
   {  // the long-range part projected on Delta phi, with the Fourier fit stored with the data
     Plot plot("longRange", "heavyion/correlations", "1d");
-    plot[1].AddData("correlations/ridge", "heavyion", "2 < #Delta#eta < 4").ProjectX(2.0, 4.0, true).SetColor(kBlack);
+    plot[1].AddData("correlations/ridge", "heavyion", "2 < #Delta#eta < 4").ProjectX(2.0, 4.0).SetColor(kBlack);
     plot[1].AddData("correlations/fourier_longRange", "heavyion", "<title>").SetLine(kSolid, 3.0, "#d6403a");
     plot[1].AddLegend(0.06, 0.95);
     plot[1]['Y'].SetTitle("pairs per trigger (a.u.)").SetRange(7.92, 8.23);  // room for the legend
@@ -2347,12 +2347,12 @@ void DefineAnimations(PlotManager& pm)
       const int high = low + 3;
       Plot plot("nch" + std::to_string(low), "animations/multiplicityClasses", "1d_ratio");
       const string label = std::to_string(low) + " #leq #it{N}_{ch} #leq " + std::to_string(high);
-      plot[1].AddData("ptVsMult", "data", label).ProjectY(low, high, true).Normalize().SetColor("#d6403a").SetRangeX(0.0, 2.6);
-      plot[1].AddData("ptVsMult", "data", "all #it{N}_{ch}").ProjectY(1, 60, true).Normalize().SetDrawOption(hist_open).SetLine(kSolid, 3.0, kBlack);
+      plot[1].AddData("ptVsMult", "data", label).ProjectY(low, high).Normalize().SetColor("#d6403a").SetRangeX(0.0, 2.6);
+      plot[1].AddData("ptVsMult", "data", "all #it{N}_{ch}").ProjectY(1, 60).Normalize().SetDrawOption(hist_open).SetLine(kSolid, 3.0, kBlack);
       plot[1].AddLegend(0.56, 0.92);
       plot[1].AddText(0.06, 0.92, {kExperiment, kCollisions});
       plot[1]['Y'].SetLog().SetRange(1e-5, 3.0).SetTitle("normalised counts");
-      plot[2].AddRatio({"ptVsMult", "data"}, {"ptVsMult"}).Numer().ProjectY(low, high, true).Denom().ProjectY(1, 60, true).Both().Normalize().Result().SetRangeX(0.0, 2.6).SetColor("#d6403a");
+      plot[2].AddRatio({"ptVsMult", "data"}, {"ptVsMult"}).Numer().ProjectY(low, high).Denom().ProjectY(1, 60).Both().Normalize().Result().SetRangeX(0.0, 2.6).SetColor("#d6403a");
       plot[2]['Y'].SetLog().SetRange(0.05, 60.0).SetTitle("class / all");
       plot[0]['X'].SetRange(0.0, 2.6);  // fixed ranges: the frames differ only in the data
       pm.AddPlot(plot);
