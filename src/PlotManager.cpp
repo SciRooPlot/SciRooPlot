@@ -1354,7 +1354,7 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
   auto axisOf = [&](char axisLabel, uint8_t padID) { return (axisLabel == 'Z' && contentPads.count(padID)) ? 'C' : axisLabel; };
   // pads sharing an axis: a log scale, time format or range set in one of them (else in pad 0) holds for all of them
   map<char, vector<vector<uint8_t>>> groups;
-  map<std::pair<uint8_t, char>, uint8_t> rangeSetters;  // as the plot sets its ranges, before the pads of a group get the one of their first
+  map<PlotPainter::pad_axis_t, uint8_t> rangeSetters;  // as the plot sets its ranges, before the pads of a group get the one of their first
   for (const auto& [axisLabel, axisGroups] : sharedAxes) {
     for (const auto& group : axisGroups) {
       for (uint8_t padID : group.pads) {
@@ -1456,14 +1456,14 @@ std::unique_ptr<TCanvas> PlotManager::Impl::ApplySharedAxes(PlotPainter& painter
   if (!firstCanvas) return nullptr;
   const size_t nFirstHints = heldHints.size();
   const auto ranges = painter.GetFrameRanges();
-  set<std::pair<uint8_t, char>> commonRanges;
-  set<std::pair<uint8_t, char>> unsharedAxes;  // axes with bin labels left out of their groups
+  set<PlotPainter::pad_axis_t> commonRanges;
+  set<PlotPainter::pad_axis_t> unsharedAxes;  // axes with bin labels left out of their groups
   bool paintAgain{};
   vector<std::pair<char, vector<uint8_t>>> sharing;  // the pads of each group that share its axis
-  set<std::pair<uint8_t, char>> filledRanges;        // the axes whose range end lies beyond the data of their pad, but not beyond those of all pads sharing it
+  set<PlotPainter::pad_axis_t> filledRanges;         // the axes whose range end lies beyond the data of their pad, but not beyond those of all pads sharing it
   // a pad whose data have no positive values (an empty histogram beside a filled one) lost the log scale of its group: with the range of the
   // pads that kept it the pad has one as well; its own range (from zero) does not count
-  set<std::pair<uint8_t, char>> takesLog;
+  set<PlotPainter::pad_axis_t> takesLog;
   for (const auto& [axis, reason] : painter.GetDroppedLogs()) {
     const auto [padID, axisLabel] = axis;
     bool kept{};

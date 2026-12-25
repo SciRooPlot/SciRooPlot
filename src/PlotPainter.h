@@ -230,6 +230,7 @@ class PlotPainter
   explicit PlotPainter(double_t scale = 1., bool onScreen = false) : mScale(scale), mOnScreen(onScreen) {}
   // the inputs by source and name (with the suffix of their data info)
   using data_buffer_t = std::unordered_map<std::string, std::unordered_map<std::string, std::unique_ptr<TObject>>>;
+  using pad_axis_t = std::pair<uint8_t, char>;  // a pad and one of its axes
   std::unique_ptr<TCanvas> GeneratePlot(Plot& plot, const data_buffer_t& dataBuffer);
   // the palette a pad is painted with (PaletteOf): a gradient (its endpoints, number of colours and alpha) or a ROOT palette with an alpha
   struct palette_t {
@@ -308,23 +309,23 @@ class PlotPainter
 
   // axes shared between pads (Plot::ShareAxis): the groups, and the axes of pads whose range is the common one of their group
   // (set explicitly in the plot by the caller: they get no further room, which the common range includes already)
-  void SetSharedAxes(std::map<char, std::vector<std::vector<uint8_t>>> groups, std::set<std::pair<uint8_t, char>> commonRanges = {})
+  void SetSharedAxes(std::map<char, std::vector<std::vector<uint8_t>>> groups, std::set<pad_axis_t> commonRanges = {})
   {
     mSharedAxes = std::move(groups);
     mCommonRanges = std::move(commonRanges);
   }
   // for the axes of pads sharing them: the pad whose range setting decides (the hints name it)
-  void SetRangeSetters(std::map<std::pair<uint8_t, char>, uint8_t> rangeSetters) { mRangeSetters = std::move(rangeSetters); }
+  void SetRangeSetters(std::map<pad_axis_t, uint8_t> rangeSetters) { mRangeSetters = std::move(rangeSetters); }
   // the pads with flat frames, from an earlier paint of the plot (see GetFlatPads): the labels and titles a layout hides towards touching panels
   // stay in the others, 3d views and polar drawings (unknown: hidden everywhere)
   // and the axes of flat frames left out of their groups (bin labels narrower than the common range), which show them as well
-  void SetFlatPads(std::set<uint8_t> flatPads, std::set<std::pair<uint8_t, char>> unsharedAxes = {})
+  void SetFlatPads(std::set<uint8_t> flatPads, std::set<pad_axis_t> unsharedAxes = {})
   {
     mFlatPads = std::move(flatPads);
     mUnsharedAxes = std::move(unsharedAxes);
   }
   // the axes of flat frames with bin labels (pad, axis of the pad): they cannot be widened, they share only a range they already show
-  const std::set<std::pair<uint8_t, char>>& GetLabelledAxes() const { return mResult.labelledAxes; }
+  const std::set<pad_axis_t>& GetLabelledAxes() const { return mResult.labelledAxes; }
   std::set<uint8_t> GetFlatPads() const
   {
     std::set<uint8_t> pads;
@@ -337,14 +338,14 @@ class PlotPainter
   double_t BinEnd(TCanvas& canvas, uint8_t padID, char axisLabel, double_t end, bool upper) const;
   // the axes shared with other pads whose log scale the data of the pad cannot have, with the reason: pads with positive data in the group keep
   // it and give the common range, so whether it is ignored is known (and said) only by the caller
-  const std::map<std::pair<uint8_t, char>, std::string>& GetDroppedLogs() const { return mResult.droppedLogs; }
+  const std::map<pad_axis_t, std::string>& GetDroppedLogs() const { return mResult.droppedLogs; }
   // the shared axes with one range end set beyond the data of their pad, with the warning that it is not used: true if it lies beyond the
   // data of the other pads too
-  const std::map<std::pair<uint8_t, char>, std::string>& GetEmptyRanges() const { return mResult.emptyRanges; }
+  const std::map<pad_axis_t, std::string>& GetEmptyRanges() const { return mResult.emptyRanges; }
   // the pads whose colour axis is the contents of a 3d histogram (C, a range under Z in GetFrameRanges), not z
   const std::set<uint8_t>& GetContentScales() const { return mResult.contentScales; }
   // the ranges of the frames as drawn (x and y of flat frames, the colour axis of 2d frames and 3d histograms under Z), keyed by pad and axis
-  const std::map<std::pair<uint8_t, char>, std::pair<double_t, double_t>>& GetFrameRanges() const { return mResult.frameRanges; }
+  const std::map<pad_axis_t, std::pair<double_t, double_t>>& GetFrameRanges() const { return mResult.frameRanges; }
   // the pads drawing a map, each with the interpreter command setting its palette
   const std::map<uint8_t, std::string>& GetMapPalettes() const { return mResult.mapPalettes; }
   // the look of each 1d data item of a plot, for the hints at an input that looks different in the plots of a run (from verbosity hint on)
@@ -682,10 +683,10 @@ class PlotPainter
   bool mOnScreen{};
   // set by the caller before a paint (SetSharedAxes, SetFlatPads)
   std::map<char, std::vector<std::vector<uint8_t>>> mSharedAxes;
-  std::set<std::pair<uint8_t, char>> mCommonRanges;
-  std::map<std::pair<uint8_t, char>, uint8_t> mRangeSetters;
+  std::set<pad_axis_t> mCommonRanges;
+  std::map<pad_axis_t, uint8_t> mRangeSetters;
   std::optional<std::set<uint8_t>> mFlatPads;
-  std::set<std::pair<uint8_t, char>> mUnsharedAxes;  // those left out of their groups (SetFlatPads): they show the labels a layout hides
+  std::set<pad_axis_t> mUnsharedAxes;  // those left out of their groups (SetFlatPads): they show the labels a layout hides
   // what one GeneratePlot builds up while it paints: reset at its start and end (mPaint = {})
   struct paint_state_t {
     std::string plotLabel;               // the plot in hints (Plot::Label)
@@ -720,14 +721,14 @@ class PlotPainter
   paint_state_t mPaint;
   // what one GeneratePlot leaves for the caller (the getters above): reset at its start
   struct paint_result_t {
-    std::map<std::pair<uint8_t, char>, std::pair<double_t, double_t>> frameRanges;
-    std::map<uint8_t, TH1*> frameHists;               // the frame histograms of the flat frames (owned by their pads)
-    std::set<std::pair<uint8_t, char>> labelledAxes;  // the axes with bin labels of the flat frames of this paint
-    std::set<uint8_t> contentScales;                  // the pads whose colour scale shows the contents of a 3d histogram (the C axis)
-    std::map<uint8_t, std::string> mapPalettes;       // the pads drawing a map: the command setting their palette
+    std::map<pad_axis_t, std::pair<double_t, double_t>> frameRanges;
+    std::map<uint8_t, TH1*> frameHists;          // the frame histograms of the flat frames (owned by their pads)
+    std::set<pad_axis_t> labelledAxes;           // the axes with bin labels of the flat frames of this paint
+    std::set<uint8_t> contentScales;             // the pads whose colour scale shows the contents of a 3d histogram (the C axis)
+    std::map<uint8_t, std::string> mapPalettes;  // the pads drawing a map: the command setting their palette
     // the shared axes whose log scale found no positive data, and why it is ignored
-    std::map<std::pair<uint8_t, char>, std::string> droppedLogs;
-    std::map<std::pair<uint8_t, char>, std::string> emptyRanges;  // the shared axes with one range end beyond the data, and the warning
+    std::map<pad_axis_t, std::string> droppedLogs;
+    std::map<pad_axis_t, std::string> emptyRanges;  // the shared axes with one range end beyond the data, and the warning
     std::unordered_map<const TObject*, std::string> dataLabels;
     std::vector<input_look_t> inputLooks;
   };
