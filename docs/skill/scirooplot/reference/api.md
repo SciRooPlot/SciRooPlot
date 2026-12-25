@@ -60,6 +60,8 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Plot& SetFixAspectRatio(bool fixAspectRatio = true)`
 - `Plot& SetTransparent()`
 - `Plot& ShareAxis(char axis, const std::vector<uint8_t>& pads)`
+- `const std::string& GetName()`
+- `const std::string& GetGroup()`
 
 ## Plot::Pad
 *pad[axis] gives the Axis ('X', 'Y', 'Z', and 'C' for the content of a 3d histogram: its colour scale); pad(dataID) the Data (counting from 1); pad += other adds another pad, e.g. plot[2] += plot[1] (its data after those of the pad); also has the fill setters*
@@ -163,6 +165,7 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Axis()` — C++ only
 - `Axis& SetTitle(const std::string& title)`
 - `Axis& SetRange(double_t min, double_t max)`
+- `Axis& SetRange()` — removes the range set before: the axis follows the data
 - `Axis& SetMaxRange(double_t max)`
 - `Axis& SetMinRange(double_t min)`
 - `Axis& SetRoomAboveMax(double_t frameFraction)` — fraction of the frame kept free above everything drawn in the pad (0.3: the data end 30 % below the top)

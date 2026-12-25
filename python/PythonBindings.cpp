@@ -682,7 +682,9 @@ void export_plot(py::module_& m)
     .def("SetWidth", &Plot::SetWidth, arg("width"), ref_int)
     .def("SetHeight", &Plot::SetHeight, arg("height"), ref_int)
     .def("SetFixAspectRatio", &Plot::SetFixAspectRatio, arg("fixAspectRatio") = true, ref_int)
-    .def("ShareAxis", &Plot::ShareAxis, arg("axis"), arg("pads"), ref_int);
+    .def("ShareAxis", &Plot::ShareAxis, arg("axis"), arg("pads"), ref_int)
+    .def("GetName", &Plot::GetName)
+    .def("GetGroup", &Plot::GetGroup);
   def_fill_setters(plot);
   plot
     .def("SetTransparent", &Plot::SetTransparent, ref_int);
@@ -968,7 +970,8 @@ void export_axis(py::module_& m)
   py::class_<Axis>(m, "Axis")
     .def("Print", &Axis::Print)
     .def("SetTitle", &Axis::SetTitle, arg("title"), ref_int)
-    .def("SetRange", &Axis::SetRange, arg("min"), arg("max"), ref_int)
+    .def("SetRange", overload_cast<double_t, double_t>(&Axis::SetRange), arg("min"), arg("max"), ref_int)
+    .def("SetRange", overload_cast<>(&Axis::SetRange), ref_int)
     .def("SetMaxRange", &Axis::SetMaxRange, arg("max"), ref_int)
     .def("SetMinRange", &Axis::SetMinRange, arg("min"), ref_int)
     .def("SetRoomAboveMax", &Axis::SetRoomAboveMax, arg("frameFraction"), ref_int)
