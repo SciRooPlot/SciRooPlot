@@ -2,12 +2,12 @@
 is the one of , ; tab | space that splits every line into as many fields as the header (in quotes it does not count); quoted column names, values of any length,
 a byte order mark (also on a comment line), comment lines starting with # anywhere (a # within a value is kept; with comment lines among the
 rows, where ROOT would cut the value there, it is reported), blank lines, Windows line ends, spaces around the
-line and a missing last line end are read as intended. A column is numeric when all its values are numbers: integers stay integers
+line or beside the delimiters (1, 2.5) and a missing last line end are read as intended. A column is numeric when all its values are numbers: integers stay integers
 (exact also beyond 32 bits, bins of whole-number width), a decimal point anywhere (also only in a late row), exponents, inf, nan and
 integers beyond 64 bits make it floating point, an empty cell of a numeric column is nan (also the first and the last cell of a line, in
 tab-separated tables too); a header starting or ending with a delimiter (a tab as well) names a column without name; a column with text is text (usable in filters). Column names that are no C++
 identifiers can be requested as they are. A table that cannot be read is reported with the reason, and only its plots are lost: lines
-with another number of fields, no data, a number beyond the range of floating point numbers; spaces around the delimiters, a cell of spaces in a column of numbers and spaces beyond the tab that starts or ends a line with an empty cell (ROOT reads them as a value), decimal commas, a cell that is no number in a column of numbers (the column is text) and a comment after a number in the first row (the column is text, since # starts a comment only on a line of its own) are warned about. A program that set a locale with a decimal comma reads
+with another number of fields, no data, a number beyond the range of floating point numbers; a cell of spaces in a tab-separated column of numbers and spaces beyond the tab that starts or ends a line with an empty cell (ROOT reads them as a value), decimal commas, a cell that is no number in a column of numbers (the column is text) and a comment after a number in the first row (the column is text, since # starts a comment only on a line of its own) are warned about. A program that set a locale with a decimal comma reads
 tables and writes numbers into its plots as any other, and keeps its locale.
 Covers: decimals after integer rows, inf and a BOM in CSV files, the type inference of CSV columns,
 a cell ROOT would read up to its first character that belongs to no number, a number too large or too close to zero for a floating point number reported as such, a bad CSV value (only its plot lost), the ROOT error for a graph of points with x values that
@@ -93,13 +93,26 @@ TABLES = {  # file: (content, raw prefix, {column: values})
     "names.csv": ("pT [GeV],y-value\n1.5,2\n2.5,3\n", b"", {"pT [GeV]": [1.5, 2.5], "y-value": [2, 3]}),
 }
 TABLES["comment_units.txt"] = ("# a b\n# GeV mb\n1 2.5\n3 4\n", b"", {"a": [1, 3], "b": [2.5, 4]})  # units below the names: warned about
+# blanks beside the delimiters are no part of the names and values
+for name, text in {
+    "blank_after": "a, b\n1, 2.5\n3, 4\n",
+    "blanks_around": "a , b\n1 , 2.5\n3 , 4\n",
+    "blank_before": "a ;b\n1 ;2.5\n3 ;4\n",
+    "blanks_aligned": "a   ,    b\n1   ,  2.5\n3   ,    4\n",
+    "blanks_quoted": '"a", "b"\r\n1, 2.5\r\n3, 4\r\n',
+    "blanks_comment": "# a, b\n1, 2.5\n3, 4\n",
+}.items():
+    TABLES[f"{name}.csv"] = (text, b"", {"a": [1, 3], "b": [2.5, 4]})
+TABLES["blanks_late.csv"] = ("a,b\n" + "".join(f"{i},{i}\n" for i in range(200)) + "200, 2.5\n", b"", {"a": list(range(201)), "b": [*range(200), 2.5]})
+TABLES["blank_cell_late.csv"] = ("b,a\n" + "".join(f"{i},{i}\n" for i in range(200)) + "1.5,\n2.5,  \n", b"", {"a": [*range(200), math.nan, math.nan], "b": [*range(200), 1.5, 2.5]})
 for file_name, (text, raw, _) in TABLES.items():
     table(file_name, text, raw)
 TEXT = {  # file: (content, filter on its text column, the values of column a it keeps)
     "text.csv": ("a,c\n1,ab\n2,cd\n3,ab\n", 'c == "ab"', [1, 3]),
     "text_exponent.csv": ("a,c\n1,1e-3\n2,abc\n3,1e-3\n", 'c == "1e-3"', [1, 3]),
     "quoted_text.csv": ('a,c\n1,"x, y"\n2,z\n', 'c == "x, y"', [1]),
-    "blank_text.csv": ("a,c\n1,ab\n2,  \n3,ab\n", 'c == "ab"', [1, 3]),  # a cell of spaces in a column of text is a text
+    "blank_text.csv": ("a,c\n1,ab\n2,  \n3,ab\n", 'c == "ab"', [1, 3]),  # a cell of spaces in a column of text
+    "blanks_text.csv": ('a, c\n1, New York\n2, "x, y"\n3, z\n', 'c == "New York"', [1]),
     "hash_text.csv": ("# runs\na,c\n1,run#3\n2,B\n3,run#3\n", 'c == "run#3"', [1, 3]),
     "text_beyond_integer.csv": ("a,c\n1,12345678901234567890\n2,abc\n3,abc\n", 'c == "abc"', [2, 3]),
 }
@@ -125,11 +138,9 @@ FAILING = {  # file: (content, the error, it is a warning)
     "no_boolean.csv": ("a,b\ntrue,1\nmaybe,2\n", "'maybe' in column a (line 3) is not true or false", True),
     "huge_value.csv": ("a,b\n1,2.5\n2,1e400\n", "contains a number beyond the range of floating point numbers", False),
     "tiny_value.csv": ("a,b\n1,2.5\n2,1e-320\n", "contains a number beyond the range of floating point numbers", False),
-    "spaces_around.csv": ("a ,b\n1 ,2.5\n", "has spaces around its delimiters (line 1)", True),
     "tabs_space_first.tsv": ("a\tb\n1\t2\n \t3\n3\t4\n", "has spaces before the tab starting line 3, which are not read as an empty cell", True),
     "tabs_space_last.tsv": ("b\ta\n1\t2\n3\t \n5\t6\n", "has spaces after the tab ending line 3, which are not read as an empty cell", True),
     "tabs_space_cell.tsv": ("b\ta\tc\n1\t2\t3\n3\t \t4\n5\t6\t5\n", "has a cell of spaces in column a (line 3), which is not read as an empty cell", True),
-    "space_cell_late.csv": ("b,a,c\n" + "".join(f"{i},{i},{i}\n" for i in range(200)) + "1.5,,2\n2.5,  ,2\n", "has a cell of spaces in column a (line 203), which is not read as an empty cell", True),
     "no_header.txt": ("# measured by hand\n1 2.5\n3 4\n", "has no header: its first row (line 2) is taken for the names of the columns", True),
     "same_names.csv": ("b,a,c,a\n1,2,3,4\n5,6,7,8\n", "has more than one column named a: the first of them is read; give the others another name", True),
     "decimal_comma.csv": ("a;b\n1,5;2,5\n", "seems to use decimal commas (e.g. '1,5')", True),  # the values are text, the plot of them lost

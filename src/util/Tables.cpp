@@ -56,40 +56,44 @@ bool has_table_ending(const string& name)
   return str_ends_with(str_lower(name), kTableFileEndings);
 }
 
+// text without the blanks around it
+static string trim(const string& line, const char* blanks = " \t\r")
+{
+  const auto begin = line.find_first_not_of(blanks);
+  if (begin == string::npos) return {};
+  return line.substr(begin, line.find_last_not_of(blanks) - begin + 1);
+}
+// split a line into fields (delimiters within double quotes do not count)
+static vector<string> split(const string& line, char delimiter)
+{
+  vector<string> fields(1);
+  bool quoted = false;
+  for (char c : line) {
+    if (c == '"') quoted = !quoted;
+    if (c == delimiter && !quoted) {
+      fields.emplace_back();
+    } else {
+      fields.back() += c;
+    }
+  }
+  return fields;
+}
+
 //**************************************************************************************************
 /**
  * How ROOT's csv reader is to read a table file, checked as the data sources read it (see the header): fileName is the file read,
- * inputFileName the one named in messages (another one where fileName is the copy of a table with aligned columns). Where the columns are
- * aligned with several blanks the result is empty and isAligned set, without a message. The names of the columns are given in columns.
+ * inputFileName the one named in messages (another one where fileName is a copy). A table with blanks ROOT would take for something else
+ * needs a copy without them: the result is then empty, without a message, and copyDelimiter set to a space (columns aligned with several
+ * blanks) or to the delimiter with blanks beside it. The names of the columns are given in columns.
  */
 //**************************************************************************************************
-static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileName, const string& inputFileName, bool& isAligned, vector<string>& columns)
+static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileName, const string& inputFileName, char& copyDelimiter, vector<string>& columns)
 {
   std::error_code existsError;
   if (!std::filesystem::exists(inputFileName, existsError)) {
     logger::error("File {} does not exist{}.", inputFileName, existsError ? " or cannot be read (" + existsError.message() + ")" : "");
     return nullopt;
   }
-  auto trim = [](const string& line, const char* blanks = " \t\r") {
-    const auto begin = line.find_first_not_of(blanks);
-    if (begin == string::npos) return string{};
-    return line.substr(begin, line.find_last_not_of(blanks) - begin + 1);
-  };
-  // split a line into fields (delimiters within double quotes do not count)
-  auto split = [](const string& line, char delimiter) {
-    vector<string> fields(1);
-    bool quoted = false;
-    for (char c : line) {
-      if (c == '"') quoted = !quoted;
-      if (c == delimiter && !quoted) {
-        fields.emplace_back();
-      } else {
-        fields.back() += c;
-      }
-    }
-    return fields;
-  };
-
   // first data lines (incl. header) with their line numbers, skipping blank lines and comments
   std::ifstream file(fileName);
   const int openError = errno;
@@ -134,6 +138,10 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
   size_t nFields = 1;
   bool keepEdgeTabs = false;
   for (char candidate : {',', ';', '\t', '|', ' '}) {
+    // blanks beside another delimiter do not delimit (a , b)
+    const auto touchesDelimiter = [&](const string& word) { return word.front() == delimiter || word.back() == delimiter; };
+    const auto headerWords = split_words(lines[0].second);
+    if (candidate == ' ' && nFields > 1 && std::any_of(headerWords.begin(), headerWords.end(), touchesDelimiter)) break;
     for (bool keepTabs : {false, true}) {
       if (keepTabs && candidate != '\t') break;
       auto countFields = [&](const string& text) { return split((keepTabs) ? trim(text, kBlanksButTabs) : trim(text), candidate).size(); };
@@ -202,9 +210,18 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
     const size_t nWords = split_words(lines[0].second).size();
     const bool sameWords = nWords > 1 && std::all_of(lines.begin(), lines.end(), [&](const auto& entry) { return split_words(entry.second).size() == nWords; });
     if (sameWords && nFields != nWords) {
-      isAligned = true;
+      copyDelimiter = ' ';
       return nullopt;
     }
+  }
+  // blanks beside the delimiter (1, 2.5), which ROOT makes part of the names and values
+  const auto hasBlanks = [&](const vector<string>& fields) {
+    return delimiter != ' ' && delimiter != '\t' && std::any_of(fields.begin(), fields.end(), [&](const string& field) { return field != trim(field); });
+  };
+  const bool needsCopy = std::any_of(lines.begin(), lines.end(), [&](const auto& entry) { return hasBlanks(split(entry.second, delimiter)); });
+  if (needsCopy) {
+    copyDelimiter = delimiter;
+    return nullopt;
   }
   auto delimiterName = [](char c) -> string {
     if (c == '\t') return "tab";
@@ -362,10 +379,14 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
     const auto fields = split(trimRow(line, lineNumber), delimiter);
     if (fields.size() != nFields) {
       if (delimiter == ' ' && split_words(content).size() == nFields) {  // aligned, though one blank was enough in the first lines
-        isAligned = true;
+        copyDelimiter = ' ';
         return nullopt;
       }
       logger::error("Could not read table {}: {}.", inputFileName, describeMismatch(delimiter, nFields, lineNumber, fields.size()));
+      return nullopt;
+    }
+    if (hasBlanks(fields)) {
+      copyDelimiter = delimiter;
       return nullopt;
     }
     checkTypes(fields, lineNumber);
@@ -387,21 +408,7 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
                     (isBoolean[column]) ? "true or false" : "a number", (decimalComma) ? "use decimal points instead of decimal commas" : "correct the cell, or leave it empty for a missing value");
   }
 
-  // ROOT does not trim the fields: names and values with surrounding spaces end up as such (values as text)
-  bool spacesReported = false;
-  if (delimiter != ' ' && delimiter != '\t') {
-    for (const auto& [number, content] : {lines[0], lines[std::min<size_t>(1, lines.size() - 1)]}) {
-      const auto fields = split(content, delimiter);
-      if (std::any_of(fields.begin(), fields.end(),
-                      [&](const string& field) { return field != trim(field); })) {
-        logger::warning("Table {} has spaces around its delimiters (line {}), which become part of the column names and values (read as text); remove them.", inputFileName, number);
-        spacesReported = true;
-        break;
-      }
-    }
-  }
-
-  for (size_t column = 0; column < columnNames.size() && !spacesReported; ++column) {
+  for (size_t column = 0; column < columnNames.size(); ++column) {
     if (!blankCell[column] || isText[column] || columnKinds[column] == column_kind_t::open) continue;
     logger::warning("Table {} has a cell of spaces in column {} (line {}), which is not read as an empty cell (a column of numbers cannot be read with it); remove the spaces.", inputFileName,
                     trim(columnNames[column]), blankCell[column]);
@@ -505,20 +512,23 @@ static std::pair<string, shared_ptr<void>> make_table_copy()
 
 //**************************************************************************************************
 /**
- * A table file as ROOT's csv reader is to read it (see the header); columns aligned with several blanks are written to a temporary copy
- * with one space between the values, line by line, so that messages name the lines of the table.
+ * A table file as ROOT's csv reader is to read it (see the header); columns aligned with several blanks or with blanks beside their
+ * delimiter are written to a temporary copy with only the delimiter between the values, line by line, so that messages name the lines of
+ * the table.
  */
 //**************************************************************************************************
 optional<table_file_t> open_table(const string& inputFileName)
 {
-  bool isAligned{};
+  char copyDelimiter{};
   vector<string> columns;
-  if (const auto options = table_options(inputFileName, inputFileName, isAligned, columns)) return table_file_t{inputFileName, *options, columns, nullptr};
-  if (!isAligned) return nullopt;
+  if (const auto options = table_options(inputFileName, inputFileName, copyDelimiter, columns)) return table_file_t{inputFileName, *options, columns, nullptr};
+  if (!copyDelimiter) return nullopt;
 
+  const bool isAligned = copyDelimiter == ' ';
+  const string reason = (isAligned) ? "its columns are aligned with several blanks" : "it has blanks beside its delimiters";
   const auto [copyName, copy] = make_table_copy();
   if (!copy) {
-    logger::error("Could not read table {}: its columns are aligned with several blanks, and no temporary file can be made to read them; use exactly one delimiter between the values.", inputFileName);
+    logger::error("Could not read table {}: {}, and no temporary file can be made to read them; use exactly one delimiter between the values.", inputFileName, reason);
     return nullopt;
   }
   std::ifstream input(inputFileName);
@@ -529,16 +539,19 @@ optional<table_file_t> open_table(const string& inputFileName)
       output << line << '\n';
       continue;
     }
-    const auto words = split_words(line);
-    output << join_strings(words, " ") << '\n';
+    auto fields = (isAligned) ? split_words(line) : split(trim(line), copyDelimiter);
+    for (auto& field : fields) {
+      field = trim(field);
+    }
+    output << join_strings(fields, string(1, copyDelimiter)) << '\n';
   }
   output.close();
   if (!output) {
-    logger::error("Could not read table {}: its columns are aligned with several blanks, and the temporary copy {} cannot be written (disk full?).", inputFileName, copyName);
+    logger::error("Could not read table {}: {}, and the temporary copy {} cannot be written (disk full?).", inputFileName, reason, copyName);
     return nullopt;
   }
   columns.clear();
-  const auto options = table_options(copyName, inputFileName, isAligned, columns);
+  const auto options = table_options(copyName, inputFileName, copyDelimiter, columns);
   return (options) ? optional<table_file_t>{{copyName, *options, columns, copy}} : nullopt;
 }
 
@@ -587,11 +600,11 @@ optional<table_file_t> open_table(const vector<string>& inputFileNames)
     logger::error("Could not read table {} with those of the same name: the temporary copy {} cannot be written (disk full?).", inputFileNames.front(), copyName);
     return nullopt;
   }
-  bool isAligned{};
+  char copyDelimiter{};
   vector<string> columns;
   // what is to be said of the single tables has been said
   logger::mute_scope muted;
-  const auto options = table_options(copyName, copyName, isAligned, columns);
+  const auto options = table_options(copyName, copyName, copyDelimiter, columns);
   return (options) ? optional<table_file_t>{{copyName, *options, columns, copy}} : nullopt;
 }
 }  // end namespace SciRooPlot::util
