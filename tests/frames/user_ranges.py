@@ -23,6 +23,7 @@ the empty frame of a map of values crossing zero, z ranges of 3d data beyond its
 
 import math
 import re
+from array import array
 
 from srptest import BINNED_AXES, DATA_1D, DATA_2D, DATA_3D, DATA_KINDS, ROOT, Project, S, add_data, cases, check, close, describe, finish, formula, has_variant, in_chunks, is_data, own, pixels, source_of
 
@@ -230,7 +231,7 @@ for name, (option, yRange, _) in EMPTY_INSIDE.items():
 UNSEEN = {
     "X": ((20, 30), "lies entirely left of the frame|has no bin with content within the frame"),
     "Y": ((-30, -20), "lies entirely above the frame|has no bin with content within the frame"),
-    "Z": ((500, 600), "in the frame of its pad all lie below its Z axis"),
+    "Z": ((500, 600), "in the frame of its pad all lie below its Z axis or colour levels"),
     "part": ((9.2, 30), None),
 }
 unseen = [(kind, axis) for kind in ("hist2d", "profile2d", "hist2poly", "graph2d", "tf1", "tf2") for axis in UNSEEN if axis != "Z" or kind in ("hist2d", "profile2d")]
@@ -239,6 +240,15 @@ for kind, axis in unseen:
     add_data(plot[1], kind)
     plot[1]["X" if axis == "part" else axis].SetRange(*UNSEEN[axis][0])
     p.pm.AddPlot(plot)
+# levels stored with a histogram that all lie above its contents: no cell is coloured
+levels = own(ROOT.TH2D("levels", "", 4, 0, 4, 4, 0, 4))
+for b in range(16):
+    levels.SetBinContent(b % 4 + 1, b // 4 + 1, b + 1.0)
+levels.SetContour(3, array("d", [100.0, 200.0, 300.0]))
+p.pm.AddDataSource("levels", levels)
+plot = S.Plot("levels_above", "ranges", "2d")
+plot[1].AddData("levels", "levels")
+p.pm.AddPlot(plot)
 # maps of values crossing zero (-24 to 75 over 1 to 10 in x and y), where ROOT paints empty cells in the colour of zero: a z range and
 # colour levels starting above the lowest values, a pad range wider than the data and a range of the data inside the frame
 MAP_FRAMES = {
@@ -417,6 +427,8 @@ for kind, axis in unseen:
     said = [m for m in run.messages(f"unseen_{kind}_{axis}", "ranges") if "nothing of it is visible" in m]
     want = UNSEEN[axis][1]
     check(f"{kind} with a range {'holding a part of it: no warning' if want is None else 'on ' + axis + ' beyond it: warned that nothing of it is visible'}", len(said) == int(want is not None) and all(re.search(want, m) for m in said), " | ".join(said))
+said = [m for m in run.messages("levels_above", "ranges") if "colour levels" in m]
+check("a map whose stored levels all lie above its contents: warned that nothing of it is visible", len(said) == 1, " | ".join(said))
 
 
 def empty_frame(_, item):
