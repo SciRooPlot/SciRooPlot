@@ -49,6 +49,7 @@
 #include <vector>
 
 #include "BoxPlacer.h"
+#include "DataTransforms.h"
 #include "util/Strings.h"
 
 namespace SciRooPlot
@@ -363,6 +364,122 @@ void PlotHints::ReportOutsideFrame(TPad* pad, bool chosenRange) const
       logger::hint({"outliers-set-range", pad->GetNumber()}, "Nine of ten values of pad {} lie between {:.3g} and {:.3g}, {:.0f}% of the height of its frame ({:.3g} to {:.3g}): a few values far out set the range; {} shows the differences (the values far out are then cut off on purpose: plot[{}].AcceptHint(\"data-cut-off\")).", pad->GetNumber(), low, high,
                    100. * bulk / (yMax - yMin), yMin, yMax, RangeCall(pad->GetNumber(), 'Y', low - 0.4 * bulk, high + 0.4 * bulk, false), pad->GetNumber());
     }
+  }
+}
+
+//**************************************************************************************************
+/**
+ * Warns about 2d and 3d data and functions of which nothing is seen in the frame of a pad, flat or a 3d view (called once the pad is
+ * updated): no bin with content in the ranges of the axes, or none that reaches the lower end of the colour scale; a 1d function or the
+ * points of a 2d graph beyond one edge, a 2d function defined elsewhere; a 3d function without a zero in the ranges, whose surface is
+ * all ROOT draws of it. Data without any content is empty in every range: not warned about.
+ */
+//**************************************************************************************************
+void PlotHints::ReportUnseen(TPad* pad, const TH1* axisHist) const
+{
+  const bool inView = pad->GetView() != nullptr;
+  auto frame = PlotPainter::CountedFrame(pad);
+  if (inView) {
+    const TAxis *x = axisHist->GetXaxis(), *y = axisHist->GetYaxis();
+    frame = {x->GetBinLowEdge(x->GetFirst()), y->GetBinLowEdge(y->GetFirst()), x->GetBinUpEdge(x->GetLast()), y->GetBinUpEdge(y->GetLast())};
+  }
+  const double_t xMin = frame[0], yMin = frame[1], xMax = frame[2], yMax = frame[3];
+  for (TObjLink* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
+    TObject* obj = link->GetObject();
+    const auto number = PlotPainter::DataNumber(obj);
+    if (!number || number == 0u) continue;
+    const auto outside = [&](double_t x1, double_t x2, double_t y1, double_t y2) -> string {
+      if (x2 < xMin) return "left of";
+      if (x1 > xMax) return "right of";
+      if (y2 < yMin) return "below";
+      return (y1 > yMax) ? "above" : "";
+    };
+    string where;
+    if (auto* hist = dynamic_cast<TH1*>(obj); hist && hist->GetDimension() > 1) {
+      bool filled{}, inRange{}, visible{};
+      if (auto* poly = dynamic_cast<TH2Poly*>(hist)) {
+        for (auto* bin : TRangeDynCast<TH2PolyBin>(poly->GetBins())) {
+          if (!bin || bin->GetContent() == 0.) continue;
+          filled = true;
+          if (outside(bin->GetXMin(), bin->GetXMax(), bin->GetYMin(), bin->GetYMax()).empty()) visible = inRange = true;
+        }
+      } else {
+        const auto shown = [&](const TAxis* axis, double_t min, double_t max, int32_t bin) {
+          return (inView) ? bin >= axis->GetFirst() && bin <= axis->GetLast() : axis->GetBinUpEdge(bin) > min && axis->GetBinLowEdge(bin) < max;
+        };
+        // colours and boxes start at the minimum of the scale, texts are written whatever it is
+        const bool fromMinimum = !inView && axisHist->GetDimension() == 2 && axisHist->GetMinimumStored() != kUnsetRange && !TString(link->GetOption()).Contains("TEXT", TString::kIgnoreCase);
+        const double_t minimum = (fromMinimum) ? axisHist->GetMinimumStored() : std::numeric_limits<double_t>::lowest();
+        const auto look = [&](bool all) {  // at the bins in the ranges, or at all of them
+          for (int32_t z = 1; z <= hist->GetNbinsZ(); ++z) {
+            if (!all && inView && hist->GetDimension() == 3 && !shown(hist->GetZaxis(), 0., 0., z)) continue;
+            for (int32_t y = 1; y <= hist->GetNbinsY(); ++y) {
+              if (!all && !shown(hist->GetYaxis(), yMin, yMax, y)) continue;
+              for (int32_t x = 1; x <= hist->GetNbinsX(); ++x) {
+                if (!all && !shown(hist->GetXaxis(), xMin, xMax, x)) continue;
+                const double_t content = hist->GetBinContent(x, y, z);
+                if (content == 0. || !std::isfinite(content)) continue;
+                filled = true;
+                if (all) return;
+                inRange = true;
+                if (content >= minimum) {
+                  visible = true;
+                  return;
+                }
+              }
+            }
+          }
+        };
+        look(false);
+        if (!filled) look(true);
+        // (an iso surface loses the bins beyond the axes, see FitToView: its entries tell that there were some)
+        filled = filled || (inView && hist->GetEntries() > 0.);
+      }
+      if (visible || !filled) continue;
+      if (inRange) {
+        logger::warning("The contents of data {} in the frame of its pad all lie below its Z axis: nothing of it is visible.", mPainter.NameOf(obj));
+      } else {
+        logger::warning("Data {} has no bin with content within the frame of its pad: nothing of it is visible.", mPainter.NameOf(obj));
+      }
+      continue;
+    }
+    if (auto* graph = dynamic_cast<TGraph2D*>(obj); graph && graph->GetN() > 0) {
+      const auto [x1, x2] = std::minmax_element(graph->GetX(), graph->GetX() + graph->GetN());
+      const auto [y1, y2] = std::minmax_element(graph->GetY(), graph->GetY() + graph->GetN());
+      where = outside(*x1, *x2, *y1, *y2);
+    } else if (auto* func = dynamic_cast<TF1*>(obj); func && func->GetNdim() == 3) {
+      double_t low[3]{}, high[3]{};
+      func->GetRange(low[0], low[1], low[2], high[0], high[1], high[2]);
+      constexpr int32_t kSteps{30};  // as many as ROOT draws the surface with
+      bool positive{}, negative{};
+      const auto at = [&](int32_t axis, int32_t step) { return low[axis] + (high[axis] - low[axis]) * step / kSteps; };
+      for (int32_t i = 0; i < (kSteps + 1) * (kSteps + 1) * (kSteps + 1) && !(positive && negative); ++i) {
+        const double_t value = func->Eval(at(0, i % (kSteps + 1)), at(1, i / (kSteps + 1) % (kSteps + 1)), at(2, i / (kSteps + 1) / (kSteps + 1)));
+        positive = positive || value >= 0.;
+        negative = negative || value <= 0.;
+      }
+      if (!positive || !negative) logger::warning("Function {} is zero nowhere in the ranges of the axes of its pad: nothing is drawn, as a 3d function is drawn as the surface where it is zero.", mPainter.NameOf(obj));
+      continue;
+    } else if (func && !inView) {
+      double_t x1{}, x2{}, y1{yMin}, y2{yMax}, z1{}, z2{};
+      func->GetRange(x1, y1, z1, x2, y2, z2);
+      if (func->GetNdim() == 1) {
+        y1 = std::numeric_limits<double_t>::max();
+        y2 = std::numeric_limits<double_t>::lowest();
+        constexpr int32_t kSteps{100};
+        const double_t from = std::max(x1, xMin), to = std::min(x2, xMax);
+        for (int32_t i = 0; i <= kSteps && from <= to; ++i) {
+          const double_t value = func->Eval(from + (to - from) * i / kSteps);
+          if (!(std::abs(value) <= PlotPainter::kLargestFunctionValue)) continue;
+          y1 = std::min(y1, value);
+          y2 = std::max(y2, value);
+        }
+        if (from <= to && y1 > y2) continue;  // nowhere a number ROOT can draw: said when it is drawn
+      }
+      where = outside(x1, x2, y1, y2);
+    }
+    if (where.empty()) continue;
+    logger::warning("Data {} lies entirely {} the frame of its pad (the first data, or the data set with SetDefinesFrame, decides the frame): nothing of it is visible.", mPainter.NameOf(obj), where);
   }
 }
 

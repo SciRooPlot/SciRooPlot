@@ -1215,6 +1215,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   } else if (padState.FlatFrame()) {
     hints.HintHBars(pad_ptr);
   }
+  if (axisHist_ptr && !hbarFrame && !polarFrame && !polargram && padState.padProjection.empty()) hints.ReportUnseen(pad_ptr, axisHist_ptr);
   hints.HintAlikeData(pad_ptr);
   hints.HintInvisibleData(pad_ptr);
   hints.HintHollowFill(pad_ptr);
