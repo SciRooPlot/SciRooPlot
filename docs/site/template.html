@@ -835,7 +835,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
 <section class="view wrap" id="v-numpy" hidden>
   <div style="display:grid;gap:12px">
     <h2 class="title">Coming from numpy and pandas</h2>
-    <p class="lede">This page is for analyses in Python with numpy, pandas or scikit-learn. It shows how to make consistent figures from arrays and DataFrames: first directly from memory, then from result files, which is the recommended setup for a paper or thesis.</p>
+    <p class="lede">This page is for analyses in Python with numpy, pandas or scikit-learn. It shows how to make consistent figures from arrays and DataFrames: directly from memory, in a notebook, or from result files, which is the recommended setup for a paper or thesis.</p>
     <p class="basics"><b>What is ROOT?</b>The data analysis framework of particle physics. SciRooPlot draws with it, and its look is the familiar one of physics papers. This page needs no ROOT knowledge: the code is plain Python, and the few ROOT terms it uses are explained at the end.</p>
   </div>
 
@@ -862,7 +862,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
   </div>
 
   <div style="display:grid;gap:14px">
-    <h2 class="title">1. Arrays from memory</h2>
+    <h2 class="title">Arrays from memory</h2>
     <p>The helpers <code>histo</code>, <code>histo2d</code>, <code>graph</code> and <code>table</code> take numpy arrays, lists and pandas columns as they are, with the arguments you know from numpy. What they make is stored with your project, so the plots can be drawn again later without your program.</p>
     <div class="code"><pre data-np="sources"></pre><span class="tag">DefinePlots.py, in DefineDataSources</span></div>
     <p>A data source is a named set of data that plots refer to; this one, <code>ml</code>, holds what the helpers made. The arrays themselves are ordinary numpy and pandas, toy data standing in for yours:</p>
@@ -874,7 +874,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
     <p>Each plot is a few lines in <code>DefinePlots</code>, using the data source above. Pick one:</p>
     <div class="filters" id="nptabs" role="group" aria-label="Figure"></div>
     <div class="step" id="npbody"></div>
-    <p class="key"><b>Try it</b>Make a Python project and put the parts above into its <code>DefinePlots.py</code>: the data part at the top, the data source into <code>DefineDataSources</code>, the plots into <code>DefinePlots</code>, and for the grid of panels its base plot into <code>DefineBasePlots</code>: <code>pm.AddBasePlot(PlotManager.MakeBasePlot("1d_2x2"))</code>. Then draw a plot by its group and name, or all of them: <span class="term-line" style="display:block;margin-top:8px"><span class="p">$ </span>srp init-py ml<br><span class="p">$ </span>plot ml roc<br><span class="p">$ </span>plot ml .+ pdf</span></p>
+    <p class="key"><b>Try it</b><a href="#install">Install SciRooPlot</a>, make a Python project and put the parts above into its <code>DefinePlots.py</code>: the data part at the top, the data source into <code>DefineDataSources</code>, the plots into <code>DefinePlots</code>, and for the grid of panels its base plot into <code>DefineBasePlots</code>: <code>pm.AddBasePlot(PlotManager.MakeBasePlot("1d_2x2"))</code>. Then draw a plot by its group and name, or all of them: <span class="term-line" style="display:block;margin-top:8px"><span class="p">$ </span>srp init-py ml<br><span class="p">$ </span>plot ml roc<br><span class="p">$ </span>plot ml .+ pdf</span></p>
   </div>
 
   <div style="display:grid;gap:14px" id="notebooks">
@@ -910,7 +910,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
   </div>
 
   <div style="display:grid;gap:14px">
-    <h2 class="title">2. Results stored in files</h2>
+    <h2 class="title">For a paper or thesis: results from files</h2>
     <p>In memory, the data is made by the same program as the plots, so every change to a plot runs your computation again. For a quick figure that is fine. For a paper, a thesis or a running analysis, split the two:</p>
     <ul style="margin:0;padding-left:1.2em;display:grid;gap:6px;max-width:74ch">
       <li>your analysis or notebook <b>writes its results once</b>, as tables or histograms;</li>
