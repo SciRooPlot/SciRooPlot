@@ -124,12 +124,14 @@ inline std::string& printed_context()
   static std::string label;
   return label;
 }
+// writes to a stream; what cannot be written (a closed stream or pipe, a full disk) is lost: the plots are made nevertheless
+inline void write(std::FILE* stream, const std::string& text) { [[maybe_unused]] const auto written = std::fwrite(text.data(), 1, text.size(), stream); }
 // before a line: a header naming its plot when the line before belonged to another plot or to none; the lines of the other stream
 // printed so far go out first, so that a log of both (2>&1) keeps their order
 inline void announce_plot(std::FILE* stream, std::string_view tag)
 {
   std::fflush((stream == stdout) ? stderr : stdout);
-  if (plot_context() != printed_context() && !plot_context().empty()) fmt::print(stream, "{}{}:\n", tag, plot_context());
+  if (plot_context() != printed_context() && !plot_context().empty()) write(stream, fmt::format("{}{}:\n", tag, plot_context()));
   printed_context() = plot_context();
 }
 // after the tag of a line about a plot (below the header naming it): a dash, so that the line reads as belonging to it
@@ -138,7 +140,7 @@ inline std::string_view under_plot() { return (plot_context().empty()) ? "" : " 
 inline void print_line(std::FILE* stream, std::string_view tag, std::string_view text)
 {
   announce_plot(stream, tag);
-  fmt::print(stream, "{}{}{}\n", tag, under_plot(), text);
+  write(stream, fmt::format("{}{}{}\n", tag, under_plot(), text));
 }
 inline std::string colored_tag(Color color, std::string_view tag) { return fmt::format("{}{}{} ", begin_color(color), tag, end_color()); }
 }  // end namespace detail
@@ -166,7 +168,7 @@ inline void print(std::string_view fmt_str, Args&&... args)
 template <typename... Args>
 inline void print_inline(std::string_view fmt_str, Args&&... args)
 {
-  fmt::print(fmt::runtime(fmt_str), std::forward<Args>(args)...);
+  detail::write(stdout, fmt::format(fmt::runtime(fmt_str), std::forward<Args>(args)...));
 }
 
 inline void print_separator()
