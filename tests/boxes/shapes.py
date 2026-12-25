@@ -106,6 +106,10 @@ plot[1]["Y"].SetRange(0.2, 200.0)
 plot[1].AddHorizontalLine(0.2)
 plot[1].AddHorizontalLine(200.0)
 p.pm.AddPlot(plot)
+plot = S.Plot("flat_region", "named", "1d")
+plot[1].AddData("h", "s")
+plot[1].AddRegionX(5.0, 5.0)
+p.pm.AddPlot(plot)
 plot = S.Plot("log_not_positive", "named", "1d")
 plot[1].AddData("h", "s")
 plot[1]["Y"].SetLog()
@@ -231,6 +235,8 @@ for i, case in enumerate(todo):
 
 prims = lambda name: list(run.pad(name, "named").GetListOfPrimitives()) if run.pad(name, "named") else []  # noqa: E731
 of = lambda name, cls: [o for o in prims(name) if o.ClassName() == cls]  # noqa: E731
+said = [m for m in run.messages("flat_region", "named") if "is not drawn" in m]
+check("a region between equal limits inside the frame is not drawn for having no width", len(said) == 1 and "it has no width or height" in said[0], " | ".join(said))
 padObj = run.pad("log_limits", "named")
 lines = of("log_limits", "TLine")
 check("lines at both limits of a log axis are drawn", len(lines) == 2 and not any("outside of the frame" in m for m in run.messages("log_limits", "named")), f"{len(lines)} lines")

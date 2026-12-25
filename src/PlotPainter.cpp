@@ -7410,6 +7410,10 @@ void PlotPainter::DrawShapes(pad_state_t& padState, Plot::Pad::Shape::layer_t la
         }
         if (x1 > x2) std::swap(x1, x2);
         if (y1 > y2) std::swap(y1, y2);
+        if (x1 == x2 || y1 == y2) {
+          skip("it has no width or height");
+          continue;
+        }
         if (cutAtFrame) {
           x1 = std::max(x1, xMin), x2 = std::min(x2, xMax), y1 = std::max(y1, yMin), y2 = std::min(y2, yMax);
         }
