@@ -2,13 +2,16 @@
 after the deepest group all its plots are in and lies next to the folder of that group, plots without a common group make
 <project>.<ending> in the output directory; the run ends with the line "Saved <n> plots to <file>." naming it by its path within the output directory, and
 writes no other file. The ROOT file of root+ holds the canvases in the folders of their groups, whatever its name.
-The modes writing a file per plot add no such line. A joined file that cannot be written is an error and the run fails. A joined file at the path of the file of a plot is said; the file of mode data is never
+The modes writing a file per plot add no such line. A joined file that cannot be written is an error and the run fails; a run ended meanwhile leaves the earlier file as it was. A joined file at the path of the file of a plot is said; the file of mode data is never
 replaced (a group named like it in other case gets its own file). An input file of a data source is never written over (modes root+, root and data).
 Cases: the three modes × plots of one group, of nested groups, of groups with a common parent, of unrelated groups, a single plot."""
 
 import os
+import signal
+import subprocess
+import time
 
-from srptest import ROOT, Project, S, add_data, check, finish, saved_file, write_objects
+from srptest import PLOT, ROOT, Project, S, add_data, check, finish, saved_file, write_objects
 
 p = Project("joined_files")
 p.inputs()
@@ -68,6 +71,37 @@ for ending in ("pdf", "gif"):
     os.makedirs(os.path.join(blocked, f"other.{ending}", "kept"))
     run = c.plot("other", "d", ending + "+", env={"SCIROOPLOT_OUTDIR": blocked})
     check(f"{ending}+ whose file cannot be written: an error naming it, nothing said to be saved, the run fails", run.rc != 0 and any(f"Could not write {os.path.join(blocked, 'other.' + ending)}" in line for line in run.errors()) and "Saved " not in run.log, run.log[-400:])
+# a run ended while a joined file is written (Ctrl-C and the like): the file of the run before stays as it was, nothing else is left
+e = Project("joined_ended")
+e.inputs()
+for i in range(150):
+    plot = S.Plot(f"p{i}", "long", "1d")
+    add_data(plot[1], "hist")
+    e.pm.AddPlot(plot)
+
+
+def usual_signals():
+    """the signals end the program, whatever the test runner set for its background jobs"""
+    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, signal.SIG_DFL)
+
+
+for mode, ending in (("pdf+", ".pdf"), ("gif+", ".gif")):
+    e.plot("long", "p[0-2]", mode)
+    path = e.path("out", "long" + ending)
+    before = open(path, "rb").read()
+    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        process = subprocess.Popen([PLOT, "long", ".+", mode], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=usual_signals)
+        begun = False
+        while process.poll() is None and not begun:
+            begun = len(os.listdir(e.path("out"))) > 1  # the file being written, beside the one of the run before
+            time.sleep(0.001)
+        process.send_signal(number)
+        status = process.wait(60)
+        left = os.listdir(e.path("out"))
+        check(f"{mode} ended by {number.name}: the earlier file stays, nothing else is left", begun and status == -number and left == ["long" + ending] and open(path, "rb").read() == before, f"begun {begun}, status {status}, {left}")
+    run = e.plot("long", "p[0-2]", mode)
+    check(f"{mode} after that: written as before", os.listdir(e.path("out")) == ["long" + ending] and not run.errors(), run.log[-300:])
 # an input file at the path of an output file is not written over: the output folder set to the one of the data
 i = Project("over_input")
 data = i.path("data")

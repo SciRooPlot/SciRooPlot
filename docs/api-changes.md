@@ -143,6 +143,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A macro (mode `macro`) made a canvas of 1 x 1 pixels, unreadable until its size was written by hand | The canvas of the macro has the size of the plot | behaviour | Nothing; make macros written with an earlier version again. |
 | Modes `root`, `root+` and `data` replaced a ROOT file that is an input of a data source of the project | An error; the file is kept | behaviour | Choose another output folder or file name. |
 | A `projects.info` saved by an editor with a byte order mark or as UTF-16 was taken as empty, and the projects were lost at the next change | The mark is read over; other encodings are an error and the file is kept | behaviour | Save the file as UTF-8. |
+| A joined pdf or gif (modes `pdf+`, `gif+`) was written in place: a run ended meanwhile (Ctrl-C, a full disk) left a broken file and the one of the earlier run was lost | It takes the place of the earlier file when it is complete; a run that is ended leaves the earlier file as it was | behaviour | Nothing. |
 
 ### Command line
 
