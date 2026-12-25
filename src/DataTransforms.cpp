@@ -548,28 +548,32 @@ bool Divide(TGraph* numerator, TGraph* denominator, bool binomialErrors, bool ve
       }
     }
 
-    // create splines for values and error envelope of denominator
-    vector<double_t> denomShiftLow(denomN);
-    vector<double_t> denomShiftHigh(denomN);
-    bool errorlessDenom = false;
+    // values of one sign are interpolated through their logarithms, as a spectrum falling over orders of magnitude is far straighter
+    // there (and a spline through the values overshoots); the errors as an envelope around the values, relative to them in this case
+    const vector<double_t> knotX(denomX, denomX + denomN);
+    vector<double_t> knotY(denomY, denomY + denomN);
+    const bool allNegative = std::all_of(knotY.begin(), knotY.end(), [](double_t y) { return y < 0.; });
+    const bool inLogs = allNegative || std::all_of(knotY.begin(), knotY.end(), [](double_t y) { return y > 0.; });
+    vector<double_t> errorLow, errorHigh;
     for (int32_t i = 0; i < denomN; ++i) {
+      const double_t scale = (inLogs) ? 1. / std::abs(knotY[i]) : 1.;
       if (denomEy) {
-        denomShiftLow[i] = denomY[i] - denomEy[i];
-        denomShiftHigh[i] = denomY[i] + denomEy[i];
+        errorLow.push_back(scale * denomEy[i]);
+        errorHigh.push_back(scale * denomEy[i]);
       } else if (denomEyLow && denomEyHigh) {
-        denomShiftLow[i] = denomY[i] - denomEyLow[i];
-        denomShiftHigh[i] = denomY[i] + denomEyHigh[i];
-      } else {
-        errorlessDenom = true;
-        break;
+        errorLow.push_back(scale * denomEyLow[i]);
+        errorHigh.push_back(scale * denomEyHigh[i]);
       }
+      if (inLogs) knotY[i] = std::log(std::abs(knotY[i]));
     }
-    TSpline3 denomSpline("denomSpline", denominator);
-    optional<TSpline3> denomSplineLow;
-    optional<TSpline3> denomSplineHigh;
+    auto makeSpline = [denomN](vector<double_t> x, vector<double_t> y) { return TSpline3("denomSpline", x.data(), y.data(), denomN); };
+    const TSpline3 denomSpline = makeSpline(knotX, knotY);
+    const bool errorlessDenom = errorLow.empty();
+    optional<TSpline3> errorSplineLow;
+    optional<TSpline3> errorSplineHigh;
     if (!errorlessDenom) {
-      denomSplineLow.emplace("denomSplineLow", denomX, denomShiftLow.data(), denomN);
-      denomSplineHigh.emplace("denomSplineHigh", denomX, denomShiftHigh.data(), denomN);
+      errorSplineLow.emplace(makeSpline(knotX, errorLow));
+      errorSplineHigh.emplace(makeSpline(knotX, errorHigh));
     }
 
     // the values and errors of the denominator are from here on the interpolated ones, the errors of the kind the numerator has
@@ -598,44 +602,37 @@ bool Divide(TGraph* numerator, TGraph* denominator, bool binomialErrors, bool ve
         maxDistance = std::max(maxDistance, distance);
       }
       denomY[i] = denomSpline.Eval(numX[i]);
+      if (inLogs) denomY[i] = (allNegative) ? -std::exp(denomY[i]) : std::exp(denomY[i]);
+      if (errorlessDenom) continue;
+      const double_t scale = (inLogs) ? std::abs(denomY[i]) : 1.;
+      const double_t low = scale * std::abs(errorSplineLow->Eval(numX[i]));
+      const double_t high = scale * std::abs(errorSplineHigh->Eval(numX[i]));
       if (denomEy) {
-        denomEy[i] = std::sqrt(0.5 * (std::pow(denomY[i] - denomSplineLow->Eval(numX[i]), 2) + std::pow(denomSplineHigh->Eval(numX[i]) - denomY[i], 2)));
+        denomEy[i] = std::sqrt(0.5 * (low * low + high * high));
       } else if (denomEyLow && denomEyHigh) {
-        denomEyLow[i] = std::abs(denomY[i] - denomSplineLow->Eval(numX[i]));
-        denomEyHigh[i] = std::abs(denomSplineHigh->Eval(numX[i]) - denomY[i]);
+        denomEyLow[i] = low;
+        denomEyHigh[i] = high;
       }
     }
     if (nOutside) {
       if (verbose) logger::warning("{} of {} points of {} are outside the range [{:g}, {:g}] of {} (up to {:.3g} beyond); the denominator is extrapolated there.", nOutside, numN, numerator->GetName(), xMin, xMax, denominator->GetName(), maxDistance);
     }
-    // the cubic spline can overshoot between steep points: a denominator of one sign interpolated to zero or the other sign
-    const double_t* knotY = denominator->GetY();
-    const bool allPositive = std::all_of(knotY, knotY + denomN, [](double_t y) { return y > 0.; });
-    const bool allNegative = !allPositive && std::all_of(knotY, knotY + denomN, [](double_t y) { return y < 0.; });
-    int32_t nFlipped{};
-    if (verbose && (allPositive || allNegative)) {
-      for (int32_t i = 0; i < numN; ++i) {
-        if (shown.Contains(numX[i]) && !(denominatorBins && inEmptyBin[i]) && ((allPositive) ? denomY[i] <= 0. : denomY[i] >= 0.)) ++nFlipped;
-      }
-      if (nFlipped) {
-        logger::warning("The interpolation of {} for {} of {} points of {} has the wrong sign (the spline overshoots): the ratio there is not meaningful.",
-                        denominator->GetName(), nFlipped, numN, numerator->GetName());
-      }
-    }
-    // few points of a steep denominator do not tell what lies between them: a cubic through the logarithms of its values then gives
-    // something else than the one through the values, by more than their errors
-    if (verbose && allPositive && !nFlipped) {
+    // few points of a steep denominator do not tell what lies between them: the spline over the logarithm of the distance to the lower
+    // edge of the first point (straight for a power law) then gives something else, by more than the errors
+    if (verbose && inLogs) {
       constexpr double_t kApart{0.05};
-      vector<double_t> logY(denomN);
-      std::transform(knotY, knotY + denomN, logY.begin(), [](double_t y) { return std::log(y); });
-      const TSpline3 logSpline("logSpline", denomX, logY.data(), denomN);
+      const double_t xStart = knotX[0] - 0.5 * (knotX[1] - knotX[0]);
+      vector<double_t> logX(denomN);
+      std::transform(knotX.begin(), knotX.end(), logX.begin(), [&](double_t x) { return std::log(x - xStart); });
+      const TSpline3 logSpline = makeSpline(logX, knotY);
       int32_t nApart{};
       double_t furthest{}, furthestX{};
       for (int32_t i = 0; i < numN; ++i) {
-        if (numX[i] < denomX[0] || numX[i] > denomX[denomN - 1] || !shown.Contains(numX[i]) || (denominatorBins && inEmptyBin[i]) || denomY[i] <= 0.) continue;
-        const double_t apart = std::abs(std::exp(logSpline.Eval(numX[i])) / denomY[i] - 1.);
+        if (numX[i] < knotX.front() || numX[i] > knotX.back() || !shown.Contains(numX[i]) || (denominatorBins && inEmptyBin[i])) continue;
+        const double_t value = std::abs(denomY[i]);
+        const double_t apart = std::abs(std::exp(logSpline.Eval(std::log(numX[i] - xStart))) / value - 1.);
         const double_t error = (denomEy) ? denomEy[i] : ((denomEyLow && denomEyHigh) ? std::max(denomEyLow[i], denomEyHigh[i]) : 0.);
-        if (apart <= std::max(kApart, error / denomY[i])) continue;
+        if (apart <= std::max(kApart, error / value)) continue;
         ++nApart;
         if (apart > furthest) furthest = apart, furthestX = numX[i];
       }

@@ -4,7 +4,7 @@ then ignored with a warning), gives the ratio plain ROOT gives, or is reported w
 without the division (profiles as the histograms of their means, TEfficiency as the graph or 2d histogram ROOT makes of it, THn projected).
 Histograms by histograms of the same binning: TH1::Divide (TH2Poly only by the same polygons). Otherwise the division is that of the points
 (the bin centres of a 1d histogram, with its errors): a denominator at other positions is interpolated with a cubic spline (TSpline3) of its
-values and of its error envelope, a histogram through its filled bins only (no knots at zero for empty bins); a zero denominator, or a
+values (values of one sign: of their logarithms) and of its errors (then relative to the values), a histogram through its filled bins only (no knots at zero for empty bins); a zero denominator, or a
 point inside an empty bin of a histogram denominator, drops the point (empty bin); uncorrelated errors add in quadrature, binomial ones as
 TH1::Divide with option B; a negative denominator swaps asymmetric errors; a numerator without errors takes the errors of the denominator.
 By a function: the value at the bin centre or point (no binomial errors), bins and points outside its range left out (a formula of the plot
@@ -12,7 +12,7 @@ definition has none). A function as numerator: sampled at the positions of the d
 graph or function a graph. Every warning is expected.
 Covers: function numerator by a denominator with errors, graph points removed with their errors, profiles
 divided as their means, formulas as denominators divide the whole numerator, TGraphMultiErrors divided; TH2Poly
-divided without reading past its bins; NaN in a denominator removed before the division (a spline through it was NaN everywhere); two
+divided without reading past its bins; NaN in a denominator removed before the division (a spline through it was NaN everywhere); a steep spectrum in other bins as good as its own function; two
 formulas without a range reported once; points beyond the denominator that a range of the ratio cuts away not warned about; a TGraphMultiErrors denominator sorted with its errors; a ratio by a function at its zeros reported; a function numerator without values where the denominator has them
 reported as such; two formulas giving the frame divided over the pad range; graphs at the same
 x values divided point by point whatever their kinds of errors; empty denominator bins (also NaN) no
@@ -251,7 +251,12 @@ def compare(i, case):
     rel = 1e-6 if numObj.ClassName().endswith("F") or denObj.ClassName().endswith("F") or "_cpp" in case["num"] + case["den"] else 1e-9
     if isinstance(ref, dict):
         ref = {k: v for k, v in ref.items() if not k.startswith("ErrorX")}  # the x errors are the numerator's (drawn or not by the alias)
-        diff = values_diff(ref, graph_values(obs), rel) if obs.InheritsFrom("TGraph") else f"drawn as {obs.ClassName()}, expected a graph"
+        seen = graph_values(obs)
+        if case["correlated"]:  # binomial errors of equal values: the terms cancel up to rounding, whose square root is compared as zero
+            for values in (ref, seen):
+                for key in [k for k in values if k.startswith(("ErrorY", "ey"))]:
+                    values[key] = [0.0 if e < 1e-7 * abs(y) else e for e, y in zip(values[key], values["y"])]
+        diff = values_diff(ref, seen, rel) if obs.InheritsFrom("TGraph") else f"drawn as {obs.ClassName()}, expected a graph"
     else:
         diff = hist_diff(ref, obs, rel)
     check(f"as plain ROOT: {what}", not diff, diff)
@@ -343,14 +348,39 @@ def power_law(n, power, error, low=0.15, high=50.0):
     return ROOT.TGraphErrors(n, x, y, np.zeros(n), error * y)
 
 
-steep.source("st", {"numer": power_law(60, -2.0, 0.001, 0.2, 45.0), "few": power_law(20, -2.0, 0.001), "many": power_law(200, -2.0, 0.001), "flat": power_law(20, 0.1, 0.001), "uncertain": power_law(20, -2.0, 0.9), "same": power_law(60, -3.0, 0.001, 0.2, 45.0)})
-for name in ("few", "many", "flat", "uncertain", "same"):
+steep.source("st", {"numer": power_law(60, -2.0, 0.001, 0.2, 45.0), "few": power_law(6, -2.0, 0.001), "enough": power_law(20, -2.0, 0.001), "many": power_law(200, -2.0, 0.001), "flat": power_law(6, 0.01, 0.001), "uncertain": power_law(6, -2.0, 2.0), "same": power_law(60, -3.0, 0.001, 0.2, 45.0)})
+for name in ("few", "enough", "many", "flat", "uncertain", "same"):
     plot = S.Plot(name, "steep", "1d_ratio")
     plot[1].AddData("numer", "st")
     plot[2].AddRatio(["numer", "st"], [name, "st"])
     steep.pm.AddPlot(plot)
 steepRun = steep.plot("steep")
-for name in ("few", "many", "flat", "uncertain", "same"):
+for name in ("few", "enough", "many", "flat", "uncertain", "same"):
     said = [w for w in steepRun.warnings() if f"{name}:st cannot be interpolated reliably" in w]
     check(f"a ratio by a denominator that is {name}: {'a' if name == 'few' else 'no'} warning that its interpolation is uncertain", steepRun.objects(name, "steep", 2) and len(said) == (name == "few"), " | ".join(steepRun.warnings()))
+# a spectrum falling as pT^-5 in bins of 0.5, dividing the same spectrum in bins of 0.25 (contents: the function at the bin centres)
+spectrum = Project("spectrum_other_bins", bases=("1d_ratio",))
+
+
+def falling(name, nBins, sign=1):
+    h = ROOT.TH1D(name, "", nBins, 1.0, 11.0)
+    for k in range(1, nBins + 1):
+        h.SetBinContent(k, sign * h.GetBinCenter(k) ** -5)
+        h.SetBinError(k, 0.02 * h.GetBinCenter(k) ** -5)
+    return h
+
+
+spectrum.source("sp", {"fine": falling("fine", 40), "coarse": falling("coarse", 20), "negative": falling("negative", 20, -1)})
+for name in ("coarse", "negative"):
+    plot = S.Plot(name, "spectrum", "1d_ratio")
+    plot[1].AddData("fine", "sp")
+    plot[2].AddRatio(["fine", "sp"], [name, "sp"])
+    spectrum.pm.AddPlot(plot)
+spectrumRun = spectrum.plot("spectrum")
+for name, sign in (("coarse", 1), ("negative", -1)):
+    ratio = next((o for o in spectrumRun.objects(name, "spectrum", 2) if o.InheritsFrom("TH1") and o.GetNbinsX() == 40), None)
+    inside = [k for k in range(5, 39) if ratio and ratio.GetBinCenter(k) > 2]
+    off = max((abs(sign * ratio.GetBinContent(k) - 1) for k in inside), default=1)
+    offError = max((abs(ratio.GetBinError(k) / (0.02 * math.sqrt(2)) - 1) for k in inside), default=1)
+    check(f"a steep spectrum divided by itself in other bins ({name}): one, with the errors of both sides", off < 0.01 and offError < 0.02, f"off by {off:.3g}, the errors by {offError:.3g}")
 finish()
