@@ -273,62 +273,44 @@
 
 
 #slide[
-  #slide-title("A ROOT-based Plot Organizer")
+  #slide-title("Why SciRooPlot?")
 
   #grid(
     columns: (65%, 5%, 30%),
     [
       #v(1em)
-      *The ROOT plotting challenge*
-      - ROOT is powerful, but everyday plotting often requires substantial boilerplate code.
+      *What gets in the way when plotting with ROOT*
+      - A good-looking figure takes a long macro: open files, arrange pads, match text sizes, find a place for the legend.
 
-      - Similar I/O and styling tasks are repeatedly implemented in different macros.
-      - Often plotting logic becomes intertwined with analysis code, making iteration slow.
-      - Producing figures requires handling files, data types, styling, and other ROOT details.
+      - The code is copied from macro to macro, and the figures slowly stop looking alike.
+      - Plots made inside the analysis code need the whole analysis to run again for a new colour.
+      - Months later, nobody knows which macro made which figure.
 
       #v(2em)
-      *The SciRooPlot approach*
-      - Introduces an abstraction layer on top of ROOT.
+      *What SciRooPlot does about it*
+      - You write down what a figure shows: which data, in which style, with which axis titles.
 
-      - Provides a common plotting infrastructure and organization.
-      - Lets users describe the desired figure rather than its implementation.
-      - Finds data by name in any number of files, folders and lists -- no file handling in the plot code.
-      - Preserves the familiar ROOT ecosystem and styling conventions.
-      - Enables interactive, project-based plotting workflows.
+      - It finds the data by name, in any number of files, folders and lists.
+      - All your figures share one look, from a single plot to a grid of panels.
+      - Every plot has a name: one command shows it or writes it as a pdf.
+      - ROOT still does the drawing, so its colours, markers, text syntax and draw options all work.
+      #if lang == "py" [
+        - Your data can also be numpy arrays or pandas tables; no ROOT knowledge is needed for that.
+      ]
     ],
     [],
     [
       #align(center)[
         #v(2em)
-        #card(
-          "ROOT",
-          black,
-          [
-            ✓ Histograms
-            #linebreak()
-            ✓ Graphs
-            #linebreak()
-            ✓ Functions
-            #linebreak()
-            ✓ Files
-          ],
-        )
+        #card("ROOT", black, title-size: 20pt)[
+          stores and draws \ histograms, graphs, \ functions and trees
+        ]
         #v(0.1em)
         #text(size: 28pt, fill: main-color)[+]
         #v(0.1em)
-        #card(
-          "SciRooPlot",
-          main-color,
-          [
-            ✓ Abstract plot specifications
-            #linebreak()
-            ✓ Plot grouping & organization
-            #linebreak()
-            ✓ Interactive plotting
-            #linebreak()
-            ✓ Project-based workflows
-          ],
-        )
+        #card("SciRooPlot", main-color, title-size: 20pt)[
+          ✓ short plot definitions \ ✓ data found by name \ ✓ one look for all figures \ ✓ all plots in one project
+        ]
       ]
     ],
   )
@@ -460,13 +442,31 @@
   )
   #v(1fr)
   #key-idea[You describe _what_ a figure shows, once. SciRooPlot finds the data, draws it with ROOT, and keeps every plot of your project in one place.]
+  #v(1fr)
+  // who should read what: this manual is long, and nobody needs all of it
+  #let reader(who, what) = rect(width: 100%, height: 1.75in, fill: white, stroke: 1pt + hairline, radius: 10pt, inset: 14pt)[
+    #text(size: 17pt, weight: "bold", fill: main-color)[#who]
+    #v(0.1em)
+    #set text(size: 14.5pt)
+    #what
+  ]
+  #let site(anchor, body) = link("https://scirooplot.github.io/SciRooPlot/#" + anchor)[#text(fill: main-color)[#body]]
+  #text(size: 18pt, weight: "bold", fill: ink)[Where to start]
+  #v(-0.2em)
+  #grid(
+    columns: (1fr, 1fr, 1fr),
+    column-gutter: 0.3in,
+    reader("You are new to ROOT", [Parts 1 to 3, in order and typing along. The #site("tour")[guided tour] of the website goes the same way in small steps and explains every ROOT term.]),
+    reader("You know ROOT", [Part 1, then what you need of parts 2 to 4. The website shows nine figures #site("from-root")[as ROOT macro and in SciRooPlot], line by line.]),
+    reader("You use numpy or pandas", [#if lang == "py" [Part 1, then #link(<numpy-helpers>)[#text(fill: main-color)[Data from numpy and pandas]] and part 3.] else [The Python version of this manual.] The website compares the calls #site("numpy")[with those of matplotlib].]),
+  )
 ]
 
 
 #section-slide("Setting Up", 1, [Install SciRooPlot and get a first plot on screen.], (
   [install it with conda, homebrew or from source,],
   [create a project and run your first plot,],
-  [switch between projects and use the `plot` app.],
+  [show and save plots, and switch between projects.],
 ))
 
 #slide[
@@ -594,6 +594,95 @@
 ]
 
 #slide[
+  #slide-title("Making Plots: the plot Command")
+  #grid(
+    columns: (55%, 40%),
+    gutter: 5%,
+    [
+      - Plots specified in #plot-def-file have a unique *name* within a *group*, which can have subgroups (e.g. `higgs/diphoton`).
+
+      - These identifiers select plots on the command line:
+        #terminal[
+          #prompt plot \<group\> \<name\> [\<mode\>]
+        ]
+
+      - The Tab key completes groups and names. Both can be patterns that match several plots (see right). Without a mode, the plots open in a window.
+
+      #block(
+        fill: rgb("fafafa"),
+        stroke: 1pt + rgb("d0d7de"),
+        radius: 10pt,
+        inset: 10pt,
+      )[
+        #table(
+          columns: (20%, 80%),
+          stroke: none,
+          align: (left + horizon, left + horizon),
+          table.header([*Mode*], [*Description*]),
+          table.hline(stroke: 1pt + rgb("d0d7de")),
+          [`show`, `spread`], [Show plots one by one (default) or all at once.],
+          table.hline(stroke: 1pt + rgb("d0d7de")),
+          [`list, print`],
+          [List plots matching the request or print their settings.],
+          table.hline(stroke: 1pt + rgb("d0d7de")),
+          [`pdf`, `eps`, `ps`,#linebreak()`svg`, `png`, `jpg`, `gif`],
+          [Export each plot into `<outdir>/<group>/` (also `root`, `json`, `xml`, `html`; several at once: `pdf,png`; `pdf+`: one pdf, a page per plot).],
+          table.hline(stroke: 1pt + rgb("d0d7de")),
+          [`macro`], [Generate ROOT `.C` macros that reproduce the plots.],
+          table.hline(stroke: 1pt + rgb("d0d7de")),
+          [`gif+`],
+          [Combine matching plots into an animated GIF #linebreak() (`gif+N`: frame delay in units of 10 ms; `gif+N++` loops).],
+          table.hline(stroke: 1pt + rgb("d0d7de")),
+          [`root+`], [Save all requested plots into a single ROOT file.],
+          table.hline(stroke: 1pt + rgb("d0d7de")),
+          [`data`], [Save input data for requested plots into a ROOT file.],
+        )
+      ]
+    ],
+    [
+      #card(
+        "Several plots at once",
+        main-color,
+        width: 100%,
+        title-size: 20pt,
+        [
+          #set text(size: 16pt)
+
+          *`moneyPlot1` and `2`, or all that start like it*
+          #v(-0.5em)
+          #terminal(size: 14pt, inset: 10pt)[
+            #prompt plot paperPlots moneyPlot[12]
+
+            #prompt plot paperPlots moneyPlot.\*
+          ]
+
+          *All plots of a group and its subgroups*
+          #v(-0.5em)
+          #terminal(size: 14pt, inset: 10pt)[
+            #prompt plot paperPlots .+
+          ]
+
+          *Only a subgroup, or no subgroups*
+          #v(-0.5em)
+          #terminal(size: 14pt, inset: 10pt)[
+            #prompt plot paperPlots/QA .+
+
+            #prompt plot paperPlots\$ .+
+          ]
+
+          *One name or another*
+          #v(-0.5em)
+          #terminal(size: 14pt, inset: 10pt)[
+            #prompt plot paperPlots \'pt(Spec|Mean)\'
+          ]
+          These are regular expressions for the whole name: `.` is any character, `+` one or more, `*` any number. Put quotes around a pattern with `()` or `|`.
+        ],
+      )
+    ],
+  )
+]
+
+#slide[
   #slide-title("Managing Projects")
   #let cmd-table(..rows) = {
     set text(size: 13pt)
@@ -662,96 +751,6 @@
   )
 ]
 
-#slide[
-  #slide-title("Using the App")
-  #grid(
-    columns: (55%, 40%),
-    gutter: 5%,
-    [
-      - Plots specified in #plot-def-file have a unique *name* within a *group*, which can have subgroups (e.g. `higgs/diphoton`).
-
-      - These identifiers select plots on the command line:
-        #terminal[
-          #prompt plot \<group\> \<name\> [\<mode\>]
-        ]
-
-      - Tab completion browses the available names.
-      - `<group>` and `<name>` are regular expressions matching the whole name; without `<mode>`, the default mode (`srp plotmode`) is used.
-
-      #block(
-        fill: rgb("fafafa"),
-        stroke: 1pt + rgb("d0d7de"),
-        radius: 10pt,
-        inset: 10pt,
-      )[
-        #table(
-          columns: (20%, 80%),
-          stroke: none,
-          align: (left + horizon, left + horizon),
-          table.header([*Mode*], [*Description*]),
-          table.hline(stroke: 1pt + rgb("d0d7de")),
-          [`show`, `spread`], [Show plots one by one (default) or all at once.],
-          table.hline(stroke: 1pt + rgb("d0d7de")),
-          [`list, print`],
-          [List plots matching the request or print their settings.],
-          table.hline(stroke: 1pt + rgb("d0d7de")),
-          [`pdf`, `eps`, `ps`,#linebreak()`svg`, `png`, `jpg`, `gif`],
-          [Export each plot into `<outdir>/<group>/` (also `root`, `json`, `xml`, `html`; several at once: `pdf,png`; `pdf+`: one pdf, a page per plot).],
-          table.hline(stroke: 1pt + rgb("d0d7de")),
-          [`macro`], [Generate ROOT `.C` macros that reproduce the plots.],
-          table.hline(stroke: 1pt + rgb("d0d7de")),
-          [`gif+`],
-          [Combine matching plots into an animated GIF #linebreak() (`gif+N`: frame delay in units of 10 ms; `gif+N++` loops).],
-          table.hline(stroke: 1pt + rgb("d0d7de")),
-          [`root+`], [Save all requested plots into a single ROOT file.],
-          table.hline(stroke: 1pt + rgb("d0d7de")),
-          [`data`], [Save input data for requested plots into a ROOT file.],
-        )
-      ]
-    ],
-    [
-      #card(
-        "Regular Expressions",
-        main-color,
-        width: 100%,
-        title-size: 20pt,
-        [
-          #set text(size: 16pt)
-
-          *One of a few names, or a plot and its variants*
-          #v(-0.5em)
-          #terminal(size: 14pt, inset: 10pt)[
-            #prompt plot paperPlots moneyPlot[12]
-
-            #prompt plot paperPlots moneyPlot.\*
-          ]
-
-          *Match everything in a group and its subgroups*
-          #v(-0.5em)
-          #terminal(size: 14pt, inset: 10pt)[
-            #prompt plot paperPlots .+
-          ]
-
-          *Only a subgroup, or no subgroups*
-          #v(-0.5em)
-          #terminal(size: 14pt, inset: 10pt)[
-            #prompt plot paperPlots/QA .+
-
-            #prompt plot paperPlots\$ .+
-          ]
-
-          *Combine names with OR*
-          #v(-0.5em)
-          #terminal(size: 14pt, inset: 10pt)[
-            #prompt plot paperPlots \'pt(Spec|Mean)\'
-          ]
-          Quote a pattern containing `()` or `|`, which are shell syntax; `[]`, `*` and a final `$` need no quotes.
-        ],
-      )
-    ],
-  )
-]
-
 #section-slide("Defining Plots", 2, [Tell SciRooPlot where your data lives and which plots to make.], (
   [read the structure of a plot definition file,],
   [split many plots across several files,],
@@ -759,37 +758,31 @@
 ))
 
 #slide[
-  #slide-title("General Code Structure")
+  #slide-title("The Structure of a Program")
   #grid(
     columns: (40%, 57%),
     gutter: 3%,
     [
-      - Plots are handled and exported by `PlotManager`.
+      The words used in this manual:
+      - *Project*: your program and its plots, handled by the `PlotManager`.
 
-      - Input files are registered under user-defined aliases.
+      - *Data source*: a short name you give to your input files. Data is found in it by its own name.
 
-      - Data objects within input files are identified by name.
+      - *Plot*: one figure. It has a name and belongs to a *group*, like a file to a folder.
 
-      - Each Plot has a unique name within a figure group and can build on a base plot layout.
+      - *Base plot*: the layout a plot is drawn on, with its panels, margins and text sizes.
 
-      - It consists of one or more Pads (`plot[1]`, `plot[2]`, ..)
+      - *Pad*: one panel, `plot[1]`, `plot[2]`, ... It holds the axes, data, legends and texts. `plot[0]` stands for all pads.
 
-      - Pads contain settings of Axis, Data, Text and Legend.
-
-        #terminal[
-          ```
-          PlotManager
-          ├── Plot
-          │     ├── Pad
-          │     │     ├── Axis
-          │     │     ├── Data
-          │     │     ├── Legend
-          │     │     └── Text
-          │     ├── Pad
-          │     └── ...
-          ├── Plot
-          └── ...
-          ```]
+      #terminal(size: 14pt, inset: 10pt)[
+        ```
+        PlotManager
+        ├── Plot
+        │     ├── Pad: Axis, Data, Legend, Text
+        │     ├── Pad
+        │     └── ...
+        └── Plot ...
+        ```]
     ],
     [
       #text(fill: gray)[*#plot-def-file*]
@@ -797,8 +790,10 @@
       #code-block(
         [
           ```cpp
-          int main(int argc, char* argv[])
-          {
+          #include "SciRooPlot/PlotManager.h"
+          using namespace SciRooPlot;
+
+          int main() {
             PlotManager pm("myProject");
             pm.AddDataSource("dataSource", "/path/to/file.root");
             pm.AddBasePlot(PlotManager::MakeBasePlot("1d"));
@@ -811,12 +806,13 @@
               pm.AddPlot(plot);
             } // ---------------------------------------------------------
             pm.SaveProject();
-            return 0;
           }
           ```
         ],
         [
           ```python
+          from SciRooPlot import *
+
           def main():
             pm = PlotManager("myProject")
             pm.AddDataSource("dataSource", "/path/to/file.root")
@@ -860,6 +856,78 @@
 ]
 
 
+
+#slide[
+  #slide-title("From Code to Figure")
+  #grid(
+    columns: (59%, 39%),
+    gutter: 2%,
+    [
+      #set text(size: 14.5pt)
+      #code-block(
+        [
+          ```cpp
+          // two inputs: the folders "data" and "mc" of the same file
+          const std::string file = "${SCIROOPLOT_DATA_DIR}/ExampleData/spectra.root";
+          pm.AddDataSource("data", file + ":data");
+          pm.AddDataSource("mc", file + ":mc");
+
+          // name, group and base plot
+          Plot plot("ptSpectrum", "spectra", "1d");
+
+          // name in the file, data source, label in the legend; then the look
+          plot[1].AddData("ptSpec", "data", "data")
+                 .SetMarker(kFullCircle, 1.0, kBlack);
+          plot[1].AddData("ptSpec", "mc", "simulation")
+                 .SetDrawOption(hist_open).SetLine(kSolid, 3.0, kRed + 1);
+
+          // ROOT writes italic as #it{} and a subscript as _{}
+          plot[1]['X'].SetTitle("#it{p}_{T} (GeV/#it{c})").SetLog();
+          plot[1]['Y'].SetLog();
+
+          // both find a free place by themselves
+          plot[1].AddLegend();
+          plot[1].AddText({"My Experiment", "pp, #sqrt{#it{s}} = 13.6 TeV"});
+          pm.AddPlot(plot);
+          ```
+        ],
+        [
+          ```python
+          # two inputs: the folders "data" and "mc" of the same file
+          file = "${SCIROOPLOT_DATA_DIR}/ExampleData/spectra.root"
+          pm.AddDataSource("data", file + ":data")
+          pm.AddDataSource("mc", file + ":mc")
+
+          # name, group and base plot
+          plot = Plot("ptSpectrum", "spectra", "1d")
+
+          # name in the file, data source, label in the legend; then the look
+          plot[1].AddData("ptSpec", "data", "data") \
+                 .SetMarker(kFullCircle, 1.0, kBlack)
+          plot[1].AddData("ptSpec", "mc", "simulation") \
+                 .SetDrawOption(hist_open).SetLine(kSolid, 3.0, kRed + 1)
+
+          # ROOT writes italic as #it{} and a subscript as _{}
+          plot[1]['X'].SetTitle("#it{p}_{T} (GeV/#it{c})").SetLog()
+          plot[1]['Y'].SetLog()
+
+          # both find a free place by themselves
+          plot[1].AddLegend()
+          plot[1].AddText(["My Experiment", "pp, #sqrt{#it{s}} = 13.6 TeV"])
+          pm.AddPlot(plot)
+          ```
+        ],
+      )
+      #v(-0.3em)
+      #set text(size: 16pt)
+      The file comes with SciRooPlot: put the lines into the project of #if lang == "py" [`srp init-py`] else [`srp init-cpp`] and try them.
+    ],
+    [
+      #terminal(size: 15pt, inset: 12pt, width: 100%)[#prompt plot spectra ptSpectrum]
+      #image("plots/ptSpectrum.png", width: 100%)
+    ],
+  )
+]
 
 #slide[
   #slide-title("Splitting Plots Across Multiple Files")
@@ -969,17 +1037,17 @@
     columns: (42%, 55%),
     gutter: 3%,
     [
-      - A data source is a collection of inputs -- ROOT files (or folders/lists within them) and tables (`.csv`, ...) -- registered under a unique identifier that the plot definitions refer to.
+      - A data source is a short name for one or more inputs: ROOT files, folders or lists inside them, or tables (`.csv`, ...). The plots only use this name.
 
-      - Inputs are added via successive `AddDataSource()` calls or as a list; a directory adds every ROOT and table file inside it, also in subdirectories.
+      - Give several inputs as a list, or call `AddDataSource()` again with the same name. A directory adds every ROOT and table file inside it, also in subdirectories.
 
-      - Wildcards select all matching files and/or folders within the files (e.g. `AO2D_*.root:DF_*`).
+      - Wildcards select all matching files, and after a colon the matching folders inside them (e.g. `AO2D_*.root:DF_*`).
 
       - Relative paths start at the current directory, `SRC_DIR` gives paths relative to #plot-def-file. Environment variables are expanded.
 
       - Inputs are searched in the order they were added (files from directories or wildcards alphabetically) and the first match counts; `.MergeInputs()` reads all of them together.
 
-      - Local ROOT objects can be added directly; lists and TDirectories become folders.
+      - ROOT objects made in your program can be added too; lists and TDirectories become folders.
 
     ],
     [
@@ -1232,7 +1300,8 @@
 
 #if lang == "py" [
   #slide[
-    #slide-title("Python Convenience Helpers")
+    #[]<numpy-helpers>
+    #slide-title("Data from numpy and pandas")
     #grid(
       columns: (42%, 55%),
       gutter: 3%,
@@ -1292,22 +1361,118 @@
 ))
 
 #slide[
-  #slide-title("Plot Appearance")
+  #slide-title("Base Plots: the Layout of a Figure")
+  #let shown(name, width) = align(center)[
+    #image("plots/layout_" + name + ".png", width: width)
+    #v(-0.7em)
+    #raw("\"" + name + "\"")
+  ]
   #grid(
     columns: (45%, 50%),
     gutter: 5%,
     [
-      - Base plots are ordinary `Plot` objects registered via `AddBasePlot()`, so common layout settings are not repeated in every plot.
+      - A base plot is the layout a plot is drawn on: its size, its panels, the margins, text sizes and line widths. Add the ones you use once per project, and name one as third argument of `Plot`.
 
-      - Settings of `plot[0]` apply to all pads unless overridden.
+      - `PlotManager::MakeBasePlot(name)` makes the ones that come with SciRooPlot. They all share the same text sizes, tick lengths and line widths, so different layouts look alike side by side.
 
-      - `PlotManager::MakeBasePlot(name)` provides base plots with consistent layout among them: text, ticks, distances, lines and markers are the same in every panel, so plots of different layouts look alike. The name describes the layout: `<type>[_wide|_tall][_<columns>x<rows>][_ratio][_gap]` (`_ratio` only for `1d`), e.g. `1d_ratio`, `2d`, `1d_wide`, `1d_3x1`, `1d_2x1_ratio`, `2d_2x1`. Other sizes: `MakeBasePlot(name, PanelLayout().SetTextSize(24))`.
-
-      - Other layouts are made with `PanelLayout`#if lang == "cpp" [ (`#include "SciRooPlot/PanelLayout.h"`)]: panels in rows (`Panel`, `Gap()`, `Empty()`), lengths in pixels; panels that touch share their axis, pads are numbered row by row. The code of `MakeBasePlot` is the start for your own.
-
-      - Axes are configured via `plot[pad]['X']`, `['Y']` and `['Z']`; see the #link(<appx-plot>)[#text(fill: main-color)[appendix]] for the `Plot`, `Pad` and `Axis` accessors.
+      - The name is put together from its parts:
+        #v(-0.2em)
+        #table(
+          columns: (auto, 1fr),
+          stroke: none,
+          inset: (x: 0pt, y: 0.3em),
+          column-gutter: 1em,
+          [`1d` or `2d`], [curves, or maps with a colour scale],
+          [`_wide`, `_tall`], [another shape of the panels],
+          [`_2x1`], [columns x rows of panels],
+          [`_ratio`], [a ratio panel below (only `1d`)],
+          [`_gap`], [space between the panels, each with its own axes],
+        )
+        #v(-0.2em)
+        in this order, e.g. `1d_2x1_ratio`.
+      - All of them are drawn in the #link("https://scirooplot.github.io/SciRooPlot/#layouts")[#text(fill: main-color)[layout designer]] of the website.
     ],
     [
+      #code-block(
+        [
+          ```cpp
+          pm.AddBasePlot(PlotManager::MakeBasePlot("1d_ratio"));
+
+          // name, group and base plot
+          Plot plot("myPlot", "myGroup", "1d_ratio");
+          ```
+        ],
+        [
+          ```python
+          pm.AddBasePlot(PlotManager.MakeBasePlot("1d_ratio"))
+
+          # name, group and base plot
+          plot = Plot("myPlot", "myGroup", "1d_ratio")
+          ```
+        ],
+      )
+      #v(0.2em)
+      #grid(
+        columns: (1fr, 1fr, 1fr),
+        column-gutter: 12pt,
+        row-gutter: 16pt,
+        align: center + bottom,
+        shown("1d", 1.9in), shown("1d_ratio", 1.75in), shown("1d_2x2", 1.95in),
+        shown("1d_wide", 2.4in), shown("1d_2x1", 2.6in), shown("2d", 2.1in),
+      )
+    ],
+  )
+]
+
+#slide[
+  #slide-title("Your Own Base Plot")
+  #grid(
+    columns: (45%, 50%),
+    gutter: 5%,
+    [
+      - *Other sizes*: give `MakeBasePlot` a `PanelLayout` with your text sizes, line widths or margins. Lengths are in pixels and hold for every panel.
+
+      - *Other panels*: `PanelLayout`#if lang == "cpp" [ (`#include "SciRooPlot/PanelLayout.h"`)] takes the panels row by row: `Panel()`, `Gap()` for space between two of them, `Empty()` for a cell without axes. Panels that touch share their axis. Pads are numbered row by row.
+
+      - *One more setting*: a base plot is an ordinary `Plot`. Whatever you set on it holds for all plots drawn on it. `plot[0]` sets it for all pads.
+
+      - *Everything by hand*: a base plot can also be built from nothing, with positions and margins as fractions of the canvas (last example). You rarely need this.
+
+      - All settings are in the #link(<appx-plot>)[#text(fill: main-color)[reference]]: `Plot`, `Pad`, `Axis` and `PanelLayout`.
+    ],
+    [
+      #code-block(
+        [
+          ```cpp
+          // a shipped layout with larger text and a log axis
+          Plot large = PlotManager::MakeBasePlot(
+            "1d", PanelLayout().SetTextSize(38));
+          large.SetName("1d_large");
+          large[1]['Y'].SetLog();
+          pm.AddBasePlot(large);
+
+          // three panels and a free cell, e.g. for the legend
+          Plot three("three", PanelLayout({{Panel(), Panel()},
+                                           {Panel(), Empty()}}));
+          pm.AddBasePlot(three);
+          ```
+        ],
+        [
+          ```python
+          # a shipped layout with larger text and a log axis
+          large = PlotManager.MakeBasePlot(
+              "1d", PanelLayout().SetTextSize(38))
+          large.SetName("1d_large")
+          large[1]['Y'].SetLog()
+          pm.AddBasePlot(large)
+
+          # three panels and a free cell, e.g. for the legend
+          three = Plot("three", PanelLayout([[Panel(), Panel()],
+                                             [Panel(), Empty()]]))
+          pm.AddBasePlot(three)
+          ```
+        ],
+      )
       #code-block(
         [
           ```cpp
@@ -1340,30 +1505,6 @@
           ```
         ],
       )
-      #code-block(
-        [
-          ```cpp
-          pm.AddBasePlot(PlotManager::MakeBasePlot("1d_ratio"));
-          // create new plot on basis of this base plot:
-          Plot plot("myPlot", "myGroup", "1d_ratio");
-          // an own layout, in the same style:
-          Plot two("2x2_3", PanelLayout({{Panel(), Panel()},
-                                         {Panel(), Empty()}}));
-          pm.AddBasePlot(two);
-          ```
-        ],
-        [
-          ```python
-          pm.AddBasePlot(PlotManager.MakeBasePlot("1d_ratio"))
-          # create a new plot based on this base plot
-          plot = Plot("myPlot", "myGroup", "1d_ratio")
-          # an own layout, in the same style
-          two = Plot("2x2_3", PanelLayout([[Panel(), Panel()],
-                                           [Panel(), Empty()]]))
-          pm.AddBasePlot(two)
-          ```
-        ],
-      )
     ],
   )
 ]
@@ -1375,17 +1516,15 @@
     columns: (45%, 50%),
     gutter: 5%,
     [
-      - The data-type agnostic `AddData()` function accepts virtually all ROOT histograms, graphs, profiles, functions and trees.
+      - `AddData(name, source, label)` puts data on a pad. It works the same for every type of data listed here. The label is the text in the legend.
 
-      - Data is identified by name and automatically searched for in the corresponding data source across all associated files.
+      - The name is enough: the folders and lists of the files are searched for it. If a name exists more than once, write its path in front.
 
-      - Directory or list paths within ROOT files can be prepended to object names to disambiguate identical names.
+      - One plot can show data from any number of data sources.
 
-      - Data from any number of data sources can be combined seamlessly within the same plot.
+      - *The first data decides the range of the axes*, and what lies beyond it is cut off. Add the data with the largest range first, mark it with `SetDefinesFrame()`, or set the range yourself with `plot[1]['Y'].SetRange(min, max)`.
 
-      - By default, the first added object defines the plot frame. This can be overridden via `SetDefinesFrame()`.
-
-      - Ratios are added analogously via `AddRatio()` and support divisions between different data types. If the abscissae or binning differ, the denominator is interpolated.
+      - `AddRatio(numerator, denominator)` divides two data. If their bins or points differ, the denominator is interpolated.
     ],
     [
       #card(
@@ -1439,13 +1578,26 @@
     columns: (45%, 50%),
     gutter: 5%,
     [
-      - Chain setters directly onto `AddData()`, or adjust the appearance later via `plot[1](n)` -- short for `plot[1].GetData(n)`.
+      - Write the settings right behind `AddData()`, one after the other. To change data added before, `plot[1](n)` is the `n`-th data of pad 1.
 
-      - Drawing styles are configured via `SetDrawOption()`, accepting both native ROOT drawing option strings and predefined aliases (e.g. `points`, `line`, `curve`, `band`, `boxes`, `hist`, `colz`).
+      - `SetDrawOption()` chooses how the data is drawn. It takes a readable alias such as `points` or `band` (below), or one of ROOT's option strings such as `"E1"`.
 
-      - A `Data` object can be defined once and reused as template: `model("name")` gives the data with all its properties (appearance, projections, modifiers), ensuring a consistent appearance.
+      - A *template* says once how one kind of data looks: a `Data()` with settings but without a name. `model("name")` then gives the data with that look, in every plot.
 
-      - See the #link(<appx-data>)[#text(fill: main-color)[appendix]] for the `Data` and `Ratio` setters.
+      - All settings are in the #link(<appx-data>)[#text(fill: main-color)[reference]], all aliases as pictures on the #link("https://scirooplot.github.io/SciRooPlot/#options")[#text(fill: main-color)[website]].
+
+      #v(0.2em)
+      #grid(
+        columns: (1fr, 1fr, 1fr),
+        column-gutter: 8pt,
+        row-gutter: 8pt,
+        align: center,
+        ..("points", "hist", "curve", "area", "band", "boxes").map(name => [
+          #image("plots/option_" + name + ".png", width: 1.2in)
+          #v(-0.8em)
+          #raw(name)
+        ]),
+      )
     ],
     [
       #code-block(
@@ -1501,68 +1653,80 @@
 ]
 
 #slide[
-  #slide-title("Default Styles and Color Palettes")
+  #slide-title("Default Colours and Palettes")
   #grid(
     columns: (45%, 50%),
     gutter: 5%,
     [
-      - Default colors, marker styles, line styles and other properties can be defined once per pad.
+      - Data without a colour of its own takes the next one from a list. SciRooPlot brings a list that is readable for colour-blind people and in grey print. Set your own for a pad with `SetDefaultColors()`, on a base plot for all your figures.
 
-      - Style lists are applied cyclically to newly added data.
+      - Marker and line styles have such lists too. A list that is used up starts again.
 
-      - Continuous color gradients can be generated from arbitrary color endpoints.
+      - Instead of a list, give a gradient: some colours and their places between 0 and 1. The data is spread evenly over it, good for a series such as energies or times.
 
-      - The same gradients can be used both for automatic styling of many data objects and as palettes for 2D histograms.
+      - The same gradient, or one of ROOT's palettes, colours 2D histograms.
+
+      #v(0.3em)
+      #grid(
+        columns: (1fr, 1fr),
+        column-gutter: 12pt,
+        align: center,
+        ..(("list", "a list"), ("gradient", "a gradient")).map(((name, caption)) => [
+          #image("plots/colors_" + name + ".png", width: 2.6in)
+          #v(-0.6em)
+          #text(size: 14pt, fill: muted)[#caption]
+        ]),
+      )
     ],
     [
       #code-block(
         [
           ```cpp
-          // cyclic default styling
+          // the data takes these in turn
           vector<color_t> colors = {kBlue, kRed, kGreen+2};
-          vector<int16_t> styles = {kOpenCircle, kOpenCross};
-          plot[1].SetDefaultMarkerColors(colors);
+          vector<int16_t> styles = {kFullCircle, kOpenSquare};
+          plot[1].SetDefaultColors(colors);
           plot[1].SetDefaultMarkerStyles(styles);
 
-          // continuous color gradient
+          // a gradient: red, green, blue, position
           vector<std::tuple<float, float, float, float>> rainbowColors =
           { {0.0, 0.0, 1.0, 0.0},   // blue
             {0.0, 1.0, 1.0, 0.25},  // cyan
             {0.0, 1.0, 0.0, 0.5},   // green
             {1.0, 1.0, 0.0, 0.75},  // yellow
             {1.0, 0.0, 0.0, 1.0}    // red
-          }; // (r,g,b,pos)
+          };
           plot[1].SetDefaultColors(rainbowColors);
 
-          // same gradient as 2D palette
+          // the same gradient for a 2D histogram
           plot[1].SetPalette(rainbowColors);
 
-          // as alternative to standard root palettes
+          // or one of ROOT's palettes
           plot[1].SetPalette(kBird);
           ```
         ],
         [
           ```python
-          # cyclic default styling
+          # the data takes these in turn
           colors = [kBlue, kRed, kGreen+2]
-          styles = [kOpenCircle, kOpenCross]
-          plot[1].SetDefaultMarkerColors(colors)
+          styles = [kFullCircle, kOpenSquare]
+          plot[1].SetDefaultColors(colors)
           plot[1].SetDefaultMarkerStyles(styles)
 
-          # continuous color gradient
+          # a gradient: red, green, blue, position
           rainbowColors = [
               (0.0, 0.0, 1.0, 0.0),   # blue
               (0.0, 1.0, 1.0, 0.25),  # cyan
               (0.0, 1.0, 0.0, 0.5),   # green
               (1.0, 1.0, 0.0, 0.75),  # yellow
               (1.0, 0.0, 0.0, 1.0),   # red
-          ]  # (r, g, b, pos)
+          ]
           plot[1].SetDefaultColors(rainbowColors)
 
-          # same gradient as 2D palette
+          # the same gradient for a 2D histogram
           plot[1].SetPalette(rainbowColors)
 
-          # as alternative to standard root palettes
+          # or one of ROOT's palettes
           plot[1].SetPalette(kBird)
           ```
         ],
@@ -1579,11 +1743,11 @@
     [
       - Legend entries are generated automatically and look like their data by default.
 
-      - Placeholders in labels: `<name>`, `<title>`, `<entries>`, `<integral>`, `<maximum>`, `<minimum>`, `<mean>`, `<stddev>`, `<median>`, `<scale>`, `<date>` (printf formats: `<mean[.2f]>`; in an x range: `<integral(2,5)>`), `<source>`, `<projection>`, `<selection>`; texts: `<mean:2>`.
+      - Labels can hold numbers of the data, filled in when the plot is drawn, e.g. `"mean <mean[.2f]> cm"`: `<name>`, `<title>`, `<entries>`, `<integral>`, `<maximum>`, `<minimum>`, `<mean>`, `<stddev>`, `<median>`, `<scale>`, `<date>` (printf formats: `<mean[.2f]>`; in an x range: `<integral(2,5)>`), `<source>`, `<projection>`, `<selection>`; texts: `<mean:2>`.
 
       - Several legends can coexist, numbered from 1 in the order they're added; `SetLegend(n)` assigns data to one, e.g. `SetLegend(2)`.
 
-      - Legends and text boxes go to a fixed position, or are auto-placed if it is left out: as close as possible to the best-fitting frame corner (`best_corner`) or a requested one (`top_left`, `top_right`, `bottom_right`, `bottom_left`).
+      - Without a position, a legend or text finds a free corner by itself. Name a corner (`top_left`, `top_right`, `bottom_left`, `bottom_right`) or give the position: the upper left corner of the box, as fractions of the frame.
 
       - `SetLegendEntry(LegendEntry()...)` on the data styles its row; `AddEntry(label)` adds a row of its own (no label: an empty line), at the end or placed with `AtTop()`, `BeforeData(n)`, `AfterData(n)`.
 
@@ -1679,7 +1843,7 @@
           // 30% of the frame free above the data (legend)
           plot[1]['Y'].SetRoomAboveMax(0.3);
 
-          // Running sum (low -> high), with the x axis in MeV instead of GeV
+          // Running sum (low -> high), with the x axis in MeV
           plot[1].AddData("h2", "sourceA")
                  .ScaleX(1000.0)
                  .Cumulative();
@@ -1698,7 +1862,7 @@
           # 30% of the frame free above the data (legend)
           plot[1]['Y'].SetRoomAboveMax(0.3)
 
-          # Running sum (low -> high), with the x axis in MeV instead of GeV
+          # Running sum (low -> high), with the x axis in MeV
           plot[1].AddData("h2", "sourceA") \
                  .ScaleX(1000.0) \
                  .Cumulative()
@@ -1793,17 +1957,17 @@
     columns: (50%, 45%),
     gutter: 5%,
     [
-      - Leaves of ROOT trees, fields of RNTuples and columns of tables (`.csv`, `.txt`, `.dat`, `.tsv`, `.tab`) are accessed through the same interface.
+      - Trees, RNTuples and text tables (`.csv`, `.txt`, `.dat`, `.tsv`, `.tab`) are used in the same way: by the names of their columns.
 
-      - Create histogram projections, profiles and scatter plots directly from tabular data.
+      - `Project1D()` fills a histogram from a column, `Profile1D()` draws the mean of one column against another, `Scatter()` draws points from two columns.
 
-      - Binning can be inferred automatically or specified explicitly with uniform or custom bin edges.
+      - Without binning, 100 bins over the range of the data are used. Give the number of bins, the range or the edges to choose it.
 
-      - Filter rows, define derived quantities, and use arbitrary C++ expressions of the columns for projections and selections.
+      - `Filter()` selects rows, `Define()` adds a computed column. Expressions are written in C++ with the column names, also in Python.
 
       - `Join()` adds the columns of another tree, row by row or matched by up to two integer key columns, `JoinByIndex()` at the row an index column holds (rows without a match are skipped, or kept with `keepUnmatched`).
 
-      - Entry ranges can be selected to process only subsets of the input.
+      - `Entries(n)` reads only the first `n` rows, for a quick look at a large file.
     ],
     [
       #code-block(
@@ -2131,7 +2295,7 @@
 
 #slide[
   #slide-title("Appendix: Pad Default Styling")
-  - These set the fallback style applied to newly added data unless overridden per `Data` object -- see the "Default Styles and Color Palettes" slide for usage.
+  - These set the fallback style applied to newly added data unless overridden per `Data` object -- see the "Default Colours and Palettes" slide for usage.
   #v(0.6em)
   #grid(
     columns: (49%, 49%),
