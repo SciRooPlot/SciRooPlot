@@ -2393,6 +2393,16 @@ void PlotPainter::DrawExec(const string& name, const string& command)
 
 //**************************************************************************************************
 /**
+ * Whether the statistics box of the data shows its under- or overflow (letters u, o of TStyle::SetOptStat).
+ */
+//**************************************************************************************************
+bool PlotPainter::ShowsFlows(const Plot::Pad::Data& data)
+{
+  return data.GetStatsFormat() && data.GetStatsFormat()->find_first_of("uUoO") != string::npos;
+}
+
+//**************************************************************************************************
+/**
  * The histogram whose statistics box is drawn (the drawn one, or the one a graph was converted from; null for other data),
  * with its under- and overflow cleared unless they are shown.
  */
@@ -2418,7 +2428,8 @@ TH1* PlotPainter::StatsHistogram(item_state_t& state, T data_ptr, bool& showStat
     if constexpr (is_hist<data_type>()) {
       if (showStats && str_starts_with(drawOption, "SAME")) drawOption.insert(4, "S");  // ROOT fills a stats box only with SAMES, not with SAME
     }
-    if (!data->GetShowOverflowBins().value_or(false)) {
+    // nothing is drawn beyond the axis, but a statistics box that asks for the under- or overflow (letters u, o) shows them
+    if (!ShowsFlows(*data)) {
       // TH2Poly keeps its bins outside the cell array of TH1, whose loop over the global cells would zero the real bins;
       // its overflow regions are never drawn anyway
       bool isPoly{false};
@@ -4984,7 +4995,6 @@ void PlotPainter::WarnUnsupportedBinning(item_state_t& state, const TObject* obj
   WarnUnsupported(state, obj, rebinsY, "RebinY");
   WarnUnsupported(state, obj, rebinsZ, "RebinZ");
   WarnUnsupported(state, obj, m.divideBinWidth.value_or(false), "DivideBinWidth");
-  WarnUnsupported(state, obj, m.showOverflowBins.has_value(), "ShowOverflowBins");
   WarnUnsupported(state, obj, m.cumulative.has_value(), "Cumulative");
   WarnUnsupported(state, obj, m.normColumns.has_value(), (m.normColumns.value_or(true)) ? "NormalizeColumns" : "NormalizeRows");
 }
@@ -6111,7 +6121,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
   DivideRatio(state, data_ptr);
 
   // modifiers that change the contents can push them beyond the float range or to infinity: the contents are checked again after them
-  const bool changesContents = ChangesContents(data->Modify()) || data->GetShowOverflowBins().value_or(false);
+  const bool changesContents = ChangesContents(data->Modify()) || ShowsFlows(*data);
   RemoveInvalid(state, data_ptr, DataName(*data), !changesContents);
 
   ApplyModifiers(state, data_ptr, data->Modify());

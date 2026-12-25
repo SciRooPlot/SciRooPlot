@@ -269,7 +269,7 @@ def kind_request(kind, data, var, rng_, weight):
     elif kind == "scatter6":
         data.Scatter(var, "y", "ex", "ex2", "ey", "ey2").SetDrawOption(S.points_xerr)
     if not kind.startswith(("scatter", "efficiency1d")):
-        data.SetShowOverflowBins()
+        data.SetShowStats("uo")
 
 
 def kind_reference(kind, values, rows, integer, rng_, weights):
@@ -429,7 +429,7 @@ distinct = {}
 def same_tree(what, ref, setup, name="t", source="tree"):
     plotName = f"d{len(distinct)}"
     plot = S.Plot(plotName, "distinct", "1d")
-    setup(plot[1].AddData(name, source)).SetShowOverflowBins()
+    setup(plot[1].AddData(name, source)).SetShowStats("uo")
     p.pm.AddPlot(plot)
     distinct[plotName] = (what, ref)
 
@@ -547,7 +547,7 @@ for name, source, weight in (("unweighted", "tree_weights", ()), ("unweighted_2"
 # the same request in two plots, once normalized: one read, the same values
 for plotName, norm in (("same_a", False), ("same_b", True)):
     plot = S.Plot(plotName, "distinct", "1d")
-    d = plot[1].AddData("t", "tree").Project1D(("x", 20, [-3.0, 3.0])).Filter("y > 0").SetShowOverflowBins()
+    d = plot[1].AddData("t", "tree").Project1D(("x", 20, [-3.0, 3.0])).Filter("y > 0").SetShowStats("uo")
     if norm:
         d.Normalize()
     p.pm.AddPlot(plot)
@@ -566,7 +566,7 @@ merged = {
 }
 for plotName, (setup, _) in merged.items():
     plot = S.Plot(plotName, "merged", "1d" if plotName == "Profile1D" else "2d")
-    setup(plot[1].AddData("t", "ones")).SetShowOverflowBins()
+    setup(plot[1].AddData("t", "ones")).SetShowStats("uo")
     p.pm.AddPlot(plot)
 
 # invalid requests among valid ones of the same trees: only they are lost, with the reason
@@ -617,8 +617,8 @@ valids = {}
 for source in ("tree", "csv", "rntuple", "table"):
     plotName = f"v_{source}"
     plot = S.Plot(plotName, "errors", "1d")
-    plot[1].AddData("t", source).Project1D(("x", 20, [-3.0, 3.0])).SetShowOverflowBins()
-    plot[1].AddData("t", source).Project1D(("x", 20, [-3.0, 3.0])).Filter("y > 5").SetShowOverflowBins()
+    plot[1].AddData("t", source).Project1D(("x", 20, [-3.0, 3.0])).SetShowStats("uo")
+    plot[1].AddData("t", source).Project1D(("x", 20, [-3.0, 3.0])).Filter("y > 5").SetShowStats("uo")
     p.pm.AddPlot(plot)
     valids[plotName] = source
 # expressions written as in mathematics mean something else in C++: warned about once, the others not

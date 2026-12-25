@@ -272,7 +272,7 @@ def case(what, ref, setup, base="1d", contents=False):
     plot = S.Plot(plotName, "joins", base)
     data = setup(plot[1])
     if data is not None:
-        data.SetShowOverflowBins()
+        data.SetShowStats("uo")
     p.pm.AddPlot(plot)
     expected[plotName] = (what, ref, contents)
 

@@ -60,7 +60,7 @@ docstring how to run it. The windows of modes show and spread are driven on a vi
   canvas read and every `TExec` run): wrap the reading in `Run.held()`, paint in forked chunks (`in_chunks`).
 - Plain ROOT as reference: draw a clone of the drawn object alone on a `TCanvas` with the same log flags and `Print` it (`TCanvas::Update`
   crashes in batch PyROOT); reset what ROOT sets when painting (PLC/PMC/PFC) on the clone first.
-- Drawn objects are not the input: flows are cleared (unless `SetShowOverflowBins`), graphs drawn as points lose their x errors,
+- Drawn objects are not the input: flows are cleared (unless the statistics box shows them, `SetShowStats("uo")`), graphs drawn as points lose their x errors,
   points that are not finite and empty graphs are not drawn. Each `Run.canvas`/`pad`/`drawn` call reads a new copy from the file.
 - Colours are compared by rgb and alpha (`rgba`), not by index: ROOT gives an rgb colour the index of an existing colour close to it.
 - Messages: warnings name the data, not the plot. Take the messages of one plot with `Run.messages(name, group)`, or count them per data

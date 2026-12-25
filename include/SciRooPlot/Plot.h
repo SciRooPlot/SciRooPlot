@@ -1044,7 +1044,6 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   Data& SetRangeY();  // no range restriction in y
   Data& SetMaxRangeY(double_t max);
   Data& SetMinRangeY(double_t min);
-  Data& SetShowOverflowBins(bool showOverflowBins = true);  // keeps under- and overflow for the statistics box (cleared otherwise); nothing is drawn beyond the axis
   Data& SetLegendLabel(const std::string& legendLabel);
   Data& SetLegend(uint8_t legendID);
   Data& SetLegendEntry(const LegendEntry& legendEntry);
@@ -1217,7 +1216,6 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   const auto& GetDataInfo() const { return mDataInfo; }
   const auto& GetProjInfo() const { return mProjInfo; }
   const auto& GetDivideBinWidth() const { return mModify.divideBinWidth; }
-  const auto& GetShowOverflowBins() const { return mModify.showOverflowBins; }
   const auto& GetCumulative() const { return mModify.cumulative; }
 
   struct modify_t {
@@ -1239,7 +1237,6 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
     std::optional<double_t> scaleAxisX;
     std::optional<double_t> scaleAxisY;
     std::optional<double_t> scaleAxisZ;
-    std::optional<bool> showOverflowBins;
     std::optional<bool> cumulative;
     std::optional<uint16_t> nIterSmooth;
   };
@@ -1401,7 +1398,6 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   FORWARD_TO_DATA(SetRangeY)
   FORWARD_TO_DATA(SetMaxRangeY)
   FORWARD_TO_DATA(SetMinRangeY)
-  FORWARD_TO_DATA(SetShowOverflowBins)
   FORWARD_TO_DATA(SetLegendLabel)
   FORWARD_TO_DATA(SetLegend)
   FORWARD_TO_DATA(SetLegendEntry)

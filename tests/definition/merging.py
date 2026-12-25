@@ -29,7 +29,7 @@ LAYOUT = {
     "SetLineStyle", "SetLineWidth", "SetFill", "SetFillColor", "SetFillAlpha", "SetFillStyle", "SetColor", "SetAlpha", "SetContours", "SetNpx",
 }  # fmt: skip
 NOT_LAYOUT = {
-    "SetDataSource", "SetLegendLabel", "SetLegend", "SetDefinesFrame", "SetShowOverflowBins", "SetShowStats", "SetStatsBox", "SetLayout", "ApplyLayout",
+    "SetDataSource", "SetLegendLabel", "SetLegend", "SetDefinesFrame", "SetShowStats", "SetStatsBox", "SetLayout", "ApplyLayout",
     "Normalize", "NormalizeToMaximum", "NormalizeColumns", "NormalizeRows", "Scale", "ScaleX", "ScaleY", "ScaleZ", "DivideBinWidth", "Density", "RebinX", "RebinY", "RebinZ", "RebinXY", "RebinXYZ",
     "Smooth", "Cumulative", *S.SELECTIONS, *S.TREE_SELECTIONS,
 }  # fmt: skip

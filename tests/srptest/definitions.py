@@ -313,7 +313,6 @@ SETTER_VALUES = {
     "isUserCoord": FLAG,
     "keep": FLAG,
     "redraw": FLAG,
-    "showOverflowBins": FLAG,
     "topDown": FLAG,
     "key": {"plain": "xx"},
     "value": {"plain": "x*2", "text": 'std::string("a;b$") == "a;b$" ? x : 0.'},
