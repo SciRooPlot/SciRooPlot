@@ -356,4 +356,14 @@ notFolder = os.path.join(config_folder("not_a_folder"), "file")
 open(notFolder, "w").close()
 out = run(SRP, "help", config=notFolder)
 check("srp with a file as configuration folder: exit 1, one error naming it", out.rc == 1 and len(out.errors()) == 1 and f"The config folder {notFolder} cannot be used" in out.errors()[0], out.tail())
+# in a folder that was deleted meanwhile (also one made again under its name) plot and srp say so, where ROOT aborts
+for sh in SHELLS:
+    gone = os.path.join(folder, f"gone_{sh}")
+    for again in ("", f"mkdir {gone}; "):
+        out = shell(f"mkdir -p {gone}; cd {gone}; rmdir {gone}; {again}srp projects; echo status $?; plot g p list; echo status $?; cd {folder}; plot g p list", sh, config=config)
+        check(
+            f"{sh}: srp and plot name the folder of the terminal that was deleted{' and made again' if again else ''}, and work after a cd",
+            out.stdout.count("status 1") == 2 and out.stderr.count(f"The folder of this terminal ({gone}) was deleted") == 2 and "LLVM" not in out.text and " - p from group g" in out.stdout,
+            out.tail(),
+        )
 finish()
