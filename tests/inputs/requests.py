@@ -591,6 +591,10 @@ invalid("tree: a collection of collections as axis", "tree", "t", lambda d: d.Pr
 invalid("tree: a collection of collections as weight", "tree", "t", lambda d: d.Project1D(("vec", 10, [0.0, 1.0]), nested.replace("2", "3")), f"Expression {nested.replace('2', '3')} for tree tree:t is not numeric: its elements are of type")
 invalid("tree: a collection of texts as axis", "tree", "t", lambda d: d.Scatter("std::vector<std::string>{s}", "x"), "Expression std::vector<std::string>{s} for tree tree:t is not numeric: its elements are of type")
 invalid("tree: a text as weight", "tree", "t", lambda d: d.Project1D(("x", 10, [0.0, 1.0]), "cstr + s"), "Expression cstr + s for tree tree:t is not numeric.")
+# what ROOT's interpreter would wait for without end
+invalid("tree: an expression with a brace left open", "tree", "t", lambda d: d.Project1D(("{x", 10, [0.0, 1.0])), "Illegal expression {x for tree tree:t: a { is not closed (available columns:")
+invalid("tree: a filter with a comment left open", "tree", "t", lambda d: d.Project1D(("x", 10, [0.0, 1.0])).Filter("x > 0 /* or"), "Illegal filter expression x > 0 /* or for tree tree:t: a /* is not closed (available columns:")
+invalid("tree: a Define with a quotation mark too many", "tree", "t", lambda d: d.Define("q", "x'").Project1D(("q", 10, [0.0, 1.0])), "Illegal expression x' in Define q for tree tree:t: a ' has no partner (available columns:")
 for source, kind in (("tree", "tree"), ("csv", "table"), ("rntuple", "tree"), ("table", "tree")):
     invalid(f"{source}: a string column as axis", source, "t", lambda d: d.Project1D(("s", 10, [0.0, 1.0])), f"Expression s for {kind} {source}:t is not numeric.")
     invalid(f"{source}: an unknown column", source, "t", lambda d: d.Project1D(("nope", 10, [0.0, 1.0])), f"Illegal expression nope for {kind} {source}:t: use of undeclared identifier 'nope' (available columns:")
