@@ -31,6 +31,7 @@
 #include <TFile.h>
 #include <TGaxis.h>
 #include <TGraph.h>
+#include <TGraphPolargram.h>
 #include <TH1.h>
 #include <TH2.h>
 #include <TLegend.h>
@@ -903,7 +904,15 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
       }
     };
     findLegends(canvas.get());
-    RepairMacro(fullName, legends, canvas->GetWw(), canvas->GetWh());
+    map<string, string> polarGrids;  // the option of the polar grid drawn in a pad, by the name of the pad
+    for (TObject* object : *canvas->GetListOfPrimitives()) {
+      auto* pad = dynamic_cast<TPad*>(object);
+      if (!pad) continue;
+      for (auto* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
+        if (link->GetObject()->InheritsFrom(TGraphPolargram::Class())) polarGrids.emplace(pad->GetName(), link->GetOption());
+      }
+    }
+    RepairMacro(fullName, legends, polarGrids, canvas->GetWw(), canvas->GetWh());
   }
   mManager.LogCreated(fullPlot);
   return true;
@@ -916,9 +925,11 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
  * panels), the columns of a legend and the width of its symbols, and line colour 1 of histograms, which ROOT leaves out as default while a histogram made by the macro takes the colour of the
  * style (black histograms came back blue). The added lines change nothing where ROOT restores both itself.
  * The canvas gets its size (width x height): ROOT writes the size of its window, which is a dummy as the canvas is never shown.
+ * The grid of polar graphs is drawn (polarGrids: its option by the name of its pad): ROOT writes it as the grid of each graph but draws none
+ * of them, so that the first graph painted made a grid of its own, with ROOT's ranges, divisions and fonts instead of those of the plot.
  */
 //**************************************************************************************************
-void PlotManager::OutputWriter::RepairMacro(const string& path, const vector<const TLegend*>& legends, uint32_t width, uint32_t height)
+void PlotManager::OutputWriter::RepairMacro(const string& path, const vector<const TLegend*>& legends, const map<string, string>& polarGrids, uint32_t width, uint32_t height)
 {
   vector<string> lines;
   {
@@ -949,7 +960,16 @@ void PlotManager::OutputWriter::RepairMacro(const string& path, const vector<con
   // a map drawn with a projection is in its pad without SAME (ROOT projects its range only then): drawn so, it would clear the pad of its
   // frame and colour scale
   static const std::regex projected(R"(^(\s*)(?!axis_hist_pad_)(\w+)->Draw\((?!.*SAME)(".*(?:AITOFF|MERCATOR|SINUSOIDAL|PARABOLIC|MOLLWEIDE).*")\);\s*$)", std::regex::icase);
+  static const std::regex newPad(R"rx(^\s*TPad\s*\*\s*\w+\s*=\s*new TPad\("([^"]*)".*$)rx");
+  static const std::regex gridOfGraph(R"(^(\s*)\w+->SetPolargram\((\w+)\);\s*$)");
+  string polarGrid;  // the option of the grid of the pad being written, if it has one
+  bool hasGrid{};    // none of its graphs has drawn it yet
   for (const auto& line : lines) {
+    if (str_contains(line, " = new TPad(") && std::regex_match(line, match, newPad)) {
+      const auto grid = polarGrids.find(match[1]);
+      hasGrid = grid != polarGrids.end();
+      if (hasGrid) polarGrid = grid->second;
+    }
     if (!hasCanvas && str_contains(line, " = new TCanvas(") && std::regex_match(line, match, newCanvas)) {
       hasCanvas = true;
       // a canvas is 4 x 28 pixels smaller than the size given to its constructor
@@ -961,6 +981,11 @@ void PlotManager::OutputWriter::RepairMacro(const string& path, const vector<con
       continue;
     }
     out << line << '\n';
+    // the grid of the first graph of the pad: the later graphs find it in the pad and take it for their own
+    if (hasGrid && str_contains(line, "->SetPolargram(") && std::regex_match(line, match, gridOfGraph)) {
+      out << match[1] << match[2] << "->Draw(\"" << polarGrid << "\");\n";
+      hasGrid = false;
+    }
     if (str_contains(line, "new TLegend(") && nLegends < legends.size() && std::regex_match(line, match, newLegend)) {
       const TLegend* legend = legends[nLegends++];
       out << indent(line) << match[1] << "->SetNColumns(" << legend->GetNColumns() << ");\n"

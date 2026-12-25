@@ -110,7 +110,7 @@ class PlotManager::OutputWriter
   std::vector<std::string> mFilesOfRun;
   void NoteWritten(const std::string& path);
   static void ReserveColorIndices(TCanvas* canvas);
-  static void RepairMacro(const std::string& path, const std::vector<const TLegend*>& legends, uint32_t width, uint32_t height);
+  static void RepairMacro(const std::string& path, const std::vector<const TLegend*>& legends, const std::map<std::string, std::string>& polarGrids, uint32_t width, uint32_t height);
   std::string mOutputDirectory;
 };
 

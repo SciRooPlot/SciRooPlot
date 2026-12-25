@@ -14,11 +14,12 @@ SetPointEY call), every TProfile3D (its palette refers to a variable ROOT rename
 digits give an illegal range), an empty polar graph (the grid drawn alone is not written) and a TF1 of compiled code NaN in part of its
 range (its stored values are written with bare nan, which does not compile; drawn only where it is a number). SciRooPlot completes what ROOT leaves out
 of every macro: the max digits of axes (ROOT drops them from SetNdivisions) and line colour 1 of histograms (ROOT takes it as default, a
-histogram made by the macro takes the colour of the style). Other attributes are not compared (colour scales in the frame's contour
+histogram made by the macro takes the colour of the style) and the polar grid of a pad, drawn so that ROOT uses it (its divisions, labels
+and range are those of mode root+). Other attributes are not compared (colour scales in the frame's contour
 levels).
 Covers: multi-panel plots (legend strip, grid, 3d views), the setup of a colour-scale cell before it, max digits of axes and
 black lines of histograms, legend rows of data drawn with end caps or arrows (the macro draws the graph of each such row in the pad
-of its legend, under its own name: these are not among the primitives of mode root+)."""
+of its legend, under its own name: these are not among the primitives of mode root+), polar graphs in a grid with a range, divisions and a font of its own."""
 
 import concurrent.futures
 import os
@@ -115,6 +116,11 @@ p.pm.AddPlot(plot)
 plot = S.Plot("rebinned", "macros", "2d")
 plot[1].AddData("globe", "globe").RebinX(3).RebinY(3)
 p.pm.AddPlot(plot)
+# a polar grid with a range, divisions and a font of its own
+plot = S.Plot("polargrid", "macros", "1d")
+add_data(plot[1], "graph_polar")
+plot[1]["Y"].SetRange(0.0, 7.0).SetNumDivisions(504).SetLabelFont(132)
+p.pm.AddPlot(plot)
 plot = S.Plot("image", "macros", "1d")
 add_data(plot[1], "hist")
 plot[1].AddImage(0.3, 0.8, logo)
@@ -163,6 +169,12 @@ void tree(TPad* pad, int depth) {
     }
   }
 }
+void grids(TPad* pad, int depth) {
+  for (auto* obj : *pad->GetListOfPrimitives()) {
+    if (obj->InheritsFrom(TPad::Class())) grids(static_cast<TPad*>(obj), depth + 1);
+    if (auto* grid = dynamic_cast<TGraphPolargram*>(obj)) printf("GRID|%d|%d|%d|%d|%.3f|%.4g|%.4g\\n", depth, grid->GetNdivPolar(), grid->GetNdivRadial(), grid->GetPolarLabelFont(), grid->GetRadialLabelSize(), grid->GetRMin(), grid->GetRMax());
+  }
+}
 void replay(const char* macro) {
   gROOT->Macro(macro);
   auto* canvas = static_cast<TCanvas*>(gROOT->GetListOfCanvases()->Last());
@@ -178,11 +190,13 @@ void replay(const char* macro) {
     auto* scale = hist ? dynamic_cast<TPave*>(hist->GetListOfFunctions()->FindObject("palette")) : nullptr;
     if (scale) printf("SCALE|%.2f|%.2f|%.2f|%.2f\\n", scale->GetX1NDC(), scale->GetY1NDC(), scale->GetX2NDC(), scale->GetY2NDC());
   }
+  grids(canvas, 0);
 }
 """)
 
 
 scales = {}  # macro: the places (NDC) of the colour scales of its first pad
+polarGrids = {}  # macro: the polar grids its canvas shows once painted
 
 
 def replay(path):
@@ -193,6 +207,7 @@ def replay(path):
     rows = sorted(tuple(line[4:].split("|", 3)) for line in lines if line.startswith("ROW|"))
     hists = sorted(tuple(line[5:].split("|")) for line in lines if line.startswith("LOOK|"))
     scales[path] = [line[6:].split("|") for line in lines if line.startswith("SCALE|")]
+    polarGrids[path] = sorted(tuple(line[5:].split("|")) for line in lines if line.startswith("GRID|"))
     size = next(([int(v) for v in line[5:].split("|")] for line in lines if line.startswith("SIZE|")), None)
     errors = [line for line in lines if re.search(r"error:|Error in <|Fatal|\*\*\* Break", line)]
     if proc.returncode:
@@ -222,6 +237,17 @@ def looks(pad, depth=0):
             colour = ROOT.gROOT.GetColor(obj.GetLineColor())
             divisions = (str(axis.GetNdivisions()) for axis in (obj.GetXaxis(), obj.GetYaxis(), obj.GetZaxis()))
             found.append((str(depth), obj.GetName(), str(colour.AsHexString()) if colour else "none", *divisions))
+    return found
+
+
+def grids(pad, depth=0):
+    """the polar grids of a canvas or pad and its sub-pads (divisions, label font and size, radial range), as replay prints them"""
+    found = []
+    for obj in pad.GetListOfPrimitives():
+        if obj.InheritsFrom("TPad"):
+            found += grids(obj, depth + 1)
+        elif obj.InheritsFrom("TGraphPolargram"):
+            found.append((str(depth), str(obj.GetNdivPolar()), str(obj.GetNdivRadial()), str(obj.GetPolarLabelFont()), f"{obj.GetRadialLabelSize():.3f}", f"{obj.GetRMin():.4g}", f"{obj.GetRMax():.4g}"))
     return found
 
 
@@ -267,6 +293,7 @@ jobs.append(("macro runs in ROOT and makes the canvas: colours given as hex code
 jobs.append(("macro runs in ROOT and makes the canvas: a function with a title of its own", p.path("out", "macros", "titled.C"), "titled", "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: a colour scale beside log axes", p.path("out", "macros", "logscale.C"), "logscale", "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: a legend with columns", p.path("out", "macros", "columns.C"), "columns", "macros"))
+jobs.append(("macro runs in ROOT and makes the canvas: a polar grid", p.path("out", "macros", "polargrid.C"), "polargrid", "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: a map projection", p.path("out", "macros", "projection.C"), "projection", "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: legend rows with end caps and arrows", p.path("out", "macros", "ends.C"), "ends", "macros"))
 for name, file in NAMES.items():
@@ -276,7 +303,7 @@ for _, path, name, group in jobs:
     canvas = reference.canvas(name, group)
     if canvas:
         tree = canvas_tree(canvas)
-        wanted[path] = (drawn(tree), pad_setups(tree), sorted(legend_rows(canvas)), sorted(looks(canvas)), (canvas.GetWw(), canvas.GetWh()))
+        wanted[path] = (drawn(tree), pad_setups(tree), sorted(legend_rows(canvas)), sorted(looks(canvas)), (canvas.GetWw(), canvas.GetWh()), sorted(grids(canvas)))
     del canvas
 # the macros run in ROOT processes of their own, side by side
 with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
@@ -299,6 +326,8 @@ for title, path, _, _ in jobs:
         diff = f"histograms {[h for h in hists if h not in want[3]][:2]}, in mode root+ {[h for h in want[3] if h not in hists][:2]}"
     if not diff and (not size or any(abs(a - b) > 10 for a, b in zip(size, want[4]))):
         diff = f"a canvas of {size} pixels, in mode root+ {want[4]}"
+    if not diff and polarGrids[path] != want[5]:
+        diff = f"polar grids {polarGrids[path][:2]}, in mode root+ {want[5][:2]}"
     check(title, not errors and not diff, " | ".join(errors[:2]) or diff)
 canvas = reference.canvas("logscale", "macros")
 canvas.Draw()
