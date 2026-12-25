@@ -738,10 +738,11 @@ class PlotPainter
   };
   paint_result_t mResult;
   // what is reported once for all paints of the painter
-  std::set<std::pair<const TObject*, size_t>> mReportedStoredRanges;  // input axes whose stored range a projection of this plot does not apply (reported once)
-  std::set<std::string> mReportedTexts;                               // texts drawn as completed formulas (reported once)
-  std::set<std::string> mReportedIgnored;                             // settings without meaning where they are set (reported once)
-  std::set<std::string> mReportedInvalid;                             // NaN, infinite and too large values of data (reported once per plot)
+  std::set<std::pair<const TObject*, size_t>> mReportedStoredRanges;                 // input axes whose stored range a projection of this plot does not apply (reported once)
+  std::set<std::tuple<const TObject*, uint8_t, int32_t, int32_t>> mReportedCutBins;  // projection ranges of this plot ending within bins (reported once)
+  std::set<std::string> mReportedTexts;                                              // texts drawn as completed formulas (reported once)
+  std::set<std::string> mReportedIgnored;                                            // settings without meaning where they are set (reported once)
+  std::set<std::string> mReportedInvalid;                                            // NaN, infinite and too large values of data (reported once per plot)
   struct style_sizes_t {
     Width_t lineWidth;
     int32_t hatchesLineWidth;
