@@ -138,6 +138,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | The ratio of two columns of whole numbers (`passed/total`) lost its fraction without a word, as in C++ | A warning says so | input validation | Write `1.*passed/total`. |
 | A ROOT file that cannot be opened was reported without the reason | The message says whether it is a folder, empty, damaged, no ROOT file or not allowed to be read | input validation | Nothing. |
 | A projection or profile range of axis values that ends within a bin of the axis (`Data::ProjectX(2.5, 4.5)` with bins of width 1) took the whole bin without a word | As before, with a warning that names the range the bins cover | input validation | Give a range that ends on bin edges, or the same number twice for the one bin there. |
+| Negative bins of a map on a log Z axis (`plot[1]['Z'].SetLog()`) had the colour of the smallest values, as ROOT draws them, without a word | As before, with a warning that names the data and the number of these bins | input validation | Nothing, or a linear Z axis. |
 
 ### Files
 

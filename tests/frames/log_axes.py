@@ -70,7 +70,22 @@ for i in range(1, 21):
     ones.SetBinContent(i, 10, 2e4 * i / 20)
     ones.SetBinContent(i, 3, 1.0)
     ones.SetBinContent(i, 5, 2.0)
-p.source("ones", {"ones": ones})
+signs = ROOT.TH2D("signs", "", 4, 0.0, 4.0, 1, 0.0, 1.0)  # negative cells in the first and the last column
+for i, value in enumerate((-5.0, 1.0, 100.0, -1.0)):
+    signs.SetBinContent(i + 1, 1, value)
+p.source("ones", {"ones": ones, "signs": signs})
+# name -> (log z, range on x, drawn as map), the message about its negative cells
+SIGNS = {"both": (True, None, True, "2 bins"), "last": (True, (1.0, 4.0), True, "1 bin"), "none": (True, (1.0, 3.0), True, None), "linear": (False, None, True, None), "boxes": (True, None, False, None)}
+for name, (log, xRange, isMap, _) in SIGNS.items():
+    plot = S.Plot(f"signs_{name}", "log", "2d")
+    data = plot[1].AddData("signs", "ones")
+    if not isMap:
+        data.SetDrawOption("box")
+    if log:
+        plot[1]["Z"].SetLog()
+    if xRange:
+        plot[1]["X"].SetRange(*xRange)
+    p.pm.AddPlot(plot)
 plot = S.Plot("ones", "log", "2d")
 plot[1].AddData("ones", "ones")
 plot[1]["Z"].SetLog()
@@ -461,6 +476,9 @@ for name, axis, option in LONELY:
     pad = run.canvas(plot, "log").GetPrimitive("Pad_1")
     said = [m for m in run.messages(plot, "log") if f"The log scale of the {axis} axis of pad 1" in m and "none of the bins shown starts above zero" in m]
     check(f"no bin starting above zero on log {axis}: the log scale is off with a warning: {name}, {option}", not getattr(pad, f"GetLog{axis.lower()}")() and len(said) == 1, " | ".join(said))
+for name, (_, _, _, count) in SIGNS.items():
+    said = [m for m in run.messages(f"signs_{name}", "log") if "the colour of the smallest values" in m]
+    check(f"negative cells of a map on a log colour scale are said, those shown only: {name}", (len(said) == 1 and f"{count} of data signs" in said[0]) if count else not said, " | ".join(said))
 warned = run.warnings("is ignored: a log scale shows only positive values")
 check("each lower range at or below zero on log x is reported", len(warned) == nIgnored, f"{len(warned)} warnings for {nIgnored} cases")
 errors = run.errors()

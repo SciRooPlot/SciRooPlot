@@ -463,6 +463,19 @@ void PlotHints::ReportUnseen(TPad* pad, const TH1* axisHist) const
         };
         look(false);
         if (!filled) look(true);
+        // a log scale has no colour for negative cells: ROOT gives them the one of the smallest values
+        if (!inView && pad->GetLogz() && hist->GetDimension() == 2 && TString(link->GetOption()).Contains("COL", TString::kIgnoreCase)) {
+          size_t nNegative{};
+          for (int32_t y = 1; y <= hist->GetNbinsY(); ++y) {
+            for (int32_t x = 1; x <= hist->GetNbinsX(); ++x) {
+              if (hist->GetBinContent(x, y) < 0. && shown(hist->GetXaxis(), xMin, xMax, x) && shown(hist->GetYaxis(), yMin, yMax, y)) ++nNegative;
+            }
+          }
+          if (nNegative > 0) {
+            logger::warning("{} of data {} in the frame of its pad {} negative: on the log Z axis {} the colour of the smallest values.", (nNegative == 1) ? "1 bin" : fmt::format("{} bins", nNegative), mPainter.NameOf(obj),
+                            (nNegative == 1) ? "is" : "are", (nNegative == 1) ? "it has" : "they have");
+          }
+        }
         // (an iso surface loses the bins beyond the axes, see FitToView: its statistics tell that there were some)
         if (!filled && inView) {
           double_t stats[TH1::kNstat]{};
