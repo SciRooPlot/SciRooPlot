@@ -1,6 +1,6 @@
 """Data without a drawing option follows one rule, the same for histograms and graphs: data with a fill is drawn as hist (graphs as area),
 data with a marker style or size set, with errors (any non-zero error, as plain ROOT gives them: the square roots of the contents of a
-histogram filled without weights count) or a graph of a single point as points, other data (all errors zero) as hist (graphs as line); 2d data and 3d histograms as colz (the colour scale on the frame, for 3d histograms drawn by a histogram of its own); other functions with ROOT's default (a map of a 2d graph of a single point is warned about: ROOT draws nothing); a polar graph with a fill as area filled on its polar grid.
+histogram filled without weights count) or a graph of a single point (or of points all at one place) as points, other data (all errors zero) as hist (graphs as line); 2d data and 3d histograms as colz (the colour scale on the frame, for 3d histograms drawn by a histogram of its own); other functions with ROOT's default (a map of a 2d graph of a single point is warned about: ROOT draws nothing); a polar graph with a fill as area filled on its polar grid.
 The fill of the input counts only when its style is kept (SetKeepInputStyle), and the fill ROOT gives every TEfficiency is not a fill.
 Covers: ROOT's default fill of a TEfficiency.
 """
