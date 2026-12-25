@@ -162,7 +162,12 @@ Config::Config()
   }
   // a run that writes what its plots show and the messages about them to a json file, for a program that cannot look at the plots
   if (const char* report = gSystem->Getenv("SCIROOPLOT_REPORT"); report && *report) {
-    mReportFile = std::filesystem::absolute(report).lexically_normal().string();
+    // the file is replaced: one that is no report (a table, the program) is not touched
+    if (std::filesystem::path(report).extension() == ".json") {
+      mReportFile = std::filesystem::absolute(report).lexically_normal().string();
+    } else {
+      std::cerr << "Ignoring SCIROOPLOT_REPORT '" << report << "': the name of the report must end in .json." << std::endl;
+    }
   }
   // the current project of this process alone (e.g. for a program working beside the user's shells), the selection untouched; an
   // unknown name selects none rather than falling back to the selected project

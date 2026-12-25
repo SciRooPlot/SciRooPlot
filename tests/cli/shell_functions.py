@@ -128,6 +128,12 @@ for sh in SHELLS:
     report = os.path.join(folder, f"report_{sh}.json")
     out = shell(f'echo "{{}}" > "{report}"; SCIROOPLOT_REPORT="{report}" SCIROOPLOT_PROJECT=failing plot g p list; echo status $?', sh, config=config, cwd=folder)
     check(f"{sh}: plot of a project whose program fails leaves no run report of an earlier run", "status 0" not in out.stdout and "status" in out.stdout and not os.path.exists(report), out.tail())
+    # a file that is no report (a table, the program itself) is not replaced by one
+    table = os.path.join(folder, f"table_{sh}.csv")
+    with open(table, "w") as f:
+        f.write("x,y\n1,2\n")
+    out = shell(f'SCIROOPLOT_OUTDIR="{folder}/tables" SCIROOPLOT_REPORT="{table}" SCIROOPLOT_PROJECT=reporting plot g s png; echo status $?', sh, config=config, cwd=folder)
+    check(f"{sh}: SCIROOPLOT_REPORT naming a file that is no report leaves it alone and says so", open(table).read() == "x,y\n1,2\n" and "status 0" in out.stdout and out.stderr.count("must end in .json") == 1, out.tail())
     # an invalid verbosity: said once by plot, not by each program it runs (srp for the project, its program, the plot program)
     out = shell('rm -f "$(srp confdir reporting)/plots.info"; export SCIROOPLOT_VERBOSITY=loud; SCIROOPLOT_PROJECT=reporting plot g s list; echo "kept $SCIROOPLOT_VERBOSITY"', sh, config=config, cwd=folder)
     said = out.text.count("Ignoring invalid SCIROOPLOT_VERBOSITY 'loud'")
