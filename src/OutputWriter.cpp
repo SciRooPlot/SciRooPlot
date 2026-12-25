@@ -45,7 +45,9 @@
 #include <TText.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
+#include <csignal>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -56,6 +58,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <unistd.h>
 #include <utility>
 #include <vector>
 
@@ -88,6 +91,54 @@ using util::split_string;
 using util::str_contains;
 using util::str_starts_with;
 
+namespace
+{
+// a joined file is written page by page during the whole run: when the run is ended by a signal meanwhile (Ctrl-C), the part written is
+// removed (only calls allowed in a signal handler; signals somebody handles already, as python does with Ctrl-C, are left to them)
+constexpr std::array<int, 3> kEndingSignals{SIGINT, SIGTERM, SIGHUP};
+std::array<char, 4096> sPartFile{};
+void remove_part_and_end(int signal)
+{
+  if (sPartFile[0]) unlink(sPartFile.data());
+  std::signal(signal, SIG_DFL);
+  std::raise(signal);
+}
+void remove_at_signal(const string& partFile)
+{
+  if (partFile.size() >= sPartFile.size()) return;
+  partFile.copy(sPartFile.data(), partFile.size());
+  sPartFile[partFile.size()] = 0;
+  for (const int signal : kEndingSignals) {
+    struct sigaction current{};
+    if (sigaction(signal, nullptr, &current) == 0 && current.sa_handler == SIG_DFL) std::signal(signal, remove_part_and_end);
+  }
+}
+// ROOT writes the name of the file into a pdf as its title: that of the finished one, with spaces up to the same length, as a pdf holds
+// the positions of its parts
+void name_final_file(const string& partFile, const string& file)
+{
+  std::fstream stream(partFile, std::ios::in | std::ios::out | std::ios::binary);
+  string head(1024, '\0');
+  stream.read(head.data(), static_cast<std::streamsize>(head.size()));
+  stream.clear();
+  const string title = "(" + partFile + ")";
+  const size_t position = head.find(title);
+  if (position == string::npos) return;
+  string finalTitle = "(" + file + ")";
+  finalTitle.resize(title.size(), ' ');
+  stream.seekp(static_cast<std::streamoff>(position));
+  stream << finalTitle;
+}
+void keep_at_signal()
+{
+  sPartFile[0] = 0;
+  for (const int signal : kEndingSignals) {
+    struct sigaction current{};
+    if (sigaction(signal, nullptr, &current) == 0 && current.sa_handler == remove_part_and_end) std::signal(signal, SIG_DFL);
+  }
+}
+}  // end anonymous namespace
+
 //**************************************************************************************************
 /**
  * Whether a file can be written at the path: there is a file there that may be written over, or none in a folder that may be written to
@@ -117,19 +168,58 @@ bool PlotManager::OutputWriter::IsFreeOfInputs(const string& path) const
 
 //**************************************************************************************************
 /**
+ * The file the plots joined into one file are written to until it is complete, so that the file of an earlier run stays if this one is
+ * interrupted or fails. The file itself where none can be made beside it (a folder that may not be written to, too long a name).
+ */
+//**************************************************************************************************
+string PlotManager::OutputWriter::StartPartFile(const string& file)
+{
+  DropPartFile();
+  const string partFile = util::temporary_file(file) + std::filesystem::path(file).extension().string();
+  const bool isPossible = std::ofstream(partFile).good();
+  std::error_code error;
+  std::filesystem::remove((isPossible) ? partFile : file, error);  // (frames are appended to a gif)
+  if (!isPossible) return file;
+  mPartFile = partFile;
+  remove_at_signal(partFile);
+  return partFile;
+}
+
+//**************************************************************************************************
+/**
+ * Removes what was written of a joined file that is not completed.
+ */
+//**************************************************************************************************
+void PlotManager::OutputWriter::DropPartFile()
+{
+  if (mPartFile.empty()) return;
+  std::error_code error;
+  std::filesystem::remove(mPartFile, error);
+  mPartFile.clear();
+  keep_at_signal();
+}
+
+//**************************************************************************************************
+/**
  * The gif of mode gif+ and the pdf of mode pdf+ are closed once all plots are painted: the last frame or page written then.
  */
 //**************************************************************************************************
 bool PlotManager::OutputWriter::CloseJoinedFile()
 {
   auto finish = [this](const string& file, size_t nPlots) {
+    auto dropGuard = make_scope_guard([this]() { DropPartFile(); });
+    const string written = (mPartFile.empty()) ? file : mPartFile;
     std::error_code error;
-    if (!std::filesystem::is_regular_file(file, error)) {
+    if (!std::filesystem::is_regular_file(written, error)) {
       logger::error("Could not write {}.", file);
       return false;
     }
-    if (!util::is_complete_file(file)) {
+    if (!util::is_complete_file(written)) {
       logger::error("Could not write all of {} (is the disk or quota full?).", file);
+      return false;
+    }
+    if (!mPartFile.empty() && !util::replace_file(mPartFile, file, error)) {
+      logger::error("Could not write {}: {}.", file, error.message());
       return false;
     }
     NoteWritten(file);
@@ -137,13 +227,14 @@ bool PlotManager::OutputWriter::CloseJoinedFile()
     return true;
   };
   if (mGifPendingFrame) {
-    mGifPendingFrame->SaveAs((mGifName + mGifLastFrameSuffix).data());
+    mGifPendingFrame->SaveAs((mJoinedFile + mGifLastFrameSuffix).data());
     mGifPendingFrame.reset();
     return finish(mGifName, mGifFrames);
   }
   if (mPdfLastPage) {
-    mPdfLastPage->Print((mPdfName + "]").data());  // closes the file without another page
+    mPdfLastPage->Print((mJoinedFile + "]").data());  // closes the file without another page
     mPdfLastPage.reset();
+    if (!mPartFile.empty() && mPartFile.size() > mPdfName.size()) name_final_file(mPartFile, mPdfName);
     return finish(mPdfName, mPdfPages);
   }
   return true;
@@ -517,6 +608,7 @@ string PlotManager::OutputWriter::JoinedFile(const vector<string>& groups, const
 //**************************************************************************************************
 void PlotManager::OutputWriter::SetUpJoinedFile(const plot_mode_t& mode, const vector<Plot*>& selectedPlots)
 {
+  DropPartFile();
   mGifName.clear();
   mGifPendingFrame.reset();
   mGifSize.reset();
@@ -584,15 +676,14 @@ bool PlotManager::OutputWriter::AddGifFrame(Plot& fullPlot, const shared_ptr<TCa
   if (!mGifSize) {
     const string folderName = std::filesystem::path(mGifName).parent_path().string();
     if (!CreateFolder(folderName)) return false;
-    // the frames are appended to the file: a gif of an earlier run goes now that there is a first frame (it stays if no plot can be made)
-    gSystem->Unlink(mGifName.data());
+    mJoinedFile = StartPartFile(mGifName);
     mGifSize = size;
   } else if (size != *mGifSize && !mGifSizeReported) {
     logger::warning("The frames of {} differ in size: plot {} is {}x{}, the first frame {}x{}. Viewers show every frame in the size of the first.", InOutputFolder(mGifName), Plot::Label(fullPlot), size.first, size.second, mGifSize->first, mGifSize->second);
     mGifSizeReported = true;
   }
   // the frame before is written now that this one is painted; this one waits for the next (or closes the gif at the end)
-  if (mGifPendingFrame) mGifPendingFrame->SaveAs((mGifName + mGifFrameSuffix).data());
+  if (mGifPendingFrame) mGifPendingFrame->SaveAs((mJoinedFile + mGifFrameSuffix).data());
   mGifPendingFrame = canvas;
   ++mGifFrames;
   mManager.LogCreated(fullPlot);
@@ -616,12 +707,13 @@ bool PlotManager::OutputWriter::AddPdfPage(Plot& fullPlot, const shared_ptr<TCan
       mPdfName.clear();  // said once
       return false;
     }
-    canvas->Print((mPdfName + "[").data());
+    mJoinedFile = StartPartFile(mPdfName);
+    canvas->Print((mJoinedFile + "[").data());
   }
   const string& group = fullPlot.GetGroup();
   const string below = (group.size() > mPdfGroup.size()) ? group.substr(mPdfGroup.empty() ? 0 : mPdfGroup.size() + 1) + "/" : "";
   auto linesGuard = KeepCandleLines(canvas.get());
-  canvas->Print(mPdfName.data(), ("Title:" + below + fullPlot.GetName()).data());
+  canvas->Print(mJoinedFile.data(), ("Title:" + below + fullPlot.GetName()).data());
   mPdfLastPage = canvas;
   ++mPdfPages;
   mManager.LogCreated(fullPlot);
