@@ -101,11 +101,13 @@ bool Divide(TGraph* numerator, TF1* denominator, bool binomialErrors = false, bo
 
 TGraph* ToGraph(const TH1* hist);
 TH1* ToHist(TGraph* graph, draw_option_t option, draw_option_t fallback, bool warn, int32_t hintPad = 0);  // fallback: drawn with it without bins; hints for pad hintPad
+TH1* ToHist(TGraph2D* graph);
 TGraph* ToClippedGraph(const TH1* hist, draw_option_t alias, bool logY);
 double_t ClippedBase(const TGraph* graph, bool logY);
 bool SetBinRange(TAxis* axis, const std::optional<double_t>& min, const std::optional<double_t>& max);
 std::pair<int32_t, int32_t> BinRange(const TAxis* axis, const std::optional<double_t>& min, const std::optional<double_t>& max);
 bool LimitToFrame(TAxis* axis, const TAxis* frameAxis);
+void FitToView(TH1* hist, const TH1* frame, bool dropHidden);
 
 //**************************************************************************************************
 /**

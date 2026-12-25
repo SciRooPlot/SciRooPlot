@@ -20,6 +20,7 @@
 
 #include "SciRooPlot/Logger.h"
 
+#include <TArray.h>
 #include <TAxis.h>
 #include <TF1.h>
 #include <TGraph.h>
@@ -37,9 +38,12 @@
 #include <TH3.h>
 #include <TList.h>
 #include <TMath.h>
+#include <TProfile2D.h>
+#include <TProfile3D.h>
 #include <TSpline.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -55,10 +59,12 @@
 
 namespace SciRooPlot::transforms
 {
+using std::array;
 using std::nullopt;
 using std::optional;
 using std::string;
 using std::tuple;
+using std::unique_ptr;
 using std::vector;
 using util::plural;
 
@@ -114,6 +120,109 @@ bool LimitToFrame(TAxis* axis, const TAxis* frameAxis)
   if (first > last) return false;
   if (first != axis->GetFirst() || last != axis->GetLast()) axis->SetRange(first, last);
   return true;
+}
+
+//**************************************************************************************************
+/**
+ * Gives a 2d or 3d histogram drawn in a 3d view the axes of the frame: ROOT stretches the bins shown over the whole box, wherever the axes
+ * of the box begin and end. Bins beyond the frame are left out (one reaching over its end is split there), empty ones added where the
+ * frame is wider than the histogram: the first as wide as its neighbour, so that a surface falls to zero beside the data. The bins left
+ * out stay beside the range of the axis; dropHidden removes them, for drawing options that paint all bins (ISO).
+ */
+//**************************************************************************************************
+void FitToView(TH1* hist, const TH1* frame, bool dropHidden)
+{
+  const int32_t dim = hist->GetDimension();
+  if (dim != frame->GetDimension() || hist->InheritsFrom(TH2Poly::Class())) return;
+  constexpr double_t relTol = 1e-9;  // of a bin
+  array<vector<double_t>, 3> edges;
+  bool newBins = false;
+  auto axisOf = [](auto* h, int32_t i) { return (i == 0) ? h->GetXaxis() : ((i == 1) ? h->GetYaxis() : h->GetZaxis()); };
+  auto same = [&](double_t a, double_t b, double_t width) { return std::abs(a - b) <= relTol * width; };
+  for (int32_t i = 0; i < dim; ++i) {
+    const TAxis* axis = axisOf(hist, i);
+    const TAxis* frameAxis = axisOf(frame, i);
+    const double_t frameMin = frameAxis->GetBinLowEdge(frameAxis->GetFirst());
+    const double_t frameMax = frameAxis->GetBinUpEdge(frameAxis->GetLast());
+    auto& axisEdges = edges[i];
+    for (int32_t bin = 1; bin <= axis->GetNbins() + 1; ++bin)
+      axisEdges.push_back(axis->GetBinLowEdge(bin));
+    const double_t firstWidth = axisEdges[1] - axisEdges[0];
+    const double_t lastWidth = axisEdges.back() - axisEdges[axisEdges.size() - 2];
+    vector<double_t> added;
+    for (const double_t end : {frameMin, frameMax}) {
+      const double_t width = axis->GetBinWidth(axis->FindFixBin(end));
+      const bool isEdge = std::any_of(axisEdges.begin(), axisEdges.end(), [&](double_t edge) { return same(edge, end, width); });
+      if (!isEdge) added.push_back(end);
+    }
+    const bool hidesBins = dropHidden && (axisEdges.front() < frameMin - relTol * firstWidth || axisEdges.back() > frameMax + relTol * lastWidth);
+    if (added.empty() && !hidesBins) continue;
+    newBins = true;
+    const double_t below = axisEdges.front() - firstWidth, above = axisEdges.back() + lastWidth;
+    if (frameMin < below && !same(frameMin, below, firstWidth)) added.push_back(below);
+    if (frameMax > above && !same(frameMax, above, lastWidth)) added.push_back(above);
+    axisEdges.insert(axisEdges.end(), added.begin(), added.end());
+    std::sort(axisEdges.begin(), axisEdges.end());
+    if (hidesBins) {
+      const double_t tolerance = relTol * std::min(firstWidth, lastWidth);
+      axisEdges.erase(std::remove_if(axisEdges.begin(), axisEdges.end(), [&](double_t edge) { return edge < frameMin - tolerance || edge > frameMax + tolerance; }), axisEdges.end());
+    }
+  }
+  if (newBins) {
+    unique_ptr<TH1> old(static_cast<TH1*>(hist->Clone()));
+    old->SetDirectory(nullptr);
+    double_t stats[TH1::kNstat] = {};
+    hist->GetStats(stats);
+    const double_t entries = hist->GetEntries();
+    auto nBins = [&](int32_t i) { return static_cast<int32_t>(edges[i].size()) - 1; };
+    if (dim == 3) {
+      hist->SetBins(nBins(0), edges[0].data(), nBins(1), edges[1].data(), nBins(2), edges[2].data());
+    } else {
+      hist->SetBins(nBins(0), edges[0].data(), nBins(1), edges[1].data());
+    }
+    hist->Reset("ICES");
+    // the bin of the histogram as it was for one of the new bins, nothing for an added one
+    array<vector<optional<int32_t>>, 3> oldBins;
+    for (int32_t i = 0; i < 3; ++i) {
+      if (i >= dim) {
+        oldBins[i] = {0};
+        continue;
+      }
+      const TAxis* oldAxis = axisOf(old.get(), i);
+      oldBins[i].push_back(0);
+      for (int32_t bin = 1; bin <= nBins(i); ++bin) {
+        const int32_t oldBin = oldAxis->FindFixBin(axisOf(hist, i)->GetBinCenter(bin));
+        oldBins[i].push_back((oldBin < 1 || oldBin > oldAxis->GetNbins()) ? nullopt : optional(oldBin));
+      }
+      oldBins[i].push_back(oldAxis->GetNbins() + 1);
+    }
+    // the contents as they are stored: for a profile the sums, with the entries they are divided by
+    const auto* oldContents = dynamic_cast<const TArray*>(old.get());
+    auto* contents = dynamic_cast<TArray*>(hist);
+    auto copyProfile = [&](auto* profile, const auto* oldProfile, int32_t bin, int32_t oldBin) {
+      profile->SetBinEntries(bin, oldProfile->GetBinEntries(oldBin));
+      if (oldProfile->GetBinSumw2()->fN > 0 && profile->GetBinSumw2()->fN > 0) profile->GetBinSumw2()->fArray[bin] = oldProfile->GetBinSumw2()->fArray[oldBin];
+    };
+    for (size_t z = 0; z < oldBins[2].size(); ++z) {
+      for (size_t y = 0; y < oldBins[1].size(); ++y) {
+        for (size_t x = 0; x < oldBins[0].size(); ++x) {
+          if (!oldBins[0][x] || !oldBins[1][y] || !oldBins[2][z]) continue;
+          const int32_t bin = hist->GetBin(static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(z));
+          const int32_t oldBin = old->GetBin(*oldBins[0][x], *oldBins[1][y], *oldBins[2][z]);
+          contents->SetAt(oldContents->GetAt(oldBin), bin);
+          if (old->GetSumw2N() && hist->GetSumw2N()) hist->GetSumw2()->fArray[bin] = old->GetSumw2()->fArray[oldBin];
+          if (auto* profile2d = dynamic_cast<TProfile2D*>(hist)) copyProfile(profile2d, static_cast<const TProfile2D*>(old.get()), bin, oldBin);
+          if (auto* profile3d = dynamic_cast<TProfile3D*>(hist)) copyProfile(profile3d, static_cast<const TProfile3D*>(old.get()), bin, oldBin);
+        }
+      }
+    }
+    hist->PutStats(stats);
+    hist->SetEntries(entries);
+  }
+  for (int32_t i = 0; i < dim; ++i) {
+    axisOf(hist, i)->SetRange(0, 0);
+    LimitToFrame(axisOf(hist, i), axisOf(frame, i));
+  }
 }
 
 //**************************************************************************************************
@@ -294,6 +403,28 @@ TH1* ToHist(TGraph* graph, draw_option_t option, draw_option_t fallback, bool wa
     const double errorLow = std::max(0.0, graph->GetErrorYlow(i)), errorHigh = std::max(0.0, graph->GetErrorYhigh(i));
     hist->SetBinError(binOfPoint[i], 0.5 * (errorLow + errorHigh));  // (no histogram alias draws them)
   }
+  CopyStyle(*graph, *hist);
+  hist->SetBit(kCanDelete);
+  delete graph;
+  return hist;
+}
+
+//**************************************************************************************************
+/**
+ * The histogram ROOT paints a 2d graph through (its triangles interpolated), replacing the graph.
+ */
+//**************************************************************************************************
+TH1* ToHist(TGraph2D* graph)
+{
+  TH2D* samples = graph->GetHistogram();
+  const string name = graph->GetName(), title = graph->GetTitle();
+  auto* hist = new TH2D(name.data(), title.data(), samples->GetNbinsX(), samples->GetXaxis()->GetXmin(), samples->GetXaxis()->GetXmax(), samples->GetNbinsY(), samples->GetYaxis()->GetXmin(), samples->GetYaxis()->GetXmax());
+  hist->SetDirectory(nullptr);
+  for (int32_t bin = 0; bin < samples->GetNcells(); ++bin) {
+    hist->SetBinContent(bin, samples->GetBinContent(bin));
+  }
+  hist->SetMinimum(samples->GetMinimumStored());
+  hist->SetMaximum(samples->GetMaximumStored());
   CopyStyle(*graph, *hist);
   hist->SetBit(kCanDelete);
   delete graph;

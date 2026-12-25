@@ -2903,15 +2903,12 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
   xmax = FromPad(xmax, pad_ptr->GetLogx());
   ymin = FromPad(ymin, pad_ptr->GetLogy());
   ymax = FromPad(ymax, pad_ptr->GetLogy());
-  if (auto view = pad_ptr->GetView()) {
+  if (pad_ptr->GetView()) {
     // for 3d view ignore individual data ranges and always let it coincide with the axes: the ranges of the frame's axes, since the
     // view holds the coordinates it paints in (-1 to 1 in polar, cylindrical and spherical systems, logarithms on a log scale)
     if (!is_func<data_type>() && dataIndex != 0 && (hasRangeX || hasRangeY)) {  // a function: the range it is defined over
       Warn(state, "The range of {} does not apply in a 3d view, which shows the range of its frame: set the range on the pad instead.", DataName(*data));
     }
-    double_t minArr[3];
-    double_t maxArr[3];
-    view->GetRange(minArr, maxArr);
     const TAxis* frameX = axisHist_ptr->GetXaxis();
     const TAxis* frameY = axisHist_ptr->GetYaxis();
     xmin = frameX->GetBinLowEdge(frameX->GetFirst());
@@ -2920,9 +2917,7 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
     ymax = frameY->GetBinUpEdge(frameY->GetLast());
     data_ptr->SetMinimum(axisHist_ptr->GetMinimum());
     data_ptr->SetMaximum(axisHist_ptr->GetMaximum());
-    if constexpr (is_hist_3d<data_type>()) {
-      data_ptr->GetZaxis()->SetRangeUser(minArr[2], maxArr[2]);
-    }
+    if constexpr (is_hist_2d<data_type>() || is_hist_3d<data_type>()) transforms::FitToView(data_ptr, axisHist_ptr, TString(drawOption).Contains("ISO", TString::kIgnoreCase));
     if constexpr (is_func_3d<data_type>()) {
       // a 3d function is painted over its own range: that of the frame, which on a log axis starts at its first positive bin edge
       const TAxis* frameZ = axisHist_ptr->GetZaxis();
@@ -2963,6 +2958,15 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
     auto [rangeMinX, rangeMaxX] = FuncRange(state, 'x', xmin, xmax, data_ptr->GetXmin(), data_ptr->GetXmax(), data->GetMinRangeX(), data->GetMaxRangeX());
     auto [rangeMinY, rangeMaxY] = FuncRange(state, 'y', ymin, ymax, data_ptr->GetYmin(), data_ptr->GetYmax(), data->GetMinRangeY(), data->GetMaxRangeY());
     if (frameFuncRange && data.get() == frameSource) std::tie(rangeMinX, rangeMaxX, rangeMinY, rangeMaxY) = std::tuple_cat(*frameFuncRange);
+    if (pad_ptr->GetView()) {
+      // ROOT stretches the range of the function over the whole box of a 3d view: it has to be that of the axes
+      constexpr double_t relTol = 1e-9;
+      const double_t toleranceX = relTol * (xmax - xmin), toleranceY = relTol * (ymax - ymin);
+      if (rangeMinX > xmin + toleranceX || rangeMaxX < xmax - toleranceX || rangeMinY > ymin + toleranceY || rangeMaxY < ymax - toleranceY) {
+        Warn(state, "{} is drawn beyond its range, over the whole frame: a surface in a 3d view spans the ranges of the axes.", DataName(*data));
+      }
+      std::tie(rangeMinX, rangeMaxX, rangeMinY, rangeMaxY) = std::tie(xmin, xmax, ymin, ymax);
+    }
     data_ptr->SetRange(rangeMinX, rangeMinY, rangeMaxX, rangeMaxY);
   } else if constexpr (is_func_1d<data_type>()) {
     auto [rangeMin, rangeMax] = FuncRange(state, 'x', xmin, xmax, data_ptr->GetXmin(), data_ptr->GetXmax(), data->GetMinRangeX(), data->GetMaxRangeX());
@@ -6244,6 +6248,19 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
         optionAlias = defaultAlias(data_ptr);
         Hint({"graph-without-errors"}, state, "Graph {} has no errors to draw with drawing option {}: it is drawn as {}.", DataName(*data), enum_name(withErrors), enum_name(*optionAlias));
       }
+    }
+  }
+  // ROOT stretches the histogram it paints a 2d graph through as boxes or a surface over the whole box of the 3d view: where the axes can
+  // have another range than the graph, the histogram is drawn itself, which gets those of the axes (FitToView)
+  if constexpr (is_graph_2d<data_type>()) {
+    TString option((optionAlias) ? enum_name(*optionAlias) : data->GetDrawOption().value_or(""));
+    option.ToUpper();
+    const bool hasRange = MinRange(padState.pad, padState.padDefaults, 'X') || MaxRange(padState.pad, padState.padDefaults, 'X') || MinRange(padState.pad, padState.padDefaults, 'Y') || MaxRange(padState.pad, padState.padDefaults, 'Y');
+    if (data_ptr->GetN() > 0 && (hasRange || dataIndex != 0) && (option.Contains("LEGO") || option.Contains("SURF"))) {
+      TH1* hist = transforms::ToHist(data_ptr);
+      DropRecords(data_ptr);  // deleted by ToHist
+      DrawItem(state, static_cast<TH2*>(hist), optionAlias);
+      return;
     }
   }
   DrawItem(state, data_ptr, optionAlias);
