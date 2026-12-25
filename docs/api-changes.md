@@ -122,6 +122,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A 3d view (lego, surf, a 3d histogram) with an axis or a range reaching about 1e16 crashed the program | The plot is not made, with an error naming the axis | behaviour | Scale the axis (`ScaleX`). |
 | An expression of a tree with an unclosed brace or `/*` never returned | It is refused with the reason, as are unmatched brackets and quotation marks | behaviour | Nothing. |
 | A projection or profile range with an infinite limit (`Data::ProjectX(5, INFINITY)`, `inf` in Python) was ignored with a warning: the whole axis was projected | This side is open: all bins from 5 on, without the overflow | behaviour | Nothing. |
+| A map set to a range that begins or ends where its only bins with content end (a bin from 0 to 1, a range from 1) was empty without a word | A warning, as for other ranges without content | behaviour | Nothing. |
 
 ### Input validation
 
