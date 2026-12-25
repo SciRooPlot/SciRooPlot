@@ -4891,8 +4891,20 @@ void PlotPainter::ApplyModifiers(item_state_t& state, PtrT& ptr, const Plot::Pad
   ScaleDataAxis(state, ptr, 2, m.scaleAxisZ);
 
   if constexpr (is_hist<ptr_type>()) {
+    // an axis range stored with the input is lost by rebinning (ROOT clears it): the new bins reaching into it are shown afterwards,
+    // as the other modifiers keep it
+    array<optional<std::pair<double_t, double_t>>, 3> storedRanges;
+    const array<TAxis*, 3> axes{ptr->GetXaxis(), ptr->GetYaxis(), ptr->GetZaxis()};
+    for (size_t i = 0; i < axes.size(); ++i) {
+      if (axes[i]->TestBit(TAxis::kAxisRange)) storedRanges[i] = {axes[i]->GetBinLowEdge(axes[i]->GetFirst()), axes[i]->GetBinUpEdge(axes[i]->GetLast())};
+    }
     RebinHist(state, ptr, m);
     RebinToEdges(state, ptr, m);
+    for (size_t i = 0; i < axes.size(); ++i) {
+      if (!storedRanges[i] || axes[i]->TestBit(TAxis::kAxisRange)) continue;
+      const auto [first, last] = transforms::BinRange(axes[i], storedRanges[i]->first, storedRanges[i]->second);
+      if (first <= last && (first > 1 || last < axes[i]->GetNbins())) axes[i]->SetRange(first, last);
+    }
     const auto [rebinsX, rebinsY, rebinsZ] = RebinnedAxes(m);
     // ROOT keeps all labels of a rebinned axis: an axis that can extend is doubled to show them when painted (or its overflow is set)
     if ((rebinsX && ptr->GetXaxis()->GetLabels()) || (rebinsY && ptr->GetYaxis()->GetLabels()) || (rebinsZ && ptr->GetZaxis()->GetLabels())) {

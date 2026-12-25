@@ -180,6 +180,21 @@ h.SetMaximum(40.0)
 h.GetYaxis().SetRange(2, 3)
 modified["mod_map"] = h
 p.source("modified", modified)
+# an x range stored with a histogram that is rebinned: the new bins reaching into it are shown
+ranged = {"ranged": ROOT.TH1D("ranged", "", 100, 0.0, 100.0), "ranged_map": ROOT.TH2D("ranged_map", "", 100, 0.0, 100.0, 10, 0.0, 10.0)}
+for a in range(1, 101):
+    ranged["ranged"].SetBinContent(a, a)
+    for b in range(1, 11):
+        ranged["ranged_map"].SetBinContent(a, b, a + b)
+for hist in ranged.values():
+    hist.GetXaxis().SetRange(21, 60)  # 20 to 60
+p.source("ranged", ranged)
+REBINS = {"groups": (lambda data: data.RebinX(2), (20.0, 60.0)), "edges": (lambda data: data.RebinX([float(e) for e in range(0, 101, 4)]), (20.0, 60.0)), "across": (lambda data: data.RebinX(8), (16.0, 64.0))}
+for name in ranged:
+    for rebin, (apply, _) in REBINS.items():
+        plot = S.Plot(f"{name}_{rebin}", "rebinned", "2d" if name == "ranged_map" else "1d")
+        apply(plot[1].AddData(name, "ranged").SetDefinesFrame())
+        p.pm.AddPlot(plot)
 MODIFIERS = {
     "normalize": lambda data: data.Normalize(),
     "normalize_in_range": lambda data: data.Normalize(False, 1.0, 3.0),
@@ -234,6 +249,12 @@ for name in widened:
         own, wide = ({"Z": (h.GetMinimum(), h.GetMaximum())} if h else None for h in (run.frame_hist(f"{name}_{w}", "widened") for w in ("own", "wide")))
     same = own is not None and wide is not None and all(close(own[axis][e], wide[axis][e], 1e-6) for e in (0, 1))
     check(f"a frame widened along x keeps its {axis} range with one end stored: {name}", same, f"widened {wide and wide[axis]}, own {own and own[axis]}")
+
+run = p.plot("rebinned")
+for name in ranged:
+    for rebin, (_, want) in REBINS.items():
+        frame = run.frame(f"{name}_{rebin}", "rebinned")
+        check(f"a stored x range is kept by rebinning, over the new bins reaching into it: {name} {rebin}", bool(frame) and close(frame["X"][0], want[0], 1e-9) and close(frame["X"][1], want[1], 1e-9), f"{frame and frame['X']}, expected {want}")
 
 run = p.plot("modified")
 for name, modifier in MODIFIED:
