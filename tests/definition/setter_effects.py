@@ -58,8 +58,6 @@ NO_EFFECT = {
     ("Plot", "SetBasePlot", "base"): "a base plot has no base plot",
     ("Plot", "SetFixAspectRatio", None): "keeps the aspect ratio when a window is resized: no effect on files",
     ("Axis", "SetHideClippedLabels", None): "no label of these plots is clipped (frames/axis_labels.py)",
-    ("Data", "SetShowOverflowBins", None): "the histograms have no overflow (flows drawn: inputs/requests.py)",
-    ("Ratio", "SetShowOverflowBins", None): "the histograms have no overflow",
     ("Data", "SetDefinesFrame", None): "the data giving the frame anyway is the same histogram",
     **{(cls, method, None): "the shipped look has neither fill nor border" for cls, method in (("Plot", "SetTransparent"), ("Pad", "SetTransparent"), ("LegendBox", "SetTransparent"), ("LegendBox", "SetNoBox"), ("TextBox", "SetTransparent"), ("TextBox", "SetNoBox"), ("StatsBox", "SetTransparent"))},
     ("Ratio", "Scale", "both"): "the same factor on both sides cancels",

@@ -165,7 +165,7 @@ for file_name, (_, flt, kept) in TEXT.items():
     p.pm.AddPlot(plot)
     expected[name] = (f"{file_name}: a text column in a filter", {"x": kept, "y": kept})
 plot = S.Plot("ints", "tables", "1d")
-plot[1].AddData("ints", "ints").Project1D("n").SetShowOverflowBins()
+plot[1].AddData("ints", "ints").Project1D("n").SetShowStats("uo")
 p.pm.AddPlot(plot)
 plot = S.Plot("names", "names", "1d")
 plot[1].AddData("names", "names").Project1D(("pT [GeV]", 2, [1.0, 3.0]), "y-value")

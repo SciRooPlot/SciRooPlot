@@ -61,6 +61,35 @@ def drawn_diff(ref, obs, rel=1e-9):
     return graph_diff(ref, obs, rel)
 
 
+def flows_diff(ref, lines):
+    """differences between the under- and overflow of a 1d or 2d histogram and those in the lines of its statistics box (four digits in one
+    dimension, whole numbers in two)"""
+    if ref.GetDimension() == 1:
+        expected = {"Underflow": ref.GetBinContent(0), "Overflow": ref.GetBinContent(ref.GetNbinsX() + 1)}
+        shown = {label.strip(): float(value) for label, _, value in (line.partition("=") for line in lines) if label.strip() in expected}
+        return next((f"{label} {shown.get(label)}, expected {value}" for label, value in expected.items() if label not in shown or abs(shown[label] - value) > 6e-4 * abs(value)), "")
+    spans = [((0, 0), (1, n), (n + 1, n + 1)) for n in (ref.GetNbinsX(), ref.GetNbinsY())]
+    expected = [sum(ref.GetBinContent(x, y) for x in range(x1, x2 + 1) for y in range(y1, y2 + 1)) for y1, y2 in reversed(spans[1]) for x1, x2 in spans[0]]
+    shown = [float(cell) for line in lines if "|" in line for cell in line.split("|")]
+    return "" if len(shown) == 9 and all(abs(a - b) < 1.0 + 1e-6 * abs(b) for a, b in zip(shown, expected)) else f"cells {shown}, expected {expected}"
+
+
+def shown_diff(ref, run, *plot, rel=1e-9):
+    """drawn_diff of the data of a plot (name and group, Chunks: only the name), each with SetShowStats("uo"): the under- and overflow of a histogram, never drawn, are compared
+    with its statistics box"""
+    drawn = []
+    for number, obj in enumerate(ref, 1):
+        if obj.InheritsFrom("TH1"):
+            if obj.GetDimension() < 3:
+                flows = flows_diff(obj, run.stats_lines(*plot, number=number))
+                if flows:
+                    return f"{number}: {flows}"
+            obj = obj.Clone()
+            obj.ClearUnderflowAndOverflow()
+        drawn.append(obj)
+    return drawn_diff(drawn, run.objects(*plot), rel)
+
+
 ATT_GETTERS = (("Line", ("Color", "Style", "Width")), ("Fill", ("Color", "Style")), ("Marker", ("Color", "Style", "Size")), ("Text", ("Color", "Font", "Size", "Align", "Angle")))
 AXIS_GETTERS = (
     "GetTitle",

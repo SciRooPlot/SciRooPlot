@@ -2451,11 +2451,10 @@ Plot::Pad::Data::Data(const string& name, const string& dataSource, const option
 auto Plot::Pad::Data::operator()(const string& name, const optional<string>& dataSource) const -> Data
 {
   Data data = *this;
-  // of a ratio: its numerator in full (selection and modifiers) with the ratio's look (also whether over- and underflow bins are shown), not
+  // of a ratio: its numerator in full (selection and modifiers) with the ratio's look, not
   // what the ratio's own modifiers do to the result
   if (const auto* ratio = dynamic_cast<const Ratio*>(this)) {
     data.mModify = ratio->GetNumerModify();
-    data.mModify.showOverflowBins = mModify.showOverflowBins;
   }
   if (dataSource) data.mDataSource = *dataSource;
   data.mName = DataPath(name, data.mDataSource);
@@ -2615,7 +2614,6 @@ void Plot::Pad::Data::PutProjInfo(ptree& tree, const optional<proj_info_t>& proj
 //**************************************************************************************************
 void Plot::Pad::Data::ReadModify(const ptree& tree, modify_t& modify, const string& prefix)
 {
-  read_from_tree(tree, modify.showOverflowBins, prefix + "show_overflow_bins");
   read_from_tree(tree, modify.scaleFactor, prefix + "scale_factor");
   read_from_tree(tree, modify.scaleBinWidthNorm, prefix + "scale_bin_width_norm");
   read_from_tree(tree, modify.normMaximum, prefix + "norm_to_maximum");
@@ -2639,7 +2637,6 @@ void Plot::Pad::Data::ReadModify(const ptree& tree, modify_t& modify, const stri
 }
 void Plot::Pad::Data::PutModify(ptree& tree, const modify_t& modify, const string& prefix)
 {
-  put_in_tree(tree, modify.showOverflowBins, prefix + "show_overflow_bins");
   put_in_tree(tree, modify.scaleFactor, prefix + "scale_factor");
   put_in_tree(tree, modify.scaleBinWidthNorm, prefix + "scale_bin_width_norm");
   put_in_tree(tree, modify.normMaximum, prefix + "norm_to_maximum");
@@ -2947,11 +2944,6 @@ auto Plot::Pad::Data::SetRangeY() -> decltype(*this)
 {
   mRangeY.min = {};
   mRangeY.max = {};
-  return *this;
-}
-auto Plot::Pad::Data::SetShowOverflowBins(bool showOverflowBins) -> decltype(*this)
-{
-  mModify.showOverflowBins = showOverflowBins;
   return *this;
 }
 auto Plot::Pad::Data::SetColor(color_t color) -> decltype(*this)
@@ -3707,8 +3699,6 @@ Plot::Pad::Ratio::Ratio(const Data& numerator, const Data& denominator)
   Data::operator=(Data(numerator));  // the part of this ratio that is data
   mNumerModify = numerator.mModify;
   mModify = {};
-  // showing the over- and underflow bins is part of the look the ratio takes from the numerator
-  std::swap(mModify.showOverflowBins, mNumerModify.showOverflowBins);
   mDenomDataInfo = denominator.mDataInfo;
   mDenomProjInfo = denominator.mProjInfo;
   mDenomModify = denominator.mModify;

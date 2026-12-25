@@ -416,6 +416,9 @@ class PlotPainter
   template <typename T>
   void SetColorLevels(item_state_t& state, T data_ptr);
   static void DrawExec(const std::string& name, const std::string& command);
+  // whether the statistics box of the data shows its under- or overflow
+  static bool ShowsFlows(const Plot::Pad::Data& data);
+  void ClearFlows(TH1* hist);
   template <typename T>
   TH1* StatsHistogram(item_state_t& state, T data_ptr, bool& showStats);
   template <typename T>
@@ -529,12 +532,12 @@ class PlotPainter
   void ApplyModifiers(item_state_t& state, PtrT& ptr, const Plot::Pad::Data::modify_t& m);
   void IgnoreModifier(item_state_t& state, const TObject* obj, const std::string& setting, const std::string& reason);
   void WarnUnsupported(item_state_t& state, const TObject* obj, bool requested, const char* what);
-  // reports the requested modifiers only histograms take (rebinning, DivideBinWidth, ShowOverflowBins, Cumulative, NormalizeColumns/Rows)
+  // reports the requested modifiers only histograms take (rebinning, DivideBinWidth, Cumulative, NormalizeColumns/Rows)
   void WarnUnsupportedBinning(item_state_t& state, const TObject* obj, const Plot::Pad::Data::modify_t& m);
   // the axes (x, y, z) the modifiers rebin, by groups of bins or to edges
   static std::array<bool, 3> RebinnedAxes(const Plot::Pad::Data::modify_t& m);
   // whether the modifiers compute new contents from the old ones (normalising, scaling, rebinning, Cumulative, DivideBinWidth); not
-  // Smooth, ScaleX or ShowOverflowBins
+  // Smooth or ScaleX
   static bool ChangesContents(const Plot::Pad::Data::modify_t& m);
   template <typename PtrT>
   void StoreDoubles(PtrT& ptr);
