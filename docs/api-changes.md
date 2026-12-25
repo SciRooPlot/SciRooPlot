@@ -97,12 +97,19 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A table file without a header lost its first row without a word: ROOT takes it for the names of the columns | A warning names the file and the line when all names of the columns are numbers | input validation | Write a line with the names of the columns above the values. |
 | `PlotManager::Setting("system", "pp", {"pp", "PbPb"})` in C++, two choices without a description, compiled and took the choices as begin and end of a text (a crash, or a setting without choices) | It does not compile | signature | Give the description before the choices: `Setting("system", "pp", "", {"pp", "PbPb"})`. |
 | Values of a saved plot changed by hand that the setters refuse (an alpha of -1, a marker style of 9999, a width of 100000 pixels) were taken as they are, up to a crash of ROOT | They are left out with a warning naming the key | input validation | Correct the value. |
+| The text of a table cell that begins with digits (`2024-05-03`, `"99,5"`, `3.5 GeV`) was drawn as the number at its start | The column is text, with a warning that names the cell and its line | input validation | Correct the cell. |
+| Expressions valid in ROOT that mean something else in mathematics (`0 < x < 5`, `2,5*x`, `x == 1 \|\| 2`, `1/2*x`) were computed without a word | A warning says what is computed and what to write | input validation | Write `0 < x && x < 5`, `2.5*x`. |
+| A projection of a tree or table whose entries are all beside its bins gave an empty histogram without a word | A warning names the range of the bins and of the entries | input validation | Nothing. |
+| The ratio of two columns of whole numbers (`passed/total`) lost its fraction without a word, as in C++ | A warning says so | input validation | Write `1.*passed/total`. |
+| A ROOT file that cannot be opened was reported without the reason | The message says whether it is a folder, empty, damaged, no ROOT file or not allowed to be read | input validation | Nothing. |
 
 ### Files
 
 | Old | New | Kind | Action |
 |---|---|---|---|
 | A macro (mode `macro`) made a canvas of 1 x 1 pixels, unreadable until its size was written by hand | The canvas of the macro has the size of the plot | behaviour | Nothing; make macros written with an earlier version again. |
+| Modes `root`, `root+` and `data` replaced a ROOT file that is an input of a data source of the project | An error; the file is kept | behaviour | Choose another output folder or file name. |
+| A `projects.info` saved by an editor with a byte order mark or as UTF-16 was taken as empty, and the projects were lost at the next change | The mark is read over; other encodings are an error and the file is kept | behaviour | Save the file as UTF-8. |
 
 ### Command line
 
@@ -120,6 +127,18 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A program that writes its plots itself took a relative `SCIROOPLOT_OUTDIR` from its own folder, `plot` from the folder it was called in | Both take it from the folder `plot` is called in | CLI | Look for the plots there. |
 | `srp update` of an installation from source printed errors of `brew` and could update the formula instead of the sources when Homebrew was installed too | It updates the sources | CLI | Nothing. |
 | `srp` and `plot` did not start (`libSciRooPlot.so` not found) where the libraries are installed in `lib64` (Fedora, AlmaLinux, openSUSE) | They find the library in the folder it was installed to | build | Nothing. |
+| `srp` and `plot` called in a folder that was deleted meanwhile aborted with a C++ exception | They say so and name `cd` as the way out | CLI | Source `env.sh` again. |
+| A program put back from a backup (with its old date), or saved while it ran, did not run again: the plots of the former program were drawn | It runs again: `plot` compares the contents of the sources, too | CLI | Source `env.sh` again. |
+| A copy of a program run for a second project with the name of the first in it replaced the plots of the first project | `plot` refuses to save to another registered project with another program | CLI | Give `PlotManager` or `SaveProject` the name of the new project. |
+| A program that ran without reaching `PlotManager::SaveProject` could draw the plots of its last run without a word | A warning says that it saved nothing and that the stored plots may be outdated | CLI | Source `env.sh` again. |
+| A C++ project moved or copied to another folder was built in the old one, or not at all | It is configured again in its new folder, with a warning | CLI | Source `env.sh` again. |
+| When the program of a project failed, the last line was the one of Python or the compiler | The last line says that nothing is plotted | CLI | Source `env.sh` again. |
+| `srp init-cpp` in a folder with `;`, `"` or `\` in its path set up a project that cannot be built, and could write into a neighbouring folder | Refused with the reason | CLI | Choose another folder. |
+| A project name could begin with a dash: `srp init-py --help` set up a project called `--help` | Refused | CLI | Choose another name. |
+| `srp init` and `srp init-cpp` refused an existing folder, also an empty one | An empty folder is taken | CLI | Nothing. |
+| `SCIROOPLOT_REPORT` replaced any file it named | Only a name ending in `.json` is taken | CLI | End the name in `.json`. |
+| `srp set <project> program` took any file, such as a picture or a table, which failed at the next `plot` | Refused with the reason | CLI | Nothing. |
+| `srp set <project> screenscale` and `bitmapscale` took any number; large ones ran out of memory | Up to 20 | CLI | Nothing. |
 | Several `plot` commands started at once after a change of a C++ program (one per group, in the background) built it at the same time: some failed with "Text file busy" or errors of the linker | One builds, the others wait for it | CLI | Source `env.sh` again. |
 | `srp rename` refused a new name whose program had saved its definitions already (the `PlotManager` changed and run before the rename), and nothing but deleting the folder by hand helped | It renames the project; the definitions saved under the new name are replaced | CLI | Nothing. |
 | Linking to `SciRooPlot::SciRooPlot` also linked ROOT's GUI libraries (`ROOT::Gui`), which every `srp` and `plot` loaded at its start | They are loaded with the first plot window: `srp` commands start about five times as fast | build | A C++ program using classes of ROOT's GUI (`TGMainFrame`) itself links to `ROOT::Gui`. |
