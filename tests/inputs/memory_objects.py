@@ -13,7 +13,8 @@ one is created with the folders above it; print, which writes no files, shows th
 A PlotManager without project keeps them only while the program runs: its file is removed at the end of the process and SaveDataSources leaves them out, with a warning.
 Covers: a missing base plot reported by every GeneratePlots call of a program; lists, directories and files handed over; trees in lists copied; same-name folders merged; the replace warning also across
 calls; the caller's lists and files unchanged, two PlotManagers of one project keep both in-memory sources; an object whose name has a
-line break, drawn with settings ROOT gets through the interpreter (the contour levels of a 2d graph).
+line break, drawn with settings ROOT gets through the interpreter (the contour levels of a 2d graph); several threads of Python adding
+their first data sources.
 """
 
 import gc
@@ -365,4 +366,22 @@ check(
 files = re.search(r"^FILES (\d+) (\d+)$", out.stdout, re.M)
 left = [f for f in os.listdir(os.environ["SCIROOPLOT_CONFIG_PATH"]) if files and f"_{files.group(1)}_" in f]
 check("a manager without project that Python does not destroy: its file is removed when the process ends", bool(files) and files.group(2) == "1" and not left, f"{left} {out.tail()}")
+# threads of Python adding their first data sources at the same time: the process ends (a lock held while importing ROOT blocked it forever)
+out = python("""
+import faulthandler, sys, threading
+from SciRooPlot import PlotManager
+faulthandler.dump_traceback_later(60, exit=True)  # ends a process whose threads block each other
+sys.setswitchinterval(1e-6)
+start = threading.Barrier(8)
+managers = [PlotManager() for _ in range(8)]
+def add(pm):
+    start.wait()
+    for i in range(20):
+        pm.AddDataSource(f"src{i}", "/somewhere/file.root")
+threads = [threading.Thread(target=add, args=(pm,)) for pm in managers]
+for thread in threads: thread.start()
+for thread in threads: thread.join()
+print("ADDED")
+""")
+check("threads of Python add their data sources at the same time", "ADDED" in out.stdout, out.tail())
 finish()

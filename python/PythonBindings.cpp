@@ -387,18 +387,18 @@ void export_plot_manager(py::module_& m)
     // one entry point for file names and ROOT objects: separate overloads let pybind11 try to convert a
     // ROOT object into a list of strings first, which fails with a TypeError for objects like TGraph
     .def("AddDataSource", [](PlotManager& self, const string& dataSource, py::object input, bool replace) {
-      // py::handle, not py::object: a static py::object is released at exit, possibly after Python shut down (a crash);
-      // release() leaks the permanent module on purpose
-      static py::handle ROOT = py::module_::import("ROOT").release();
-      static py::handle TObjectClass = py::object(ROOT.attr("TObject")).release();
-      auto toTObject = [&dataSource](py::handle obj) {
+      // looked up in every call: a static object would lock threads of python adding their first data sources at the same time (importing
+      // releases the lock of the interpreter)
+      const py::object ROOT = py::module_::import("ROOT");
+      const py::object TObjectClass = ROOT.attr("TObject");
+      auto toTObject = [&dataSource, &ROOT](py::handle obj) {
         py::object addressof = ROOT.attr("addressof");
         auto* object = reinterpret_cast<TObject*>(addressof(obj).cast<std::uintptr_t>());
         if (!object) throw py::value_error("Data source " + dataSource + ": a ROOT object is null (a name not found by Get?).");
         return object;
       };
       // arrays (numpy, pandas, lists of numbers, dicts of columns) are made into ROOT objects by the helpers of the module first
-      auto notConvertible = [&dataSource](py::handle obj) {
+      auto notConvertible = [&dataSource, &TObjectClass](py::handle obj) {
         // a dict of ROOT objects: the objects are named already
         if (py::isinstance<py::dict>(obj)) {
           for (auto item : py::reinterpret_borrow<py::dict>(obj)) {
