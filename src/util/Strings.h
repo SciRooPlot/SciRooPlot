@@ -53,6 +53,10 @@ size_t edit_distance(const std::string& a, const std::string& b);
 // compares the true or false of a < x with b, a comma drops what stands before it, 1/2 is 0, a number after || or && is a condition of its own
 std::string expression_pitfall(const std::string& expression);
 
+// what makes a formula one that ROOT must not see, since it crashes or never returns compiling it: brackets that do not match, a quotation
+// mark without its partner, a comment; empty if there is nothing of that kind
+std::string formula_error(const std::string& formula);
+
 // a count with its noun: 1 file, 2 files (2 passes with suffix "es")
 inline std::string plural(size_t n, const std::string& word, const std::string& suffix = "s")
 {
