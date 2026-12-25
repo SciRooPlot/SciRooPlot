@@ -11,20 +11,19 @@ import json
 import os
 import sys
 
-import srptest as S
-from srptest import ROOT, check, finish
+from srptest import DATA_KINDS, Project, ROOT, check, collection, data_objects, finish, formula, own, put, python, write_objects
 
 RUNS = 4
 MODES = ("root+", "pdf+", "gif+", "data", "png")  # data paints nothing
-p = S.Project("repeated")  # the folder and the inputs; the program runs in a process of its own
+p = Project("repeated")  # the folder and the inputs; the program runs in a process of its own
 inputs = p.path("inputs.root")
-S.write_objects(inputs, S.data_objects())
+write_objects(inputs, data_objects())
 containers = ROOT.TFile(p.path("containers.root"), "RECREATE")  # data in every collection class in a directory, by path and by search (from the top of the file, another data source)
 folder = containers.mkdir("dir")
 for kind in ("TList", "THashList", "TObjArray", "TOrdCollection", "TSortedList", "THashTable", "TFolder", "TMap"):
-    outer, inner = S.collection(kind, kind), S.collection("TList", "inner")
-    S.put(inner, S.own(S.data_objects()["hist"].Clone(f"in_{kind}")))
-    S.put(outer, inner)
+    outer, inner = collection(kind, kind), collection("TList", "inner")
+    put(inner, own(data_objects()["hist"].Clone(f"in_{kind}")))
+    put(outer, inner)
     folder.cd()
     outer.Write(kind, ROOT.TObject.kSingleKey)
 containers.Close()
@@ -32,10 +31,10 @@ with open(p.path(".rootrc"), "w") as f:
     f.write("Root.ObjectStat: 1\n")  # read from the working directory when ROOT starts
 
 lines = []
-for kind, (dim, _, props) in S.DATA_KINDS.items():
+for kind, (dim, _, props) in DATA_KINDS.items():
     base = "1d" if dim == 1 else "2d"
     if "formula" in props:
-        add = f"AddFunction({S.formula(kind)!r}).SetRangeX(1., 10.)" + (".SetRangeY(1., 10.)" if dim == 2 else "")
+        add = f"AddFunction({formula(kind)!r}).SetRangeX(1., 10.)" + (".SetRangeY(1., 10.)" if dim == 2 else "")
         lines.append(f'p = Plot("{kind}", "g", "{base}")\np[1].{add}\npm.AddPlot(p)')
         continue
     project = (".Project([0])" if dim == 1 else ".Project([0, 1])") if "projected" in props else ""
@@ -100,7 +99,7 @@ for mode in MODES:
         counts[mode].append(found)
 print("COUNTS " + json.dumps(counts), flush=True)
 """
-out = S.python(program, cwd=p.dir, timeout=3600)
+out = python(program, cwd=p.dir, timeout=3600)
 found = [line[7:] for line in out.text.splitlines() if line.startswith("COUNTS ")]
 check("the program runs", out.rc == 0 and found, out.tail(1500))
 if found:
@@ -148,7 +147,7 @@ for mode in ("root+", "pdf"):
     print("GROWN", mode, (resident(60, mode) - before) / 60)
 """
 if sys.platform.startswith("linux") and "ASAN_OPTIONS" not in os.environ:  # a sanitizer keeps freed memory
-    grown = S.python(MEMORY, cwd=p.dir)
+    grown = python(MEMORY, cwd=p.dir)
     kept = {line.split()[1]: float(line.split()[2]) for line in grown.stdout.splitlines() if line.startswith("GROWN")}
     for mode in ("root+", "pdf"):
         check(f"mode {mode}: a plot made again and again keeps less than 20 kB each time", kept.get(mode, 1e9) < 20.0, f"{kept.get(mode)} kB" if kept else grown.tail())

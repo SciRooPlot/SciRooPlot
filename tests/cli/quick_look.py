@@ -20,8 +20,7 @@ import subprocess
 import sys
 import time
 
-import srptest as S
-from srptest import ROOT, SRP, check, config_folder, finish, own, run
+from srptest import Output, ROOT, SRP, check, config_folder, display, finish, left_out, own, run
 
 folder = config_folder("files")
 os.makedirs(os.path.join(folder, "old"))
@@ -145,8 +144,8 @@ if sys.platform.startswith("linux"):  # X11: without DISPLAY there is no display
 out = run(SRP, "compare", one, two, "map", env=noDisplay, timeout=60)
 check("srp compare of 2d histograms only: the summary, no window", out.rc == 0 and out.stdout.splitlines() == ["1 histogram in both one and two: 1 differs", "- differs: map (not 1d: not shown)"], out.tail())
 
-if not S.display():
-    S.left_out("display", "the plots shown in the terminal")
+if not display():
+    left_out("display", "the plots shown in the terminal")
     finish()
 
 
@@ -182,7 +181,7 @@ def browse(*args, config=None):
         os.waitpid(pid, 0)
     except OSError:
         pass
-    return S.Output(subprocess.CompletedProcess(args, 0, output.decode(errors="replace").replace("\r", ""), ""))
+    return Output(subprocess.CompletedProcess(args, 0, output.decode(errors="replace").replace("\r", ""), ""))
 
 
 def plots(out):

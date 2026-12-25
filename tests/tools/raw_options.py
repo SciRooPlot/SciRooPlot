@@ -12,8 +12,7 @@ import re
 import shutil
 import subprocess
 
-import srptest as S
-from srptest import ROOT
+from srptest import DATA_KINDS, Project, ROOT, S, WORK, add_data, data_objects
 
 KINDS = {"h1": "hist", "h1b": "hist_var", "p1": "profile", "h2": "hist2d", "p2": "profile2d", "hp": "hist2poly", "h3": "hist3d", "g": "graph_asymm", "ge": "graph_errors", "gp": "graph_polar", "g2": "graph2d", "g2e": "graph2d_errors", "f1": "tf1", "f2": "tf2", "f3": "tf3"}
 OPTIONS = {
@@ -150,14 +149,14 @@ cases = [(o, opt, None, None, False) for o, opts in OPTIONS.items() for opt in o
 cases += [(o, opt, first, firstOpt, False) for (o, first, firstOpt), opts in OVER.items() for opt in opts]
 cases += [(o, opt, None, None, True) for o, opts in LOG_Y.items() for opt in opts]
 
-p = S.Project("rawoptions")
+p = Project("rawoptions")
 p.inputs()
-objects = S.data_objects()
+objects = data_objects()
 for k, (o, opt, first, firstOpt, logY) in enumerate(cases):
-    plot = S.S.Plot(f"c{k:03d}", "raw", "1d" if S.DATA_KINDS[KINDS[o]][0] == 1 else "2d")
+    plot = S.Plot(f"c{k:03d}", "raw", "1d" if DATA_KINDS[KINDS[o]][0] == 1 else "2d")
     if first:
-        S.add_data(plot[1], KINDS[first]).SetDrawOption(firstOpt)
-    S.add_data(plot[1], KINDS[o]).SetDrawOption(opt)
+        add_data(plot[1], KINDS[first]).SetDrawOption(firstOpt)
+    add_data(plot[1], KINDS[o]).SetDrawOption(opt)
     if logY:
         plot[1]["Y"].SetLog()
     p.pm.AddPlot(plot)
@@ -170,7 +169,7 @@ for line in run.log.splitlines():
         pending = []
     elif re.search(r"WARN|ERR|Warning in|Error in", line):
         pending.append(line.strip())
-out = os.path.join(S.WORK, "pictures")
+out = os.path.join(WORK, "pictures")
 os.makedirs(out)
 for name in os.listdir(p.path("out", "raw")) if os.path.isdir(p.path("out", "raw")) else []:
     shutil.copy(p.path("out", "raw", name), out)
@@ -204,11 +203,11 @@ def reference(k, o, opt, first, firstOpt, logY):
             option = "A " + option
         obj.Draw(option if not drawn else "SAME " + option)
         drawn.append(obj)
-    canvas.Print(os.path.join(S.WORK, "reference", f"c{k:03d}.png"))
+    canvas.Print(os.path.join(WORK, "reference", f"c{k:03d}.png"))
     canvas.Close()
 
 
-os.makedirs(os.path.join(S.WORK, "reference"))
+os.makedirs(os.path.join(WORK, "reference"))
 for k, case in enumerate(cases):
     reference(k, *case)
 for k, (o, opt, first, _, logY) in enumerate(cases):
@@ -219,15 +218,15 @@ for k, (o, opt, first, _, logY) in enumerate(cases):
     if logs.get(name):
         print(f"== {label}: {' | '.join(sorted(set(logs[name]))[:3])}")
 if shutil.which("montage"):
-    os.makedirs(os.path.join(S.WORK, "pairs"))
+    os.makedirs(os.path.join(WORK, "pairs"))
     pairs = []
     for k, (o, opt, first, _, logY) in enumerate(cases):
         name = f"c{k:03d}"
         label = f"{name} {KINDS[o]} '{opt}'" + (f" over {KINDS[first]}" if first else "") + (" log y" if logY else "")
         ours = os.path.join(out, f"{name}.png")
-        pair = os.path.join(S.WORK, "pairs", f"{name}.png")
-        subprocess.run(["montage", ours if os.path.exists(ours) else "xc:pink", os.path.join(S.WORK, "reference", f"{name}.png"), "-tile", "2x1", "-geometry", "360x260+2+2", "-title", label, "-pointsize", "18", pair], check=False)
+        pair = os.path.join(WORK, "pairs", f"{name}.png")
+        subprocess.run(["montage", ours if os.path.exists(ours) else "xc:pink", os.path.join(WORK, "reference", f"{name}.png"), "-tile", "2x1", "-geometry", "360x260+2+2", "-title", label, "-pointsize", "18", pair], check=False)
         pairs.append(pair)
     for n in range(0, len(pairs), 15):
-        subprocess.run(["montage", *pairs[n : n + 15], "-tile", "3x", "-geometry", "+4+4", os.path.join(S.WORK, f"sheet{n // 15:02d}.png")], check=False)
-    print(f"sheets: {S.WORK}/sheet*.png (SciRooPlot left, plain ROOT right)")
+        subprocess.run(["montage", *pairs[n : n + 15], "-tile", "3x", "-geometry", "+4+4", os.path.join(WORK, f"sheet{n // 15:02d}.png")], check=False)
+    print(f"sheets: {WORK}/sheet*.png (SciRooPlot left, plain ROOT right)")

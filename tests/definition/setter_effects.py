@@ -17,30 +17,30 @@ Covers: a setter stored but ignored when the plot is painted, for every setter o
 
 import ROOT
 
-import srptest as S
+from srptest import Chunks, Code, Project, S, SELECTIONS, SETTER_HOSTS, TREE_SELECTIONS, WORK, bitmap, call, captured, check, data_objects, fingerprint, fingerprint_diff, finish, np, setter_cases, write_picture, write_tree
 
-p = S.Project("setter_effects", bases=("1d", "2d"))
-objects = S.data_objects("normal")
+p = Project("setter_effects", bases=("1d", "2d"))
+objects = data_objects("normal")
 denominator = objects["hist_var"].Clone("h2")
 for b in range(1, denominator.GetNbinsX() + 1):
     denominator.SetBinContent(b, 1.0 + 0.05 * b * b)
     denominator.SetBinError(b, 0.1)
 for source in ("s", "s2"):
     p.source(source, {"h": objects["hist"].Clone("h"), "h2": denominator, "hist2d": objects["hist2d"], "hist3d": objects["hist3d"]})
-    S.write_tree(p.path(f"{source}.root"), {"x": S.np.linspace(0.5, 9.5, 50)}, name="t")
-    S.write_tree(p.path(f"{source}.root"), {"x": S.np.linspace(1.5, 8.5, 50)}, name="t2")
-S.write_picture(f"{S.WORK}/logo.png", ROOT.kOrange, 120)
+    write_tree(p.path(f"{source}.root"), {"x": np.linspace(0.5, 9.5, 50)}, name="t")
+    write_tree(p.path(f"{source}.root"), {"x": np.linspace(1.5, 8.5, 50)}, name="t2")
+write_picture(f"{WORK}/logo.png", ROOT.kOrange, 120)
 
 # values other than the plain test values, where those are what the plots have anyway (method, parameter): value
 EFFECT_VALUES = {
     ("SetOppositeTicks", "isOppositeTicks"): False,  # the base plots have ticks on both sides
     ("SetHideClippedLabels", "hide"): False,  # on in the base plots
     ("SetMaxDigits", "maxDigits"): 1,  # 3 in the base plots
-    ("SetDefaultBoxCoordinates", "coordinates"): S.Code("pad_coordinates"),  # frame coordinates are the default of boxes
-    ("SetDefaultShapeCoordinates", "coordinates"): S.Code("pad_coordinates"),  # user coordinates are the default of shapes
-    ("SetAutoPlacement", "placement"): S.Code("bottom_right"),  # where the legend goes anyway
-    ("ImageBox", "SetAutoPlacement", "placement"): S.Code("top_left"),  # where the image and the statistics box go anyway
-    ("StatsBox", "SetAutoPlacement", "placement"): S.Code("top_left"),
+    ("SetDefaultBoxCoordinates", "coordinates"): Code("pad_coordinates"),  # frame coordinates are the default of boxes
+    ("SetDefaultShapeCoordinates", "coordinates"): Code("pad_coordinates"),  # user coordinates are the default of shapes
+    ("SetAutoPlacement", "placement"): Code("bottom_right"),  # where the legend goes anyway
+    ("ImageBox", "SetAutoPlacement", "placement"): Code("top_left"),  # where the image and the statistics box go anyway
+    ("StatsBox", "SetAutoPlacement", "placement"): Code("top_left"),
     ("AddSymbolOf", "dataID"): 2,  # the band of data 2 added to the row of data 3 (points)
     ("BeforeData", "dataID"): 1,
     ("AfterData", "dataID"): 1,
@@ -73,7 +73,7 @@ NO_EFFECT = {
 }
 
 # hosts of their own: the order and spacing of columns need a legend of two columns and three rows
-HOSTS = {cls: dict(hosts) for cls, hosts in S.SETTER_HOSTS.items()}
+HOSTS = {cls: dict(hosts) for cls, hosts in SETTER_HOSTS.items()}
 HOSTS["LegendBox"]["legend_columns"] = ('p = Plot("{name}", "g", "1d")\np[1].AddData("h", "s", "third")\np[1].AddLegend().SetNumColumns(2){call}\npm.AddPlot(p)', None)
 OWN_HOST = {("LegendBox", "SetColumnSpacing"): "legend_columns", ("LegendBox", "SetOrderTopDown"): "legend_columns"}
 
@@ -84,7 +84,7 @@ LAYOUT_PADS = {"layout": 3, "panel": 4, "shape": 3}
 
 def statement(py, host, group):
     """the host statement made drawable: background data, a legend and a text in pad 1; a base plot used by a plot of its own"""
-    py = py.replace("/srptest/logo.png", f"{S.WORK}/logo.png").replace('"g"', f'"{group}"').replace('AddData("h", "s")', 'AddData("h", "s", "row")').replace('AddRatio("h", "s", "h2", "s2")', 'AddRatio("h", "s", "h2", "s2", "ratio")')
+    py = py.replace("/srptest/logo.png", f"{WORK}/logo.png").replace('"g"', f'"{group}"').replace('AddData("h", "s")', 'AddData("h", "s", "row")').replace('AddRatio("h", "s", "h2", "s2")', 'AddRatio("h", "s", "h2", "s2", "ratio")')
     py = py.replace("SetStatsBox(StatsBox()", "SetShowStats().SetStatsBox(StatsBox()")
     lines = py.split("\n")
     if lines[0].startswith("p = Plot(") and '"{name}", ' in lines[0] and not lines[-1].startswith("pm.AddBasePlot"):
@@ -104,22 +104,22 @@ def excluded(case):
     return False
 
 
-cases, problems = S.setter_cases()
-S.check("every overload of the interface has a case", not problems, "; ".join(problems))
-SKIPPED = S.SELECTIONS + S.TREE_SELECTIONS
+cases, problems = setter_cases()
+check("every overload of the interface has a case", not problems, "; ".join(problems))
+SKIPPED = SELECTIONS + TREE_SELECTIONS
 for c in cases:
     c["host"] = OWN_HOST.get((c["cls"], c["method"]), c["host"]) if c["host"] == "legend" else c["host"]
 todo = [c for c in cases if c["meant"] and c["variant"] == "plain" and not c["unset"] and c["host"] not in ("statement", "strip") and c["method"] not in SKIPPED and not excluded(c)]
-chunks = S.Chunks("effects")
-namespace = dict(vars(S.S), pm=p.pm)
+chunks = Chunks("effects")
+namespace = dict(vars(S), pm=p.pm)
 baselines = {}
 for cls, hosts in HOSTS.items():
     for host, (py, _) in hosts.items():
         if any(c["cls"] == cls and c["host"] == host for c in todo):
             name = f"base_{cls}_{host}"
             code = statement(py.replace("{call}", ""), host, chunks.add(name)).replace("{name}", name)
-            result, printed = S.captured(lambda code=code: exec(code, namespace))  # noqa: S102
-            S.check(f"plot without a call on {host} ({cls}) defined", not isinstance(result, Exception), f"{result!r} {printed.strip()}"[:300])
+            result, printed = captured(lambda code=code: exec(code, namespace))  # noqa: S102
+            check(f"plot without a call on {host} ({cls}) defined", not isinstance(result, Exception), f"{result!r} {printed.strip()}"[:300])
             baselines[(cls, host)] = name
 
 
@@ -131,19 +131,19 @@ for i, case in enumerate(todo):
     case["name"] = f"c{i}"
     values = [EFFECT_VALUES.get((case["cls"], case["method"], param), EFFECT_VALUES.get((case["method"], param), value)) for param, value in zip(case["params"], case["values"])]
     case["values"] = values
-    py = HOSTS[case["cls"]][case["host"]][0].replace("{call}", S.call(case["method"], values, "py"))
+    py = HOSTS[case["cls"]][case["host"]][0].replace("{call}", call(case["method"], values, "py"))
     code = statement(py, case["host"], chunks.add(case["name"])).replace("{name}", case["name"])
-    result, printed = S.captured(lambda code=code: exec(code, namespace))  # noqa: S102
+    result, printed = captured(lambda code=code: exec(code, namespace))  # noqa: S102
     case["defined"] = not isinstance(result, Exception)
-    S.check(f"{label(case)}: defined", case["defined"], f"{result!r} {printed.strip()}"[:300])
+    check(f"{label(case)}: defined", case["defined"], f"{result!r} {printed.strip()}"[:300])
 
 chunks.plot(p)
-S.check("every plot run wrote its file", not chunks.unwritten(), " | ".join(chunks.unwritten()))
+check("every plot run wrote its file", not chunks.unwritten(), " | ".join(chunks.unwritten()))
 
 
 def drawn(name):
     group = chunks.groupOf[name]
-    return S.fingerprint(chunks.runs[group], name, group)
+    return fingerprint(chunks.runs[group], name, group)
 
 
 def messages(name):
@@ -152,7 +152,7 @@ def messages(name):
 
 reference = {key: (drawn(name), messages(name)) for key, name in baselines.items()}
 for key, name in baselines.items():
-    S.check(f"plot without a call on {key[1]} ({key[0]}) made", reference[key][0] is not None, " | ".join(chunks.errors()[:2]))
+    check(f"plot without a call on {key[1]} ({key[0]}) made", reference[key][0] is not None, " | ".join(chunks.errors()[:2]))
 same = []  # cases drawn with the same primitives and attributes, silently: compared once more by the pictures (what the primitives miss)
 for case in todo:
     if not case["defined"]:
@@ -160,21 +160,21 @@ for case in todo:
     with chunks.runs[chunks.groupOf[case["name"]]].held():
         got = drawn(case["name"])
         base, baseMessages = reference[(case["cls"], case["host"])]
-        S.check(f"{label(case)}: plot made", got is not None, " | ".join(chunks.errors()[:2]))
-        if got is not None and base is not None and S.fingerprint_diff(base, got) == "" and not messages(case["name"]) - baseMessages:
+        check(f"{label(case)}: plot made", got is not None, " | ".join(chunks.errors()[:2]))
+        if got is not None and base is not None and fingerprint_diff(base, got) == "" and not messages(case["name"]) - baseMessages:
             same.append(case)
 pictures = {}
 for group in dict.fromkeys(chunks.groupOf[name] for case in same for name in (case["name"], baselines[(case["cls"], case["host"])])):
     names = sorted({name for case in same for name in (case["name"], baselines[(case["cls"], case["host"])]) if chunks.groupOf[name] == group})
     p.plot(f"^{group}$", f"^({'|'.join(names)})$", "png")
     for name in names:
-        pictures[name] = S.bitmap(p.path("out", *group.split("/"), f"{name}.png"))
+        pictures[name] = bitmap(p.path("out", *group.split("/"), f"{name}.png"))
 for case in todo:
     if case["defined"]:
         new, old = pictures.get(case["name"]), pictures.get(baselines[(case["cls"], case["host"])])
         if case in same and (new is None or old is None):
-            S.check(f"{label(case)}: changes what is drawn or says why not", False, "the plot or its baseline was not made")
+            check(f"{label(case)}: changes what is drawn or says why not", False, "the plot or its baseline was not made")
             continue
         unchanged = case in same and new.shape == old.shape and (new == old).all()
-        S.check(f"{label(case)}: changes what is drawn or says why not", not unchanged, f"call {case['values']} drew the same as without it, silently")
-S.finish()
+        check(f"{label(case)}: changes what is drawn or says why not", not unchanged, f"call {case['values']} drew the same as without it, silently")
+finish()

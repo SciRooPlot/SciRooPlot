@@ -15,13 +15,13 @@ setting without its description.
 import os
 import shutil
 
-import srptest as S
+from srptest import S, SETTER_HOSTS, WORK, call, captured, check, cpp_program, finish, info_plots, left_out, literal, run, setter_cases, setter_invalid, skip, syntax_check
 
 if not (shutil.which("cmake") and (shutil.which("c++") or shutil.which("g++") or shutil.which("clang++"))):
-    S.skip("compiler")
+    skip("compiler")
 
-cases, problems = S.setter_cases()
-S.check("every overload of the interface has a case", not problems, "; ".join(problems))
+cases, problems = setter_cases()
+check("every overload of the interface has a case", not problems, "; ".join(problems))
 cases = [case for case in cases if case["cpp"] is not None]
 # C++ forms: braced lists for the projections of histograms and trees (Project/Profile share names; a single range also fits the weight
 # or the profile string, two strings the iterator constructor of std::vector<uint8_t>), the Ratio returned by each call
@@ -141,14 +141,14 @@ SKIPPED = ("PlotManager", "PanelLayout", "Panel", "BasePlotShape")  # as in sett
 for case in list(cases):
     if case["cls"] == "C++" or case["variant"] != "plain" or not case["meant"] or case["unset"] or case["host"] in ("statement", "base", "base_pad", "c") or case["cls"] in SKIPPED:
         continue
-    py, cpp = S.SETTER_HOSTS[case["cls"]][case["host"]]
+    py, cpp = SETTER_HOSTS[case["cls"]][case["host"]]
     for i, param in enumerate(case["params"]):
-        for bad in S.setter_invalid(case["cls"], case["method"], param):
+        for bad in setter_invalid(case["cls"], case["method"], param):
             if isinstance(bad, list) and len(bad) == 1:
                 continue  # {x} in C++ is the scalar overload (Python's [x] the list)
             given = list(case["values"])
             given[i] = bad
-            invalid = {**case, "variant": f"invalid {param}={S.literal(bad, 'py')}", "py": py.replace("{call}", S.call(case["method"], given, "py")), "cpp": cpp.replace("{call}", S.call(case["method"], given, "cpp"))}
+            invalid = {**case, "variant": f"invalid {param}={literal(bad, 'py')}", "py": py.replace("{call}", call(case["method"], given, "py")), "cpp": cpp.replace("{call}", call(case["method"], given, "cpp"))}
             cases.append(invalid)
 
 
@@ -157,16 +157,16 @@ def label(case):
     return f"{case['cls']}.{case['method']}({', '.join(case['params'])}) on {case['host']}{variant}" + (f" [{case['why']}]" if case.get("why") else "")
 
 
-pm = S.S.PlotManager("python")
-namespace = dict(vars(S.S), pm=pm)
+pm = S.PlotManager("python")
+namespace = dict(vars(S), pm=pm)
 for i, case in enumerate(cases):
     case["name"] = f"c{i}"
-    result, printed = S.captured(lambda case=case: exec(case["py"].replace("{name}", case["name"]), namespace))  # noqa: S102  the cases
+    result, printed = captured(lambda case=case: exec(case["py"].replace("{name}", case["name"]), namespace))  # noqa: S102  the cases
     # what the call reports (a thrown exception as its message), as C++ prints it
     case["messages"] = [line.strip() for line in printed.splitlines() if line.strip()] + ([f"thrown: {result}"] if isinstance(result, Exception) else [])
     case["converted"] = isinstance(result, TypeError)  # refused by Python's conversion of the argument
 cases = [case for case in cases if not (case["converted"] and case["variant"].startswith("invalid"))]
-pyFile, cppFile = os.path.join(S.WORK, "python.info"), os.path.join(S.WORK, "cpp.info")
+pyFile, cppFile = os.path.join(WORK, "python.info"), os.path.join(WORK, "cpp.info")
 pm.SavePlots(file=pyFile)
 
 # the C++ program: the cases in functions of 100 (the compiler needs less memory for many small functions than for one large one)
@@ -230,18 +230,18 @@ int main()
   return 0;
 }}
 """
-program, build, command = S.cpp_program(os.path.join(S.WORK, "cpp"), source)
-S.check("the C++ program compiles", program is not None, build.tail(1500))
+program, build, command = cpp_program(os.path.join(WORK, "cpp"), source)
+check("the C++ program compiles", program is not None, build.tail(1500))
 if program is None:
-    S.finish()
+    finish()
 if not shutil.which("clang++"):
-    S.left_out("clang", "the C++ program compiled with clang++")
+    left_out("clang", "the C++ program compiled with clang++")
 for compiler in ("g++", "clang++"):
     if shutil.which(compiler) and command[0]:
-        out = S.syntax_check(compiler, command)
-        S.check(f"the C++ program compiles with {compiler} -Wall -Wextra without warnings", out.rc == 0 and "warning" not in out.text, out.tail(1500))
-out = S.run("bash", "-c", f'"{program}" 2>&1')  # messages in the order they are written
-S.check("the C++ program runs", out.rc == 0, out.tail())
+        out = syntax_check(compiler, command)
+        check(f"the C++ program compiles with {compiler} -Wall -Wextra without warnings", out.rc == 0 and "warning" not in out.text, out.tail(1500))
+out = run("bash", "-c", f'"{program}" 2>&1')  # messages in the order they are written
+check("the C++ program runs", out.rc == 0, out.tail())
 cppMessages = {}
 current = []  # lines before the first case belong to no call (a warning of the system's fontconfig at the first text)
 for line in out.text.splitlines():
@@ -250,8 +250,8 @@ for line in out.text.splitlines():
     elif line.strip():
         current.append(line.strip())
 
-py = {key.split(":")[0]: values for key, values in S.info_plots(pyFile).items()}
-cpp = {key.split(":")[0]: values for key, values in S.info_plots(cppFile).items()} if os.path.exists(cppFile) else {}
+py = {key.split(":")[0]: values for key, values in info_plots(pyFile).items()}
+cpp = {key.split(":")[0]: values for key, values in info_plots(cppFile).items()} if os.path.exists(cppFile) else {}
 for case in cases:
     names = [n for n in py if n == case["name"] or n.startswith(case["name"] + "_")]
     diff = {}
@@ -259,8 +259,8 @@ for case in cases:
         a, b = py[name], cpp.get(name, {})
         diff.update({f"{name}/{k}": (a.get(k), b.get(k)) for k in set(a) | set(b) if a.get(k) != b.get(k)})
     thrown = any(m.startswith("thrown: ") for m in case["messages"])
-    S.check(f"{label(case)}: C++ as Python", (bool(names) or thrown) and not diff, str(diff)[:400] if names or thrown else "no plot")
+    check(f"{label(case)}: C++ as Python", (bool(names) or thrown) and not diff, str(diff)[:400] if names or thrown else "no plot")
     messages = cppMessages.get(case["name"], [])
-    S.check(f"{label(case)}: the same messages", messages == case["messages"], f"C++ {messages}, Python {case['messages']}"[:400])
-S.check("C++ saves no plot Python does not", not set(cpp) - set(py), str(sorted(set(cpp) - set(py)))[:300])
-S.finish()
+    check(f"{label(case)}: the same messages", messages == case["messages"], f"C++ {messages}, Python {case['messages']}"[:400])
+check("C++ saves no plot Python does not", not set(cpp) - set(py), str(sorted(set(cpp) - set(py)))[:300])
+finish()

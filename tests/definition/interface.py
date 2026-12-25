@@ -14,7 +14,7 @@ import os
 
 import re
 
-import srptest as S
+from srptest import S, SOURCE, check, cpp_interface, finish, python_interface
 
 OPERATORS = {"__call__": "operator()", "__getitem__": "operator[]", "__iadd__": "operator+="}
 # bindings without a method in the reference
@@ -43,16 +43,16 @@ def key(cls, method, params):
     return (cls, method, len(params) if method.startswith("operator") else tuple(params))
 
 
-cppInterface, pyInterface = S.cpp_interface(), S.python_interface()
+cppInterface, pyInterface = cpp_interface(), python_interface()
 cpp = {key(cls, method, params) for cls, method, params, only, _ in cppInterface if not only}
 py = {key(cls, method, [p[0] for p in params]) for cls, method, params in pyInterface}
 for cls, method, params in sorted(cpp - py, key=str):
     reason = CPP_ONLY.get((cls, method, params))
-    S.check(f"{cls}::{method}({params}) has a binding" + (f" (not needed: {reason})" if reason else ""), bool(reason), "no binding of these parameter names")
+    check(f"{cls}::{method}({params}) has a binding" + (f" (not needed: {reason})" if reason else ""), bool(reason), "no binding of these parameter names")
 for cls, method, params in sorted(py - cpp, key=str):
     reason = PYTHON_ONLY.get((cls, method, params)) or PYTHON_ONLY.get(("*", method, params))
-    S.check(f"Python {cls}.{method}({params}) is a method of the headers" + (f" (by design: {reason})" if reason else ""), bool(reason), "no method of these parameter names")
-S.check("every method of the headers is compared", len(cpp & py) > 400, f"{len(cpp & py)} in both")
+    check(f"Python {cls}.{method}({params}) is a method of the headers" + (f" (by design: {reason})" if reason else ""), bool(reason), "no method of these parameter names")
+check("every method of the headers is compared", len(cpp & py) > 400, f"{len(cpp & py)} in both")
 # every setter of Data is one of Ratio too: Ratio's bindings take it from the C++ Ratio, which compiles only if Ratio returns itself from it
 NOT_RATIO = {
     ("__init__", ()): "the constructors of a Ratio take its two sides",
@@ -66,8 +66,8 @@ NOT_RATIO = {
 dataMethods = {(method, tuple(p[0] for p in params)) for cls, method, params in pyInterface if cls == "Data"}
 ratioMethods = {(method, tuple(p[0] for p in params)) for cls, method, params in pyInterface if cls == "Ratio"}
 for method, params in sorted(dataMethods - ratioMethods - set(NOT_RATIO)):
-    S.check(f"Data.{method}({', '.join(params)}) is a method of Ratio too", False, "a Ratio would return its Data part: add it to Ratio and to its bindings")
-S.check("the setters of Data are compared with those of Ratio", len(dataMethods & ratioMethods) > 80 and set(NOT_RATIO) <= dataMethods - ratioMethods, f"{len(dataMethods & ratioMethods)} in both, not in Data or in Ratio: {sorted(set(NOT_RATIO) - (dataMethods - ratioMethods))}")
+    check(f"Data.{method}({', '.join(params)}) is a method of Ratio too", False, "a Ratio would return its Data part: add it to Ratio and to its bindings")
+check("the setters of Data are compared with those of Ratio", len(dataMethods & ratioMethods) > 80 and set(NOT_RATIO) <= dataMethods - ratioMethods, f"{len(dataMethods & ratioMethods)} in both, not in Data or in Ratio: {sorted(set(NOT_RATIO) - (dataMethods - ratioMethods))}")
 
 
 def default(text, lang):
@@ -104,23 +104,23 @@ for cls, method, params, only, defaults in cppInterface:
         b = default(pyDefault, "py") if pyDefault else None
         if cppDefault and a is None:
             continue
-        S.check(f"{cls}::{method}: default of {name} the same", same(a, b), f"C++ {cppDefault}, Python {pyDefault}")
+        check(f"{cls}::{method}: default of {name} the same", same(a, b), f"C++ {cppDefault}, Python {pyDefault}")
 # the data of a pad by its number: the stubs name both classes the bindings hand out, the Data and the Ratio
-with open(os.path.join(os.path.dirname(S.S.__file__), "SciRooPlot-stubs", "__init__.pyi"), encoding="utf-8") as f:
+with open(os.path.join(os.path.dirname(S.__file__), "SciRooPlot-stubs", "__init__.pyi"), encoding="utf-8") as f:
     stubs = f.read()
-pad = S.S.Plot("stubs", "g")[1]
+pad = S.Plot("stubs", "g")[1]
 pad.AddData("h", "in")
 pad.AddRatio(("h", "in"), ("g", "in"))
 for method, call in (("__call__", pad.__call__), ("GetData", pad.GetData)):
     declared = re.search(rf"(?ms)^class Pad:.*?^    def {method}\(self, \w+: int\) -> ([^\n]*):$", stubs)
     declared = set(declared.group(1).split(" | ")) if declared else set()
     handed = {type(call(dataID)).__name__ for dataID in (1, 2)}
-    S.check(f"the stubs declare the classes Pad.{method} hands out for the data and the ratio of a pad", handed == {"Data", "Ratio"} and handed <= declared, f"handed out {sorted(handed)}, declared {sorted(declared)}")
+    check(f"the stubs declare the classes Pad.{method} hands out for the data and the ratio of a pad", handed == {"Data", "Ratio"} and handed <= declared, f"handed out {sorted(handed)}, declared {sorted(declared)}")
 # the message functions of the C++ logger (those taking a format or none; a hint also its id; not those of the library, in logger::detail)
 # and of SciRooPlot.logger
-with open(os.path.join(S.SOURCE, "include", "SciRooPlot", "Logger.h"), encoding="utf-8") as f:
+with open(os.path.join(SOURCE, "include", "SciRooPlot", "Logger.h"), encoding="utf-8") as f:
     public = re.sub(r"(?ms)^namespace detail\n\{.*?^\}  // end namespace detail\n", "", f.read())
     cppLogger = set(re.findall(r"^inline void (\w+)\((?:(?:hint_id_t about, )?std::string_view fmt_str, Args&&\.\.\. args)?\)", public, re.M))
-pyLogger = {name for name in dir(S.S.logger) if not name.startswith("_")}
-S.check("the message functions of the C++ logger are those of Python's SciRooPlot.logger", cppLogger == pyLogger and len(cppLogger) > 5, f"C++ only {sorted(cppLogger - pyLogger)}, Python only {sorted(pyLogger - cppLogger)}")
-S.finish()
+pyLogger = {name for name in dir(S.logger) if not name.startswith("_")}
+check("the message functions of the C++ logger are those of Python's SciRooPlot.logger", cppLogger == pyLogger and len(cppLogger) > 5, f"C++ only {sorted(cppLogger - pyLogger)}, Python only {sorted(pyLogger - cppLogger)}")
+finish()

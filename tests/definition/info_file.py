@@ -18,23 +18,23 @@ Covers: repeated parts holding different keys (legend rows), a file loaded group
 import os
 import re
 
-import srptest as S
+from srptest import S, WORK, captured, check, finish, info_plots, setter_cases
 
-cases, _ = S.setter_cases()
-pm = S.S.PlotManager("written")
-namespace = dict(vars(S.S), pm=pm)
+cases, _ = setter_cases()
+pm = S.PlotManager("written")
+namespace = dict(vars(S), pm=pm)
 for i, case in enumerate(cases):
-    S.captured(lambda case=case, i=i: exec(case["py"].replace("{name}", f"c{i}"), namespace))  # noqa: S102  the definitions of the cases
-intact = S.S.Plot("intact", "g", "1d")
+    captured(lambda case=case, i=i: exec(case["py"].replace("{name}", f"c{i}"), namespace))  # noqa: S102  the definitions of the cases
+intact = S.Plot("intact", "g", "1d")
 intact[1].AddData("h", "s").SetColor(633)
 pm.AddPlot(intact)
-rows = S.S.Plot("legend_rows", "g", "1d")  # repeated parts (legend rows) holding different keys
+rows = S.Plot("legend_rows", "g", "1d")  # repeated parts (legend rows) holding different keys
 legend = rows[1].AddLegend()
 legend.AddEntry("plain")
 legend.AddEntry("filled").SetFillColor(633)
 legend.AddEntry("marked").SetMarkerStyle(20).SetLineWidth(3.0)
 pm.AddPlot(rows)
-path = os.path.join(S.WORK, "written.info")
+path = os.path.join(WORK, "written.info")
 pm.SavePlots(file=path)
 with open(path) as f:
     lines = f.read().splitlines()
@@ -50,7 +50,7 @@ for n, line in enumerate(lines):
         blocks[lines[start]] = (start, n)
         start = None
 intactBlock = lines[blocks["intact:g"][0] : blocks["intact:g"][1] + 1]
-original = {k.split(":")[0]: v for k, v in S.info_plots(path).items()}
+original = {k.split(":")[0]: v for k, v in info_plots(path).items()}
 
 # one place for every key (keys with a number such as PAD_1 or DATA_2 by their kind); a key that holds a part somewhere is a part
 nodeKinds = {re.sub(r"_\d+$", "_<n>", lines[n].strip().partition(" ")[0]) for n in range(len(lines) - 1) if lines[n + 1].strip() == "{"}
@@ -68,16 +68,16 @@ for name, (first, last) in blocks.items():
 
 def load(changed):
     """loads the changed plot and the intact one; returns (the plots read, by name, as values), what loading printed"""
-    file = os.path.join(S.WORK, "changed.info")
+    file = os.path.join(WORK, "changed.info")
     with open(file, "w") as f:
         f.write("\n".join(changed + intactBlock) + "\n")
-    loaded = S.S.PlotManager("loaded")
-    _, printed = S.captured(lambda: loaded.LoadPlots(file=file))
-    again = os.path.join(S.WORK, "again.info")
+    loaded = S.PlotManager("loaded")
+    _, printed = captured(lambda: loaded.LoadPlots(file=file))
+    again = os.path.join(WORK, "again.info")
     if os.path.exists(again):
         os.remove(again)
     loaded.SavePlots(file=again)
-    plots = {k.split(":")[0]: v for k, v in S.info_plots(again).items()} if os.path.exists(again) else {}
+    plots = {k.split(":")[0]: v for k, v in info_plots(again).items()} if os.path.exists(again) else {}
     return plots, "\n".join(line for line in printed.splitlines() if "[ INFO ]" not in line)
 
 
@@ -106,8 +106,8 @@ for (kind, isNode), (name, n, key, value) in sorted(places.items()):
             # read as written: a loaded plot holds the changed value at this key (the name of a plot: under that name)
             readAsWritten = any(k.split("/")[-1] == key and v == written for name, plot in plots.items() if name != "intact" for k, v in plot.items())
             ok = readAsWritten or (reported and plotName not in plots)  # reported: the plot is left out
-        S.check(f"{key} ({kind}) {change}: read as written or reported naming it", ok, f"{line.strip()!r}: {printed.strip()[:300]!r}")
-        S.check(f"{key} ({kind}) {change}: the unchanged plot loads", "intact" in plots, printed.strip()[:300])
+        check(f"{key} ({kind}) {change}: read as written or reported naming it", ok, f"{line.strip()!r}: {printed.strip()[:300]!r}")
+        check(f"{key} ({kind}) {change}: the unchanged plot loads", "intact" in plots, printed.strip()[:300])
 # a value its setter refuses (a marker style ROOT crashes on, an alpha beyond 0 to 1 ...): reported naming the key and left out
 REFUSED = {r"alpha": "-1", r"marker_styles?": "9999", r"font": "9", r"margins_\w+": "-1", r"width|height": "100000", r"view_\w+|arrow_size|rotation": "nan", r"marker_size|text_size": "-1"}
 for (kind, isNode), (name, n, key, _) in sorted(places.items()):
@@ -117,30 +117,30 @@ for (kind, isNode), (name, n, key, _) in sorted(places.items()):
     first, last = blocks[name]
     plots, printed = load([*lines[first:n], lines[n].replace(lines[n].strip(), f"{key} {refused}"), *lines[n + 1 : last + 1]])
     plot = plots.get(name.split(":")[0], {})
-    S.check(f"{key} ({kind}) {refused}: reported naming it and left out", plot and f"The {key} (" in printed and not any(k.split("/")[-1] == key and v == refused for k, v in plot.items()), printed.strip()[:300])
+    check(f"{key} ({kind}) {refused}: reported naming it and left out", plot and f"The {key} (" in printed and not any(k.split("/")[-1] == key and v == refused for k, v in plot.items()), printed.strip()[:300])
 # a part is known by the start of its key: a key that holds the name of a part elsewhere is not read as that part, but named
 at = next(n for n, line in enumerate(intactBlock) if line.strip() == "DATA_1")
 dataBlock = intactBlock[at + 1 : intactBlock.index(intactBlock[at].replace("DATA_1", "}"), at)]
 for key in ("OLD_DATA_1", "MY_REF_FUNC"):
     changed = intactBlock[:at] + [intactBlock[at].replace("DATA_1", key)] + dataBlock + [intactBlock[at].replace("DATA_1", "}")] + intactBlock[at:]
     plots, printed = load([line.replace("intact", "renamed") for line in changed])
-    S.check(f"{key}, a key holding the name of a part: not read as that part, named", plots.get("renamed") == {**original["intact"], "name": "renamed"} and key in printed, f"{plots.get('renamed')} {printed.strip()[:300]!r}")
-unchanged = S.S.PlotManager("unchanged")
-_, printed = S.captured(lambda: unchanged.LoadPlots(file=path))
+    check(f"{key}, a key holding the name of a part: not read as that part, named", plots.get("renamed") == {**original["intact"], "name": "renamed"} and key in printed, f"{plots.get('renamed')} {printed.strip()[:300]!r}")
+unchanged = S.PlotManager("unchanged")
+_, printed = captured(lambda: unchanged.LoadPlots(file=path))
 unknown = [line for line in printed.splitlines() if "does not know" in line]
-S.check("the file as written loads without naming a key as unknown", not unknown, " | ".join(unknown)[:300])
+check("the file as written loads without naming a key as unknown", not unknown, " | ".join(unknown)[:300])
 
 # a file loaded group by group into one manager: its base plots are read with every call and replaced silently
-grouped = S.S.PlotManager("grouped")
-grouped.AddBasePlot(S.S.PlotManager.MakeBasePlot("1d"))
+grouped = S.PlotManager("grouped")
+grouped.AddBasePlot(S.PlotManager.MakeBasePlot("1d"))
 for group in ("a", "b"):
-    plot = S.S.Plot("p", group, "1d")
+    plot = S.Plot("p", group, "1d")
     plot[1].AddData("h", "s")
     grouped.AddPlot(plot)
-groupedFile = os.path.join(S.WORK, "grouped.info")
+groupedFile = os.path.join(WORK, "grouped.info")
 grouped.SavePlots(file=groupedFile)
-loaded = S.S.PlotManager("loaded_by_group")
-_, printed = S.captured(lambda: [loaded.LoadPlots(group=group, file=groupedFile) for group in ("a", "b")])
+loaded = S.PlotManager("loaded_by_group")
+_, printed = captured(lambda: [loaded.LoadPlots(group=group, file=groupedFile) for group in ("a", "b")])
 said = [line for line in printed.splitlines() if "[ WARN" in line or "[ ERR" in line]
-S.check("a file loaded group by group: no messages (its base plots replaced silently)", not said, " | ".join(said)[:300])
-S.finish()
+check("a file loaded group by group: no messages (its base plots replaced silently)", not said, " | ".join(said)[:300])
+finish()
