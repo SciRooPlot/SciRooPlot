@@ -98,6 +98,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | 2D and 3D histograms, 2D graphs and functions that lie wholly outside the frame gave an empty plot without a word | A warning names the data | behaviour | Nothing. |
 | Data named as a folder or list of its input (a `THStack`, a `TMultiGraph`, a directory) was reported as not found | The message says that it is one and names the data in it | behaviour | Nothing. |
 | A pad stayed empty without a word when ROOT could not draw one of its axes (a histogram with automatic range that was never filled, infinite or undefined axis ends, values next to the largest number), when all points of a 2D graph lie at one place, or when the levels stored with a map all lie above its contents | A warning says why | behaviour | Nothing. |
+| A graph whose points all lie at one place was drawn as a line, which shows nothing | It is drawn as points | behaviour | Nothing. |
 
 ### Input validation
 

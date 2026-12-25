@@ -6124,8 +6124,12 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
     using object_type = std::decay_t<decltype(object)>;
     if constexpr (is_hist_1d<object_type>() || is_graph_1d<object_type>()) {
       constexpr bool isHist = is_hist_1d<object_type>();
-      bool singlePoint{};  // a line through a single point draws nothing
-      if constexpr (!isHist) singlePoint = (object->GetN() == 1);
+      bool singlePoint{};  // a line through a single point draws nothing, nor one through points at one place
+      if constexpr (!isHist) {
+        singlePoint = object->GetN() > 0;
+        for (int32_t i = 1; i < object->GetN() && singlePoint; ++i)
+          singlePoint = object->GetPointX(i) == object->GetPointX(0) && object->GetPointY(i) == object->GetPointY(0);
+      }
       if (DrawnWithFill(state, object)) return (isHist) ? hist : area;
       if (data->GetMarkerStyle() || data->GetMarkerSize() || HasErrors(object, true) || singlePoint) return points;
       return (isHist) ? hist : line;
