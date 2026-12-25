@@ -113,7 +113,7 @@ plot[1]['X'].SetTitle("#it{x}").SetRange(a, b).SetLog().SetGrid().SetNumDivision
 plot[1]['Z'].SetColorScaleOffset(0.01).SetColorScaleWidth(0.05)   // colour scale beside the frame, fractions of the pad width ('C' for a TH3); room for it: PanelLayout().SetColorScaleMargin(pixel)
 plot[1].SetRedrawAxes()               // axes (ticks) drawn again on top of the data, e.g. over filled areas
 plot[1]['Y'].SetRoomAboveMax(0.3).SetRoomBelowMin(0.1)    // 30 % / 10 % of the frame free beyond everything drawn in the pad (any axis; error bars
-                                                         // where ROOT counts them; log axes in decades); an explicit SetMinRange/SetMaxRange wins on its side
+                                                         // where ROOT counts them; log axes in decades); an explicit SetMinRange/SetMaxRange wins on its side; SetRange() removes a range
 ```
 Pads count from 1; data in a pad from 1 (`plot[1](2)` or `plot[1].GetData(2)` modifies the second data later). The first data drawn defines the axis frame unless another one calls `.SetDefinesFrame()`; an input that should only give the frame (bin labels, a binning) is set with `plot[1].SetFrame("name", "source")`: it is not drawn and not numbered. A pad without data needs no dummy input: its X and Y ranges (`plot[1]['X'].SetRange(0.0, 10.0)`) give an empty frame.
 

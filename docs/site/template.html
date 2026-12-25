@@ -1073,7 +1073,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
       <tr><td><code>.SetDrawOption(alias)</code></td><td id="csopts"></td></tr></table></section>
     <section><h4>Pads, axes, boxes</h4><table>
       <tr><td><code>plot[1]</code>, <code>plot[2]</code> …</td><td>pads from 1; <code>plot[0]</code> = all pads</td></tr>
-      <tr><td><code>['X'].SetRange(0, 10).SetTitle("…")</code></td><td>also <code>SetLog()</code>, <code>SetNumDivisions(n)</code></td></tr>
+      <tr><td><code>['X'].SetRange(0, 10).SetTitle("…")</code></td><td>also <code>SetRange()</code> (removes the range), <code>SetLog()</code>, <code>SetNumDivisions(n)</code></td></tr>
       <tr><td><code>AddLegend(x, y)</code> <code>.SetNumColumns(2)</code></td><td>upper left corner, frame fraction</td></tr>
       <tr><td><code>AddText(x, y, "…")</code> <code>.SetPadCoordinates()</code></td><td>frame fraction (default) / pad fraction / axis units (<code>SetUserCoordinates()</code>)</td></tr>
       <tr><td><code>AddImage(x, y, "logo.png")</code> <code>.SetWidth(0.3)</code></td><td>image; in pdf from ROOT 6.42</td></tr>
@@ -2207,14 +2207,14 @@ plot[1].AddData("h", "src").Density()                       # counts → probabi
 plot[1].AddData("h", "src").Normalize(False, 0.6, 0.9)      # integral taken only in that range
 plot[1].AddData("h", "src").Cumulative(False)               # summed from the right
 plot[1].AddData("h", "src").ScaleX(1000.0).Scale(0.5)
-plot[1].AddData("h2", "src").ProjectY(10, 20, True)         # y for x in [10, 20] (axis units)
+plot[1].AddData("h2", "src").ProjectY(10, 20)               # y for x in [10, 20] (bin numbers: ProjectY(10, 20, False))
 plot[1].AddData("h2", "src").ProfileX()
 plot[1].AddData("h2", "src").RebinX(4).ProjectX(0.0, 1.0)          # projected first, whatever the order`, cpp: `plot[1].AddData("h", "src").RebinX(2).Normalize();
 plot[1].AddData("h", "src").Density();                      // counts → probability density
 plot[1].AddData("h", "src").Normalize(false, 0.6, 0.9);     // integral taken only in that range
 plot[1].AddData("h", "src").Cumulative(false);              // summed from the right
 plot[1].AddData("h", "src").ScaleX(1000.0).Scale(0.5);
-plot[1].AddData("h2", "src").ProjectY(10, 20, true);        // y for x in [10, 20] (axis units)
+plot[1].AddData("h2", "src").ProjectY(10, 20);              // y for x in [10, 20] (bin numbers: ProjectY(10, 20, false))
 plot[1].AddData("h2", "src").ProfileX();
 plot[1].AddData("h2", "src").RebinX(4).ProjectX(0.0, 1.0);         // projected first, whatever the order` },
   plots: { py: `plot = Plot("name", "group/sub", "1d")
@@ -2279,12 +2279,12 @@ plot[2]['X'].SetRange(120, 130).SetHideClippedLabels(false);` },
   ratios: { py: `plot[2].AddRatio(["num", "src"], ["den", "src"], "label").SetCorrelated()   # binomial errors
 plot[2].AddRatio(["num", "src"], ["den"])   # a denominator without data source is taken from the numerator's
 plot[2].AddRatio(["num", "src"], ["den", "src"]).Both().Normalize().Result().SetColor(kRed + 1)
-plot[2].AddRatio(["h2", "src"], ["h2"]).Numer().ProjectY(10, 20, True).Denom().ProjectY(1, 10, True)
+plot[2].AddRatio(["h2", "src"], ["h2"]).Numer().ProjectY(10, 20).Denom().ProjectY(1, 10)
 plot[2].AddRatio(["data", "src"], Function("1250*exp(-x)"))   # by a formula; or ["1250*exp(-x)", kUserFunctions]
 plot[2].AddRatio(["model", "src"], ["data", "src"])   # model / data: a function as numerator takes the errors of the data`, cpp: `plot[2].AddRatio({"num", "src"}, {"den", "src"}, "label").SetCorrelated();   // binomial errors
 plot[2].AddRatio({"num", "src"}, {"den"});   // a denominator without data source is taken from the numerator's
 plot[2].AddRatio({"num", "src"}, {"den", "src"}).Both().Normalize().Result().SetColor(kRed + 1);
-plot[2].AddRatio({"h2", "src"}, {"h2"}).Numer().ProjectY(10, 20, true).Denom().ProjectY(1, 10, true);
+plot[2].AddRatio({"h2", "src"}, {"h2"}).Numer().ProjectY(10, 20).Denom().ProjectY(1, 10);
 plot[2].AddRatio({"data", "src"}, Function("1250*exp(-x)"));   // by a formula; or {"1250*exp(-x)", kUserFunctions}
 plot[2].AddRatio({"model", "src"}, {"data", "src"});   // model / data: a function as numerator takes the errors of the data` },
   trees: { py: `plot[1].AddData("tracks", "src").Project1D(("pt", 100, [0.0, 10.0])).Filter("abs(eta) < 0.8")
