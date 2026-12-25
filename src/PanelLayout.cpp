@@ -536,6 +536,10 @@ void PanelLayout::ApplyGeometry(Plot& plot, grid_t& grid) const
   vector<double_t> frameTop, frameBottom, boundaryY;
   const double_t canvasWidth = edges(mMarginLeft, colWidth, colSep, colScale.back() ? 0. : (colOwnScale.back() ? mColorScaleMargin : mMarginRight), frameLeft, frameRight, boundaryX);
   const double_t canvasHeight = edges(mMarginTop, rowHeight, rowSep, mMarginBottom, frameTop, frameBottom, boundaryY);
+  constexpr double_t kMaxSide{32767.};  // of a canvas, in pixels
+  if (!(canvasWidth <= kMaxSide && canvasHeight <= kMaxSide)) {
+    logger::throw_invalid_argument("Layout: the plot would be {:g} x {:g} pixels, a side of it can be at most {:g}.", canvasWidth, canvasHeight, kMaxSide);
+  }
   plot.SetDimensions(static_cast<int32_t>(canvasWidth), static_cast<int32_t>(canvasHeight), true);
 
   // one pad per cell except holes, numbered in reading order

@@ -337,6 +337,8 @@ INVALID = {  # rows: the part of the message naming the problem
 INVALID_SETTERS = {  # setters refusing a value when called
     "a panel of size 0": (lambda: S.Panel(0.0, 1.0), "positive and finite"),
     "ColorScale(0)": (lambda: S.ColorScale(0), "counted from 1"),
+    "panels larger than a canvas can be": (lambda: S.Plot("large", S.PanelLayout().SetPanelSize(40000.0)), "a side of it can be at most 32767"),
+    "panels beyond any number of pixels": (lambda: S.Plot("huge", S.PanelLayout().SetPanelSize(1e300)), "a side of it can be at most 32767"),
 }
 # setters of a cell refusing a value: each warned about when set and ignored, the value set before stays
 INVALID_CELL_SETTERS = {
