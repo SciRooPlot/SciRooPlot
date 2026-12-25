@@ -489,4 +489,25 @@ for part in out.stdout.split("MODE ")[1:]:
     mode = part.split()[0]
     check(f"mode {mode}: a file cut short is not a plot created", "RESULT False" in part, part[-300:])
 check("files cut short: an error for each", out.text.count("(is the disk or quota full?)") == 11, out.tail())
+
+# markers at the end of an axis in a pad without margin: ROOT crashes painting some of them over the lower or left edge of a picture
+STYLES = {**{style: "bottom" for style in (22, 23, 29, 33, 34, 39, 41, 43, 45, 47, 48, 49)}, 20: "", 55: "left", 97: "left"}
+c = Project("corners", bases=("1d",))
+for style in STYLES:
+    plot = S.Plot(f"corner_{style}", "corners", "1d").SetWidth(300).SetHeight(300)
+    plot[1].SetMargins(0.0, 0.0, 0.0, 0.0)
+    plot[1].AddData("corner", "corner").SetDrawOption(S.points).SetMarkerStyle(style).SetMarkerSize(3)
+    plot[1]["X"].SetRange(0.0, 1.0)
+    plot[1]["Y"].SetRange(0.0, 1.0)
+    c.pm.AddPlot(plot)
+c.source("corner", {"corner": ROOT.TGraph(3, np.array([0.0, 0.5, 1.0]), np.array([0.5, 0.0, 1.0]))})
+for style in (22, 100):
+    plot = S.Plot(f"huge_{style}", "corners", "1d").SetWidth(300).SetHeight(300)
+    plot[1].AddData("corner", "corner").SetDrawOption(S.points).SetMarkerStyle(style).SetMarkerSize(1e9)
+    c.pm.AddPlot(plot)
+run = c.plot("corners", mode="png")
+check("markers larger than half of the picture are drawn at that size", len(run.warnings("larger than half of the picture, which ROOT cannot draw, are made that size")) == 2, run.log[-600:])
+for style, margin in STYLES.items():
+    said = [line for line in run.warnings("which ROOT cannot draw") if f"corner_{style} " in line]
+    check(f"markers over the edge of a picture get room where ROOT needs it: style {style}", (len(said) == 1 and f"the {margin} margin is made" in said[0]) if margin else not said, " | ".join(said) or run.log[-300:])
 finish()
