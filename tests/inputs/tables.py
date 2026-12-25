@@ -183,6 +183,10 @@ for file_name in FAILING:
     if name == "bad_value":
         plot[1].AddData(name, name).Project1D(("b", 10, [0.0, 10.0]))
     p.pm.AddPlot(plot)
+for i, expression in enumerate(("a/b", "double(a)/b", "1.*a/b")):
+    plot = S.Plot(f"whole{i}", "whole", "1d")
+    plot[1].AddData("comments", "comments").Scatter("a", expression)
+    p.pm.AddPlot(plot)
 plot = S.Plot("beside", "failing", "1d")
 plot[1].AddData("comma", "comma").Scatter("a", "b")
 p.pm.AddPlot(plot)
@@ -214,6 +218,8 @@ nSources = len(expected) + 1  # and ints
 reading = f"Reading {nSources} data items from {nSources} files of {nSources} data sources."  # a table is one data item, whatever is requested from it
 check("the reading summary counts the table files read", reading in run.log, f"{[line for line in run.lines('INFO') if 'Reading' in line]}, expected '{reading}'")
 
+whole = p.plot("whole").warnings()
+check("the ratio of two columns of whole numbers is warned about, one computed with decimals not", len(whole) == 1 and "a/b is a division of whole numbers" in whole[0], " | ".join(whole))
 quotes = p.plot("quotes").warnings()
 check("a filter with text in single quotes selects nothing: the warning says which quotes it needs", any("Filter c == 'run#3'): text needs double quotes" in w for w in quotes), " | ".join(quotes))
 check("a filter on single characters that selects nothing gets no advice on quotes", any("No entries selected" in w and w.endswith("Filter a == 'x' || a == 'y').") for w in quotes), " | ".join(quotes))

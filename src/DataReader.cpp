@@ -3246,7 +3246,18 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
         if (list) expressions.insert(expressions.end(), list->begin(), list->end());
       }
       for (const auto& expression : expressions) {
-        const string pitfall = util::expression_pitfall(expression);
+        string pitfall = util::expression_pitfall(expression);
+        // the ratio of two columns of whole numbers (passed/total of a table) loses its decimals; not after a factor: x*passed/total
+        static const std::regex columnRatio(R"((?:^|[^\w.*/)\]\s])\s*([A-Za-z_]\w*)\s*/\s*([A-Za-z_]\w*)(?![\w.(:]))");
+        if (std::smatch match; pitfall.empty() && std::regex_search(expression, match, columnRatio)) {
+          auto df = makeDataFrame();
+          auto isWhole = [&](const string& column) {
+            if (!df->HasColumn(column)) return false;
+            static const set<string> types{"int", "unsigned int", "long", "unsigned long", "long long", "unsigned long long", "short", "unsigned short", "Int_t", "UInt_t", "Long64_t", "ULong64_t", "Long_t", "ULong_t", "Short_t", "UShort_t", "std::int32_t", "std::uint32_t", "std::int64_t", "std::uint64_t"};
+            return types.count(df->GetColumnType(column)) > 0;
+          };
+          if (isWhole(match[1]) && isWhole(match[2])) pitfall = fmt::format("{0}/{1} is a division of whole numbers, which drops the decimals (write double({0})/{1})", match[1].str(), match[2].str());
+        }
         if (pitfall.empty() || !expressionsReported.insert(expression).second) continue;
         if (!makeDataFrame()->HasColumn(expression)) logger::warning("Expression {} for {} may not mean what it says: {}.", expression, what, pitfall);
       }
