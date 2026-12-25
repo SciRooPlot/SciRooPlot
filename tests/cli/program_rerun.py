@@ -191,6 +191,17 @@ for sh in SHELLS:
     check(f"{sh}: a program saving another project is named in a warning", out.rc == 0 and any("did not save the plot definitions of the current project" in w for w in out.warnings()), out.tail())
     check(f"{sh}: the definitions of the other project, which has a program of its own, are kept, an error says what to write", plots_info(config, "other") == others and any("Nothing is saved to project other" in e and 'PlotManager("own")' in e for e in out.errors()), out.tail())
     check(f"{sh}: then the plot binary run by plot does not warn a second time", not any("may be outdated: its program changed" in w for w in out.warnings()), out.tail())
+    # a program that ends before it saves
+    with open(os.path.join(config, "..", f"own_{sh}", "def.py"), "w") as f:
+        f.write("from SciRooPlot import *\npm = PlotManager('own')\n")
+    out = shell("plot g p list", sh, config=config)
+    check(f"{sh}: a program that ends without saving is named in a warning that says what it lacks", any('it has to make PlotManager("own") and to reach SaveProject()' in w for w in out.warnings()), out.tail())
+    # one dated in the future saves
+    path = os.path.join(config, "..", f"other_{sh}", "def.py")
+    os.utime(path, (time.time() + 5000, time.time() + 5000))
+    out = shell("srp select other; plot g p list", sh, config=config)
+    check(f"{sh}: a program dated in the future that saves gives no warning", out.rc == 0 and not out.warnings(), out.tail())
+    run(SRP, "select", "own", config=config)
     # a missing program
     os.remove(os.path.join(config, "..", f"own_{sh}", "def.py"))
     out = shell("plot g p list", sh, config=config)
