@@ -74,7 +74,7 @@ for i, case in enumerate(todo):
 warned = run.warnings("are coloured in")
 want = sum(1 for case in todo if case["kind"] in ("hist3d", "profile3d") and isinstance(LEVELS[case["levels"]], list))
 check("levels as values of a 3d histogram warn once each", len(warned) == want, f"{len(warned)} warnings, expected {want}")
-others = [line for line in run.warnings() if line not in warned]
+others = [line for line in run.warnings() if line not in warned and not ("efficiency2d" in line and "all lie below its Z axis or colour levels" in line)]  # below levels made for counts
 check("no other warnings", not others, " | ".join(others[:5]))
 check("no errors", not run.errors(), " | ".join(run.errors()[:5]))
 
