@@ -8,7 +8,8 @@ The UserData.root of a project is replaced only when the program saves the proje
 to are gone when it ends (also those of a process ended by a signal, once another one writes in-memory inputs).
 SCIROOPLOT_OUTDIR sends the files of one process to another folder, the output folder of the project and its stored path untouched; one
 naming a variable that is not set writes nothing (said once).
-Covers: two runs at once, a write of the ROOT file cut short, Ctrl-C during a long run, a ROOT file linked elsewhere, in-memory inputs."""
+A message that cannot be printed (the reader of a pipe has gone, as with `2>&1 | head`) is lost, not the plots of the run.
+Covers: a run ended by a message it could not print, two runs at once, a write of the ROOT file cut short, Ctrl-C during a long run, a ROOT file linked elsewhere, in-memory inputs."""
 
 import os
 import pty
@@ -203,4 +204,31 @@ check("in-memory inputs: UserData.root of the project is written by SaveProject"
 check("in-memory inputs: a second run leaves UserData.root as it was until it saves the project", "BEFORE 1.0" in second.stdout and "AFTER 2.0" in second.stdout, second.tail())
 processFiles = [f for f in os.listdir(config) if f.startswith("UserData_")]
 check("in-memory inputs: no file of a process left when it ended, also of an ended process of this host", processFiles == [os.path.basename(otherHost)], str(processFiles))
+# the output goes into a pipe nobody reads: a warning of the first plot and the error of one without data do not end the run
+unread = config_folder("unread_output")
+program = f"""
+import os
+import ROOT
+import SciRooPlot as S
+pm = S.PlotManager("unread")
+h = ROOT.TH1D("h", "", 1, 0.0, 1.0)
+h.SetBinContent(1, -1.0)
+pm.AddDataSource("s", [h])
+pm.AddBasePlot(S.PlotManager.MakeBasePlot("1d"))
+for name in ("first", "missing", "last"):
+    plot = S.Plot(name, "g", "1d")
+    plot[1].AddData("h" if name != "missing" else name, "s")
+    plot[1]["Y"].SetLog()
+    pm.AddPlot(plot)
+pm.SetOutputDirectory({unread!r})
+reader, writer = os.pipe()
+os.close(reader)
+for stream in (1, 2):
+    os.dup2(writer, stream)
+pm.GeneratePlots("png")
+os._exit(7)
+"""
+ended = python(program, config=config)
+written = sorted(os.listdir(os.path.join(unread, "g"))) if os.path.isdir(os.path.join(unread, "g")) else []
+check("messages into a pipe nobody reads are lost, the plots are made", ended.rc == 7 and written == ["first.png", "last.png"], f"exit status {ended.rc}, {written}")
 finish()
