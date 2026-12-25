@@ -803,22 +803,21 @@ def interpolate(num, den, exp):
         return [sp.Eval(x) for x in num.x]
 
     ys = [den.y[i] for i in order]
-    values = spline(ys)
+    # values of one sign: through their logarithms, with the errors relative to them
+    sign = 1 if all(y > 0 for y in ys) else (-1 if all(y < 0 for y in ys) else 0)
+    values = [sign * math.exp(v) for v in spline([math.log(abs(y)) for y in ys])] if sign else spline(ys)
     errors = None
     if den.kind != "none":
-        low = spline([ys[k] - (den.e[i] if den.kind == "sym" else den.lo[i]) for k, i in enumerate(order)])
-        high = spline([ys[k] + (den.e[i] if den.kind == "sym" else den.hi[i]) for k, i in enumerate(order)])
+        sides = (den.e, den.e) if den.kind == "sym" else (den.lo, den.hi)
+        low, high = ([abs(e * v) if sign else abs(e) for e, v in zip(spline([side[i] / (abs(den.y[i]) if sign else 1) for i in order]), values)] for side in sides)
         if num.kind == "sym":
-            errors = [math.sqrt(0.5 * ((v - lo) ** 2 + (hi - v) ** 2)) for v, lo, hi in zip(values, low, high)]
+            errors = [math.sqrt(0.5 * (lo**2 + hi**2)) for lo, hi in zip(low, high)]
         elif num.kind == "asym":
-            errors = ([abs(v - lo) for v, lo in zip(values, low)], [abs(hi - v) for v, hi in zip(values, high)])
+            errors = (low, high)
     lo, hi = exp.denRange if exp.denRange else (xs[0], xs[-1])
     if any((x < lo or x > hi) and not skip for x, skip in zip(num.x, inEmptyBin)):
         exp.warn(f"points of {exp.num} are outside the range")
     values = [0.0 if skip else v for v, skip in zip(values, inEmptyBin)]
-    oneSign = all(y > 0 for y in ys) or all(y < 0 for y in ys)
-    if oneSign and any((v <= 0) if ys[0] > 0 else (v >= 0) for v, skip in zip(values, inEmptyBin) if not skip):
-        exp.warn(f"The interpolation of {exp.den} for")
     return values, errors
 
 

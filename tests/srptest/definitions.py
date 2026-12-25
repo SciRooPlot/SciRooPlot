@@ -49,9 +49,10 @@ PY_SPECIAL = ("__init__", "__call__", "__getitem__", "__iadd__")
 def python_interface():
     """every overload of the Python bindings: (class, method, ((parameter, type, default or None), ...)), in binding order"""
     overloads = []
-    for className in dir(S):
-        cls = getattr(S, className)
-        if not isinstance(cls, type) or className.endswith("_t"):
+    classes = {name: cls for name, cls in vars(S).items() if isinstance(cls, type)}
+    classes |= {name: nested for cls in list(classes.values()) for name, nested in vars(cls).items() if isinstance(nested, type)}  # PlotManager.DataSource
+    for className, cls in sorted(classes.items()):
+        if className.endswith("_t"):
             continue
         for method in cls.__dict__:
             if method.startswith("_") and method not in PY_SPECIAL:
