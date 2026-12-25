@@ -177,7 +177,7 @@ for sh in SHELLS:
     with open(os.path.join(folder, "def.py"), "a") as f:
         f.write("raise SystemExit(3)\n")
     out = shell("plot g p list; echo status $?", sh, config=config)
-    check(f"{sh}: a failing program stops plot, non-zero exit status", "status 0" not in out.stdout and " - p from group g" not in out.stdout and not out.warnings(), out.tail())
+    check(f"{sh}: a failing program stops plot, non-zero exit status", "status 0" not in out.stdout and " - p from group g" not in out.stdout and not out.warnings() and any("def.py stopped with an error, nothing is plotted" in e for e in out.errors()), out.tail())
     # a program that saves another project's definitions
     config = config_folder(f"config_{sh}_foreign")
     python_project(config, os.path.join(config, "..", f"own_{sh}"), "own")
@@ -249,6 +249,15 @@ else:
         out = shell("for i in 1 2 3 4 5 6; do (sleep 0.$i; plot '.+' '.+' list; echo status $?) & done; wait", sh, config=config)
         check(f"{sh}: six plot commands at once after a change of a C++ program all plot", out.stdout.count("status 0") == 6 and out.stdout.count(" - myFirstPlot") == 6 and not out.warnings(), out.tail())
 
+    path = os.path.join(folder, "src", "DefinePlots.cpp")
+    with open(path) as f:
+        text = f.read()
+    with open(path, "w") as f:
+        f.write(text.replace(";", "", 1))
+    out = shell("plot '.+' '.+' list; echo status $?", config=config)
+    check("after the messages of the compiler, plot says that the program was not built and nothing is plotted", "status 1" in out.stdout and " - myFirstPlot" not in out.stdout and "nothing is plotted: fix the first error above" in out.stderr.strip().splitlines()[-1], out.tail())
+    with open(path, "w") as f:
+        f.write(text)
     # a source put back from an older backup is compiled again
     path = os.path.join(folder, "src", "DefinePlots.cpp")
     for sh in SHELLS:
