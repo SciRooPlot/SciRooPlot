@@ -1,6 +1,7 @@
 """plot (the shell function of env.sh) runs the program of the current project before plotting exactly when its stored definitions are
 older than the program, than a Python file next to it or one folder below (a module it imports), or, for a C++ program in a CMake build
-folder, than the program rebuilt from changed sources, or when srp set gave a setting the program declares another value or the project another program; never when
+folder, than the program rebuilt from changed sources, when one of these files holds something else than at the last run (one put back from
+an older backup, or saved while the program ran), or when srp set gave a setting the program declares another value or the project another program; never when
 nothing changed, only other files did or a setting was set to the value it had. It then plots what the program
 saved. A failing program stops plot with a non-zero exit status before anything is plotted; a program that saved another project's
 definitions is named in a warning (once: the plot program run by plot does not warn again); a missing program is named in a warning
@@ -125,6 +126,33 @@ for sh in SHELLS:
     out = shell("plot g p list", sh, config=config)
     check(f"{sh}: a changed module of a program in a linked folder re-runs the program", out.rc == 0 and "second" in plots_info(config, "proj")[1], out.tail())
 
+# a program or module put back from a backup, older than the stored definitions, and one saved while the program ran are run again, once
+for sh in SHELLS:
+    config = config_folder(f"config_{sh}_restored")
+    folder = os.path.normpath(os.path.join(config, "..", f"restored_{sh}"))
+    python_project(config, folder, "proj")
+    infoFile = os.path.join(config, "proj", "plots.info")
+    shell("plot .+ .+ list", sh, config=config)
+    for name, old, new in (("def.py", '"g"', '"edited"'), ("helper.py", "first", "second")):
+        path = os.path.join(folder, name)
+        shutil.copy2(path, path + ".backup")
+        before = shell("plot .+ .+ list", sh, config=config).stdout + plots_info(config, "proj")[1]
+        with open(path, "w") as f:
+            f.write(open(path + ".backup").read().replace(old, new))
+        edited = shell("plot .+ .+ list", sh, config=config).stdout + plots_info(config, "proj")[1]
+        os.replace(path + ".backup", path)
+        out = shell("plot .+ .+ list", sh, config=config)
+        stamp = os.stat(infoFile).st_mtime
+        check(f"{sh}: {name} put back from an older backup is run", edited != before and out.rc == 0 and out.stdout + plots_info(config, "proj")[1] == before, out.tail())
+        shell("plot .+ .+ list", sh, config=config)
+        check(f"{sh}: {name} put back is run once", os.stat(infoFile).st_mtime == stamp)
+    path = os.path.join(folder, "def.py")
+    with open(path, "a") as f:
+        f.write(f"text = open({path!r}).read()\nif '\"p\", \"g\"' in text: open({path!r}, 'w').write(text.replace('\"p\", \"g\"', '\"p\", \"changed_meanwhile\"', 1))\npm.SaveProject()\n")
+    shell("plot .+ .+ list", sh, config=config)
+    out = shell("plot .+ .+ list", sh, config=config)
+    check(f"{sh}: a program saved while it ran is run again", "from group changed_meanwhile" in out.stdout, out.tail())
+
 # a program run by hand says what it saved and how the plots are made; run by plot it does not
 config = config_folder("config_by_hand")
 folder = os.path.normpath(os.path.join(config, "..", "by_hand"))
@@ -208,6 +236,16 @@ else:
         out = shell("for i in 1 2 3 4 5 6; do (sleep 0.$i; plot '.+' '.+' list; echo status $?) & done; wait", sh, config=config)
         check(f"{sh}: six plot commands at once after a change of a C++ program all plot", out.stdout.count("status 0") == 6 and out.stdout.count(" - myFirstPlot") == 6 and not out.warnings(), out.tail())
 
+    # a source put back from an older backup is compiled again
+    path = os.path.join(folder, "src", "DefinePlots.cpp")
+    for sh in SHELLS:
+        shutil.copy2(path, path + ".backup")
+        with open(path, "w") as f:
+            f.write(open(path + ".backup").read().replace('"myFirstPlot"', '"editedPlot"'))
+        edited = shell("plot '.+' '.+' list", sh, config=config)
+        os.replace(path + ".backup", path)
+        out = shell("plot '.+' '.+' list", sh, config=config)
+        check(f"{sh}: a C++ source put back from an older backup is compiled and run", " - editedPlot" in edited.stdout and " - myFirstPlot" in out.stdout and " - editedPlot" not in out.stdout, edited.tail() + out.tail())
     # the build folder deleted, the sources still there: the warning names the commands that build the program again (they do), the
     # stored definitions are used meanwhile; srp cd goes to the sources
     for sh in SHELLS:
