@@ -7,6 +7,7 @@ part of its range. A plot that ROOT throws an exception on while painting is rep
 with that reason). A TGraphMultiErrors without y error sets (ROOT crashes on it) is drawn as a TGraph, with a warning. Data without points
 (a graph, a 1d TEfficiency without events) first in its pad is not drawn and leaves the frame to the data after it. A pad without data
 whose log axis is given a range from zero or below draws that axis from three decades below its end, with the warning that the lower range is ignored;
+an axis without extent, with infinite or undefined ends, or whose extent ROOT cannot compute with is reported (its pad stays empty);
 a function giving the frame whose range on a log x axis ends right above zero is drawn on a linear axis, with a warning.
 Covers: crashes on NaN points of TGraphMultiErrors and on empty 2d graphs, misplaced errors of
 2d graphs after removing NaN points, the whole run lost to one plot ROOT could not paint, a map of one value painted in the lowest
@@ -15,6 +16,7 @@ colour (its scale had equal ends), the reasons given for a function NaN everywhe
 """
 
 import math
+from array import array
 
 from srptest import (
     DATA_KINDS,
@@ -94,6 +96,21 @@ UNDRAWABLE = {"gaps": ("3*sqrt(sin(x))", 2.0, 3.2), "infinite": ("1e308+x", 0.5,
 for name, (text, _, _) in UNDRAWABLE.items():
     plot = S.Plot(f"a_undrawable_{name}", "robust", "1d")
     plot[1].AddFunction(text).SetRangeX(0.0, 20.0)
+    p.pm.AddPlot(plot)
+
+# axes ROOT cannot draw (reported): without extent, with infinite or undefined ends, longer than the largest number, too short to divide
+BAD_AXES = {
+    "never_filled": (ROOT.TH1D("never_filled", "", 10, 0.0, 0.0), "X"),
+    "endless": (ROOT.TH1D("endless", "", 10, -math.inf, math.inf), "X"),
+    "undefined": (ROOT.TH1D("undefined", "", 10, math.nan, math.nan), "X"),
+    "huge": (ROOT.TGraph(2, array("d", [1.0, 2.0]), array("d", [-1.7e308, 1.7e308])), "Y"),
+    "tiny": (ROOT.TGraph(2, array("d", [1.0, 2.0]), array("d", [5e-324, 1e-323])), "Y"),
+    "fine": (ROOT.TGraph(2, array("d", [1.0, 2.0]), array("d", [1e-100, 2e-100])), None),
+}
+p.source("bad_axes", {name: data for name, (data, _) in BAD_AXES.items()})
+for name in BAD_AXES:
+    plot = S.Plot(f"axis_{name}", "axes", "1d")
+    plot[1].AddData(name, "bad_axes")
     p.pm.AddPlot(plot)
 
 # a 2d function that is NaN or infinite somewhere: ROOT leaves its 3d view empty (one that is a number everywhere is not reported)
@@ -264,6 +281,10 @@ for name, (text, low, high) in UNDRAWABLE.items():
     check(f"a function ROOT cannot draw has a frame of the values it has: {name}", bool(frame) and frame["X"] == (0.0, 20.0) and low < frame["Y"][1] < high, f"frame {frame}")
     said = [line for line in run.warnings() if text in line]
     check(f"a function ROOT cannot draw is reported: {name}", len(said) == 1 and "ROOT cannot draw it" in said[0], " | ".join(said))
+said = p.plot("axes").warnings("ROOT cannot draw such an axis")
+for name, (_, axis) in BAD_AXES.items():
+    own = [line for line in said if f"axis_{name} " in line]
+    check(f"an axis ROOT cannot draw is reported: {name}", len(own) == 1 and f"The {axis} axis of pad 1 goes from" in own[0] if axis else not own, " | ".join(own))
 for name, text in UNDEFINED_2D.items():
     said = [line for line in run.warnings() if text in line]
     reported = len(said) == 1 and "is NaN or infinite in parts of its range, e.g. at (" in said[0]

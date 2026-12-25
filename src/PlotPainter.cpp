@@ -1215,7 +1215,7 @@ void PlotPainter::FinishPad(pad_state_t& padState)
   } else if (padState.FlatFrame()) {
     hints.HintHBars(pad_ptr);
   }
-  if (axisHist_ptr && !hbarFrame && !polarFrame && !polargram && padState.padProjection.empty()) hints.ReportUnseen(pad_ptr, axisHist_ptr);
+  if (axisHist_ptr && !hbarFrame && !polarFrame && !polargram && padState.padProjection.empty() && !hints.ReportUndrawableAxis(pad_ptr, axisHist_ptr)) hints.ReportUnseen(pad_ptr, axisHist_ptr);
   hints.HintAlikeData(pad_ptr);
   hints.HintInvisibleData(pad_ptr);
   hints.HintHollowFill(pad_ptr);
@@ -2289,8 +2289,8 @@ bool PlotPainter::FitsFrame(item_state_t& state, T data_ptr, const string& optio
         const double_t ax = x[other] - x[0], ay = y[other] - y[0], bx = x[i] - x[0], by = y[i] - y[0];
         onLine = std::abs(ax * by - ay * bx) <= 1e-12 * std::hypot(ax, ay) * std::hypot(bx, by);
       }
-      if (other < n && !points && onLine) {  // (points at one place are painted as one cell)
-        Warn(state, "The points of 2d graph {} lie on one line: ROOT finds no triangles to interpolate between, nothing is drawn with drawing option {} (points draw them).", DataName(*data), optionName);
+      if (n > 0 && !points && onLine) {
+        Warn(state, "The points of 2d graph {} lie on one line or at one place: ROOT finds no triangles to interpolate between, nothing is drawn with drawing option {} (points draw them).", DataName(*data), optionName);
       }
     }
     if (projection != padProjection) {
