@@ -80,6 +80,16 @@ for i, case in enumerate(todo):
     out = shell(f"SCIROOPLOT_DATA_DIR={broken}; srp {case['kind']} free deep/folder; echo status $?", case["shell"], config=config, cwd=other)
     check(f"leaves no folder when the template cannot be copied: {what}", "status 1" in out.stdout and "deep" not in os.listdir(other) and config_files(config) == before, out.tail())
     if "cpp" in case["kind"]:  # a name that is no project name is refused before the project is built: cmake is not called
+        # CMake ends the path at a semicolon and emptied the folder named by what stands before it
+        os.makedirs(os.path.join(other, "thesis"))
+        open(os.path.join(other, "thesis", "chapter"), "w").close()
+        out = shell(f"srp {case['kind']} free 'thesis;old'; echo status $?", case["shell"], config=config, cwd=other)
+        check(
+            f"refuses a folder with a semicolon and leaves the folders beside it alone: {what}",
+            "status 1" in out.stdout and "CMake cannot build in" in out.stderr and os.listdir(os.path.join(other, "thesis")) == ["chapter"] and not os.path.exists(os.path.join(other, "thesis;old")) and config_files(config) == before,
+            out.tail(),
+        )
+        shutil.rmtree(os.path.join(other, "thesis"))
         stub = config_folder(f"stub{i}")
         with open(os.path.join(stub, "cmake"), "w") as f:
             f.write(f'#!/bin/sh\ntouch "{stub}/called"\nexit 1\n')
