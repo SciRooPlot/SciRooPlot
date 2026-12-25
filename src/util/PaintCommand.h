@@ -31,7 +31,13 @@ class PaintCommand : public TExec
 {
  public:
   PaintCommand(const std::string& name, const std::string& command) : TExec(name.data(), command.data()) {}
+  // for a canvas in a web browser and for any other (empty: nothing to do there): only the command of the canvas painted is compiled
+  PaintCommand(const std::string& name, const std::string& webCommand, const std::string& command);
   void Exec(const char* command = "") override;
+
+ private:
+  bool mHasWebCommand{};
+  std::string mCommand;  // for the other canvases, if there is one for the web
 };
 
 }  // namespace SciRooPlot::util

@@ -20,7 +20,9 @@
 
 #include "SciRooPlot/Logger.h"
 
+#include <TCanvas.h>
 #include <TInterpreter.h>
+#include <TVirtualPad.h>
 
 #include <map>
 #include <string>
@@ -29,6 +31,13 @@ using std::string;
 
 namespace SciRooPlot::util
 {
+PaintCommand::PaintCommand(const string& name, const string& webCommand, const string& command)
+  : TExec(name.data(), fmt::format("if (gPad->GetCanvas()->IsWeb()) {{ {} }}{}", webCommand, (command.empty()) ? "" : fmt::format(" else {{ {} }}", command)).data()),
+    mHasWebCommand(true),
+    mCommand(command)
+{
+}
+
 //**************************************************************************************************
 /**
  * Runs the command, compiled as a function the first time any object with this command runs.
@@ -38,11 +47,13 @@ void PaintCommand::Exec(const char* command)
 {
   using function_t = void (*)();
   static std::map<string, function_t> functions;
-  const string code = GetTitle();
-  if ((command && *command) || code.empty()) {
+  const bool isWeb = gPad && gPad->GetCanvas() && gPad->GetCanvas()->IsWeb();
+  const string code = (mHasWebCommand && !isWeb) ? mCommand : GetTitle();
+  if (command && *command) {
     TExec::Exec(command);
     return;
   }
+  if (code.empty()) return;
   auto entry = functions.find(code);
   if (entry == functions.end()) {
     const string name = fmt::format("SciRooPlotPaintCommand{}", functions.size());

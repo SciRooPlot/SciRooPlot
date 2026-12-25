@@ -537,7 +537,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   const string webCode =
     fmt::format("{{ gROOT->ProcessLine(Form(\"{{ auto* w = (TWebCanvas*)%p; w->SetPaletteDelivery(3); if (!w->IsFixedSize()) w->SetCanvasSize({}, {}); }}\", (void*)gPad->GetCanvas()->GetCanvasImp())); gStyle->SetOptTitle({});{}{} }}",
                 static_cast<uint32_t>(canvasWidth), static_cast<uint32_t>(canvasHeight), webTitles ? 1 : 0, webOnce, webEachPaint);
-  TExec* webExec = new util::PaintCommand("web_canvas", fmt::format("if (gPad->GetCanvas()->IsWeb()) gROOT->ProcessLine({});", CppQuoted(webCode)));
+  TExec* webExec = new util::PaintCommand("web_canvas", fmt::format("gROOT->ProcessLine({});", CppQuoted(webCode)), "");
   webExec->SetBit(kCanDelete);
   canvas_ptr->GetListOfPrimitives()->AddFirst(webExec);
   // the colours of the canvas that are not predefined by ROOT are defined by its first primitive, so that a canvas read from a file
@@ -552,10 +552,9 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   }
   // last primitive of the canvas: restores the global settings after the pads were painted (the web canvas gets those of the whole canvas)
   const string webGlobals = WebGlobalsCommand(webTitles, webTextFormat, webCandleRanges);
-  DrawExec(
-    "reset_globals",
-    fmt::format("if (gPad->GetCanvas()->IsWeb()) {{{} }} else {{ gStyle->SetOptTitle(1); gStyle->SetPalette({}); gStyle->SetPaintTextFormat(\"g\"); TCandle::SetBoxRange(0.5); TCandle::SetWhiskerRange(1.); }}",
-                webGlobals, static_cast<int32_t>(kBird)));
+  TExec* resetExec = new util::PaintCommand("reset_globals", webGlobals, fmt::format("gStyle->SetOptTitle(1); gStyle->SetPalette({}); gStyle->SetPaintTextFormat(\"g\"); TCandle::SetBoxRange(0.5); TCandle::SetWhiskerRange(1.);", static_cast<int32_t>(kBird)));
+  resetExec->SetBit(kCanDelete);
+  resetExec->Draw();
   canvas_ptr->Modified();
   canvas_ptr->Update();
   return canvas_ptr;

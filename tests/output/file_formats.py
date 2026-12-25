@@ -74,7 +74,7 @@ check("mode root+: no errors", not reference.errors(), " | ".join(reference.erro
 # what the canvas runs at every paint for ROOT's web canvas: one short command holding the code as a text, which is compiled only
 # in a web canvas (the interpreter keeps the memory of all it compiles); the text is code that compiles
 webCommand = reference.canvas("image1", "images").GetListOfPrimitives().FindObject("web_canvas").GetTitle()
-webText = re.fullmatch(r'if \(gPad->GetCanvas\(\)->IsWeb\(\)\) gROOT->ProcessLine\((".*")\);', webCommand, re.S)
+webText = re.fullmatch(r'if \(gPad->GetCanvas\(\)->IsWeb\(\)\) \{ gROOT->ProcessLine\((".*")\); \}', webCommand, re.S)
 check("the code for the web canvas is a text of the command run at every paint", webText is not None, webCommand[:200])
 compiles = webText is not None and ROOT.gInterpreter.Declare(f"const char* srpWebCode = {webText.group(1)};") and ROOT.gInterpreter.Declare(f"void srpWebCanvas() {ROOT.srpWebCode}")
 check("the code for the web canvas compiles", bool(compiles), webCommand[:200])
