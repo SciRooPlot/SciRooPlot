@@ -8,10 +8,10 @@ integers beyond 64 bits make it floating point, an empty cell of a numeric colum
 tab-separated tables too); a header starting or ending with a delimiter (a tab as well) names a column without name; a column with text is text (usable in filters). Column names that are no C++
 identifiers can be requested as they are. A table that cannot be read is reported with the reason, and only its plots are lost: lines
 with another number of fields, no data, a value not matching its column (for each
-request); spaces around the delimiters, a cell of spaces in a column of numbers and spaces beyond the tab that starts or ends a line with an empty cell (ROOT reads them as a value), decimal commas and a comment after a number in the first row (the column is text, since # starts a comment only on a line of its own) are warned about. A program that set a locale with a decimal comma reads
+request), a number beyond the range of floating point numbers; spaces around the delimiters, a cell of spaces in a column of numbers and spaces beyond the tab that starts or ends a line with an empty cell (ROOT reads them as a value), decimal commas and a comment after a number in the first row (the column is text, since # starts a comment only on a line of its own) are warned about. A program that set a locale with a decimal comma reads
 tables and writes numbers into its plots as any other, and keeps its locale.
 Covers: decimals after integer rows, inf and a BOM in CSV files, the type inference of CSV columns,
-a value not matching its column reported for each request, a bad CSV value (only its plot lost), the ROOT error for a graph of points with x values that
+a value not matching its column reported for each request, a number too large or too close to zero for a floating point number reported as such, a bad CSV value (only its plot lost), the ROOT error for a graph of points with x values that
 are not finite. Columns aligned with several spaces or tabs are read as if one space was between the values; the names of the columns may
 stand in a comment line right above rows of numbers.
 """
@@ -116,6 +116,8 @@ FAILING = {  # file: (content, the error, it is a warning)
     "hash_among_comments.csv": ("a,c\n1,x#1\n# between\n2,y\n", "line 2 contains a '#', which starts a comment in a table with comment lines among its rows (line 3)", False),
     "comment_after_value.csv": ("# runs\na,b\n1 # first,2\n2,3\n", "line 3 has a comment after a number ('1 # first'): column a is read as text", True),
     "bad_value.csv": ("a,b\n1,2\n2,3\n3,x\n", "does not match the type of its column", False),
+    "huge_value.csv": ("a,b\n1,2.5\n2,1e400\n", "contains a number beyond the range of floating point numbers", False),
+    "tiny_value.csv": ("a,b\n1,2.5\n2,1e-320\n", "contains a number beyond the range of floating point numbers", False),
     "spaces_around.csv": ("a ,b\n1 ,2.5\n", "has spaces around its delimiters (line 1)", True),
     "tabs_space_first.tsv": ("a\tb\n1\t2\n \t3\n3\t4\n", "has spaces before the tab starting line 3, which are not read as an empty cell", True),
     "tabs_space_last.tsv": ("b\ta\n1\t2\n3\t \n5\t6\n", "has spaces after the tab ending line 3, which are not read as an empty cell", True),
@@ -207,7 +209,7 @@ check("a filter with text in single quotes selects nothing: the warning says whi
 failed = p.plot("failing")
 for file_name, (_, text, isWarning) in FAILING.items():
     name = file_name.rsplit(".", 1)[0]
-    lines = [line for line in (failed.warnings() if isWarning else failed.errors()) if text in line and p.path(file_name) in line or (name == "bad_value" and text in line and "bad_value:" in line)]
+    lines = [line for line in (failed.warnings() if isWarning else failed.errors()) if text in line and p.path(file_name) in line or (name in ("bad_value", "huge_value", "tiny_value") and text in line and f"{name}:" in line)]
     made = bool(failed.canvas(name, "failing"))
     if isWarning:
         # the values are read as text, the column names with their spaces or taken from the values: the plot of a lost as by the warning

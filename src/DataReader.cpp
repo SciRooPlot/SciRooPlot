@@ -3149,7 +3149,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
             rejected.push_back(info);
           }
         } catch (const std::exception& e) {
-          if (type == "table" && dynamic_cast<const std::invalid_argument*>(&e)) throw;  // the csv reader or an expression: handled below
+          if (type == "table" && (dynamic_cast<const std::invalid_argument*>(&e) || dynamic_cast<const std::out_of_range*>(&e))) throw;  // the csv reader or an expression: handled below
           rejected.push_back(info);
           logger::error("Invalid query for {} ({}): {}.", what, info->GetDescription(), error_reason(e, rootOutput.Text().substr(outputStart)));
         }
@@ -3190,13 +3190,17 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
         ++nRequests;
       }
     } catch (const std::exception& e) {
-      if (type == "table" && dynamic_cast<const std::invalid_argument*>(&e)) {
-        // thrown by the csv reader if a value does not match the column type deduced from the first lines, but just as well by an
-        // expression of a request (e.g. std::stod): only one by one the requests that are fine are kept
+      const bool beyondRange = dynamic_cast<const std::out_of_range*>(&e);
+      if (type == "table" && (dynamic_cast<const std::invalid_argument*>(&e) || beyondRange)) {
+        // thrown by the csv reader if a value does not match the column type deduced from the first lines (std::invalid_argument) or is
+        // a number a double cannot hold (std::out_of_range), but just as well by an expression of a request (e.g. std::stod): only one
+        // by one the requests that are fine are kept
         if (infos.size() > 1) {
           for (auto info : infos) {
             if (std::find(rejected.begin(), rejected.end(), info) == rejected.end()) processGroup({info}, sequential);
           }
+        } else if (beyondRange) {
+          logger::error("Cannot read {} ({}): it contains a number beyond the range of floating point numbers (above 1.8e308, or closer to zero than 2.2e-308), or an expression failed ({}).", what, infos[0]->GetDescription(), util::without_final_period(e.what()));
         } else {
           logger::error("Cannot read {} ({}): it contains a value that does not match the type of its column, or an expression failed ({}).", what, infos[0]->GetDescription(), util::without_final_period(e.what()));
         }
