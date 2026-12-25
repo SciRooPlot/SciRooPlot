@@ -3742,11 +3742,11 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
   auto& drawOption = padState.drawOption;
   if (axisHist_ptr->InheritsFrom(TH2Poly::Class())) return;
   const int32_t frameDim = axisHist_ptr->GetDimension();
-  for (auto axisLabel : {'X', 'Y'}) {  // the axis of the frame histogram
-    if (axisLabel == 'Y' && frameDim == 1) continue;
+  for (auto axisLabel : {'X', 'Y', 'Z'}) {  // the axis of the frame histogram
+    if ((axisLabel == 'Y' && frameDim == 1) || (axisLabel == 'Z' && frameDim < 3)) continue;
     const char padLabel = HBarAxis(axisLabel, hbarFrame);  // where it is drawn
     const char valueLabel = (hbarFrame) ? 'X' : 'Y';       // the pad axis of the contents of a 1d frame
-    const TAxis* axis = (axisLabel == 'X') ? axisHist_ptr->GetXaxis() : axisHist_ptr->GetYaxis();
+    TAxis* axis = (axisLabel == 'X') ? axisHist_ptr->GetXaxis() : ((axisLabel == 'Y') ? axisHist_ptr->GetYaxis() : axisHist_ptr->GetZaxis());
     optional<double_t> userMin = MinRange(pad, padDefaults, padLabel);
     optional<double_t> userMax = MaxRange(pad, padDefaults, padLabel);
     // an axis without positive range (its bins or the upper range set) loses its log scale (ApplyAxisSettings): a lower range at or below
@@ -3795,12 +3795,11 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
     // where the other end of the user range hides bins, it is the range of the bins shown (one extra paint of a 1d frame)
     const bool automaticMin = axisHist_ptr->GetMinimumStored() == kUnsetRange;
     const bool automaticMax = axisHist_ptr->GetMaximumStored() == kUnsetRange;
-    TAxis* widenedAxis = (axisLabel == 'X') ? axisHist_ptr->GetXaxis() : axisHist_ptr->GetYaxis();
-    const bool hadRange = widenedAxis->TestBit(TAxis::kAxisRange);
-    const int32_t firstBin = widenedAxis->GetFirst(), lastBin = widenedAxis->GetLast();
-    const auto [firstShown, lastShown] = BinRange(widenedAxis, (userMin) ? nullopt : rangeMin, (userMax) ? nullopt : rangeMax);
+    const bool hadRange = axis->TestBit(TAxis::kAxisRange);
+    const int32_t firstBin = axis->GetFirst(), lastBin = axis->GetLast();
+    const auto [firstShown, lastShown] = BinRange(axis, (userMin) ? nullopt : rangeMin, (userMax) ? nullopt : rangeMax);
     const bool hidesBins = (automaticMin || automaticMax) && firstShown <= lastShown && (firstShown > firstBin || lastShown < lastBin);
-    if (hidesBins) widenedAxis->SetRange(firstShown, lastShown);
+    if (hidesBins) axis->SetRange(firstShown, lastShown);
     // the colours of a map span the bins shown: those the range or log scale of its other axis leaves out do not count either
     TAxis* otherAxis = (frameDim != 2) ? nullptr : ((axisLabel == 'X') ? axisHist_ptr->GetYaxis() : axisHist_ptr->GetXaxis());
     std::pair<int32_t, int32_t> otherRange{};  // as it was (0, 0: none)
@@ -3829,7 +3828,7 @@ void PlotPainter::WidenFrame(item_state_t& state, const string& drawOptAxis)
     if (frameDim == 1) {
       std::tie(keptMin, keptMax) = FrameValues(pad_ptr, (hbarFrame) ? 'X' : 'Y');
     }
-    if (hidesBins) widenedAxis->SetRange((hadRange) ? firstBin : 0, (hadRange) ? lastBin : 0);
+    if (hidesBins) axis->SetRange((hadRange) ? firstBin : 0, (hadRange) ? lastBin : 0);
     if (otherAxis) otherAxis->SetRange(otherRange.first, otherRange.second);
     TH1* extended = ExtendFrameAxis(axisHist_ptr, axisLabel, userMin, userMax, rangeMin, rangeMax);
     if (automaticMin) extended->SetMinimum(keptMin);
@@ -6962,7 +6961,7 @@ TH1* PlotPainter::ExtendFrameAxis(const TH1* frame, char axisLabel, optional<dou
                                   optional<double_t> rangeMin, optional<double_t> rangeMax)
 {
   const int32_t dim = frame->GetDimension();
-  const int32_t extendedDim = (axisLabel == 'X') ? 0 : 1;
+  const int32_t extendedDim = axisLabel - 'X';
   const array<const TAxis*, 3> axes = {frame->GetXaxis(), frame->GetYaxis(), frame->GetZaxis()};
   // a range wholly outside the frame (20 to 30 for data from 0 to 10) also needs an edge at its inner end: a range is shown
   // in whole bins, so with the one added bin from 10 to 30 the axis would start at 10
@@ -6999,12 +6998,13 @@ TH1* PlotPainter::ExtendFrameAxis(const TH1* frame, char axisLabel, optional<dou
   extended->SetBit(kCanDelete);
   const int32_t shiftX = (extendedDim == 0) ? shift : 0;
   const int32_t shiftY = (extendedDim == 1) ? shift : 0;
+  const int32_t shiftZ = (extendedDim == 2) ? shift : 0;
   for (int32_t binZ = 1; binZ <= axes[2]->GetNbins(); ++binZ) {
     for (int32_t binY = 1; binY <= axes[1]->GetNbins(); ++binY) {
       for (int32_t binX = 1; binX <= axes[0]->GetNbins(); ++binX) {
-        if (binX + shiftX < 1 || binY + shiftY < 1) continue;  // a dropped bin
+        if (binX + shiftX < 1 || binY + shiftY < 1 || binZ + shiftZ < 1) continue;  // a dropped bin
         const int32_t bin = frame->GetBin(binX, binY, binZ);
-        const int32_t newBin = extended->GetBin(binX + shiftX, binY + shiftY, binZ);
+        const int32_t newBin = extended->GetBin(binX + shiftX, binY + shiftY, binZ + shiftZ);
         extended->SetBinContent(newBin, frame->GetBinContent(bin));
         extended->SetBinError(newBin, frame->GetBinError(bin));
       }

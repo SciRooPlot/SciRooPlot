@@ -17,13 +17,14 @@ A map of values crossing zero is painted on an empty frame: the frame stays whit
 range of the data inside the frame) and in the cells the z range or the lowest colour level leave out (the polygons of a TH2Poly are
 coloured over the z range of the pad as well); colz_clamped paints the cells of the data below the z minimum in the lowest colour, not the
 frame around them.
+The frame of 3d data is widened along x, y and z alike, a 3d function drawn across it; the colours of a 3d histogram keep their range.
 Covers: range beyond the axis, exact ends on graph frames, log y headroom, bins outside the frame, formulas spanning the pad range,
-the empty frame of a map of values crossing zero."""
+the empty frame of a map of values crossing zero, z ranges of 3d data beyond its axis ignored without a message."""
 
 import math
 import re
 
-from srptest import BINNED_AXES, DATA_1D, DATA_2D, DATA_KINDS, ROOT, Project, S, add_data, cases, check, close, describe, finish, formula, has_variant, in_chunks, is_data, own, pixels, source_of
+from srptest import BINNED_AXES, DATA_1D, DATA_2D, DATA_3D, DATA_KINDS, ROOT, Project, S, add_data, cases, check, close, describe, finish, formula, has_variant, in_chunks, is_data, own, pixels, source_of
 
 X_RANGES = {"inside": (2.3, 7.7), "beyond": (0.5, 14.0), "above": (1.0, 13.7), "below": (0.5, 10.0), "exact": (1.0, 10.0), "min_only": (3.0, None), "max_only": (None, 7.0)}
 Y_RANGES = {"inside": (2.0, 6.0), "beyond": (0.5, 20.0), "min_only": (2.0, None), "max_only": (None, 30.0)}
@@ -243,7 +244,36 @@ for kind, alias, frame in mapFrames:
         data.SetDrawOption(getattr(S, alias))
     MAP_FRAMES[frame](plot[1], data)
     p.pm.AddPlot(plot)
+# ranges beyond the axes of 3d data (1 to 10), which make the same frame along x, y and z, and those of a 3d formula
+VIEW_RANGES = {"beyond": (-2.0, 14.0), "above": (1.0, 14.0), "below": (-2.0, 10.0)}
+for kind in (*DATA_3D, "formula3d"):
+    for axis in ("", *"XYZ"):
+        for where, limits in VIEW_RANGES.items():
+            plot = S.Plot(f"view_{kind}_{axis}_{where}", "ranges", "2d")
+            if kind == "formula3d":
+                plot[1].AddFunction(formula("tf3"))
+            else:
+                add_data(plot[1], kind)
+            for label in axis:
+                plot[1][label].SetRange(*limits)
+            if axis or where == "beyond":
+                p.pm.AddPlot(plot)
 run = p.plot("ranges")
+for kind in (*DATA_3D, "formula3d"):
+    plain = run.frame_hist(f"view_{kind}__beyond", "ranges")
+    for axis in "XYZ":
+        for where, limits in VIEW_RANGES.items():
+            name, what = f"view_{kind}_{axis}_{where}", f"{kind}, {axis} range {where} the data"
+            frame = run.frame_hist(name, "ranges")
+            if not frame or not plain:
+                check(f"plot made: {what}", False, " | ".join(run.errors()[:2]))
+                continue
+            shown = {label: (a.GetBinLowEdge(a.GetFirst()), a.GetBinUpEdge(a.GetLast())) for label, a in zip("XYZ", (frame.GetXaxis(), frame.GetYaxis(), frame.GetZaxis()))}
+            check(f"3d frame ends at the requested range: {what}", all(close(a, b) for a, b in zip(shown[axis], limits)), f"{shown[axis]} instead of {limits}")
+            check(f"colours of a widened 3d frame unchanged: {what}", close(frame.GetMinimum(), plain.GetMinimum()) and close(frame.GetMaximum(), plain.GetMaximum()), f"{frame.GetMinimum()} to {frame.GetMaximum()}, without range {plain.GetMinimum()} to {plain.GetMaximum()}")
+            for func in (obj for obj in run.objects(name, "ranges") if obj.InheritsFrom("TF3")):
+                spans = ((func.GetXmin(), func.GetXmax()), (func.GetYmin(), func.GetYmax()), (func.GetZmin(), func.GetZmax()))
+                check(f"3d function drawn across the frame: {what}", all(close(a, b) for got, label in zip(spans, "XYZ") for a, b in zip(got, shown[label])), f"function over {spans}, frame {shown}")
 for suffix in TAIL_Y:
     for inName, outName, what in (("inside", "beyond", "at one end of an x range"), ("all_inside", "all_beyond", "at both ends")):
         inside, beyond = (run.frame(f"tail_{name}{suffix}", "ranges") for name in (inName, outName))

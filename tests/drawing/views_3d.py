@@ -168,8 +168,8 @@ for i, case in enumerate(lows):
 BINNED = [(kind, alias) for kind in DATA_2D + DATA_3D if "polygons" not in DATA_KINDS[kind][2] for alias in {"hist2d": ("lego", "surf"), "hist3d": ("box", "iso"), "function2d": ("surf",), "graph2d": ("lego", "surf")}.get(drawn_type(kind), ())]
 VIEW_RANGES = {"inside": (3.2, 7.1), "beyond": (-2.0, 14.0), "partly": (4.0, 14.0), "outside": (20.0, 30.0)}
 placed = cases(
-    {"data": BINNED, "axis": ["X", "Y"], "range": list(VIEW_RANGES)},
-    valid=lambda c: not (c["range"] == "outside" and drawn_type(c["data"][0]) == "function2d") and not (c["range"] != "inside" and "labels" in DATA_KINDS[c["data"][0]][2]),
+    {"data": BINNED, "axis": ["X", "Y", "Z"], "range": list(VIEW_RANGES)},
+    valid=lambda c: (c["axis"] != "Z" or DATA_KINDS[c["data"][0]][0] == 3) and not (c["range"] == "outside" and drawn_type(c["data"][0]) == "function2d") and not (c["range"] != "inside" and "labels" in DATA_KINDS[c["data"][0]][2]),
     always=lambda c: c["data"][0] in ("hist2d", "profile2d", "hist3d", "profile3d", "tf2", "graph2d"),
 )
 for name in ("", "_other"):  # without range, and after a histogram with other axes
