@@ -285,7 +285,7 @@ for start in ("", ":dir"):
     check(f"srp print of a remote file{start or ''}", out.rc == 0 and found == want, out.tail())
 
 # a data source of the current project (not an existing file): its inputs as the reader expands them, each object once with where it is
-# (a tree chained over the inputs, other data read from the first input holding it), tables by their data name; a path names a folder
+# (read from the first input holding it; with merged inputs trees chained, histograms added), tables by their data name; a path names a folder
 # or one object (its details, a chained tree with its entries in all, also of inputs written with a variable); the inputs themselves only
 # at verbosity debug
 sourceFolder = config_folder("source_files")
@@ -311,15 +311,20 @@ os.environ["SRP_SOURCE_FILES"] = sourceFolder  # for the inputs of envsrc, in ev
 program = os.path.join(sourceFolder, "define.py")
 with open(program, "w") as fh:
     fh.write(
-        f"from SciRooPlot import PlotManager\npm = PlotManager('sources')\npm.AddDataSource('src', ['{sourceFolder}/run*.root', '{sourceFolder}/spec.csv'])\npm.AddDataSource('envsrc', ['$SRP_SOURCE_FILES/run0.root', '$SRP_SOURCE_FILES/run1.root'])\npm.AddDataSource('folder', '{sourceFolder}/run0.root:dir')\npm.AddDataSource('columnar', '{ntuples}')\npm.SaveProject()\n"
+        f"from SciRooPlot import PlotManager\npm = PlotManager('sources')\npm.AddDataSource('src', ['{sourceFolder}/run*.root', '{sourceFolder}/spec.csv'])\npm.AddDataSource('all', '{sourceFolder}/run*.root').MergeInputs()\npm.AddDataSource('envsrc', ['$SRP_SOURCE_FILES/run0.root', '$SRP_SOURCE_FILES/run1.root']).MergeInputs()\npm.AddDataSource('folder', '{sourceFolder}/run0.root:dir')\npm.AddDataSource('columnar', '{ntuples}')\npm.SaveProject()\n"
     )
 setUp = [run(SRP, "add", "sources", program, os.path.join(sourceFolder, "out"), config=sourceConfig), python(open(program).read(), config=sourceConfig), run(SRP, "select", "sources", config=sourceConfig)]
 check("srp print of a data source: project set up", all(o.rc == 0 for o in setUp), " | ".join(o.tail() for o in setUp))
 out = run(SRP, "print", "src", config=sourceConfig, cwd=sourceFolder)
-want = ["data source src: 4 inputs", "- [TTree] events (chained over 3 inputs)", "- [TH1D] hA (in 2 of 3 inputs: read from the first)", "- [table] spec", "dir/", "- [TH1D] hB (in 1 of 3 inputs)"]
+want = ["data source src: 4 inputs", "- [TTree] events (in 3 of 3 inputs: read from the first)", "- [TH1D] hA (in 2 of 3 inputs: read from the first)", "- [table] spec", "dir/", "- [TH1D] hB (in 1 of 3 inputs)"]
 check("srp print of a data source: each object once, where it is in the inputs, tables by name", out.rc == 0 and [line.strip("| ").strip() for line in out.stdout.splitlines()] == want, out.tail())
+out = run(SRP, "print", "all", config=sourceConfig)
+want = ["data source all: 3 inputs", "- [TTree] events (chained over 3 inputs)", "- [TH1D] hA (added from 2 of 3 inputs)", "dir/", "- [TH1D] hB (in 1 of 3 inputs)"]
+check("srp print of a data source with merged inputs: trees chained, histograms added", out.rc == 0 and [line.strip("| ").strip() for line in out.stdout.splitlines()] == want, out.tail())
 out = run(SRP, "print", "src:events", config=sourceConfig)
-check("srp print of a tree in a data source: its details and its entries chained over the inputs", out.rc == 0 and "- [TTree] events" in out.stdout and "chained over 3 inputs: 60 entries in all" in out.stdout, out.tail())
+check("srp print of a tree in a data source: its details in the first input", out.rc == 0 and "- [TTree] events" in out.stdout and "in 3 of 3 inputs: read from the first" in out.stdout and "in all" not in out.stdout, out.tail())
+out = run(SRP, "print", "all:events", config=sourceConfig)
+check("srp print of a tree in a data source with merged inputs: its details and its entries chained over the inputs", out.rc == 0 and "- [TTree] events" in out.stdout and "chained over 3 inputs: 60 entries in all" in out.stdout, out.tail())
 out = run(SRP, "print", "envsrc:events", config=sourceConfig)
 check("srp print of a tree in a data source of inputs written with a variable: its details and its entries", out.rc == 0 and "- [TTree] events" in out.stdout and "30 entries in all" in out.stdout, out.tail())
 out = run(SRP, "print", "envsrc:hA", config=sourceConfig)
