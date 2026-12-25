@@ -10,7 +10,7 @@ null, which its own reader refuses: they are read back as the largest double and
 Images (Pad::AddImage) are in every format: svg embeds a png, eps and ps a cell array, the bitmaps show the image's pixels, root, xml and
 json hold it in its sub-pad; pdf only from ROOT 6.42 on, before which one warning per run says so (instead of ROOT's line per image).
 The same for multi-panel plots (srptest's LAYOUTS: a grid, ratio panels, a gap with an explicit group, a legend strip with the rows of
-other pads, a flat panel beside a 3D view): as pdf of every data kind, in every mode of a 1d and a 2d histogram (normal variant; the
+other pads, a flat panel beside a 3d view): as pdf of every data kind, in every mode of a 1d and a 2d histogram (normal variant; the
 variants of the data are the single-pad plots' part).
 The canvas of mode root+ holds the code for ROOT's web canvas as a text of the command it runs at every paint, compiled only in a web
 canvas.
@@ -48,7 +48,7 @@ for i, case in enumerate(todo):
     plot = S.Plot(f"{case['mode']}_{i}", "formats/sub", base_of(case["kind"]))
     add_data(plot[1], case["kind"], source_of(case["variant"]), case["variant"])
     p.pm.AddPlot(plot)
-# multi-panel plots; named: the plots of the first test of the output of layouts (maps, legend strip, 1d grid, 3D views)
+# multi-panel plots; named: the plots of the first test of the output of layouts (maps, legend strip, 1d grid, 3d views)
 multi = cases(
     {"mode": MODES, "kind": tuple(DATA_KINDS), "layout": LAYOUTS},
     valid=lambda c: has_layout(c["kind"], c["layout"]) and (c["mode"] == "pdf" or c["kind"] in ("hist", "hist2d")),

@@ -677,13 +677,13 @@ def base_of(kind):
 # Multi-panel plots of a data kind: grid (every panel of <dim>_2x2 draws it; 2d with the colour-scale cell), ratio (1d_2x1_ratio: the
 # kind in both panels, its ratio by itself below each), gap (<dim>_2x1_gap, the panels sharing y or z by ShareAxis), strip (two panels
 # under an empty strip holding a legend with the rows of their data, labelled by a placeholder and in the row), view (beside a 2d
-# histogram drawn as a 3D view sharing z).
+# histogram drawn as a 3d view sharing z).
 LAYOUTS = ("grid", "ratio", "gap", "strip", "view")
 LAYOUT_BASES = ("1d_2x2", "2d_2x2", "1d_2x1_ratio", "1d_2x1_gap", "2d_2x1_gap", "2d_2x1")  # Project(bases=...) of a test using them
 
 
 def has_layout(kind, layout):
-    """whether a multi-panel plot of that layout is made of data of a kind: ratio panels for 1d frames, 3D views beside 2d and 3d data"""
+    """whether a multi-panel plot of that layout is made of data of a kind: ratio panels for 1d frames, 3d views beside 2d and 3d data"""
     dim, _, props = DATA_KINDS[kind]
     if layout == "ratio":
         return dim == 1 and "polar" not in props

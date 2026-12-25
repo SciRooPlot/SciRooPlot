@@ -857,7 +857,7 @@ void PlotManager::OutputWriter::PrepareMacro(TCanvas* canvas)
   // a macro sets every colour by its rgb value, for which ROOT makes indices of its own in the session running it: the definitions by the
   // indices of this session, kept for a canvas read from a file, would change those colours
   if (auto* colors = canvas->GetListOfPrimitives()->FindObject("define_colors")) delete canvas->GetListOfPrimitives()->Remove(colors);
-  set<TObject*> placed;                // the colour scales (a frame drawn twice is one object)
+  set<TObject*> placed;                 // the colour scales (a frame drawn twice is one object)
   map<TObject*, TList*> symbolHolders;  // the graphs of legend rows and the list holding them
   for (TPad* pad : pads) {
     for (TObject* object : *pad->GetListOfPrimitives()) {

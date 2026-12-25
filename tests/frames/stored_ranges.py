@@ -212,7 +212,7 @@ run = p.plot("stored")
 
 
 def ranges(name):
-    """the drawn ranges of a pad: X, Y in axis values, Z the minimum and maximum of the frame; for 3D views the axis ranges of the frame"""
+    """the drawn ranges of a pad: X, Y in axis values, Z the minimum and maximum of the frame; for 3d views the axis ranges of the frame"""
     frame, frameHist = run.frame(name, "stored"), run.frame_hist(name, "stored")
     if frame is None or not frameHist:
         return None

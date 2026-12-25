@@ -3,7 +3,7 @@ titles have the pixel sizes of the layout (31.52 and 39.4 by default, or those g
 them (fractions of the smaller pad side, pixel fonts in pixels), in font 42; drawn 1d data has the line width and marker size of the layout;
 a colour scale is the colour-scale offset away from its frame and the colour-scale width wide (in its panel and in a ColorScale() cell);
 ratio panels of base plots draw their reference line at 1 with few divisions and a centred title.
-The labels and title of an axis are hidden towards a touching panel (below for x, on the left for y) in flat frames; a 3D view or a polar
+The labels and title of an axis are hidden towards a touching panel (below for x, on the left for y) in flat frames; a 3d view or a polar
 drawing shares no x and y axes and keeps its own; a flat panel beside one keeps them hidden (no room for them) with a hint, once per axis.
 Every data kind is drawn in every panel of a base plot of its dimension (1d: a grid with ratio panels, 2d: a grid with one
 colour scale and a gap grid with own scales, 3d: a touching grid), in the map-with-projections layout and in layouts with spanning panels.
@@ -44,7 +44,7 @@ todo = cases(
 
 
 def view(kind):
-    """drawn without flat frame: a 3D view or a polar grid"""
+    """drawn without flat frame: a 3d view or a polar grid"""
     return kind in DATA_3D or kind in DATA_POLAR
 
 
@@ -93,8 +93,8 @@ OWN_SIZES = {  # name: (what pad 1 draws, where the sizes are set, label size, t
     "own label size": ("hist", "pad", 0.06, None, (0.06, False)),
     "own title size": ("hist", "pad", None, 0.07, (0.0, True)),
     "sizes of pad 0": ("hist", "pad 0", 0.06, 0.07, (0.0, False)),
-    "own sizes 0 beside a 3D view": ("lego", "pad", 0.0, 0.0, (0.0, False)),
-    "beside a 3D view": ("lego", "pad", None, None, (0.0, False)),
+    "own sizes 0 beside a 3d view": ("lego", "pad", 0.0, 0.0, (0.0, False)),
+    "beside a 3d view": ("lego", "pad", None, None, (0.0, False)),
 }
 for name, (kind, place, label, title, _) in OWN_SIZES.items():
     plot = S.Plot(name.replace(" ", "_"), "look", "1d_2x2_ratio_default" if kind == "hist" else "2d_2x1_default")
@@ -191,9 +191,9 @@ for i, case in enumerate(todo):
             if frame:
                 axis = frame.GetYaxis()
                 check(f"few y divisions and a centred title in pad {padID}: {what}", axis.GetNdivisions() % 1000000 == 305 and axis.TestBit(ROOT.TAxis.kCenterTitle), f"divisions {axis.GetNdivisions()}, centred {axis.TestBit(ROOT.TAxis.kCenterTitle)}")
-unsharedWanted.add("Plot beside_a_3D_view from group look: The y labels and title of pad 2 are hidden beside pad 1,")  # own sizes: no hint
+unsharedWanted.add("Plot beside_a_3d_view from group look: The y labels and title of pad 2 are hidden beside pad 1,")  # own sizes: no hint
 unsharedGot = {line[line.index("Plot ") : line.index(", which") + 1] for line in run.hints("are hidden beside pad")}
-check("a flat panel beside a 3D view or polar drawing hints that its hidden axis is not shared (each such axis once)", unsharedGot == unsharedWanted, f"missing {sorted(unsharedWanted - unsharedGot)[:3]}, not expected {sorted(unsharedGot - unsharedWanted)[:3]}")
+check("a flat panel beside a 3d view or polar drawing hints that its hidden axis is not shared (each such axis once)", unsharedGot == unsharedWanted, f"missing {sorted(unsharedWanted - unsharedGot)[:3]}, not expected {sorted(unsharedGot - unsharedWanted)[:3]}")
 for name, (kind, place, label, title, want) in OWN_SIZES.items():
     frame = run.frame_hist(name.replace(" ", "_"), "look", 2)
     got = (round(frame.GetYaxis().GetLabelSize(), 6), frame.GetYaxis().GetTitleSize() > 0) if frame else None  # (a y title gets a pixel size)

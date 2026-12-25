@@ -6,7 +6,7 @@ scale of the group does not reach it, with a warning); a TF3 has no colour scale
 A range that ends inside a bin is shown up to the edge of that bin in every pad (a graph alone would show it as given); where the bins of the
 pads differ, a warning says that their ranges do. A range, log scale or time format set in one pad of the group or in pad 0 holds for all of them (a 3d histogram first in a group with
 a log map: the cell shows the log scale of the map, a warning names the 3d histogram) (differing ranges: the first pad's,
-with a warning). 3D views and polar drawings share no x and y axes, nor axes with bin labels narrower than the union (they cannot be widened): they and the flat pads beside them keep their own ranges (an explicit
+with a warning). 3d views and polar drawings share no x and y axes, nor axes with bin labels narrower than the union (they cannot be widened): they and the flat pads beside them keep their own ranges (an explicit
 group warns that it leaves them out; a flat panel right of one hints that its hidden y axis is not shared). ShareAxis regroups: an empty list undoes the groups of the axis (the layout's too, with a warning
 that the layout shows the axis once), a single pad leaves its group (no warning for a group of ShareAxis), a pad listed twice or a pad the plot does not have is warned about,
 an unknown axis and pad 0 are refused when defined. Panels spanning other columns share no x with the narrow ones, panels apart by a
@@ -273,7 +273,7 @@ def compare_pair(prefix, i, c, axis):
         cell = run.pad(f"{prefix}{i}_True", 3)
         scale = cell.GetPrimitive("color_scale_pad_3") if cell else None
         check(f"the colour-scale cell shows the union: {what}", scale and same((scale.GetMinimum(), scale.GetMaximum()), want), f"{(scale.GetMinimum(), scale.GetMaximum()) if scale else 'no scale'}, expected {want}")
-        check(f"the cell draws the scale of a flat map (no 3D view): {what}", scale and scale.GetDimension() == 2 and not cell.GetView(), f"dimension {scale.GetDimension()}, view {bool(cell.GetView())}" if scale else "no scale")
+        check(f"the cell draws the scale of a flat map (no 3d view): {what}", scale and scale.GetDimension() == 2 and not cell.GetView(), f"dimension {scale.GetDimension()}, view {bool(cell.GetView())}" if scale else "no scale")
         check(f"the panels draw no colour scale of their own: {what}", not any(own_scale(f"{prefix}{i}_True", pad) for pad in (1, 2)), str([own_scale(f"{prefix}{i}_True", pad) for pad in (1, 2)]))
 
 

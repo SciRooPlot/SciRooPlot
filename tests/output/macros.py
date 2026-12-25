@@ -4,7 +4,7 @@ the same legend rows (label and symbol, with the graph giving its error bar end 
 painted, and every histogram (frames included) has the line colour and the divisions of its axes (with their max digits, which
 scale the divisions by the pad width) of mode root+, and the canvas has its size; for every data kind of srptest in every variant (every value at least once in the fast run, the normal variant of every kind
 always), for multi-panel plots of every kind (srptest's LAYOUTS: a grid with a colour-scale cell, ratio panels, a gap, a legend strip
-with the rows of other pads, a flat panel beside a 3D view) and for a plot with an image. The macro is <output directory>/<group>/<name>.C,
+with the rows of other pads, a flat panel beside a 3d view) and for a plot with an image. The macro is <output directory>/<group>/<name>.C,
 named after the plot as a C++ identifier (ROOT names the macro's function after the file): other characters replaced by _, a leading
 digit and names C++ or ROOT's interpreter know (keywords, types, C functions, main) prefixed or followed by _; names that give the same
 file get a number, with a warning. Mode macro needs a display: without one it is refused with an error and writes nothing.
@@ -52,7 +52,7 @@ for i, case in enumerate(todo):
     plot = S.Plot(f"m{i}", "macros", base_of(case["kind"]))
     add_data(plot[1], case["kind"], source_of(case["variant"]), case["variant"])
     p.pm.AddPlot(plot)
-# multi-panel plots; named: the plots of the first test of the macros of layouts (legend strip, 1d grid, 3D views; maps below)
+# multi-panel plots; named: the plots of the first test of the macros of layouts (legend strip, 1d grid, 3d views; maps below)
 multi = cases(
     {"kind": tuple(DATA_KINDS), "layout": LAYOUTS},
     valid=lambda c: has_layout(c["kind"], c["layout"]) and root_can(c["kind"], "normal"),

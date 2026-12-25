@@ -1,5 +1,5 @@
 """A pad setting of a plot is taken, in this order, from the pad itself, from that pad of its base plot, from pad 0 of the plot and from
-pad 0 of the base plot (ROOT's default without any), for every kind of pad setting: viewing angles of 3D views, the reference function,
+pad 0 of the base plot (ROOT's default without any), for every kind of pad setting: viewing angles of 3d views, the reference function,
 log scales, axis titles and ranges, the frame fill colour and the palette, each set in every combination of these four places.
 An empty cell of a layout is no panel: the ranges of pad 0 make no frame there. A pad added in one plot made from a base plot does not
 reach the other plots made from it.
