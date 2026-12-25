@@ -149,6 +149,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A `projects.info` saved by an editor with a byte order mark or as UTF-16 was taken as empty, and the projects were lost at the next change | The mark is read over; other encodings are an error and the file is kept | behaviour | Save the file as UTF-8. |
 | A joined pdf or gif (modes `pdf+`, `gif+`) was written in place: a run ended meanwhile (Ctrl-C, a full disk) left a broken file and the one of the earlier run was lost | It takes the place of the earlier file when it is complete; a run that is ended leaves the earlier file as it was | behaviour | Nothing. |
 | A line of `settings.info` that cannot be read (a stray `{` or quotation mark typed into it) reset all settings, and the next `srp` setting stored that | The other lines still count, a message names the line | behaviour | Nothing. |
+| A table with blanks beside its delimiters (`1, 2.5, 3`) could not be plotted: they became part of the names of the columns and of the values, which were read as text, with a warning; a cell of blanks in a column of numbers made it text | The blanks are left out; a cell of blanks is an empty one | behaviour | Nothing; a column asked for as `" b"` is now `"b"`. |
 
 ### Command line
 

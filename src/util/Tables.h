@@ -34,7 +34,8 @@ extern const std::vector<std::string> kTableFileEndings;
 bool has_table_ending(const std::string& name);
 // how ROOT's csv reader reads a table file: the delimiter is the candidate that splits all lines (incl. header) into the same number of
 // fields; lines starting with '#' are comments if the first lines contain any (one with the names of the columns right above rows of numbers is the header); columns of numbers ROOT would truncate or read as text are
-// floating point. Columns aligned with several spaces or tabs are read from a copy with single spaces between the values. Files with a
+// floating point. Columns aligned with several spaces or tabs, or with blanks beside their delimiter (1, 2), are read from a copy with only the
+// delimiter between the values. Files with a
 // varying number of fields are refused, since ROOT's csv reader cannot handle them (nullopt with an error).
 struct table_file_t {
   std::string fileName;  // the file ROOT is to read
