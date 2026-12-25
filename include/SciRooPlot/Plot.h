@@ -500,6 +500,8 @@ class Plot : public FillSetters<Plot>
   // 3d views (lego, surfaces) share only z, polar drawings nothing: they are left out of the other groups. The z axis of a 3d histogram
   // is binned: its colour axis, the contents ('C'), is the one it shares in a z group (its range only: ROOT colours the boxes linearly).
   Plot& ShareAxis(char axis, const std::vector<uint8_t>& pads);
+  const std::string& GetName() const { return mName; }
+  const std::string& GetGroup() const { return mGroup; }
 
  protected:
   friend class PlotManager;
@@ -507,8 +509,6 @@ class Plot : public FillSetters<Plot>
   friend class PanelLayout;
 
   // accessors for internal use by manager and painter
-  const auto& GetName() const { return mName; }
-  const auto& GetGroup() const { return mGroup; }
   const auto& GetDescription() const { return mDescription; }
   const auto& GetBasePlotName() const { return mBasePlot; }
   const auto& GetUniqueName() const { return mUniqueName; }
@@ -1475,7 +1475,10 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   FORWARD_MODIFIER(Smooth)
   FORWARD_MODIFIER(Cumulative)
 #undef FORWARD_MODIFIER
-  // a braced list of edges is no argument the templates above can deduce
+  // a braced list ({2}: groups of 2 bins as for Data, {0, 1, 5}: edges) is no argument the templates above can deduce
+  Ratio& RebinX(uint16_t nGroup) { return RebinX<uint16_t>(nGroup); }
+  Ratio& RebinY(uint16_t nGroup) { return RebinY<uint16_t>(nGroup); }
+  Ratio& RebinZ(uint16_t nGroup) { return RebinZ<uint16_t>(nGroup); }
   Ratio& RebinX(const std::vector<double_t>& edges) { return RebinX<std::vector<double_t>>(edges); }
   Ratio& RebinY(const std::vector<double_t>& edges) { return RebinY<std::vector<double_t>>(edges); }
   Ratio& RebinZ(const std::vector<double_t>& edges) { return RebinZ<std::vector<double_t>>(edges); }
@@ -1573,6 +1576,7 @@ class Plot::Pad::Axis
 
   Axis& SetTitle(const std::string& title);
   Axis& SetRange(double_t min, double_t max);
+  Axis& SetRange();  // removes the range set before: the axis follows the data
   Axis& SetMaxRange(double_t max);
   Axis& SetMinRange(double_t min);
   Axis& SetRoomAboveMax(double_t frameFraction);  // fraction of the frame kept free above everything drawn in the pad (0.3: the data end 30 % below the top)

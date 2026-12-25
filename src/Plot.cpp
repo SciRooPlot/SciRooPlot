@@ -4156,6 +4156,11 @@ auto Plot::Pad::Axis::SetRange(double_t min, double_t max) -> decltype(*this)
   mRange = {min, max};
   return *this;
 }
+auto Plot::Pad::Axis::SetRange() -> decltype(*this)
+{
+  mRange = {};
+  return *this;
+}
 auto Plot::Pad::Axis::SetMaxRange(double_t max) -> decltype(*this)
 {
   if (CheckFinite(max, fmt::format("range maximum of axis {}", mName))) mRange.max = max;
