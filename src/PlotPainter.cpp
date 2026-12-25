@@ -8337,6 +8337,9 @@ optional<data_ptr_t> PlotPainter::GetDataClone(TObject* obj)
         created->SetName(teff->GetName());
         return created;
       };
+      // an efficiency read from a file (or copied) computes its frequentist intervals as Clopper-Pearson ones, whatever option is stored
+      // with it (ROOT keeps the option but not the function behind it): set again, the option holds
+      if (!teff->UsesBayesianStat()) teff->SetStatisticOption(teff->GetStatisticOption());
       if (dim == 1) {
         return static_cast<TGraph*>(dropDefaultFill(teff->CreateGraph()));
       } else if (dim == 2) {
