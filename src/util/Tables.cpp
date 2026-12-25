@@ -24,6 +24,7 @@
 #include <cctype>
 #include <cerrno>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -91,6 +92,7 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
 
   // first data lines (incl. header) with their line numbers, skipping blank lines and comments
   std::ifstream file(fileName);
+  const int openError = errno;
   vector<std::pair<size_t, string>> lines;
   string line;
   size_t lineNumber = 0;
@@ -116,6 +118,10 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
   }
   if (lines.empty()) {
     std::error_code directoryError;
+    if (!file.is_open()) {
+      logger::error("Table {} cannot be read: {}.", inputFileName, std::strerror(openError));
+      return nullopt;
+    }
     logger::error((std::filesystem::is_directory(inputFileName, directoryError)) ? "Table {} is a folder, not a file." : "Table {} does not contain any data.", inputFileName);
     return nullopt;
   }
@@ -276,21 +282,49 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
   // a cell of spaces only is a value for ROOT, not an empty cell: a column of numbers cannot be read with it (the first such line per column)
   vector<size_t> blankCell(columnNames.size(), 0);
   vector<bool> isText(columnNames.size(), false);
+  // ROOT reads a cell of a numeric column up to the first character that belongs to no number and drops the rest without a word ("99,5" is 99,
+  // "2024-05-03" is 2024), and takes anything but true for false in a column of true and false: such a column is declared as text
+  struct bad_cell_t {
+    size_t line = 0;
+    string value;
+  };
+  vector<bad_cell_t> badCell(columnNames.size());
+  vector<bool> isBoolean(columnNames.size(), false);
+  auto isBool = [](const string& value) { return value == "true" || value == "false"; };
+  // digits with at most one point need no conversion to be known as a number
+  auto isPlainNumber = [](const string& value) {
+    size_t nDigits = 0;
+    size_t nPoints = 0;
+    for (size_t i = (value[0] == '-') ? 1 : 0; i < value.size(); ++i) {
+      if (value[i] >= '0' && value[i] <= '9') {
+        ++nDigits;
+      } else if (value[i] != '.' || ++nPoints > 1) {
+        return false;
+      }
+    }
+    return nDigits > 0;
+  };
+  auto unquote = [](const string& value) {
+    return (value.size() > 1 && value.front() == '"' && value.back() == '"') ? value.substr(1, value.size() - 2) : value;
+  };
   auto checkTypes = [&](const vector<string>& fields, size_t number) {
     for (size_t column = 0; column < std::min(fields.size(), columnKinds.size()); ++column) {
       if (!blankCell[column] && !fields[column].empty() && is_blank(fields[column])) blankCell[column] = number;
       column_kind_t& kind = columnKinds[column];
-      if (kind == column_kind_t::done) continue;
-      const string value = trim(fields[column]);
+      if (kind == column_kind_t::done && (isText[column] || badCell[column].line)) continue;
+      const string value = unquote(trim(fields[column]));
       if (value.empty()) {  // the type comes from the values that are there
         hasEmptyCell[column] = true;
         continue;
       }
-      if (kind == column_kind_t::open) {
+      if (kind == column_kind_t::done) {
+        if (isBoolean[column] ? !isBool(value) : !isPlainNumber(value) && !isNumber(value)) badCell[column] = {number, value};
+      } else if (kind == column_kind_t::open) {
         if (isInteger(value) && fitsInteger(value)) {
           kind = column_kind_t::integer;
         } else if (isDecimal(value) || !isNumber(value)) {
-          isText[column] = !isNumber(value);
+          isBoolean[column] = isBool(value);
+          isText[column] = !isNumber(value) && !isBoolean[column];
           if (isText[column]) noteCommentAfterValue(value, column, number);
           kind = column_kind_t::done;
         } else {
@@ -300,7 +334,8 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
         }
       } else if (kind == column_kind_t::integer) {
         if (!isInteger(value) || !fitsInteger(value)) {
-          forceDouble[column] = isNumber(value);  // any other value fails with an integer as well as with a floating point type
+          forceDouble[column] = isNumber(value);
+          if (!forceDouble[column]) badCell[column] = {number, value};
           kind = column_kind_t::done;
         }
       } else if (!isNumber(value)) {  // text-like numbers: a column with real text stays text
@@ -341,6 +376,15 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
   }
   for (size_t column = 0; column < columnKinds.size(); ++column) {
     if (columnKinds[column] == column_kind_t::integer && hasEmptyCell[column]) forceDouble[column] = true;  // the empty cells become NaN
+  }
+
+  for (size_t column = 0; column < columnNames.size(); ++column) {
+    const auto& [number, value] = badCell[column];
+    if (!number || blankCell[column]) continue;
+    const size_t comma = value.find(',');
+    const bool decimalComma = comma != string::npos && comma > 0 && comma + 1 < value.size() && value.find(',', comma + 1) == string::npos && value.find_first_not_of("+-0123456789,") == string::npos && value.size() - comma != 4;
+    logger::warning("Table {}: '{}' in column {} (line {}) is not {}: the column is read as text; {}.", inputFileName, value, trim(columnNames[column]), number,
+                    (isBoolean[column]) ? "true or false" : "a number", (decimalComma) ? "use decimal points instead of decimal commas" : "correct the cell, or leave it empty for a missing value");
   }
 
   // ROOT does not trim the fields: names and values with surrounding spaces end up as such (values as text)
@@ -412,7 +456,9 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
   for (size_t column = 0; column < columnNames.size(); ++column) {
     const string name = columnName(columnNames[column]);
     if (name.empty()) continue;
-    if (forceDouble[column]) {
+    if (badCell[column].line) {
+      options.fColumnTypes[name] = 'T';
+    } else if (forceDouble[column]) {
       options.fColumnTypes[name] = 'D';
     } else if (startsBeyondInteger[column]) {
       options.fColumnTypes[name] = 'T';

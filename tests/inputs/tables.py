@@ -7,11 +7,10 @@ line and a missing last line end are read as intended. A column is numeric when 
 integers beyond 64 bits make it floating point, an empty cell of a numeric column is nan (also the first and the last cell of a line, in
 tab-separated tables too); a header starting or ending with a delimiter (a tab as well) names a column without name; a column with text is text (usable in filters). Column names that are no C++
 identifiers can be requested as they are. A table that cannot be read is reported with the reason, and only its plots are lost: lines
-with another number of fields, no data, a value not matching its column (for each
-request), a number beyond the range of floating point numbers; spaces around the delimiters, a cell of spaces in a column of numbers and spaces beyond the tab that starts or ends a line with an empty cell (ROOT reads them as a value), decimal commas and a comment after a number in the first row (the column is text, since # starts a comment only on a line of its own) are warned about. A program that set a locale with a decimal comma reads
+with another number of fields, no data, a number beyond the range of floating point numbers; spaces around the delimiters, a cell of spaces in a column of numbers and spaces beyond the tab that starts or ends a line with an empty cell (ROOT reads them as a value), decimal commas, a cell that is no number in a column of numbers (the column is text) and a comment after a number in the first row (the column is text, since # starts a comment only on a line of its own) are warned about. A program that set a locale with a decimal comma reads
 tables and writes numbers into its plots as any other, and keeps its locale.
 Covers: decimals after integer rows, inf and a BOM in CSV files, the type inference of CSV columns,
-a value not matching its column reported for each request, a number too large or too close to zero for a floating point number reported as such, a bad CSV value (only its plot lost), the ROOT error for a graph of points with x values that
+a cell ROOT would read up to its first character that belongs to no number, a number too large or too close to zero for a floating point number reported as such, a bad CSV value (only its plot lost), the ROOT error for a graph of points with x values that
 are not finite. Columns aligned with several spaces or tabs are read as if one space was between the values; the names of the columns may
 stand in a comment line right above rows of numbers.
 """
@@ -52,6 +51,7 @@ TABLES = {  # file: (content, raw prefix, {column: values})
     "aligned_comment.txt": ("#  a    b\n  10    2\n   3  4.5\n", b"", {"a": [10, 3], "b": [2, 4.5]}),
     "aligned_quoted.txt": ('a   b  c\n1  2.5 "x  y"\n20  3 z\n', b"", {"a": [1, 20], "b": [2.5, 3]}),
     "quoted.csv": ('"a","b"\n1,2.5\n2,3.5\n', b"", {"a": [1, 2], "b": [2.5, 3.5]}),
+    "quoted_numbers.csv": ('"a","b"\n"1","2"\n"2.5","3"\n', b"", {"a": [1, 2.5], "b": [2, 3]}),
     "quoted_delimiter.csv": ('a,b,c\n1,2.5,"x, y"\n2,3.5,z\n', b"", {"a": [1, 2], "b": [2.5, 3.5]}),
     "long_value.csv": (f"a,b,c\n1,2.5,{'1' * 100000}x\n2,3.5,y\n", b"", {"a": [1, 2], "b": [2.5, 3.5]}),
     "bom.csv": ("a,b\n1,2\n2,3.5\n", b"\xef\xbb\xbf", {"a": [1, 2], "b": [2.0, 3.5]}),
@@ -115,7 +115,14 @@ FAILING = {  # file: (content, the error, it is a warning)
     "comments_only.csv": ("# nothing\n\n", "does not contain any data", False),
     "hash_among_comments.csv": ("a,c\n1,x#1\n# between\n2,y\n", "line 2 contains a '#', which starts a comment in a table with comment lines among its rows (line 3)", False),
     "comment_after_value.csv": ("# runs\na,b\n1 # first,2\n2,3\n", "line 3 has a comment after a number ('1 # first'): column a is read as text", True),
-    "bad_value.csv": ("a,b\n1,2\n2,3\n3,x\n", "does not match the type of its column", False),
+    # a cell that is no number in a column of numbers: ROOT would read "99,5" as 99 and "2024-05-03" as 2024
+    "bad_value.csv": ("a,b\n1,2\n2,3\nx,4\n", "'x' in column a (line 4) is not a number: the column is read as text", True),
+    "late_decimal_comma.csv": ("a;b\n100;1\n99,5;2\n", "'99,5' in column a (line 3) is not a number: the column is read as text; use decimal points", True),
+    "thousands.csv": ('a,b\n950,1\n"1,200",2\n', "'1,200' in column a (line 3) is not a number", True),
+    "unit_in_cell.csv": ("a,b\n1.5,1\n900mV,2\n", "'900mV' in column a (line 3) is not a number", True),
+    "date_late.csv": ("a,b\n2024,1\n2024-05-03,2\n", "'2024-05-03' in column a (line 3) is not a number", True),
+    "two_points.csv": ("a,b\n1.5,1\n12.345.678,2\n", "'12.345.678' in column a (line 3) is not a number", True),
+    "no_boolean.csv": ("a,b\ntrue,1\nmaybe,2\n", "'maybe' in column a (line 3) is not true or false", True),
     "huge_value.csv": ("a,b\n1,2.5\n2,1e400\n", "contains a number beyond the range of floating point numbers", False),
     "tiny_value.csv": ("a,b\n1,2.5\n2,1e-320\n", "contains a number beyond the range of floating point numbers", False),
     "spaces_around.csv": ("a ,b\n1 ,2.5\n", "has spaces around its delimiters (line 1)", True),
@@ -213,15 +220,14 @@ check("a filter on single characters that selects nothing gets no advice on quot
 failed = p.plot("failing")
 for file_name, (_, text, isWarning) in FAILING.items():
     name = file_name.rsplit(".", 1)[0]
-    lines = [line for line in (failed.warnings() if isWarning else failed.errors()) if text in line and p.path(file_name) in line or (name in ("bad_value", "huge_value", "tiny_value") and text in line and f"{name}:" in line)]
+    lines = [line for line in (failed.warnings() if isWarning else failed.errors()) if text in line and p.path(file_name) in line or (name in ("huge_value", "tiny_value") and text in line and f"{name}:" in line)]
     made = bool(failed.canvas(name, "failing"))
     if isWarning:
         # the values are read as text, the column names with their spaces or taken from the values: the plot of a lost as by the warning
         # (the first of two columns of the same name is drawn)
         check(f"{file_name}: warned about", made == (name == "same_names") and len(lines) == 1, f"plot {'made' if made else 'lost'}, {len(lines)} warnings: {failed.warnings()[:3]}")
     else:
-        count = 2 if name == "bad_value" else 1
-        check(f"{file_name}: reported{' for each request' if count > 1 else ''}, the plot is lost", not made and len(lines) == count, f"plot {'made' if made else 'lost'}, {len(lines)} errors: {failed.errors()[:3]}")
+        check(f"{file_name}: reported, the plot is lost", not made and len(lines) == 1, f"plot {'made' if made else 'lost'}, {len(lines)} errors: {failed.errors()[:3]}")
 diff = drawn_diff([ROOT.TGraph(3, np.array([1.0, 2.0, -3.0]), np.array([2.5, 3.5, 4.5]))], failed.objects("beside", "failing"))
 check("a table beside one that cannot be read is read as usual", not diff, diff)
 # plotting in a program with a decimal-comma locale (Python's locale.setlocale): "2.5" is a number, the text of drawn values has points

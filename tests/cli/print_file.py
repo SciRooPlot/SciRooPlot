@@ -18,7 +18,6 @@ Covers: details of every data kind alone, stack and multigraph members, file bel
 without a file or display, colorwheel into a file, srp plot of objects it cannot show."""
 
 import os
-import re
 import subprocess
 import sys
 
@@ -225,15 +224,19 @@ with open(single, "w") as fh:
     fh.write("x y\n1 2\n")
 out = run(SRP, "print", single)
 check("srp print of a table of one row: \"1 row\"", out.rc == 0 and out.stdout.splitlines()[:1] == ["- [table] single: 1 row, separated by spaces"], out.tail())
-# a row with fields missing, a value that does not match the type of its column further down, and lines ended by a carriage return alone (one line)
-for name, text in (("broken", "a,b\n1,2\n3\n"), ("mismatch", "a,b\n1,2\n2,3\n3,x\n"), ("one_line", "a,b\r1,2\r3,4\r")):
+# a row with fields missing, and lines ended by a carriage return alone (one line)
+for name, text in (("broken", "a,b\n1,2\n3\n"), ("one_line", "a,b\r1,2\r3,4\r")):
     broken = os.path.join(folder, f"{name}.csv")
     with open(broken, "w") as fh:
         fh.write(text)
     out = run(SRP, "print", broken)
     check(f"srp print of a table that cannot be read ({name}): exit 1, one error naming the table", out.rc == 1 and len(out.errors()) == 1 and f"Cannot read table {broken}" in out.errors()[0], out.tail())
-    if name == "mismatch":
-        check("srp print of a table with a value not of its column's type: no bare name of a conversion as the reason", out.errors() and not re.search(r"\((stoll|stod|stoi|stoul)\)", out.errors()[0]), out.tail())
+# a value that is no number in a column of numbers: the column is listed as the text it is read as
+mismatch = os.path.join(folder, "mismatch.csv")
+with open(mismatch, "w") as fh:
+    fh.write("a,b\n1,2\n2,3\n3,x\n")
+out = run(SRP, "print", mismatch)
+check("srp print of a table with a value not of its column's type: the column is text, a warning names the cell", out.rc == 0 and "-> b (std::string)" in out.stdout and any("'x' in column b (line 4) is not a number" in w for w in out.warnings()), out.tail())
 
 # an RNTuple (no object ROOT hands out: its file is read as a table): listed with its columns as a tree with its branches, alone with
 # its entries; srp plot says what it is and what to use instead
