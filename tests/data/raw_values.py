@@ -6,9 +6,11 @@ objects ROOT makes of the input:
   the fractions, each with the mean of its lower and upper error (none for a fraction of 0, which is drawn as an empty cell);
 - the mean and standard deviation of a histogram (statistics box, <mean>, <stddev>) are those of the values filled, also along an axis
   scaled with ScaleX, ScaleY or ScaleZ: the factor times those of the input, not the moments of the bin centres.
+- <median> of a histogram is the value half of its contents lie below, the contents spread evenly over each bin; it stays that of the
+  counts when they are divided by the bin widths (DivideBinWidth, Density) or normalised as a density, whatever the widths of the bins.
 - <scale> is the factor the values are drawn times: that of Scale times that of the axis of the values (ScaleY of 1d, ScaleZ of 2d data).
 Covers: the frequentist options of an efficiency read from a file, the errors of a 2d efficiency, the statistics of scaled axes,
-<scale> of values scaled with ScaleY or ScaleZ.
+<scale> of values scaled with ScaleY or ScaleZ, the median of densities in bins of different widths.
 """
 
 import math
@@ -119,6 +121,21 @@ for name, (source, modify, _) in FACTOR.items():
     plot[1].AddLegend()
     p.pm.AddPlot(plot)
 
+# the median of counts in bins of different widths, as counts and as densities: plot: the calls
+MEDIAN = {
+    "median_counts": lambda data: data,
+    "median_divided": lambda data: data.DivideBinWidth(),
+    "median_density": lambda data: data.Density(),
+    "median_as_density": lambda data: data.DivideBinWidth().Normalize(True),
+    "median_scaled": lambda data: data.DivideBinWidth().Scale(7.0),
+    "median_range": lambda data: data.DivideBinWidth().SetRangeX(0.5, 7.0),
+}
+for name, modify in MEDIAN.items():
+    plot = S.Plot(name, "stats", "1d")
+    modify(plot[1].AddData("h1_var", "filled", "<median[.12g]>"))
+    plot[1].AddLegend()
+    p.pm.AddPlot(plot)
+
 run = p.plot()
 
 for option, (_, bound) in INTERVALS.items():
@@ -191,5 +208,23 @@ for name, (source, _, factor) in FACTOR.items():
     label = legend_label(name).split()
     ok = len(label) == 2 and label[0] == f"{factor:.12g}" and close(float(label[1]), integral, 1e-9)
     check(f"<scale> of {source} in {name}: the factor its values are drawn times", ok, f"<scale> <integral> written as {' '.join(label)}, expected {factor:.12g} {integral:.12g}")
+
+
+def median(edges, counts):
+    """where half of the counts lie below, each spread evenly over its bin"""
+    below = 0.0
+    for low, high, count in zip(edges[:-1], edges[1:], counts):
+        if count > 0.0 and below + count >= 0.5 * sum(counts):
+            return low + (high - low) * (0.5 * sum(counts) - below) / count
+        below += count
+    return 0.0
+
+
+EDGES = [0.0, 0.5, 2.0, 4.0, 7.0, 10.0]
+COUNTS = [WEIGHTS[(VALUES["x"] >= low) & (VALUES["x"] < high)].sum() for low, high in zip(EDGES[:-1], EDGES[1:])]
+for name in MEDIAN:
+    expected = median(EDGES[1:5], COUNTS[1:4]) if name == "median_range" else median(EDGES, COUNTS)
+    label = legend_label(name)
+    check(f"<median> in {name}: that of the counts", bool(label) and close(float(label), expected, 1e-9), f"written as {label}, expected {expected:.12g}")
 
 finish()

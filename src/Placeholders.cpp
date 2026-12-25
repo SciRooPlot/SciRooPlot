@@ -344,14 +344,21 @@ optional<double_t> Placeholders::HistValue(const placeholder_t& placeholder, TH1
     value = (flows == mPainter.mPaint.flowContents.end()) ? hist->GetBinContent((under) ? 0 : hist->GetNbinsX() + 1) : (under) ? flows->second.first
                                                                                                                                : flows->second.second;
   } else if (placeholder.word == "median") {
-    // within the bins shown (or of the range), the contents spread evenly over each bin
+    // within the bins shown (or of the range), the contents spread evenly over each bin; of densities (DivideBinWidth, or normalised
+    // as one) the bins count with their contents times their widths, which the median of what they are the density of takes
+    bool isDensity = false;
+    if (auto definition = mPainter.mPaint.dataDefinitions.find(hist); definition != mPainter.mPaint.dataDefinitions.end()) {
+      const auto& modify = PlotPainter::ModifiersOf(*definition->second);
+      isDensity = (modify.divideBinWidth.value_or(false) || modify.scaleBinWidthNorm.value_or(false)) && !modify.cumulative;
+    }
+    auto amount = [&](int32_t bin) { return hist->GetBinContent(bin) * ((isDensity) ? axis->GetBinWidth(bin) : 1.); };
     double_t total = 0.;
     for (int32_t bin = axis->GetFirst(); bin <= axis->GetLast(); ++bin)
-      total += hist->GetBinContent(bin);
+      total += amount(bin);
     value = 0.;
     double_t below = 0.;
     for (int32_t bin = axis->GetFirst(); total > 0. && bin <= axis->GetLast(); ++bin) {
-      const double_t content = hist->GetBinContent(bin);
+      const double_t content = amount(bin);
       if (content > 0. && below + content >= 0.5 * total) {
         value = axis->GetBinLowEdge(bin) + axis->GetBinWidth(bin) * (0.5 * total - below) / content;
         break;
