@@ -129,7 +129,7 @@ p.pm.AddDataSource("file_and_memory", memoryTree)
 failing = {  # data source: (inputs, data name, the error)
     "column_type": ([S0, S1], "t", ("contains data of type float", "the tree is chained from 2 files: do all inputs of the data source have the same columns?")),
     "column_missing": ([S0, S2], "t", ("does not have a branch called v", "the tree is chained from 2 files: do all inputs of the data source have the same columns?")),
-    "histogram_only": ([HT, H], "t", "it is a TH1D, Project, Profile, Scatter and Efficiency apply to trees and tables only"),
+    "histogram_only": ([HT, H], "t", "it is a TH1D, Project1D(), Profile1D(), Scatter() and Efficiency1D() apply to trees and tables only (it is drawn without them)."),
     "rntuple_paths": ([RA + ":sub", RC + ":other"], "nt", f"ROOT chains RNTuples only under the same path, but it is sub/nt in {RA} and other/nt in {RC}"),
     "tree_and_rntuple": ([RA, TNT], "nt", "it is a TTree in some inputs and an RNTuple in others"),
 }
