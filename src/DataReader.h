@@ -133,7 +133,10 @@ class PlotManager::DataReader
   using read_cache_t = std::map<TKey*, std::unique_ptr<TObject, container_deleter_t>>;  // lists and folders read from the keys of the input file currently read
   TObject* FindSubDirectory(TObject* folder, const std::vector<std::string>& subDirs, read_cache_t& readCache);
   void WarnHiddenDirectory(TDirectory* directory, const std::string& name);
-  std::set<std::string> mHiddenDirectories;  // directories hidden by a list or folder of their name, reported once per FillBuffer
+  void NoteOtherFolders(TDirectory* directory, const std::vector<std::string>& names, const std::string& prefix, const std::string& dataSource);
+  const TObject* mSearchedFolder{};                                                        // the folder whose data is asked for: what ReadData finds below it was not asked for by its folder
+  std::map<std::string, std::map<std::string, std::vector<std::string>>> mInOtherFolders;  // data source -> name asked for -> its paths, the one taken first
+  std::set<std::string> mHiddenDirectories;                                                // directories hidden by a list or folder of their name, reported once per FillBuffer
   // the containers ReadData is searching (one inside the other), so a container holding itself is searched once
   std::set<const TObject*> mContainersOnPath;
   using required_data_t = std::map<std::string, std::unordered_map<std::string, std::set<std::string>>>;  // data source -> folder -> names still to find

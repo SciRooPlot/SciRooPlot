@@ -41,7 +41,8 @@ def write(path, contents, trees=(), folders=None):
             tree.Fill()
         tree.Write()
     for folder, items in (folders or {}).items():
-        directory = f.mkdir(folder)
+        f.mkdir(folder)
+        directory = f.GetDirectory(folder)
         directory.cd()
         for name, content in items.items():
             if name == "tree":
@@ -293,6 +294,30 @@ check("no other errors (ROOT's own on a corrupt file are left out: SciRooPlot re
 lazy = p.plot("lazy")
 check("tables and text files not requested are not read", lazy.objects("only_hist", "lazy") and not [line for line in lazy.lines("WARN") + lazy.errors() if re.search("table|README|csv", line, re.I)], " | ".join(lazy.lines("WARN") + lazy.errors()))
 check("only the requested data is read: the reading summary", "Reading 1 data item from" in lazy.log, " | ".join(lazy.lines("INFO")))
+
+# a name alone that several folders of a file hold: the first is taken, said once; not for a name asked for with its folder, one in the folder
+# searched itself or one a single folder holds
+several = p.path("several.root")
+write(several, {"top": 0}, folders={"data": {"h": 701, "top": 702, "only": 703}, "mc": {"h": 704, "top": 705}, "third": {"h": 706}, "a/x": {"deep": 707}, "b/x": {"deep": 708}, "c/x": {"beside": 709}, "c/y": {"beside": 710}})
+p.pm.AddDataSource("several", several)
+p.pm.AddDataSource("several_folder", several + ":mc")
+for name, items in {"alone": [("h", "several")], "chosen": [("mc/h", "several"), ("h", "several:mc"), ("h", "several_folder")], "deep": [("deep", "several")], "beside": [("beside", "several"), ("deep", "several")], "single": [("top", "several"), ("only", "several")]}.items():
+    plot = S.Plot(name, f"several_{name}", "1d")
+    for dataName, source in items:
+        plot[1].AddData(dataName, source)
+    p.pm.AddPlot(plot)
+p.pm.SaveProject()
+for name, expectedLines in (("alone", 1), ("deep", 1), ("beside", 1), ("chosen", 0), ("single", 0)):
+    ran = p.plot(f"^several_{name}$")
+    said = [line for line in ran.warnings() if "is in several folders" in line]
+    check(f"a name in several folders, {name}: {expectedLines} warnings", ran.objects(name, f"several_{name}") and len(said) == expectedLines, " | ".join(ran.warnings()))
+    if name == "deep":
+        check("a name at the same place in several folders: named with its paths", said and "deep of data source several is in several folders: a/x/deep, b/x/deep." in said[0], " | ".join(said))
+    if name == "beside":
+        check("several names in several folders: one warning counting them", said and "beside of data source several is in several folders: c/x/beside, c/y/beside. The first is taken (likewise 1 other name)" in said[0], " | ".join(said))
+    if name == "alone":
+        check("a name in several folders: the warning names the folders and the one taken", said and "h of data source several is in several folders: data/h, mc/h, third/h. The first is taken; ask for the one meant by its path." in said[0], " | ".join(said))
+        check("a name in several folders: the first is drawn", ran.objects(name, "several_alone")[0].GetBinContent(1) == 701, "")
 
 # data source names, and inputs changed between two GeneratePlots in one process
 out = python(f"""

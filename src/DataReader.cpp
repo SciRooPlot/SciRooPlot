@@ -1142,6 +1142,7 @@ void PlotManager::DataReader::FillBuffer()
   mNotFoundData.clear();
   mSimilarNames.clear();
   mHiddenDirectories.clear();
+  mInOtherFolders.clear();
   map<string, vector<string>> sourceGroups;  // data source -> requested data sources that are part of it (itself or restricted to a folder)
   for (const auto& [dataSource, buffer] : mDataBuffer) {
     sourceGroups[BaseSource(dataSource)].push_back(dataSource);
@@ -1262,6 +1263,7 @@ void PlotManager::DataReader::ReadSourceGroup(const string& baseSource, const ve
             // recursively traverse the file and look for input files
             string prefix = (pathStr.empty()) ? "" : pathStr + "/";
             string suffix = ":" + dataSource;
+            mSearchedFolder = subfolder;
             ReadData(subfolder, names, prefix, suffix, dataSource, readCache);
           }
           if (names.empty()) emptySubDirs.push_back(pathStr);
@@ -1297,6 +1299,15 @@ void PlotManager::DataReader::ReadSourceGroup(const string& baseSource, const ve
         }
       }
     }
+  }
+  for (const auto& dataSource : dataSources) {
+    const auto names = mInOtherFolders.find(dataSource);
+    if (names == mInOtherFolders.end()) continue;
+    const auto& [name, found] = *names->second.begin();
+    constexpr size_t kMaxListed = 5;
+    const vector<string> listed(found.begin(), found.begin() + std::min(found.size(), kMaxListed));
+    const string more = (names->second.size() > 1) ? fmt::format(" (likewise {})", plural(names->second.size() - 1, "other name")) : "";
+    logger::warning("{} of data source {} is in several folders: {}{}. The first is taken{}; ask for the one meant by its path.", name, dataSource, util::join_strings(listed, ", "), (found.size() > kMaxListed) ? " and more" : "", more);
   }
   ChainTrees(requiredData);
   bool notFound{};
@@ -1781,6 +1792,10 @@ void PlotManager::DataReader::ReadData(TObject* folder, set<string>& dataNames, 
   };
 
   if (auto* directory = dynamic_cast<TDirectory*>(folder)) {
+    vector<string> foundHere;
+    auto warnGuard = make_scope_guard([&]() {
+      if (directory != mSearchedFolder && !foundHere.empty()) NoteOtherFolders(directory, foundHere, prefix, dataSource);
+    });
     for (bool traverse : {false, true}) {
       set<string> visited;  // lists and folders can appear in several cycles: only the latest one (first in the keys) is searched
       for (auto* key : TRangeDynCast<TKey>(directory->GetListOfKeys())) {
@@ -1824,6 +1839,7 @@ void PlotManager::DataReader::ReadData(TObject* folder, set<string>& dataNames, 
         }
         if (TObject* obj = key->ReadObj()) {
           store(obj, name, true);
+          if (!dataNames.count(name)) foundHere.push_back(name);
         } else {
           logger::warning("Could not read {} of class {} (data source {}); the file may be corrupted.", name, key->GetClassName(), dataSource);
         }
@@ -1849,6 +1865,43 @@ void PlotManager::DataReader::ReadData(TObject* folder, set<string>& dataNames, 
     }
   } else {
     logger::error("Data format {} not supported.", folder->ClassName());
+  }
+}
+
+//**************************************************************************************************
+/**
+ * Notes data asked for by its name alone and found in a folder while another folder holds data of that name at the same place too (data/hPt
+ * and mc/hPt, or data/spectra/hPt and mc/spectra/hPt): the first one is taken, warned about once the data source is read. Looks into the
+ * directories beside those on the way to the data, no more than 100 of them.
+ */
+//**************************************************************************************************
+void PlotManager::DataReader::NoteOtherFolders(TDirectory* directory, const vector<string>& names, const string& prefix, const string& dataSource)
+{
+  constexpr size_t kMaxFolders = 100;
+  constexpr size_t kMaxListed = 5;
+  size_t nSearched{};
+  string below;  // the path from the folder with the neighbours down to the data
+  for (TDirectory* level = directory; level != mSearchedFolder && level->GetMotherDir() && nSearched < kMaxFolders; level = level->GetMotherDir()) {
+    TDirectory* parent = level->GetMotherDir();
+    string above = prefix;  // the path from the folder searched to the neighbours
+    for (TDirectory* folder = parent; folder != mSearchedFolder && folder->GetMotherDir(); folder = folder->GetMotherDir())
+      above.insert(prefix.size(), string(folder->GetName()) + "/");
+    for (const auto& name : names) {
+      vector<string> found{above + level->GetName() + "/" + below + name};
+      set<string> visited{level->GetName()};
+      nSearched = 0;
+      for (auto* key : TRangeDynCast<TKey>(parent->GetListOfKeys())) {
+        if (nSearched >= kMaxFolders || found.size() > kMaxListed) break;
+        if (!key || !key_inherits(key, TDirectory::Class()) || !visited.insert(key->GetName()).second) continue;
+        ++nSearched;
+        TDirectory* other = open_directory(parent, key);
+        if (other && !below.empty()) other = other->GetDirectory(below.substr(0, below.size() - 1).data());
+        auto* otherKey = (other) ? other->GetKey(name.data()) : nullptr;
+        if (otherKey && !is_container(readable_class(otherKey))) found.push_back(above + key->GetName() + "/" + below + name);
+      }
+      if (found.size() > 1) mInOtherFolders[dataSource].try_emplace(prefix + name, std::move(found));
+    }
+    below.insert(0, string(level->GetName()) + "/");
   }
 }
 
