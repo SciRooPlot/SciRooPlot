@@ -208,6 +208,16 @@ static_assert(decltype(projects(static_cast<Data*>(nullptr), bin_numbers))::valu
 static_assert(!decltype(projects(static_cast<Data*>(nullptr), true))::value);
 static_assert(!std::is_convertible_v<decltype(bin_numbers), double>);  // ProjectX(5, bin_numbers): no limit of the range
 
+// nor does a single limit: a range has two or there is none
+template <typename T>
+auto projectsFrom(T* data) -> decltype(data->ProjectX(2.), std::true_type{{}});
+std::false_type projectsFrom(...);
+template <typename T>
+auto normalizesFrom(T* data) -> decltype(data->Normalize(2.), std::true_type{{}});
+std::false_type normalizesFrom(...);
+static_assert(!decltype(projectsFrom(static_cast<Data*>(nullptr)))::value && !decltype(projectsFrom(static_cast<Ratio*>(nullptr)))::value);
+static_assert(!decltype(normalizesFrom(static_cast<Data*>(nullptr)))::value);
+
 // the numbers of a locale with a decimal comma and grouped thousands
 struct comma_t : std::numpunct<char> {{
   char do_decimal_point() const override {{ return ','; }}

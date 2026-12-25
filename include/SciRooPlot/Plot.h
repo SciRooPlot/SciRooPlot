@@ -1071,17 +1071,21 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   Data& SetContours(std::initializer_list<double> contours) { return SetContours(std::vector<double>(contours)); }
 
   // data modifiers
-  // the optional range in x restricts the integral or the maximum to the bins reaching into it (points within it for graphs)
-  Data& Normalize(std::optional<double_t> min = {}, std::optional<double_t> max = {});      // the sum of the bins becomes 1
-  Data& NormalizeArea(std::optional<double_t> min = {}, std::optional<double_t> max = {});  // the area (contents times bin widths, added up) becomes 1; for data already divided by the bin widths (e.g. dN/dpT), counts need Density()
-  Data& NormalizeToMaximum(std::optional<double_t> min = {}, std::optional<double_t> max = {});
+  // a range in x restricts the sum, the area or the maximum to the bins reaching into it (points within it for graphs); an infinite limit
+  // leaves its side open
+  Data& Normalize();  // the sum of the bins becomes 1
+  Data& Normalize(double_t min, double_t max);
+  Data& NormalizeArea();  // the area (contents times bin widths, added up) becomes 1; for data already divided by the bin widths (e.g. dN/dpT), counts need Density()
+  Data& NormalizeArea(double_t min, double_t max);
+  Data& NormalizeToMaximum();
+  Data& NormalizeToMaximum(double_t min, double_t max);
   // a bool is no limit of the range
-  template <typename T, typename = std::enable_if_t<std::is_same_v<T, bool>>>
-  Data& Normalize(T, std::optional<double_t> = {}) = delete;
-  template <typename T, typename = std::enable_if_t<std::is_same_v<T, bool>>>
-  Data& NormalizeArea(T, std::optional<double_t> = {}) = delete;
-  template <typename T, typename = std::enable_if_t<std::is_same_v<T, bool>>>
-  Data& NormalizeToMaximum(T, std::optional<double_t> = {}) = delete;
+  template <typename T, typename U, typename = std::enable_if_t<std::is_same_v<T, bool> || std::is_same_v<U, bool>>>
+  Data& Normalize(T, U) = delete;
+  template <typename T, typename U, typename = std::enable_if_t<std::is_same_v<T, bool> || std::is_same_v<U, bool>>>
+  Data& NormalizeArea(T, U) = delete;
+  template <typename T, typename U, typename = std::enable_if_t<std::is_same_v<T, bool> || std::is_same_v<U, bool>>>
+  Data& NormalizeToMaximum(T, U) = delete;
   // 2d histograms: the contents of each column (the bins at one x) or of each row (at one y) sum up to 1
   Data& NormalizeColumns();
   Data& NormalizeRows();
@@ -1103,16 +1107,20 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   Data& Smooth(uint16_t nIterSmooth = 1);
   Data& Cumulative(bool forward = true);
 
-  // the ranges are axis values, or bin numbers with bin_numbers as the last argument; without a range (0, -1) the whole axis is taken,
+  // the ranges are axis values, or bin numbers with bin_numbers as the last argument; without a range the whole axis is taken,
   // for a projection with its under- and overflow, which a range of axis values never includes
   virtual Data& Project(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {});
-  virtual Data& ProjectX(double_t minY = 0, double_t maxY = -1, std::optional<range_unit_t> unit = {});  // onto x, range in y (2d and 3d histos)
-  virtual Data& ProjectY(double_t minX = 0, double_t maxX = -1, std::optional<range_unit_t> unit = {});  // onto y, range in x (2d and 3d histos)
+  virtual Data& ProjectX();  // onto x, range in y (2d and 3d histos)
+  virtual Data& ProjectX(double_t minY, double_t maxY, std::optional<range_unit_t> unit = {});
+  virtual Data& ProjectY();  // onto y, range in x (2d and 3d histos)
+  virtual Data& ProjectY(double_t minX, double_t maxX, std::optional<range_unit_t> unit = {});
 
   virtual Data& Profile(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {});                        // mean of the only axis besides dims, along dims
   virtual Data& Profile(uint8_t averagedAxis, const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {});  // mean of averagedAxis along dims
-  virtual Data& ProfileX(double_t minY = 0, double_t maxY = -1, std::optional<range_unit_t> unit = {});                                                                                           // for 2d histos
-  virtual Data& ProfileY(double_t minX = 0, double_t maxX = -1, std::optional<range_unit_t> unit = {});                                                                                           // for 2d histos
+  virtual Data& ProfileX();                                                                                                                                                                       // for 2d histos
+  virtual Data& ProfileX(double_t minY, double_t maxY, std::optional<range_unit_t> unit = {});
+  virtual Data& ProfileY();  // for 2d histos
+  virtual Data& ProfileY(double_t minX, double_t maxX, std::optional<range_unit_t> unit = {});
   // (for braced lists of axes like Project({2}, {{0, 10, 50}}), which would otherwise be ambiguous with the tree overloads)
   Data& Project(std::initializer_list<uint8_t> dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {});
   Data& Profile(std::initializer_list<uint8_t> dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {});
@@ -1352,7 +1360,7 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   void SetScale(std::optional<double_t>& factor, const std::string& setter, const std::string& what, double_t scaleFactor);
   static void SetRebin(std::optional<uint16_t>& group, std::optional<std::vector<double_t>>& edges, uint16_t nGroup);
   static void SetRebin(std::optional<uint16_t>& group, std::optional<std::vector<double_t>>& edges, const std::vector<double_t>& newEdges);
-  void CheckNormRange(std::optional<double_t>& min, std::optional<double_t>& max, const std::string& setter) const;  // drops limits that are not finite or an empty range
+  void SetNormRange(std::optional<double_t>& normMin, std::optional<double_t>& normMax, double_t min, double_t max, const std::string& setter) const;  // drops limits that are not finite or an empty range
 
   std::optional<std::vector<double_t>> mContours;
   std::optional<int32_t> mNContours;
@@ -1488,9 +1496,6 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   Ratio& RebinX(const std::vector<double_t>& edges) { return RebinX<std::vector<double_t>>(edges); }
   Ratio& RebinY(const std::vector<double_t>& edges) { return RebinY<std::vector<double_t>>(edges); }
   Ratio& RebinZ(const std::vector<double_t>& edges) { return RebinZ<std::vector<double_t>>(edges); }
-  Ratio& Normalize(std::optional<double_t> min, std::optional<double_t> max) { return Normalize<std::optional<double_t>, std::optional<double_t>>(min, max); }
-  Ratio& NormalizeArea(std::optional<double_t> min, std::optional<double_t> max) { return NormalizeArea<std::optional<double_t>, std::optional<double_t>>(min, max); }
-  Ratio& NormalizeToMaximum(std::optional<double_t> min, std::optional<double_t> max) { return NormalizeToMaximum<std::optional<double_t>, std::optional<double_t>>(min, max); }
 
   Ratio& Numer();   // following modifiers act on the numerator, before the division
   Ratio& Denom();   // following modifiers act on the denominator, before the division
@@ -1498,13 +1503,17 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   Ratio& Result();  // following modifiers act on the ratio itself (default)
 
   Ratio& Project(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {}) override;
-  Ratio& ProjectX(double_t minY = 0, double_t maxY = -1, std::optional<range_unit_t> unit = {}) override;
-  Ratio& ProjectY(double_t minX = 0, double_t maxX = -1, std::optional<range_unit_t> unit = {}) override;
+  Ratio& ProjectX() override;
+  Ratio& ProjectX(double_t minY, double_t maxY, std::optional<range_unit_t> unit = {}) override;
+  Ratio& ProjectY() override;
+  Ratio& ProjectY(double_t minX, double_t maxX, std::optional<range_unit_t> unit = {}) override;
 
   Ratio& Profile(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {}) override;
   Ratio& Profile(uint8_t averagedAxis, const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {}) override;
-  Ratio& ProfileX(double_t minY = 0, double_t maxY = -1, std::optional<range_unit_t> unit = {}) override;
-  Ratio& ProfileY(double_t minX = 0, double_t maxX = -1, std::optional<range_unit_t> unit = {}) override;
+  Ratio& ProfileX() override;
+  Ratio& ProfileX(double_t minY, double_t maxY, std::optional<range_unit_t> unit = {}) override;
+  Ratio& ProfileY() override;
+  Ratio& ProfileY(double_t minX, double_t maxX, std::optional<range_unit_t> unit = {}) override;
   Ratio& Project(std::initializer_list<uint8_t> dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {});
   Ratio& Profile(std::initializer_list<uint8_t> dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {});
   Ratio& Profile(uint8_t averagedAxis, std::initializer_list<uint8_t> dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {});
