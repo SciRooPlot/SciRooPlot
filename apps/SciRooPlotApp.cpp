@@ -115,7 +115,7 @@ std::unique_ptr<TFile> open_root_file(const string& fileName, const string& read
 bool print_root_file_contents(const string& inputPath, const string& shownPath = "");
 bool print_table_contents(const string& fileName);
 bool print_data_source(const string& dataSource, const string& path);
-bool is_data_source_of(const string& project, const string& dataSource);
+std::optional<ptree> stored_data_source(const string& project, const string& dataSource);
 TObject* find_in_file(TObject* root, const string& path);
 bool is_ntuple_in_file(TObject* root, const string& path);
 void walk_contents(TObject* object, const string& path, const std::function<void(const string&, const string&, TObject*)>& onObject, bool readData = true);
@@ -1143,7 +1143,7 @@ int command_print(const vector<string>& words)
   const string sourceName = input.substr(0, input.find(':'));
   std::error_code existsError;
   const bool isFile = fileName && !util::split_input_path(*fileName)[0].empty() && std::filesystem::is_regular_file(util::split_input_path(*fileName)[0], existsError);
-  if (!isFile && !Config::Get().CurrentProject().empty() && is_data_source_of(Config::Get().CurrentProject(), sourceName)) {
+  if (!isFile && !Config::Get().CurrentProject().empty() && stored_data_source(Config::Get().CurrentProject(), sourceName)) {
     return print_data_source(sourceName, (input.find(':') == string::npos) ? "" : input.substr(input.find(':') + 1)) ? 0 : 1;
   }
   return (fileName && print_root_file_contents(*fileName)) ? 0 : 1;
@@ -1301,28 +1301,30 @@ void walk_contents(TObject* object, const string& path, const std::function<void
 
 //**************************************************************************************************
 /**
- * Whether a project has a data source of this name (in its stored data sources).
+ * The stored definition of a data source of a project, none if the project has no data source of this name.
  */
 //**************************************************************************************************
-bool is_data_source_of(const string& project, const string& dataSource)
+std::optional<ptree> stored_data_source(const string& project, const string& dataSource)
 {
   std::error_code existsError;
-  if (dataSource.empty() || !std::filesystem::exists(Config::Get().DataSourcesFile(project), existsError)) return false;
+  if (dataSource.empty() || !std::filesystem::exists(Config::Get().DataSourcesFile(project), existsError)) return {};
   ptree dataSources;
   try {
     boost::property_tree::read_info(Config::Get().DataSourcesFile(project), dataSources);
   } catch (const boost::property_tree::ptree_error&) {
-    return false;
+    return {};
   }
-  return dataSources.find(dataSource) != dataSources.not_found();
+  const auto stored = dataSources.find(dataSource);
+  if (stored == dataSources.not_found()) return {};
+  return stored->second;
 }
 
 //**************************************************************************************************
 /**
  * srp print <data source>[:<path>]: the contents of a data source of the current project as the reader sees them (its inputs expanded as
- * when reading): each object once, with a note where it is in several inputs (trees and RNTuples are chained over them, of other data the
- * first input is read) or not in all; tables by their data name. A path naming one object gives its details as for one file (of the first
- * input holding it; a chained tree with its entries in all). The inputs themselves only at verbosity debug.
+ * when reading): each object once, with a note where it is in several inputs (the first is read; merged, trees and RNTuples are chained
+ * and histograms, profiles and efficiencies added) or not in all; tables by their data name. A path naming one object gives its details
+ * as for one file (of the first input holding it; a chained tree with its entries in all). The inputs themselves only at verbosity debug.
  */
 //**************************************************************************************************
 bool print_data_source(const string& dataSource, const string& path)
@@ -1382,13 +1384,18 @@ bool print_data_source(const string& dataSource, const string& path)
     logger::error("Path not found in data source {}: {}.", dataSource, path);
     return false;
   }
-  auto isChained = [](const string& className) { return className == "TTree" || className == "TNtuple" || className == "TNtupleD" || className == "ROOT::RNTuple"; };
+  const auto stored = stored_data_source(Config::Get().CurrentProject(), dataSource);
+  const bool isMerged = stored && stored->get<bool>("MERGE_INPUTS", false);
+  auto isChained = [isMerged](const string& className) { return isMerged && (className == "TTree" || className == "TNtuple" || className == "TNtupleD" || className == "ROOT::RNTuple"); };
+  auto isAdded = [isMerged](const string& className) { return isMerged && (className.rfind("TH", 0) == 0 || className.rfind("TProfile", 0) == 0 || className == "TEfficiency"); };
   logger::print("data source {}: {}", dataSource, util::plural(inputs.size(), "input"));
   auto note = [&](const found_t& object) -> string {
     const size_t n = object.inputs.size();
     if (nRootInputs <= 1 || object.className == "table") return "";
-    if (isChained(object.className)) return (n == 1) ? fmt::format("in 1 of {} inputs", nRootInputs) : fmt::format("chained over {}{} inputs", n, (n < nRootInputs) ? fmt::format(" of {}", nRootInputs) : "");
     if (n == 1) return fmt::format("in 1 of {} inputs", nRootInputs);
+    const string where = fmt::format("{}{} inputs", n, (n < nRootInputs) ? fmt::format(" of {}", nRootInputs) : "");
+    if (isChained(object.className)) return "chained over " + where;
+    if (isAdded(object.className)) return "added from " + where;
     return fmt::format("in {} of {} inputs: read from the first", n, nRootInputs);
   };
   // one object: its details as for one file, then where it is
