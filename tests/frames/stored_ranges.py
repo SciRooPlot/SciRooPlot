@@ -131,10 +131,10 @@ p.source("proj", {"p2": p2, "sparse": sparse})
 PROJECTIONS = {  # plot: (definition, integral of the result, warning expected)
     "projx_integrated": (lambda pad: pad.AddData("p2", "proj").ProjectX(), 100, True),
     "projy_kept": (lambda pad: pad.AddData("p2", "proj").ProjectY(), 100, False),
-    "projx_definition": (lambda pad: pad.AddData("p2", "proj").ProjectX(0.0, 5.0, True), 50, False),
+    "projx_definition": (lambda pad: pad.AddData("p2", "proj").ProjectX(0.0, 5.0), 50, False),
     "profile_integrated": (lambda pad: pad.AddData("p2", "proj").ProfileX(), None, True),
     "sparse_integrated": (lambda pad: pad.AddData("sparse", "proj").Project([0]), 100, True),
-    "sparse_definition": (lambda pad: pad.AddData("sparse", "proj").Project([0], [(2, 0.0, 10.0)], True), 100, False),
+    "sparse_definition": (lambda pad: pad.AddData("sparse", "proj").Project([0], [(2, 0.0, 10.0)]), 100, False),
 }
 for name, (define, _, _) in PROJECTIONS.items():
     plot = S.Plot(name, "proj", "1d")

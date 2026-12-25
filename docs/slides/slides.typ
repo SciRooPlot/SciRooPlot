@@ -2262,9 +2262,9 @@
       ), text-size: 11.5pt)
       #v(0.6em)
       #api-section("Projections & profiles", (
-        [`Project(dims, ranges = {}, isUserCoord = {})`], [Generic N-dimensional projection.],
-        [`ProjectX(...)` / `ProjectY(...)`], [Standard projection of a 2D or 3D histogram.],
-        [`Profile([averagedAxis,] dims, ranges = {}, isUserCoord = {})`], [Generic multi-dimensional profile.],
+        [`Project(dims, ranges = {}, unit = {})`], [Generic N-dimensional projection; ranges in axis values, with `bin_numbers` in bins.],
+        [`ProjectX(...)` / `ProjectY(...)`], [Standard projection of a 2D or 3D histogram; without a range with the under- and overflow of the other axes.],
+        [`Profile([averagedAxis,] dims, ranges = {}, unit = {})`], [Generic multi-dimensional profile.],
         [`ProfileX(...)` / `ProfileY(...)`], [Standard profile of a 2D histogram.],
       ), text-size: 11.5pt)
     ],

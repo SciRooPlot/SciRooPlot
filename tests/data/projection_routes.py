@@ -1,6 +1,6 @@
 """Every route to the same histogram gives the one plain ROOT gives: one sample of weighted events (x, y, z, with entries below and above
 every axis) is stored as TH3D, THnD, THnSparseD, as the TH2D (x, y) and TProfile2D (mean of z) ROOT makes of it, and as a tree; each is
-projected onto x, y, (x, y) and (y, x), or profiled (the averaged axis named, or the only one left), with the same selection of the other axes (none, bin numbers (isUserCoord false), bin numbers including
+projected onto x, y, (x, y) and (y, x), or profiled (the averaged axis named, or the only one left), with the same selection of the other axes (none, bin numbers (bin_numbers), bin numbers including
 under- and overflow, ranges on bin edges, inside bins and reaching beyond the axis in axis units), as a projection of the stored histogram or as a tree request
 with a filter, and must give the contents and errors of the histogram filled directly with the selected events. A selection by bin
 numbers (0, -1: ROOT's whole axis, flows included) and in axis units (the bins the range reaches into) selects the same events in
@@ -203,21 +203,19 @@ for i, case in enumerate(todo):
     else:
         data = plot[1].AddData(case["input"], "hists")
         ranges = [(s[0], s[1], s[2]) for s in SELECTIONS[case["selection"]]]
-        users = {s[3] for s in SELECTIONS[case["selection"]]} if case["selection"] != "whole_and_values" else set()
-        user = users.pop() if users else None
-        if user and i % 2:
-            user = None  # axis values need no argument
+        isValues = any(s[3] for s in SELECTIONS[case["selection"]])
+        unit = None if isValues or not ranges else S.bin_numbers
         profile = case["target"].startswith("profile")
         if case["input"] == "TH2D":
             select = data.ProfileX if profile else data.ProjectX
             if ranges:
-                select(ranges[0][1], ranges[0][2], user)
+                select(ranges[0][1], ranges[0][2], unit)
             else:
                 select()
         else:
             select = data.Profile if profile else data.Project
             args = [len(dims), dims] if profile and len(dims) == 1 else [dims]  # one axis kept: two are left, the averaged one is named
-            select(*args, ranges, user) if user is not None else select(*args, ranges)
+            select(*args, ranges, unit)
     if len(dims) < 3:
         data.SetDrawOption("hist" if len(dims) == 1 else "colz")
     p.pm.AddPlot(plot)
@@ -232,11 +230,11 @@ UNCLEAR = [
     ("THnD", lambda d: d.Profile([0, 1, 2]), "Cannot profile THnD:hists onto 3 axes: a profile keeps one or two axes"),
     ("THnD", lambda d: d.Project([3]), "Cannot project THnD:hists onto dimension 3: it only has 3 dimensions"),
     ("TGraph", lambda d: d.Project([0]), "Cannot do projections for type TGraph (TGraph:hists)"),
-    ("TH2D", lambda d: d.ProjectX(5, 3, False), "The projection range [5, 3] of TH2D:hists selects no bins of an axis with 9 bins from 1 to 10"),
-    ("THnSparseD", lambda d: d.Project([0], [(1, 20, 30)], False), "The projection range [20, 30] of THnSparseD:hists selects no bins of an axis with 9 bins from 1 to 10"),
-    ("TH3D", lambda d: d.Project([0], [(1, 12, -1)], False), "The projection range [12, -1] of TH3D:hists selects no bins of an axis with 9 bins from 1 to 10"),
-    ("TH2D", lambda d: d.ProjectX(20, 30), "The projection range [20, 30] of TH2D:hists selects no bins of an axis with 9 bins from 1 to 10 (these are axis values; for bin numbers give false as the last argument)"),
-    ("TH2D", lambda d: d.ProfileX(4, 0, False), "The projection range [4, 0] of TH2D:hists selects no bins of an axis with 9 bins from 1 to 10"),
+    ("TH2D", lambda d: d.ProjectX(5, 3, S.bin_numbers), "The projection range [5, 3] of TH2D:hists selects no bins of an axis with 9 bins from 1 to 10"),
+    ("THnSparseD", lambda d: d.Project([0], [(1, 20, 30)], S.bin_numbers), "The projection range [20, 30] of THnSparseD:hists selects no bins of an axis with 9 bins from 1 to 10"),
+    ("TH3D", lambda d: d.Project([0], [(1, 12, -1)], S.bin_numbers), "The projection range [12, -1] of TH3D:hists selects no bins of an axis with 9 bins from 1 to 10"),
+    ("TH2D", lambda d: d.ProjectX(20, 30), "The projection range [20, 30] of TH2D:hists selects no bins of an axis with 9 bins from 1 to 10 (these are axis values; for bin numbers give bin_numbers as the last argument)"),
+    ("TH2D", lambda d: d.ProfileX(4, 0, S.bin_numbers), "The projection range [4, 0] of TH2D:hists selects no bins of an axis with 9 bins from 1 to 10"),
 ]
 for i, (name, select, _) in enumerate(UNCLEAR):
     plot = S.Plot(f"u{i}", "routes", "2d" if "TH3D" in name else "1d")

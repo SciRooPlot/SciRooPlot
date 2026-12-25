@@ -3128,53 +3128,54 @@ auto Plot::Pad::Data::ScaleZ(double_t scaleFactor) -> decltype(*this)
   SetScale(mModify.scaleAxisZ, "ScaleZ", "z scale factor", scaleFactor);
   return *this;
 }
-auto Plot::Pad::Data::Project(const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Data::Project(const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<range_unit_t> unit) -> decltype(*this)
 {
   if (dims.empty()) logger::throw_invalid_argument("Project needs at least one axis to project onto.");
-  SetProjInfo(dims, ranges, isUserCoord);
+  SetProjInfo(dims, ranges, unit);
   return *this;
 }
-auto Plot::Pad::Data::ProjectX(double_t startY, double_t endY, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Data::ProjectX(double_t minY, double_t maxY, optional<range_unit_t> unit) -> decltype(*this)
 {
-  SetProjInfo({0}, {{1, startY, endY}}, isUserCoord);
+  SetProjInfo({0}, {{1, minY, maxY}}, unit);
   return *this;
 }
-auto Plot::Pad::Data::ProjectY(double_t startX, double_t endX, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Data::ProjectY(double_t minX, double_t maxX, optional<range_unit_t> unit) -> decltype(*this)
 {
-  SetProjInfo({1}, {{0, startX, endX}}, isUserCoord);
+  SetProjInfo({1}, {{0, minX, maxX}}, unit);
   return *this;
 }
-auto Plot::Pad::Data::Profile(const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Data::Profile(const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<range_unit_t> unit) -> decltype(*this)
 {
   if (dims.empty()) logger::throw_invalid_argument("Profile needs at least one axis to profile along.");
-  SetProjInfo(dims, ranges, isUserCoord, true);
+  SetProjInfo(dims, ranges, unit, true);
   return *this;
 }
-auto Plot::Pad::Data::Profile(uint8_t averagedAxis, const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Data::Profile(uint8_t averagedAxis, const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<range_unit_t> unit) -> decltype(*this)
 {
   if (dims.empty()) logger::throw_invalid_argument("Profile needs at least one axis to profile along.");
   if (std::find(dims.begin(), dims.end(), averagedAxis) != dims.end()) logger::throw_invalid_argument("Profile cannot average axis {}, which it profiles along.", static_cast<int>(averagedAxis));
-  SetProjInfo(dims, ranges, isUserCoord, true, averagedAxis);
+  SetProjInfo(dims, ranges, unit, true, averagedAxis);
   return *this;
 }
-void Plot::Pad::Data::SetProjInfo(const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord, optional<bool> isProfile, optional<uint8_t> averagedAxis)
+void Plot::Pad::Data::SetProjInfo(const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<range_unit_t> unit, optional<bool> isProfile, optional<uint8_t> averagedAxis)
 {
-  // ranges are axis values unless false is given; 0, -1 (ProjectX() etc. without arguments) is the whole axis
-  const bool isOpen = !isUserCoord;
-  auto isWholeAxis = [isOpen](const auto& range) { return isOpen && std::get<1>(range) == 0. && std::get<2>(range) == -1.; };
+  // 0, -1 in axis values (ProjectX() etc. without arguments) is the whole axis
+  const bool isBins = unit == bin_numbers;
+  auto isWholeAxis = [isBins](const auto& range) { return !isBins && std::get<1>(range) == 0. && std::get<2>(range) == -1.; };
   const bool hasValues = !std::all_of(ranges.begin(), ranges.end(), isWholeAxis);
-  if (hasValues && !isUserCoord) isUserCoord = true;
+  optional<bool> isUserCoord;  // none: whole axes only
+  if (isBins || hasValues) isUserCoord = !isBins;
   vector<tuple<uint8_t, double_t, double_t>> valid;
   for (const auto& range : ranges) {
     const auto& [axis, min, max] = range;
     if (hasValues && isWholeAxis(range)) continue;
     // an infinite limit leaves this side of a range of axis values open
-    const bool isOpenEnd = isUserCoord.value_or(false) && min < max && (std::isfinite(min) || min < 0.) && (std::isfinite(max) || max > 0.);
+    const bool isOpenEnd = !isBins && min < max && (std::isfinite(min) || min < 0.) && (std::isfinite(max) || max > 0.);
     if ((std::isfinite(min) && std::isfinite(max)) || isOpenEnd) {
       valid.push_back(range);
       // bin numbers are whole: ROOT cuts the fraction off (bins 0 to 0 are the whole axis)
-      if (!isUserCoord.value_or(true) && (min != std::trunc(min) || max != std::trunc(max))) {
-        logger::warning("The projection range [{}, {}] of axis {} is given in bin numbers (false), which are whole numbers: leave false out for axis values.", min, max, static_cast<int>(axis));
+      if (isBins && (min != std::trunc(min) || max != std::trunc(max))) {
+        logger::warning("The projection range [{}, {}] of axis {} is given in bin numbers, which are whole: leave bin_numbers out for axis values.", min, max, static_cast<int>(axis));
       }
     } else {
       logger::warning("The projection range [{}, {}] of axis {} is ignored: a limit is not a number (or infinite, which only axis values can be).", min, max, static_cast<int>(axis));
@@ -3182,27 +3183,27 @@ void Plot::Pad::Data::SetProjInfo(const vector<uint8_t>& dims, const vector<tupl
   }
   mProjInfo = {dims, valid, isUserCoord, isProfile, averagedAxis};
 }
-auto Plot::Pad::Data::ProfileX(double_t startY, double_t endY, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Data::ProfileX(double_t minY, double_t maxY, optional<range_unit_t> unit) -> decltype(*this)
 {
-  SetProjInfo({0}, {{1, startY, endY}}, isUserCoord, true);
+  SetProjInfo({0}, {{1, minY, maxY}}, unit, true);
   return *this;
 }
-auto Plot::Pad::Data::ProfileY(double_t startX, double_t endX, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Data::ProfileY(double_t minX, double_t maxX, optional<range_unit_t> unit) -> decltype(*this)
 {
-  SetProjInfo({1}, {{0, startX, endX}}, isUserCoord, true);
+  SetProjInfo({1}, {{0, minX, maxX}}, unit, true);
   return *this;
 }
-auto Plot::Pad::Data::Project(std::initializer_list<uint8_t> dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Data::Project(std::initializer_list<uint8_t> dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<range_unit_t> unit) -> decltype(*this)
 {
-  return Project(vector<uint8_t>(dims), ranges, isUserCoord);
+  return Project(vector<uint8_t>(dims), ranges, unit);
 }
-auto Plot::Pad::Data::Profile(std::initializer_list<uint8_t> dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Data::Profile(std::initializer_list<uint8_t> dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<range_unit_t> unit) -> decltype(*this)
 {
-  return Profile(vector<uint8_t>(dims), ranges, isUserCoord);
+  return Profile(vector<uint8_t>(dims), ranges, unit);
 }
-auto Plot::Pad::Data::Profile(uint8_t averagedAxis, std::initializer_list<uint8_t> dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Data::Profile(uint8_t averagedAxis, std::initializer_list<uint8_t> dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<range_unit_t> unit) -> decltype(*this)
 {
-  return Profile(averagedAxis, vector<uint8_t>(dims), ranges, isUserCoord);
+  return Profile(averagedAxis, vector<uint8_t>(dims), ranges, unit);
 }
 void Plot::Pad::Data::data_info_t::Set(const data_info_t& other)
 {
@@ -3838,45 +3839,45 @@ std::shared_ptr<Plot::Pad::Data> Plot::Pad::Ratio::Clone() const
   clone->mModMode = modified_t::result;
   return clone;
 }
-auto Plot::Pad::Ratio::Project(const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Ratio::Project(const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<range_unit_t> unit) -> decltype(*this)
 {
-  return SelectInput("Project", [&]() { Data::Project(dims, ranges, isUserCoord); });
+  return SelectInput("Project", [&]() { Data::Project(dims, ranges, unit); });
 }
-auto Plot::Pad::Ratio::ProjectX(double_t startY, double_t endY, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Ratio::ProjectX(double_t minY, double_t maxY, optional<range_unit_t> unit) -> decltype(*this)
 {
-  return SelectInput("ProjectX", [&]() { Data::ProjectX(startY, endY, isUserCoord); });
+  return SelectInput("ProjectX", [&]() { Data::ProjectX(minY, maxY, unit); });
 }
-auto Plot::Pad::Ratio::ProjectY(double_t startX, double_t endX, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Ratio::ProjectY(double_t minX, double_t maxX, optional<range_unit_t> unit) -> decltype(*this)
 {
-  return SelectInput("ProjectY", [&]() { Data::ProjectY(startX, endX, isUserCoord); });
+  return SelectInput("ProjectY", [&]() { Data::ProjectY(minX, maxX, unit); });
 }
-auto Plot::Pad::Ratio::Profile(const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Ratio::Profile(const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<range_unit_t> unit) -> decltype(*this)
 {
-  return SelectInput("Profile", [&]() { Data::Profile(dims, ranges, isUserCoord); });
+  return SelectInput("Profile", [&]() { Data::Profile(dims, ranges, unit); });
 }
-auto Plot::Pad::Ratio::Profile(uint8_t averagedAxis, const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Ratio::Profile(uint8_t averagedAxis, const vector<uint8_t>& dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<range_unit_t> unit) -> decltype(*this)
 {
-  return SelectInput("Profile", [&]() { Data::Profile(averagedAxis, dims, ranges, isUserCoord); });
+  return SelectInput("Profile", [&]() { Data::Profile(averagedAxis, dims, ranges, unit); });
 }
-auto Plot::Pad::Ratio::ProfileX(double_t startY, double_t endY, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Ratio::ProfileX(double_t minY, double_t maxY, optional<range_unit_t> unit) -> decltype(*this)
 {
-  return SelectInput("ProfileX", [&]() { Data::ProfileX(startY, endY, isUserCoord); });
+  return SelectInput("ProfileX", [&]() { Data::ProfileX(minY, maxY, unit); });
 }
-auto Plot::Pad::Ratio::ProfileY(double_t startX, double_t endX, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Ratio::ProfileY(double_t minX, double_t maxX, optional<range_unit_t> unit) -> decltype(*this)
 {
-  return SelectInput("ProfileY", [&]() { Data::ProfileY(startX, endX, isUserCoord); });
+  return SelectInput("ProfileY", [&]() { Data::ProfileY(minX, maxX, unit); });
 }
-auto Plot::Pad::Ratio::Project(std::initializer_list<uint8_t> dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Ratio::Project(std::initializer_list<uint8_t> dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<range_unit_t> unit) -> decltype(*this)
 {
-  return Project(vector<uint8_t>(dims), ranges, isUserCoord);
+  return Project(vector<uint8_t>(dims), ranges, unit);
 }
-auto Plot::Pad::Ratio::Profile(std::initializer_list<uint8_t> dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Ratio::Profile(std::initializer_list<uint8_t> dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<range_unit_t> unit) -> decltype(*this)
 {
-  return Profile(vector<uint8_t>(dims), ranges, isUserCoord);
+  return Profile(vector<uint8_t>(dims), ranges, unit);
 }
-auto Plot::Pad::Ratio::Profile(uint8_t averagedAxis, std::initializer_list<uint8_t> dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<bool> isUserCoord) -> decltype(*this)
+auto Plot::Pad::Ratio::Profile(uint8_t averagedAxis, std::initializer_list<uint8_t> dims, const vector<tuple<uint8_t, double_t, double_t>>& ranges, optional<range_unit_t> unit) -> decltype(*this)
 {
-  return Profile(averagedAxis, vector<uint8_t>(dims), ranges, isUserCoord);
+  return Profile(averagedAxis, vector<uint8_t>(dims), ranges, unit);
 }
 auto Plot::Pad::Ratio::Project(std::initializer_list<data_dim_t> dataDims, optional<string> weight) -> decltype(*this)
 {

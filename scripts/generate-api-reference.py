@@ -214,6 +214,7 @@ def main():
         "- `box_placement_t`: " + ", ".join(f"`{v}`" for v in values("BOX_PLACEMENTS", "PLACEMENT")),
         "- `coordinates_t`: " + ", ".join(f"`{v}`" for v in values("COORDINATE_SYSTEMS", "COORDINATES")),
         "- `ratio_errors_t`: " + ", ".join(f"`{v}`" for v in values("RATIO_ERRORS", "RATIO_ERROR")),
+        "- `range_unit_t`: `bin_numbers`",
         "",
     ]
     # the skill names the version it describes, so agents can compare it with the installed one

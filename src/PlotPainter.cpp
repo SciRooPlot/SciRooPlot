@@ -8631,7 +8631,7 @@ optional<data_ptr_t> PlotPainter::GetProjection(TObject* obj, Plot::Pad::Data::p
     if (first > last) {
       // the projection fails, and with it the plot (as for missing data)
       logger::error("The projection range [{}, {}] of {} selects no bins of an axis with {} bins from {} to {}{}.", start, end, obj->GetName(), nBins, axis->GetXmin(), axis->GetXmax(),
-                    (isUserCoord) ? " (these are axis values; for bin numbers give false as the last argument)" : "");
+                    (isUserCoord) ? " (these are axis values; for bin numbers give bin_numbers as the last argument)" : "");
       return false;
     }
     axis->SetRange(first, last);
