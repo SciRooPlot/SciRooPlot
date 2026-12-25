@@ -2217,7 +2217,7 @@
       #api-section("Source, range & legend", (
         [`template(name, dataSource = {})`], [Use a `Data` object as template: a copy with the given name (and data source).],
         [`SetDataSource(dataset)`], [Set/override the data-source ID.],
-        [`SetLayout(layout)` / `ApplyLayout(layout)`], [Take over the appearance of a `Data` layout (options, text, legend entry, ranges, marker, line, fill, contours, `Npx`), or only the parts set in it.],
+        [`ApplyStyle(style)`], [Take over the look set in another `Data`, e.g. a template (options, text, legend entry, ranges, marker, line, fill, contours, `Npx`).],
         [#names("SetRangeX(min, max) / SetRangeY(min, max)", "SetMinRangeX(min) / SetMaxRangeX(max)", "SetMinRangeY(min) / SetMaxRangeY(max)")], [Restrict the range in which the data is drawn, fully or partially.],
         [`SetRangeX()` / `SetRangeY()`], [Remove a previously set range restriction.],
         [`SetLegendLabel(label)` / `SetLegend(legendID)`], [Set legend text, or assign to a specific legend.],
