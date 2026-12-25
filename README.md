@@ -30,7 +30,7 @@ This software is made for scientists, who:
 - appreciate useful additional plotting functionality that enhances productivity
 
 SciRooPlot aims to simplify common plotting tasks and reduce the amount of plotting-specific implementation work required from analyzers.
-No ROOT knowledge is needed to start: Python users can plot their numpy and pandas data directly.
+No ROOT knowledge is needed to start: Python users can plot their numpy and pandas data directly, also in a [Jupyter notebook](https://scirooplot.github.io/SciRooPlot/notebook/example.html).
 
 ## 🛠️ Installation
 SciRooPlot works on both Linux and macOS.

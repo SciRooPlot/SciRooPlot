@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Builds the web page into <out folder>: renders its plots with an installed SciRooPlot (the tour, the drawing option gallery,
-# the example project), records the terminal demo, runs the plain ROOT macros of docs/slides/root-examples and the snippets of the vs. ROOT page, extracts the
-# example code, the palettes and the example data, and fills the template (build.py).
-# usage: docs/site/build-site.sh <out folder>   (with env.sh of the installed SciRooPlot sourced; needs python3 with numpy, pandas and Pillow
-# and the tools of record-demo.sh)
+# the example project), runs the example notebook, records the terminal demo, runs the plain ROOT macros of docs/slides/root-examples
+# and the snippets of the vs. ROOT page, extracts the example code, the palettes and the example data, and fills the template (build.py).
+# usage: docs/site/build-site.sh <out folder>   (with env.sh of the installed SciRooPlot sourced; needs python3 with numpy, pandas,
+# Pillow, nbconvert and ipykernel, and the tools of record-demo.sh)
 set -euo pipefail
 SITE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "${SITE}/../.." && pwd)
@@ -53,6 +53,10 @@ srp add numpyfiles "${SITE}/numpy/FromFiles.py" "${WORK}/numpy-files-out"
 srp select numpyfiles
 plot files '.+' png
 ls numpy-files-out/files/{overtraining,roc,learning}.png >/dev/null
+
+# the example notebook, run with a real kernel: as a page and, with its plots, to download
+python3 -m nbconvert --to notebook --execute --output-dir "${OUT}/notebook" "${SITE}/notebook/example.ipynb"
+python3 -m nbconvert --to html --output-dir "${OUT}/notebook" "${OUT}/notebook/example.ipynb"
 
 # the plain ROOT macros the vs. ROOT page compares with, and the SciRooPlot side drawn by the Python code the page shows
 for macro in "${REPO}"/docs/slides/root-examples/*.C; do

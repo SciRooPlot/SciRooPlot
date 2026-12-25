@@ -75,6 +75,8 @@ jobs:
             numpy
             pandas
             pillow
+            nbconvert
+            ipykernel
             -c conda-forge
           cache-environment: true
 

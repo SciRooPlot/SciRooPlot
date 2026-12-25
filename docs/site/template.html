@@ -873,6 +873,17 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
     <p class="key"><b>Try it</b>Make a Python project and put the parts above into its <code>DefinePlots.py</code>: the data part at the top, the data source into <code>DefineDataSources</code>, the plots into <code>DefinePlots</code>, and for the grid of panels its base plot into <code>DefineBasePlots</code>: <code>pm.AddBasePlot(PlotManager.MakeBasePlot("1d_2x2"))</code>. Then draw a plot by its group and name, or all of them: <span class="term-line" style="display:block;margin-top:8px"><span class="p">$ </span>srp init-py ml<br><span class="p">$ </span>plot ml roc<br><span class="p">$ </span>plot ml .+ pdf</span></p>
   </div>
 
+  <div style="display:grid;gap:14px" id="notebooks">
+    <h2 class="title">In a Jupyter notebook</h2>
+    <p><code>pm.Show(plot)</code> draws the plot right below the cell, without a file or a window. Change a cut or a range, run the cell again, and the picture is replaced.</p>
+    <div class="step"><div class="text">
+      <div class="code"><pre data-np="notebook"></pre><span class="tag">in a notebook</span></div>
+      <p>When the plot is good, copy its lines into the <code>DefinePlots.py</code> of a project, with <code>pm.AddPlot(plot)</code> in place of <code>pm.Show(plot)</code>: <code>plot</code> then makes the pdf, with the look of all your other figures.</p>
+      <p class="small muted">Start Jupyter from a terminal in which SciRooPlot's <code>env.sh</code> is sourced. <code>replace=True</code> gives the data source the new data when a cell is run again.</p>
+      <p><a class="btn primary" href="notebook/example.html">See a complete notebook</a> <a class="btn" href="notebook/example.ipynb" download>Download it</a></p></div>
+    <div class="side"><figure class="plot" style="margin:0"><img src="img/numpy/scores.png" alt="The score distributions below the cell" width="788" height="788" loading="lazy"></figure><p class="cap">pm.Show(plot)</p></div></div>
+  </div>
+
   <div style="display:grid;gap:14px">
     <h2 class="title">What you know, and what it is called here</h2>
     <div class="tablewrap"><table>
@@ -889,7 +900,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
         <tr><td><code>color="#d62728"</code>, <code>ls="--"</code>, <code>lw=2</code></td><td><code>.SetColor("#d62728")</code> or ROOT's <code>kRed + 1</code>; <code>.SetLine(kDashed, 2.0, kRed + 1)</code></td></tr>
         <tr><td>limits that fit all curves</td><td>the first data added decides the axis range: add the highest curve first, mark it with <code>.SetDefinesFrame()</code>, or set the range</td></tr>
         <tr><td><code>ax.legend()</code></td><td><code>plot[1].AddLegend()</code>; the labels are the third argument of <code>AddData</code></td></tr>
-        <tr><td><code>fig.savefig("roc.pdf")</code></td><td><code>plot ml roc pdf</code> in the terminal (or <code>png</code>, <code>svg</code>, <code>eps</code>…); in a script or notebook <code>pm.SetOutputDirectory("plots")</code> and <code>pm.GeneratePlots("png", "roc", "ml")</code> (mode, name, group)</td></tr>
+        <tr><td><code>fig.savefig("roc.pdf")</code></td><td><code>plot ml roc pdf</code> in the terminal (or <code>png</code>, <code>svg</code>, <code>eps</code>…); in a notebook <code>pm.Show(plot)</code> displays it; in a script or notebook <code>pm.SetOutputDirectory("plots")</code> and <code>pm.GeneratePlots("png", "roc", "ml")</code> (mode, name, group)</td></tr>
       </tbody>
     </table></div>
   </div>
@@ -1854,7 +1865,7 @@ const REF = [
 <tr><td>Start a project</td><td><code>srp init-py &lt;project&gt;</code> or <code>srp init-cpp &lt;project&gt;</code> (minimal), <code>srp example-py &lt;project&gt;</code> (the commented example plots with their data)</td></tr>
 <tr><td>Use a program you already have</td><td><code>srp add &lt;project&gt; &lt;program&gt; [&lt;outdir&gt;]</code></td></tr>
 <tr><td>Take over the project folder of someone else</td><td><code>srp add &lt;folder&gt;</code> (the name is read from the program, plots go to <code>output/</code> in the folder)</td></tr>
-<tr><td>See a plot in a Jupyter notebook</td><td><code>pm.Show(plot)</code> displays it below the cell, without a file or a window</td></tr>
+<tr><td>See a plot in a Jupyter notebook</td><td><code>pm.Show(plot)</code> displays it below the cell, without a file or a window (<a href="notebook/example.html">a complete notebook</a>)</td></tr>
 <tr><td>Write files from a notebook, <code>python3 -c</code> or stdin (no program to register)</td><td><code>pm.SetOutputDirectory("plots")</code>, then <code>pm.GeneratePlots("pdf", ".+", ".+")</code> in the same session: mode, name and group</td></tr>
 <tr><td>See and switch projects</td><td><code>srp projects [&lt;project&gt;]</code> (program, output folder, settings, plots and inputs), <code>srp select &lt;project&gt;</code></td></tr>
 <tr><td>Set where files go</td><td><code>srp set &lt;project&gt; outdir &lt;dir&gt;</code></td></tr>
@@ -3784,6 +3795,16 @@ function npRender() {
   fill(document.getElementById("npcode"), NP[id], "py");
   glueTerms() }
 function npInit() {
+  // a notebook cell: the plot of the first figure with its data, shown instead of added
+  NP.notebook = `pm = PlotManager()
+pm.AddBasePlot(pm.MakeBasePlot("1d"))
+
+pm.AddDataSource("ml", [
+    histo("sig", df.score[df.label == 1], bins=25, range=(0.0, 1.0)),
+    histo("bkg", df.score[df.label == 0], bins=25, range=(0.0, 1.0)),
+], replace=True)
+
+` + NP.scores.replace("pm.AddPlot(plot)", "pm.Show(plot)");
   document.querySelectorAll("pre[data-np]").forEach(p => fill(p, NP[p.dataset.np], "py"));
   document.querySelectorAll("[data-np-jump]").forEach(b => b.onclick = () => { npCur = +b.dataset.npJump; npRender(); document.getElementById("nptabs").scrollIntoView({ block: "start" }) });
   npRender() }
