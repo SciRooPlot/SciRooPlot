@@ -40,6 +40,8 @@ BRACED = [
     ("SetContours([0.5, 2.0])", "SetContours({0.5, 2.})"),
     ("SetContours([0.5])", "SetContours({0.5})"),
     ("SetContours([5.0])", "SetContours({5})"),  # one level at 5, as the list in Python
+    ("RebinX(2)", "RebinX({2})"),  # one number: groups of bins, for data and ratios alike
+    ("RebinY([0., 1., 5.])", "RebinY({0., 1., 5.})"),
 ]
 for i, (py, cpp) in enumerate(BRACED):
     for host, expr in (("data", 'p[1].AddData("h", "s")'), ("ratio", 'p[1].AddRatio("h", "s", "h2", "s2").Denom()')):

@@ -1826,9 +1826,11 @@ void PlotManager::DataReader::container_deleter_t::operator()(TObject* container
 //**************************************************************************************************
 void PlotManager::DataReader::ReportNoTree(const string& dataSource, const string& name, const string& className) const
 {
+  const auto startsWith = [&](std::initializer_list<const char*> starts) { return std::any_of(starts.begin(), starts.end(), [&](const char* start) { return str_starts_with(className, start); }); };
+  const string advice = (startsWith({"TH2", "TH3", "THn", "TProfile2D", "TProfile3D"})) ? " (of a histogram: ProjectX(), ProjectY(), ProfileX() ...)" : (startsWith({"TH1", "TProfile", "TGraph"}) ? " (it is drawn without them)" : "");
   for (const auto& info : mDataInfoBuffer.at(dataSource).at(name)) {
     if (info.dataDims.empty()) continue;
-    logger::error("Cannot read {} ({}): it is a {}, Project, Profile, Scatter and Efficiency apply to trees and tables only.", DataLocation(dataSource, name), info.GetDescription(), className);
+    logger::error("Cannot read {} ({}): it is a {}, Project1D(), Profile1D(), Scatter() and Efficiency1D() apply to trees and tables only{}.", DataLocation(dataSource, name), info.GetDescription(), className, advice);
   }
 }
 
@@ -3254,7 +3256,7 @@ void PlotManager::DataReader::ProcessDataRequests(const string& type, const stri
     // requests with other joins are processed on another data frame
     if (joins && dataInfo.joins.value_or(vector<data_info_t::join_t>{}) != *joins) continue;
     if (dataInfo.dataDims.empty()) {
-      logger::error("Cannot plot {} directly, specify what to extract from it (Project, Profile, Scatter or Efficiency).", what);
+      logger::error("Cannot plot {} directly, specify what to extract from it, e.g. Project1D(\"x\"), Profile1D(\"x\", \"y\") or Scatter(\"x\", \"y\") with its columns (ProjectX() and ProfileX() are for histograms).", what);
       continue;
     }
     if (dataInfo.joins && !joins) {

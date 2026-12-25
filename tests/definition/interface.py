@@ -117,6 +117,8 @@ for method, call in (("__call__", pad.__call__), ("GetData", pad.GetData)):
     declared = set(declared.group(1).split(" | ")) if declared else set()
     handed = {type(call(dataID)).__name__ for dataID in (1, 2)}
     check(f"the stubs declare the classes Pad.{method} hands out for the data and the ratio of a pad", handed == {"Data", "Ratio"} and handed <= declared, f"handed out {sorted(handed)}, declared {sorted(declared)}")
+named = S.Plot("name", "group").AppendGroup("sub")
+check("a plot tells its name and group", (named.GetName(), named.GetGroup()) == ("name", "group/sub"), f"{named.GetName()}, {named.GetGroup()}")
 # the message functions of the C++ logger (those taking a format or none; a hint also its id; not those of the library, in logger::detail)
 # and of SciRooPlot.logger
 with open(os.path.join(SOURCE, "include", "SciRooPlot", "Logger.h"), encoding="utf-8") as f:

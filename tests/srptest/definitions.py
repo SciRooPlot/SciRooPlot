@@ -635,6 +635,8 @@ def setter_meant_for(cls, method, host):
 SETTER_ACCESS = {
     ("Plot", "__getitem__"),
     ("Plot", "GetPad"),
+    ("Plot", "GetName"),
+    ("Plot", "GetGroup"),
     ("Pad", "__getitem__"),
     ("Pad", "__call__"),
     ("Pad", "GetAxis"),
@@ -702,14 +704,14 @@ SETTER_NOT_DEFINITION = {("LegendEntry", "__init__", ()), ("StatsBox", "__init__
 
 
 def setter_cases():
-    """The calls of the plot definition: every overload of the interface (except the PlotManager's) on each of its hosts, in each
+    """The calls of the plot definition: every overload of the interface (except those of the PlotManager and its data sources) on each of its hosts, in each
     variant of its values. Returns (cases, problems): a case is a dict with cls, method, params, host, variant, py, cpp (statements with
     {name}), unset (a call that clears a value: the plot must be the same as without any call); problems lists overloads without values."""
     found, problems = [], []
     overloads = python_interface()
     for cls, method, params in overloads:
         names = tuple(p[0] for p in params)
-        if cls == "PlotManager" or (cls, method) in SETTER_ACCESS or (cls, method, names) in SETTER_NOT_DEFINITION or method == "Print":
+        if cls in ("PlotManager", "DataSource") or (cls, method) in SETTER_ACCESS or (cls, method, names) in SETTER_NOT_DEFINITION or method == "Print":
             continue
         if (cls, method, names) in SETTER_STATEMENTS:
             py, cpp = SETTER_STATEMENTS[(cls, method, names)]
@@ -965,7 +967,8 @@ def cpp_program(folder, source, name="definePlots"):
 
 
 def syntax_check(compiler, command):
-    """compiles a source again with another compiler (the compile command of cpp_program), only checking it, with -Wall -Wextra"""
+    """compiles a source again with another compiler (the compile command of cpp_program), only checking it, with -Wall -Wextra (clang
+    advises against the braces of RebinX({2}), whose meaning the cases check)"""
     args, directory = command
     flags, drop = [], False
     for arg in args[1:]:
@@ -975,4 +978,4 @@ def syntax_check(compiler, command):
             drop = True
         elif arg not in ("-c", "-MD") and not arg.startswith("-Wno-maybe-uninitialized"):
             flags.append(arg)
-    return run(compiler, "-fsyntax-only", "-Wall", "-Wextra", *flags, cwd=directory, timeout=1800)
+    return run(compiler, "-fsyntax-only", "-Wall", "-Wextra", *(["-Wno-braced-scalar-init"] if "clang" in compiler else []), *flags, cwd=directory, timeout=1800)

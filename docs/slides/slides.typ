@@ -2167,7 +2167,7 @@
     [
       #api-section("Range, Ticks & Color", (
         [`SetTitle(title)`], [Axis title.],
-        [#names("SetRange(min, max)", "SetMinRange(min)", "SetMaxRange(max)")], [Set the axis range, fully or partially.],
+        [#names("SetRange(min, max)", "SetMinRange(min)", "SetMaxRange(max)", "SetRange()")], [Set the axis range, fully or partially, or remove it.],
         [#names("SetRoomAboveMax(frameFraction)", "SetRoomBelowMin(frameFraction)")], [Keep this fraction of the frame free beyond the drawn data (e.g. for a legend).],
         [`SetColor(color)`], [Colour of the axis line, ticks, labels and title.],
         [#names("SetAxisColor(color)", "SetAxisAlpha(alpha)")], [Axis line colour or transparency.],
