@@ -2820,6 +2820,8 @@ string error_reason(const std::exception& exception, const string& rootOutput)
   if (!reason.empty()) return reason;
   reason = exception.what();
   reason.erase(0, reason.find_first_not_of(" \n"));
+  // once ROOT failed to compile an action or a column (e.g. of an expression without a value) it compiles no other one in this process
+  if (reason == "unordered_map::at" || reason == "_Map_base::at") return "ROOT compiles no further expression after one that failed: correct the one reported before";
   return util::without_final_period(reason.substr(0, reason.find('\n')));
 }
 
