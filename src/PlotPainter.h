@@ -515,6 +515,8 @@ class PlotPainter
     const std::optional<double_t>& scaleFactor;
   };
   static data_description_t Describe(const Plot::Pad::Data& data) { return {data.GetName(), data.GetDataInfo(), data.GetProjInfo(), data.Modify().scaleFactor}; }
+  // the modifiers of data, for the placeholders of what they change
+  static const auto& ModifiersOf(const Plot::Pad::Data& data) { return data.Modify(); }
   static std::string DenominatorKey(const Plot::Pad::Ratio& ratio);  // the input of a denominator: name with the suffixes of its data and projection, and source
   template <typename ObjT>
   void DropStoredFunctions(item_state_t& state, ObjT* ptr, const char* reason);

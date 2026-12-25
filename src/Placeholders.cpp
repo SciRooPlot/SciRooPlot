@@ -155,9 +155,24 @@ void Placeholders::Replace(string& str, TNamed* rowData, const std::function<TNa
     } else if (word == "title") {
       replaceStr = data_ptr->GetTitle();
     } else if (word == "scale") {
-      // the factor given to Scale (1 without it)
-      auto definition = mPainter.mPaint.dataDefinitions.find(data_ptr);
-      value = (definition != mPainter.mPaint.dataDefinitions.end()) ? PlotPainter::Describe(*definition->second).scaleFactor.value_or(1.) : 1.;
+      // the factor given to Scale (1 without it), times that of the axis of the values (ScaleY of 1d data, ScaleZ of 2d data), which
+      // scales them the same way
+      value = 1.;
+      if (auto definition = mPainter.mPaint.dataDefinitions.find(data_ptr); definition != mPainter.mPaint.dataDefinitions.end()) {
+        const auto& modify = PlotPainter::ModifiersOf(*definition->second);
+        int32_t dim = 0;
+        if (auto* hist = dynamic_cast<TH1*>(data_ptr)) {
+          dim = hist->GetDimension();
+        } else if (auto* func = dynamic_cast<TF1*>(data_ptr)) {
+          dim = func->GetNdim();
+        } else if (dynamic_cast<TGraph2D*>(data_ptr)) {
+          dim = 2;
+        } else if (dynamic_cast<TGraph*>(data_ptr)) {
+          dim = 1;
+        }
+        const auto& valueAxis = (dim == 1) ? modify.scaleAxisY : modify.scaleAxisZ;
+        value = modify.scaleFactor.value_or(1.) * ((dim == 1 || dim == 2) ? valueAxis.value_or(1.) : 1.);
+      }
     } else if (auto* hist = dynamic_cast<TH1*>(data_ptr);
                hist && !((word == "mean" || word == "stddev" || word == "median") && hist->GetXaxis()->GetLabels()) &&
                !((word == "median" || word == "underflow" || word == "overflow") && hist->GetDimension() != 1) && !(hasRange && dynamic_cast<TH2Poly*>(hist))) {

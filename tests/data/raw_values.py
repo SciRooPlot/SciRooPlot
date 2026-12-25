@@ -6,7 +6,9 @@ objects ROOT makes of the input:
   the fractions, each with the mean of its lower and upper error (none for a fraction of 0, which is drawn as an empty cell);
 - the mean and standard deviation of a histogram (statistics box, <mean>, <stddev>) are those of the values filled, also along an axis
   scaled with ScaleX, ScaleY or ScaleZ: the factor times those of the input, not the moments of the bin centres.
-Covers: the frequentist options of an efficiency read from a file, the errors of a 2d efficiency, the statistics of scaled axes.
+- <scale> is the factor the values are drawn times: that of Scale times that of the axis of the values (ScaleY of 1d, ScaleZ of 2d data).
+Covers: the frequentist options of an efficiency read from a file, the errors of a 2d efficiency, the statistics of scaled axes,
+<scale> of values scaled with ScaleY or ScaleZ.
 """
 
 import math
@@ -101,6 +103,22 @@ for name, (source, axes) in SCALED.items():
     plot[1].AddLegend()
     p.pm.AddPlot(plot)
 
+# the factor of the values: plot: (input, the calls, the factor)
+FACTOR = {
+    "factor_scale": ("h1", lambda data: data.Scale(3.0), 3.0),
+    "factor_scale_y": ("h1", lambda data: data.Scale(3.0).ScaleY(2.0), 6.0),
+    "factor_y": ("prof", lambda data: data.ScaleY(0.5), 0.5),
+    "factor_x": ("h1", lambda data: data.ScaleX(2.0), 1.0),
+    "factor_z_2d": ("h2", lambda data: data.ScaleZ(4.0).Scale(2.0), 8.0),
+    "factor_y_2d": ("h2", lambda data: data.ScaleY(4.0), 1.0),
+    "factor_z_3d": ("h3", lambda data: data.ScaleZ(4.0), 1.0),
+}
+for name, (source, modify, _) in FACTOR.items():
+    plot = S.Plot(name, "stats", "1d" if filled[source].GetDimension() == 1 else "2d")
+    modify(plot[1].AddData(source, "filled", "<scale[.12g]> <integral[.12g]>"))
+    plot[1].AddLegend()
+    p.pm.AddPlot(plot)
+
 run = p.plot()
 
 for option, (_, bound) in INTERVALS.items():
@@ -136,6 +154,11 @@ for iy, (totals, passeds) in enumerate(zip(TOTAL2D, PASSED2D)):
 check("2d efficiency: the fractions with the mean of their lower and upper errors", not wrong, "; ".join(wrong[:2]))
 
 
+def legend_label(name):
+    legend = next((prim for prim in run.pad(name, "stats").GetListOfPrimitives() if prim.InheritsFrom("TLegend")), None) if run.pad(name, "stats") else None
+    return legend.GetListOfPrimitives().First().GetLabel() if legend else ""
+
+
 def moments(axis, factor):
     values = factor * VALUES[axis]
     mean = np.average(values, weights=WEIGHTS)
@@ -154,11 +177,19 @@ for name, (source, axes) in SCALED.items():
         if not close(got[0], expected[0], 1e-9) or not close(got[1], expected[1], 1e-9):
             wrong.append(f"{axis}: mean {got[0]:.9g}, standard deviation {got[1]:.9g}, expected {expected[0]:.9g} and {expected[1]:.9g}")
     if hist and filled[source].GetDimension() == 1:
-        legend = next((prim for prim in run.pad(name, "stats").GetListOfPrimitives() if prim.InheritsFrom("TLegend")), None)
-        label = legend.GetListOfPrimitives().First().GetLabel() if legend else ""
+        label = legend_label(name)
         expected = moments("x", FACTORS["x"] if "x" in axes else 1.0)
         if label != f"{expected[0]:.12g} {expected[1]:.12g}":
             wrong.append(f"<mean> <stddev> written as {label}, expected {expected[0]:.12g} {expected[1]:.12g}")
     check(f"mean and standard deviation of {source} with the axes '{axes}' scaled: those of the values filled, times the factors", not wrong, "; ".join(wrong[:2]))
+
+
+for name, (source, _, factor) in FACTOR.items():
+    # the integral of the bins drawn: the weights of the values inside the axes, times the factor (a profile: its means)
+    inside = np.all([VALUES[axis] < 10.0 for axis in "xyz"[: filled[source].GetDimension()]], axis=0)
+    integral = factor * (sum(filled[source].GetBinContent(i) for i in range(1, 9)) if source == "prof" else WEIGHTS[inside].sum())
+    label = legend_label(name).split()
+    ok = len(label) == 2 and label[0] == f"{factor:.12g}" and close(float(label[1]), integral, 1e-9)
+    check(f"<scale> of {source} in {name}: the factor its values are drawn times", ok, f"<scale> <integral> written as {' '.join(label)}, expected {factor:.12g} {integral:.12g}")
 
 finish()
