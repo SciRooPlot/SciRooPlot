@@ -2035,7 +2035,7 @@ srp set myProject syst off                # pm.Setting("syst", True, "draw syste
 <tr><td>Where the data is</td><td>the data source, so the plots only give the name</td><td><code>.SetDataSource("mc")</code></td></tr>
 <tr><td>What is done to it</td><td>modifiers, projections, tree queries</td><td><code>.Normalize()</code>, <code>.Project1D("pt")</code></td></tr>
 </tbody></table></div>
-<p>Call a template with a name, and optionally a data source: <code>measured("ptSpec")</code>, <code>model("ptSpec", "theory")</code>. To give data you already added only the look of a template, use <code>.ApplyLayout(template)</code> (takes what is set in the template) or <code>.SetLayout(template)</code> (takes its whole appearance). A <code>Data()</code> template works for ratios too: <code>AddRatio(measured("ptSpec"), simulated("ptSpec"))</code>.</p>
+<p>Call a template with a name, and optionally a data source: <code>measured("ptSpec")</code>, <code>model("ptSpec", "theory")</code>. To give data you already added only the look of a template, use <code>.ApplyStyle(template)</code>: it takes over what the template sets, the rest stays as it is. A <code>Data()</code> template works for ratios too: <code>AddRatio(measured("ptSpec"), simulated("ptSpec"))</code>.</p>
 <h3>Copies and families of plots</h3>
 <p>Copy a finished plot and change what differs, and make families of plots in loops, with the loop variable in the name.</p>
 <div class="code"><pre data-snip="templates"></pre></div>` },
@@ -2855,7 +2855,7 @@ pm.AddBasePlot(PlotManager.MakeBasePlot("1d"))
 plot = Plot("spectra", "collisions/jets", "1d")
 jetStyle = Data().SetMarkerStyle(kFullSquare).SetMarkerSize(1.2)
 for tag, label in [("R02", "#it{R} = 0.2"), ("R04", "#it{R} = 0.4"), ("R06", "#it{R} = 0.6")]:
-    plot[1].AddData("hJetPt_" + tag, "jets", label).ApplyLayout(jetStyle).RebinX(2)
+    plot[1].AddData("hJetPt_" + tag, "jets", label).ApplyStyle(jetStyle).RebinX(2)
 plot[1].AddData("fNLO_R04", "jets", "NLO, #it{R} = 0.4").SetDefinesFrame().SetLine(kDashed, 3.0, kGray + 2)
 plot[1].AddLegend(0.08, 0.38, "anti-#it{k}_{T} jets, |#eta| < 0.5")
 plot[1]['X'].SetLog().SetTitle("#it{p}_{T}^{jet} (GeV/#it{c})")
@@ -2869,7 +2869,7 @@ pm.AddBasePlot(PlotManager::MakeBasePlot("1d"));
 Plot plot("spectra", "collisions/jets", "1d");
 const Data jetStyle = Data().SetMarkerStyle(kFullSquare).SetMarkerSize(1.2);
 for (const auto& [tag, label] : std::vector<std::pair<std::string, std::string>>{{"R02", "#it{R} = 0.2"}, {"R04", "#it{R} = 0.4"}, {"R06", "#it{R} = 0.6"}}) {
-  plot[1].AddData("hJetPt_" + tag, "jets", label).ApplyLayout(jetStyle).RebinX(2);
+  plot[1].AddData("hJetPt_" + tag, "jets", label).ApplyStyle(jetStyle).RebinX(2);
 }
 plot[1].AddData("fNLO_R04", "jets", "NLO, #it{R} = 0.4").SetDefinesFrame().SetLine(kDashed, 3.0, kGray + 2);
 plot[1].AddLegend(0.08, 0.38, "anti-#it{k}_{T} jets, |#eta| < 0.5");

@@ -9,10 +9,9 @@ The cases are those of round_trip.py (every overload on every object it can be c
   implicit legend, placeholders of texts naming data of a pad);
 - copy.copy and copy.deepcopy: an object equal to the original and independent of it, a ratio copied through a reference as a ratio;
 - Plot(other, name, group): the other plot, apart from its name and group;
-- Data.SetLayout and ApplyLayout: the layout's properties of the appearance (LAYOUT: drawing option, styles, ranges, legend row, text
-  of values, contour levels, samples of functions) as if called on the data, the others (also the statistics box) not taken; SetLayout replaces the appearance
-  the data had, ApplyLayout puts the layout's on top of it (a legend row merged like the styles). Every setter of Data is in LAYOUT or
-  NOT_LAYOUT, so that a new one must be put into one of them.
+- Data.ApplyStyle: the style's properties of the appearance (STYLE: drawing option, styles, ranges, legend row, text
+  of values, contour levels, samples of functions) as if called on the data, the others (also the statistics box) not taken; they are put on
+  top of what the data had (a legend row merged like the marker, line and fill). Every setter of Data is in STYLE or NOT_STYLE, so that a new one must be put into one of them.
 Covers: legend rows placed at or showing other data, the data of the implicit legend, placeholders naming data of a pad, a pad added to
 another pad of the plot (also while references to its content are held), a pad assigned another pad while references to its old content
 are held.
@@ -23,13 +22,13 @@ import os
 
 import srptest as S
 
-LAYOUT = {
+STYLE = {
     "SetDrawOption", "SetKeepInputStyle", "SetTextFormat", "SetTextAngle", "SetLegendEntry", "GetLegendEntry", "SetRangeX", "SetRangeY", "SetMinRangeX", "SetMaxRangeX",
     "SetMinRangeY", "SetMaxRangeY", "SetMarker", "SetMarkerColor", "SetMarkerAlpha", "SetMarkerStyle", "SetMarkerSize", "SetLine", "SetLineColor", "SetLineAlpha",
     "SetLineStyle", "SetLineWidth", "SetFill", "SetFillColor", "SetFillAlpha", "SetFillStyle", "SetColor", "SetAlpha", "SetContours", "SetNpx",
 }  # fmt: skip
-NOT_LAYOUT = {
-    "SetDataSource", "SetLegendLabel", "SetLegend", "SetDefinesFrame", "SetShowStats", "SetStatsBox", "SetLayout", "ApplyLayout",
+NOT_STYLE = {
+    "SetDataSource", "SetLegendLabel", "SetLegend", "SetDefinesFrame", "SetShowStats", "SetStatsBox", "ApplyStyle",
     "Normalize", "NormalizeToMaximum", "NormalizeColumns", "NormalizeRows", "Scale", "ScaleX", "ScaleY", "ScaleZ", "DivideBinWidth", "Density", "RebinX", "RebinY", "RebinZ", "RebinXY", "RebinXYZ",
     "Smooth", "Cumulative", *S.SELECTIONS, *S.TREE_SELECTIONS,
 }  # fmt: skip
@@ -39,7 +38,7 @@ SKIPPED = ("PanelLayout", "Panel", "BasePlotShape")  # their values become the p
 cases, problems = S.setter_cases()
 S.check("every overload of the interface has a case", not problems, "; ".join(problems))
 methods = {m for c, m, _ in S.python_interface() if c == "Data"} - {"__init__", "__call__", "Print", "GetDataSource", "AsRatio"}
-S.check("every setter of Data is a property of the appearance or not", not methods - LAYOUT - NOT_LAYOUT and not LAYOUT & NOT_LAYOUT, f"not sorted: {sorted(methods - LAYOUT - NOT_LAYOUT)}, both: {sorted(LAYOUT & NOT_LAYOUT)}")
+S.check("every setter of Data is a property of the appearance or not", not methods - STYLE - NOT_STYLE and not STYLE & NOT_STYLE, f"not sorted: {sorted(methods - STYLE - NOT_STYLE)}, both: {sorted(STYLE & NOT_STYLE)}")
 
 
 def statements(case):
@@ -94,30 +93,29 @@ for i, case in enumerate(cases):
         define(f"o{i}", "\n".join([*before, line.replace("{call}", second), *after]))
         checks.append((f"{label(case)}: Plot(other, name, group) as the other", f"c{i}_copy", f"o{i}", ("name", "group")))
 
-# Data.SetLayout and ApplyLayout: the call made on a layout, which is given to data with and without the plain call
+# Data.ApplyStyle: the call made on a style, which is given to data with and without the plain call
 for i, case in enumerate(cases):
-    if case["cls"] not in ("Data", "LegendEntry") or case["host"] not in ("data", "data_row") or case["unset"] or case["method"] in ("SetLayout", "ApplyLayout"):
+    if case["cls"] not in ("Data", "LegendEntry") or case["host"] not in ("data", "data_row") or case["unset"] or case["method"] == "ApplyStyle":
         continue
     call = S.call(case["method"], case["values"], "py")
     access = ".GetLegendEntry()" if case["cls"] == "LegendEntry" else ""
-    inLayout = case["cls"] == "LegendEntry" or case["method"] in LAYOUT
-    layout = f"layout = Data()\nlayout{access}{call}\n"
-    for setter in ("SetLayout", "ApplyLayout"):
-        for own in ("", plain_call(case)):
-            name = f"{setter[:1].lower()}{'o' if own else 'f'}{i}"
-            data = 'p[1].AddData("h", "s")'
-            given = f'{layout}p = Plot("{{name}}", "g", "1d")\n{data}{access}{own}\np[1].GetData(1).{setter}(layout)\npm.AddPlot(p)'
-            if not inLayout:
-                expected = own  # not taken: the data keeps what it had
-            elif setter == "SetLayout" or case["method"] == "AddSymbolOf":
-                expected = call  # the appearance is the layout's (the data shown in a legend row: the layout's list replaces the data's)
-            else:
-                expected = own + call  # put on top of what the data had
-            reference = f'p = Plot("{{name}}", "g", "1d")\n{data}{access}{expected}\npm.AddPlot(p)'
-            if define(name, given) or define(name + "_ref", reference):
-                continue  # a call that cannot be made on a Data without name (selections of trees): not a property of a layout
-            what = "taken" if inLayout else "not taken"
-            checks.append((f"{label(case)}: {setter} on data {'with' if own else 'without'} the plain call: {what}", name, name + "_ref", ()))
+    inStyle = case["cls"] == "LegendEntry" or case["method"] in STYLE
+    style = f"style = Data()\nstyle{access}{call}\n"
+    for own in ("", plain_call(case)):
+        name = f"a{'o' if own else 'f'}{i}"
+        data = 'p[1].AddData("h", "s")'
+        given = f'{style}p = Plot("{{name}}", "g", "1d")\n{data}{access}{own}\np[1].GetData(1).ApplyStyle(style)\npm.AddPlot(p)'
+        if not inStyle:
+            expected = own  # not taken: the data keeps what it had
+        elif case["method"] == "AddSymbolOf":
+            expected = call  # the data shown in a legend row: the list of the style replaces the data's
+        else:
+            expected = own + call  # put on top of what the data had
+        reference = f'p = Plot("{{name}}", "g", "1d")\n{data}{access}{expected}\npm.AddPlot(p)'
+        if define(name, given) or define(name + "_ref", reference):
+            continue  # a call that cannot be made on a Data without name (selections of trees): not a property of a style
+        what = "taken" if inStyle else "not taken"
+        checks.append((f"{label(case)}: ApplyStyle on data {'with' if own else 'without'} the plain call: {what}", name, name + "_ref", ()))
 
 # references to data shift by the data the pad had before: what each pad and box refers to after +=, written by hand
 NAMED = [

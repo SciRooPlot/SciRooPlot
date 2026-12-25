@@ -810,8 +810,7 @@ void def_data_setters(py::class_<Self, Options...>& cls)
   using ranges_t = vector<tuple<uint8_t, double_t, double_t>>;
   cls
     .def("SetDataSource", [](Self& self, const string& dataSource) -> Self& { return self.SetDataSource(dataSource); }, arg("dataSource"), ref_int)
-    .def("SetLayout", [](Self& self, const Data& dataLayout) -> Self& { return self.SetLayout(dataLayout); }, arg("dataLayout"), ref_int)
-    .def("ApplyLayout", [](Self& self, const Data& dataLayout) -> Self& { return self.ApplyLayout(dataLayout); }, arg("dataLayout"), ref_int)
+    .def("ApplyStyle", [](Self& self, const Data& style) -> Self& { return self.ApplyStyle(style); }, arg("style"), ref_int)
     .def("SetRangeX", [](Self& self, double_t min, double_t max) -> Self& { return self.SetRangeX(min, max); }, arg("min"), arg("max"), ref_int)
     .def("SetRangeX", [](Self& self) -> Self& { return self.SetRangeX(); }, ref_int)
     .def("SetMinRangeX", [](Self& self, double_t min) -> Self& { return self.SetMinRangeX(min); }, arg("min"), ref_int)

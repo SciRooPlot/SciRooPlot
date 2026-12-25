@@ -822,10 +822,10 @@ void DefineCollisionPlots(PlotManager& pm)
   }  // -----------------------------------------------------------------------------------
   {  // spectra from a directory data source; a theory curve with a wider range defines the frame
     Plot plot("spectra", "collisions/jets", "1d");
-    // ApplyLayout applies only the properties set in the layout; SetLayout would replace all of them
+    // ApplyStyle takes over the look set in a template; what it leaves out stays as it is
     const Data jetStyle = Data().SetMarkerStyle(kFullSquare).SetMarkerSize(1.2);
     for (const auto& [tag, label] : vector<std::pair<string, string>>{{"R02", "#it{R} = 0.2"}, {"R04", "#it{R} = 0.4"}, {"R06", "#it{R} = 0.6"}}) {
-      plot[1].AddData("hJetPt_" + tag, "jets", label).ApplyLayout(jetStyle).RebinX(2);
+      plot[1].AddData("hJetPt_" + tag, "jets", label).ApplyStyle(jetStyle).RebinX(2);
     }
     plot[1].AddData("fNLO_R04", "jets", "NLO, #it{R} = 0.4").SetDefinesFrame().SetLine(kDashed, 3.0, kGray + 2);
     plot[1].AddLegend(0.08, 0.38, "anti-#it{k}_{T} jets, |#eta| < 0.5");  // legend with a title

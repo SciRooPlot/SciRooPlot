@@ -262,7 +262,6 @@ SETTER_VALUES = {
     "ranges": {"plain": [(0, 2.0, 7.0)], "precise": [(1, 1 / 3, 2 / 3)]},
     "dataID": {"plain": 2},
     "dataIDs": {"plain": [1, 2]},
-    "dataLayout": {"plain": Code("Data().SetMarkerStyle(33).SetLineWidth(3.)")},
     "dataSource": {"plain": "s2"},
     "numeratorName": {"plain": "h"},
     "numeratorDataSource": {"plain": "s"},
@@ -409,6 +408,7 @@ for _part, _style, _styles in (("Marker", 33, [33, 21]), ("Line", 7, [7, 2]), ("
         SETTER_VALUES[f"{_method}.style"] = {"plain": _style}
     SETTER_VALUES[f"SetDefault{_part}Styles.styles"] = {"plain": _styles}
 SETTER_VALUES["SetArrowHead.style"] = {"plain": "<|>"}
+SETTER_VALUES["ApplyStyle.style"] = {"plain": Code("Data().SetMarkerStyle(33).SetLineWidth(3.)")}
 # the parameters of the data selections are column names and expressions
 for _method in ("Project1D", "Project2D", "Profile1D", "Profile2D", "Efficiency1D", "Efficiency2D"):
     SETTER_VALUES[f"{_method}.x"] = {"plain": "x", "precise": ("x", 7, (1 / 3, 22 / 3))}
@@ -666,7 +666,7 @@ SETTER_STATEMENTS = {
         'p = Plot("{name}", "g", "1d_ratio")\np[1].AddData("h", "s").SetColor(633)\np[1].AddText(0.2, 0.3, "t")\np[2] += p[1]\npm.AddPlot(p)',
         '{\n  Plot p("{name}", "g", "1d_ratio");\n  p[1].AddData("h", "s").SetColor(633);\n  p[1].AddText(0.2, 0.3, "t");\n  p[2] += p[1];\n  pm.AddPlot(p);\n}',
     ),
-    ("Data", "__init__", ()): ('p = Plot("{name}", "g", "1d")\np[1].AddData("h2", "s2").SetLayout(Data().SetColor(633))\npm.AddPlot(p)', '{\n  Plot p("{name}", "g", "1d");\n  p[1].AddData("h2", "s2").SetLayout(Data().SetColor(633));\n  pm.AddPlot(p);\n}'),
+    ("Data", "__init__", ()): ('p = Plot("{name}", "g", "1d")\np[1].AddData("h2", "s2").ApplyStyle(Data().SetColor(633))\npm.AddPlot(p)', '{\n  Plot p("{name}", "g", "1d");\n  p[1].AddData("h2", "s2").ApplyStyle(Data().SetColor(633));\n  pm.AddPlot(p);\n}'),
     ("Ratio", "__init__", ("numerator", "denominator")): ('p = Plot("{name}", "g", "1d")\np[1].AddRatio(Ratio(Data("h", "s"), Data("h2", "s2")))\npm.AddPlot(p)', '{\n  Plot p("{name}", "g", "1d");\n  p[1].AddRatio(Ratio(Data("h", "s"), Data("h2", "s2")));\n  pm.AddPlot(p);\n}'),
     ("Ratio", "__init__", ("numeratorName", "numeratorDataSource", "denominatorName", "denominatorDataSource", "label")): (
         'p = Plot("{name}", "g", "1d")\np[1].AddRatio(Ratio("h", "s", "h2", "s2", "lab"))\npm.AddPlot(p)',

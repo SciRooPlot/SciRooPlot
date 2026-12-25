@@ -1034,8 +1034,7 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   const std::string& GetDataSource() const { return mDataSource; }
 
   Data& SetDataSource(const std::string& dataSource);
-  Data& SetLayout(const Data& dataLayout);
-  Data& ApplyLayout(const Data& dataLayout);
+  Data& ApplyStyle(const Data& style);  // takes over what is set of the look of other data: marker, line, fill, drawing option, legend row, ranges, ...
   Data& SetRangeX(double_t min, double_t max);
   Data& SetRangeX();  // no range restriction in x
   Data& SetMaxRangeX(double_t max);
@@ -1382,8 +1381,7 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
     return *this;                              \
   }
   FORWARD_TO_DATA(SetDataSource)
-  FORWARD_TO_DATA(SetLayout)
-  FORWARD_TO_DATA(ApplyLayout)
+  FORWARD_TO_DATA(ApplyStyle)
   FORWARD_TO_DATA(SetRangeX)
   FORWARD_TO_DATA(SetMaxRangeX)
   FORWARD_TO_DATA(SetMinRangeX)
