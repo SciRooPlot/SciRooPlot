@@ -8,6 +8,7 @@ with that reason). A TGraphMultiErrors without y error sets (ROOT crashes on it)
 (a graph, a 1d TEfficiency without events) first in its pad is not drawn and leaves the frame to the data after it. A pad without data
 whose log axis is given a range from zero or below draws that axis from three decades below its end, with the warning that the lower range is ignored;
 an axis without extent, with infinite or undefined ends, or whose extent ROOT cannot compute with is reported (its pad stays empty);
+a formula with brackets or quotation marks that do not match or a comment is refused with the reason, a constant (pi) alone is drawn;
 a function giving the frame whose range on a log x axis ends right above zero is drawn on a linear axis, with a warning.
 Covers: crashes on NaN points of TGraphMultiErrors and on empty 2d graphs, misplaced errors of
 2d graphs after removing NaN points, the whole run lost to one plot ROOT could not paint, a map of one value painted in the lowest
@@ -97,6 +98,18 @@ for name, (text, _, _) in UNDRAWABLE.items():
     plot = S.Plot(f"a_undrawable_{name}", "robust", "1d")
     plot[1].AddFunction(text).SetRangeX(0.0, 20.0)
     p.pm.AddPlot(plot)
+
+# formulas ROOT crashes on or never returns from (refused with the reason), and constants it knows by name, alone
+REFUSED = {"sin(x))": "a ) closes no (", "[x)": "a ) closes no (", "(sin(x)": "a ( is not closed", "x'": "a ' has no partner", "x//2": "// starts a comment"}
+CONSTANTS = {"pi": math.pi, "e": math.e}
+for i, text in enumerate((*REFUSED, *CONSTANTS)):
+    plot = S.Plot(f"formula_{i}", "formulas", "1d")
+    plot[1].AddFunction(text).SetRangeX(0.0, 1.0)
+    p.pm.AddPlot(plot)
+plot = S.Plot("reference", "formulas", "1d")
+plot[1].AddFunction("4*x")
+plot[1].SetRefFunc("pi")
+p.pm.AddPlot(plot)
 
 # axes ROOT cannot draw (reported): without extent, with infinite or undefined ends, longer than the largest number, too short to divide
 BAD_AXES = {
@@ -286,6 +299,14 @@ for name, (text, low, high) in UNDRAWABLE.items():
     check(f"a function ROOT cannot draw has a frame of the values it has: {name}", bool(frame) and frame["X"] == (0.0, 20.0) and low < frame["Y"][1] < high, f"frame {frame}")
     said = [line for line in run.warnings() if text in line]
     check(f"a function ROOT cannot draw is reported: {name}", len(said) == 1 and "ROOT cannot draw it" in said[0], " | ".join(said))
+formulas = p.plot("formulas")
+for i, (text, reason) in enumerate(REFUSED.items()):
+    said = formulas.errors(f"'{text}' is not a valid function expression: {reason}.")
+    check(f"a formula ROOT cannot take is refused with the reason: {text}", len(said) == 1 and not formulas.drawn(f"formula_{i}", "formulas"), " | ".join(formulas.errors()[:3]) or formulas.log[-300:])
+for i, (text, value) in enumerate(CONSTANTS.items(), len(REFUSED)):
+    drawn = formulas.drawn(f"formula_{i}", "formulas")
+    check(f"a constant is drawn as function: {text}", bool(drawn) and math.isclose(drawn[0][0].Eval(0.5), value), str(drawn) or formulas.log[-300:])
+check("a constant is drawn as reference function", bool(formulas.canvas("reference", "formulas")), formulas.log[-300:])
 said = p.plot("axes").warnings("ROOT cannot draw such an axis")
 for name, (_, axis) in BAD_AXES.items():
     own = [line for line in said if f"axis_{name} " in line]
