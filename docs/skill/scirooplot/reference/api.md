@@ -261,9 +261,9 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Data& Smooth(uint16_t nIterSmooth = 1)`
 - `Data& Cumulative(bool forward = true)`
 - `Data& Project(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {})`
-- `Data& ProjectX(double_t startY = 0, double_t endY = -1, std::optional<bool> isUserCoord = {})` — for 2d histos
-- `Data& ProjectY(double_t startX = 0, double_t endX = -1, std::optional<bool> isUserCoord = {})` — for 2d histos
-- `Data& Profile(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {})` — for 2d & 3d histos
+- `Data& ProjectX(double_t startY = 0, double_t endY = -1, std::optional<bool> isUserCoord = {})` — onto x, range in y (2d and 3d histos)
+- `Data& ProjectY(double_t startX = 0, double_t endX = -1, std::optional<bool> isUserCoord = {})` — onto y, range in x (2d and 3d histos)
+- `Data& Profile(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {})` — mean of the only axis besides dims, along dims
 - `Data& Profile(uint8_t averagedAxis, const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {})` — mean of averagedAxis along dims
 - `Data& ProfileX(double_t startY = 0, double_t endY = -1, std::optional<bool> isUserCoord = {})` — for 2d histos
 - `Data& ProfileY(double_t startX = 0, double_t endX = -1, std::optional<bool> isUserCoord = {})` — for 2d histos
