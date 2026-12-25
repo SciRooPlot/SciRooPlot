@@ -292,8 +292,12 @@ bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, shared_nodes_t& 
   // like "[](double a) { double b = 2 * a; return b; }(pt)" would get the type void, which breaks the event loop of all requests
   // and the interpreter. Such an expression is given an explicit return statement; code with a statement outside of all braces
   // (a ';' followed by more code or a statement keyword, e.g. "double b = 2 * pt; return b;") stays a function body.
-  auto toRootCode = [this](const std::string& rawCode) {
+  auto toRootCode = [&, this](const std::string& rawCode) {
     const std::string code = Rename(rawCode);
+    // ROOT's interpreter waits without end for what closes a brace or a comment
+    if (const std::string error = util::formula_error(code, true); !error.empty() && !node.HasColumn(code)) {
+      throw std::range_error(error);
+    }
     if (!util::str_contains(code, "return")) return code;
     auto isWord = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; };
     int32_t depth{};
@@ -354,9 +358,9 @@ bool DataFrameRequest<DataInfo>::Prepare(ROOT::RDF::RNode node, shared_nodes_t& 
   if (dataInfo.definitions.keys && dataInfo.definitions.values) {
     for (size_t i = 0; i < dataInfo.definitions.keys->size(); ++i) {
       const auto& column = dataInfo.definitions.keys->at(i);
-      const auto expression = toRootCode(dataInfo.definitions.values->at(i));
       // an existing column is replaced (e.g. to correct or recalibrate it)
       try {
+        const std::string expression = toRootCode(dataInfo.definitions.values->at(i));
         advance("define " + column + " " + expression, [&]() { return (node.HasColumn(column)) ? node.Redefine(column, expression) : node.Define(column, expression); });
       } catch (const std::runtime_error& e) {
         logger::error("Illegal expression {} in Define {} for {}{}.", dataInfo.definitions.values->at(i), column, mContext, refusal(e));
