@@ -1124,7 +1124,8 @@ string PlotManager::DataReader::MissingReason(const string& dataSource, const st
     string suggestion;
     if (auto similar = mSimilarNames.find(dataSource); similar != mSimilarNames.end()) {
       if (auto names = similar->second.find(name); names != similar->second.end()) {
-        suggestion = "; did you mean " + join_strings(names->second, ", ") + "?";
+        const bool isFolder = str_contains("/" + names->second.front(), "/" + name + "/");
+        suggestion = (isFolder) ? fmt::format("; {} is a folder or list there, holding {}", name, join_strings(names->second, ", ")) : "; did you mean " + join_strings(names->second, ", ") + "?";
       }
     }
     return " (not found in the inputs of " + dataSource + suggestion + ")";
@@ -1422,9 +1423,16 @@ void PlotManager::DataReader::FindSimilarNames(const string& baseSource, const v
     }
     std::sort(names.begin(), names.end());
     names.erase(std::unique(names.begin(), names.end()), names.end());
+    // the name of a folder or list (a THStack, a TMultiGraph, ...): the first data in it is what can be drawn
+    map<string, vector<string>> held;
+    for (const auto& name : notFound->second) {
+      for (size_t i = 0; i < names.size() && held[name].size() < 3; ++i) {
+        if (str_contains("/" + names[i], "/" + name + "/")) held[name].push_back(names[i]);
+      }
+    }
     const name_candidates_t candidates(std::move(names));
     for (const auto& name : notFound->second) {
-      auto similar = SimilarNames(name, candidates);
+      auto similar = (held[name].empty()) ? SimilarNames(name, candidates) : held[name];
       if (!similar.empty()) mSimilarNames[dataSource][name] = std::move(similar);
     }
   }

@@ -3,7 +3,8 @@ same name in other case, the same name in another folder, then names a few typos
 neighbours swapped; case ignored; one typo for names of up to 4 characters, two up to 10, three beyond; among equally good ones those
 whose whole path is closer first, e.g. in the same folder), searched in every input of the
 data source, in directories and in collections (lists, stacks, multigraphs, folders, maps), in tables, RNTuples included, and for a
-data source or an input restricted to a folder (src:folder, file.root:folder; a directory or a list) only in that folder. A name nothing is close to gets no suggestion. A data source that is not defined gets the
+data source or an input restricted to a folder (src:folder, file.root:folder; a directory or a list) only in that folder. The name of a folder or list (also a stack or multigraph) is said to be one, with the
+first three data in it. A name nothing is close to gets no suggestion. A data source that is not defined gets the
 defined data sources like its name, one whose name is refused the illegal character in it. Where a file of the data source does not exist,
 the file is named instead of a suggestion. Data a plot shows several times is named once.
 Covers: case, folder, insertion, deletion, replacement, swap, too many typos, the limit of three, the order, collections, a second input,
@@ -85,6 +86,16 @@ CASES = (  # name, data source, the suggestions expected (best first), what it c
     ("hEtaa", "inlist", ["hEta"], "an input that is a list (file.root:list)"),
     ("event", "nt", ["events"], "an RNTuple"),
 )
+HOLDERS = (  # the name of a folder or list, the first data in it
+    ("stack", ["stack/hA", "stack/hB"]),
+    ("mg", ["mg/gX"]),
+    ("many", ["many/h1", "many/h2", "many/h3"]),
+    ("deep", ["sub/deep/hDeep"]),
+)
+for i, (name, _) in enumerate(HOLDERS):
+    plot = S.Plot(f"h{i}", "holders", "1d")
+    plot[1].AddData(name, "data")
+    p.pm.AddPlot(plot)
 for i, (name, source, _, _) in enumerate(CASES):
     plot = S.Plot(f"n{i}", "names", "1d")
     plot[1].AddData(name, source)
@@ -117,6 +128,9 @@ for name, source, expected, what in CASES:
     want = f"not found in the inputs of {source}" + (f"; did you mean {', '.join(expected)}?" if expected else "")
     got = reason(location)
     check(f"{what}: {location}", got == want, f"{got}, expected {want}")
+for name, held in HOLDERS:
+    got = reason(f"data:{name}")
+    check(f"the name of a folder or list: the data in it is named: {name}", got == f"not found in the inputs of data; {name} is a folder or list there, holding {', '.join(held)}", got)
 got = reason("notthere:hPt")
 check("a name like that of a file that does not exist: the file, no suggestion", got == f"not found in the inputs of notthere: file {p.path('hPtt.csv')} does not exist", got)
 check("an undefined data source: the defined ones like it", reason("dta:hPt") == "data source not defined; did you mean data?", reason("dta:hPt"))
