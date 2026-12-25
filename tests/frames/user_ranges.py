@@ -7,7 +7,7 @@ Also: no histogram bin outside the frame is drawn, and widening x around all the
 histograms (bins that are not empty) and graphs (points) within the x range of the frame but above or below it are cut off: a hint says how
 many of how many (below a log y axis they are a tail cut on purpose: not counted), and no hint is given where none are (values at a range end are on the frame, also on a log axis: no hint, and no
 warning that a graph of such values lies entirely beyond the frame). A histogram drawn as points whose bins within the x range of the
-frame are all empty shows nothing: warned about (as steps its line at zero is drawn). A formula of
+frame are all empty shows nothing: warned about (as steps its line at zero is drawn), as are 2d data and functions beyond the frame. A formula of
 the plot definition without a range of its own that gives the frame spans the pad range (it has no range but ROOT's default 0 to 1): it is
 drawn across the whole frame, and the automatic y range (colour scale) is that of the drawn function, also of a function drawn
 with many samples (SetNpx).
@@ -226,6 +226,19 @@ for name, (option, yRange, _) in EMPTY_INSIDE.items():
     plot[1]["X"].SetRange(0, 5)
     plot[1]["Y"].SetRange(*yRange)
     p.pm.AddPlot(plot)
+# 2d data and functions drawn flat: ranges that leave nothing of them in the frame, and one that leaves a part: (name, message)
+UNSEEN = {
+    "X": ((20, 30), "lies entirely left of the frame|has no bin with content within the frame"),
+    "Y": ((-30, -20), "lies entirely above the frame|has no bin with content within the frame"),
+    "Z": ((500, 600), "in the frame of its pad all lie below its Z axis"),
+    "part": ((9.2, 30), None),
+}
+unseen = [(kind, axis) for kind in ("hist2d", "profile2d", "hist2poly", "graph2d", "tf1", "tf2") for axis in UNSEEN if axis != "Z" or kind in ("hist2d", "profile2d")]
+for kind, axis in unseen:
+    plot = S.Plot(f"unseen_{kind}_{axis}", "ranges", "1d" if kind == "tf1" else "2d")
+    add_data(plot[1], kind)
+    plot[1]["X" if axis == "part" else axis].SetRange(*UNSEEN[axis][0])
+    p.pm.AddPlot(plot)
 # maps of values crossing zero (-24 to 75 over 1 to 10 in x and y), where ROOT paints empty cells in the colour of zero: a z range and
 # colour levels starting above the lowest values, a pad range wider than the data and a range of the data inside the frame
 MAP_FRAMES = {
@@ -400,6 +413,10 @@ for name, (_, yRange, warned) in EMPTY_INSIDE.items():
     said = [m for m in run.messages(name, "ranges") if "far:steps" in m and "nothing of it is visible" in m]
     nothing = [m for m in said if "has no bin with content within the x range of the frame" in m]
     check(f"a histogram filled only beyond the x range, y from {yRange[0]}: {'warned that it has nothing in the x range' if warned else 'no warning, its line at zero is drawn'}: {name}", len(said) == len(nothing) == int(warned), " | ".join(said))
+for kind, axis in unseen:
+    said = [m for m in run.messages(f"unseen_{kind}_{axis}", "ranges") if "nothing of it is visible" in m]
+    want = UNSEEN[axis][1]
+    check(f"{kind} with a range {'holding a part of it: no warning' if want is None else 'on ' + axis + ' beyond it: warned that nothing of it is visible'}", len(said) == int(want is not None) and all(re.search(want, m) for m in said), " | ".join(said))
 
 
 def empty_frame(_, item):

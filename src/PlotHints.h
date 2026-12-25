@@ -45,6 +45,8 @@ class PlotHints
   // 1d histograms and graphs of a flat pad that lie entirely beyond one edge of its frame (the first data decides the frame): warned,
   // as is data partly cut off at its top or bottom where the plot chose no y range (chosenRange); a hint otherwise
   void ReportOutsideFrame(TPad* pad, bool chosenRange) const;
+  // 2d and 3d data and functions of which nothing lies in the frame, flat or a 3d view (its axes: those of axisHist)
+  void ReportUnseen(TPad* pad, const TH1* axisHist) const;
   void HintAlikeData(TPad* pad) const;
   void HintSqueezedData(TPad* pad) const;
   void HintHBars(TPad* pad) const;

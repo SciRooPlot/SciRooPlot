@@ -120,7 +120,7 @@ def _value(x):
 def formula(kind, variant="normal"):
     """the formula of a function kind in a variant"""
     dim = DATA_KINDS[kind][0]
-    base = {1: FORMULAS["function"], 2: "x * y", 3: "x * y * z"}[dim]
+    base = {1: FORMULAS["function"], 2: "x * y", 3: "x * y * z - 60"}[dim]  # (3d functions are drawn where they are zero)
     if variant == "crossing":
         return re.sub(r"\b([xyz])\b", rf"(\1 + {-CROSSING_SHIFT:g})", base)
     variants = {"negative": f"({base}) - {5**dim}", "zeros": f"0 * {' * '.join('xyz'[:dim])}", "constant": f"3 + 0 * {' * '.join('xyz'[:dim])}"}
@@ -130,9 +130,12 @@ def formula(kind, variant="normal"):
 
 
 def variant_warnings(kind, variant):
-    """the warnings data of a kind in a variant gives where it is drawn, as (data name, fragment): a function NaN in part of its range"""
+    """the warnings data of a kind in a variant gives where it is drawn, as (data name, fragment): a function NaN in part of its range,
+    a 3d function that is zero nowhere"""
     if variant == "undefined":
         return [(f"Function {formula(kind, variant)} " if "formula" in DATA_KINDS[kind][2] else f"Function {kind}:", "is NaN in ")]
+    if variant == "constant" and DATA_KINDS[kind][1] == "TF3":
+        return [(f"Function {kind}:", "is zero nowhere in the ranges of the axes")]
     return []
 
 
@@ -163,7 +166,7 @@ def _declare():
         code += f"""
     double srptest_f1_{variant}(double* x, double*) {{ return {scale} * (srptest_value(x[0] + {d}) - {shift} * 5.); }}
     double srptest_f2_{variant}(double* x, double*) {{ return {scale} * ((x[0] + {d}) * (x[1] + {d}) - {shift} * 25.); }}
-    double srptest_f3_{variant}(double* x, double*) {{ return {scale} * ((x[0] + {d}) * (x[1] + {d}) * (x[2] + {d}) - {shift} * 125.); }}"""
+    double srptest_f3_{variant}(double* x, double*) {{ return {scale} * ((x[0] + {d}) * (x[1] + {d}) * (x[2] + {d}) - 60. - {shift} * 125.); }}"""
     ROOT.gInterpreter.Declare(code)
 
 

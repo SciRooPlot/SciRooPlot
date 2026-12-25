@@ -8,11 +8,11 @@ in 3d paint only themselves, also when its z range goes below zero. Likewise a p
 graph, and 1d data of other kinds only in a cartesian frame (not in a 3d frame).
 Histograms, functions and 2d graphs drawn as boxes or a surface lie in a 3d view where the axes of its frame say: with a range of the pad inside or beyond their own, and with
 other axes than the first data of the pad. Every bin inside the frame has its content there, the frame around the data is empty; a 2d
-function is drawn over the whole frame, with a warning if that goes beyond its range.
+function is drawn over the whole frame, with a warning if that goes beyond its range. Data of which nothing lies in the box gets a warning.
 Covers: 3d views over a flat map and flat maps in a 3d view drawn silently, polar graphs and cartesian data in one pad drawn silently, a 2d graph drawn as points or lines covering the data before
 it, the colour boxes of a 3d histogram on walls in the palette maximum, wide black edges hiding the colours of small 3d boxes, black faces
 of 3d functions, a plane of colour behind the coloured points and a mesh under the lines of a 2d graph reaching below zero, bins stretched over the box of a 3d view whose axes have
-another range (drawn at wrong coordinates), an iso surface reaching out of the box.
+another range (drawn at wrong coordinates), an iso surface reaching out of the box, the axes of a 3d function without its range.
 """
 
 import itertools
@@ -165,12 +165,12 @@ for i, case in enumerate(lows):
     plot[1].AddData(case["graph"], "below").SetDrawOption(getattr(S, case["alias"]))
     p.pm.AddPlot(plot)
 # histograms and functions in a 3d view with a range of the pad, and drawn after data with other axes
-BINNED = [(kind, alias) for kind in DATA_2D + DATA_3D if "polygons" not in DATA_KINDS[kind][2] for alias in {"hist2d": ("lego", "surf"), "hist3d": ("box", "iso"), "function2d": ("surf",), "graph2d": ("lego", "surf")}.get(drawn_type(kind), ())]
+BINNED = [(kind, alias) for kind in DATA_2D + DATA_3D if "polygons" not in DATA_KINDS[kind][2] for alias in {"hist2d": ("lego", "surf"), "hist3d": ("box", "iso"), "function2d": ("surf",), "graph2d": ("lego", "surf"), "function3d": ("iso",)}.get(drawn_type(kind), ())]
 VIEW_RANGES = {"inside": (3.2, 7.1), "beyond": (-2.0, 14.0), "partly": (4.0, 14.0), "outside": (20.0, 30.0)}
 placed = cases(
     {"data": BINNED, "axis": ["X", "Y", "Z"], "range": list(VIEW_RANGES)},
     valid=lambda c: (c["axis"] != "Z" or DATA_KINDS[c["data"][0]][0] == 3) and not (c["range"] == "outside" and drawn_type(c["data"][0]) == "function2d") and not (c["range"] != "inside" and "labels" in DATA_KINDS[c["data"][0]][2]),
-    always=lambda c: c["data"][0] in ("hist2d", "profile2d", "hist3d", "profile3d", "tf2", "graph2d"),
+    always=lambda c: c["data"][0] in ("hist2d", "profile2d", "hist3d", "profile3d", "tf2", "tf3", "graph2d"),
 )
 for name in ("", "_other"):  # without range, and after a histogram with other axes
     for kind, alias in BINNED:
@@ -212,7 +212,14 @@ def check_place(name, kind, alias, what):
         obj = obj.GetHistogram()
     if obj.InheritsFrom("TF1"):
         spans = [(obj.GetXmin(), obj.GetXmax()), (obj.GetYmin(), obj.GetYmax())]
+        if obj.InheritsFrom("TF3"):
+            spans.append((obj.GetZmin(), obj.GetZmax()))
+            whole = [(axis.GetXmin(), axis.GetXmax()) for axis in (frame.GetXaxis(), frame.GetYaxis(), frame.GetZaxis())]
+            if frame.GetEntries() == 0:  # its own frame, an empty histogram: ROOT writes the numbers of its whole axes
+                check(f"the numbers at the axes of a 3d function are those of its range: {what}", all(close(a, b) for ends in zip(whole, box) for a, b in zip(*ends)), f"axes {whole}, box {box}")
         check(f"a function spans the box of a 3d view: {what}", all(close(a, b) for ends in zip(spans, box) for a, b in zip(*ends)), f"function over {spans}, box {box}")
+        if obj.InheritsFrom("TF3"):
+            return
         warned = any("is drawn beyond its range, over the whole frame" in line for line in run.messages(name, "placed"))
         own = [(plain.GetXmin(), plain.GetXmax()), (plain.GetYmin(), plain.GetYmax())]
         beyond = any(low < a - 1e-6 or high > b + 1e-6 for (low, high), (a, b) in zip(box, own))
@@ -233,8 +240,12 @@ def check_place(name, kind, alias, what):
     check(f"every value at its coordinates in a 3d view: {what}", not wrong, f"{len(wrong)} points, the first (point, drawn, input): {wrong[:1]}")
 
 
+UNSEEN = re.compile(r"nothing of it is visible|is zero nowhere in the ranges of the axes")
 for i, case in enumerate(placed):
     check_place(f"r{i}", *case["data"], describe(case))
+    said = [line for line in run.messages(f"r{i}", "placed") if UNSEEN.search(line)]
+    unseen = case["range"] == "outside" and drawn_type(case["data"][0]) != "function3d"  # (x * y * z = 60 also there)
+    check(f"data of which nothing is in the box of a 3d view is warned about, and only then: {describe(case)}", len(said) == int(unseen), " | ".join(said))
 for kind, alias in BINNED:
     check_place(f"ref_{kind}_{alias}_other", kind, alias, f"{kind} as {alias} after data with other axes")
 
@@ -315,6 +326,6 @@ for i, case in enumerate(looks):
     pad = run.pad(f"l{i}", "looks")
     if drawn_type(case["kind"]) == "hist3d" and "BOX2" in opt or (drawn_type(case["kind"]) == "graph2d" and case["alias"] in ("triangles", "points", "line")):
         check(f"no background painted behind the box: {what}", pad.GetFrameFillColor() == 0, f"frame fill colour {pad.GetFrameFillColor()}")
-check("no warnings but those of data not drawn and TH2Poly drawn flat", all("It is not drawn" in w or "drawing it as col" in w or "is drawn beyond its range" in w for w in run.warnings()), " | ".join(w for w in run.warnings() if "It is not drawn" not in w)[:500])
+check("no warnings but those of data not drawn and TH2Poly drawn flat", all("It is not drawn" in w or "drawing it as col" in w or "is drawn beyond its range" in w or UNSEEN.search(w) for w in run.warnings()), " | ".join(w for w in run.warnings() if "It is not drawn" not in w)[:500])
 check("no errors", not run.errors(), " | ".join(run.errors()[:5]))
 finish()
