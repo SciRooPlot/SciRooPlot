@@ -405,6 +405,7 @@ known = (
     "is ignored: ROOT draws 3d data at its positions on a linear axis",  # log z set for pads with a map and a 3d histogram
     "its labels have no room",  # maps on the base plots for 1d data
     "has bin labels and a log scale",  # the random scales of the cases on an axis with bin labels
+    "lie on one line or at one place",  # a 2d graph with one point
     "The power of ten of the",  # large values in panels touching the one above (ROOT writes the factor above the frame)
     "lies entirely below the frame",  # the minimum above the data of one pad: said of the picture with the common range
 )  # ROOT on the pixel-font plots
