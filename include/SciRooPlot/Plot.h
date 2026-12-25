@@ -1095,6 +1095,7 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   Data& Smooth(uint16_t nIterSmooth = 1);
   Data& Cumulative(bool forward = true);
 
+  // the ranges are axis values, bin numbers with false as the last argument; without a range (0, -1) the whole axis is taken
   virtual Data& Project(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<bool> isUserCoord = {});
   virtual Data& ProjectX(double_t startY = 0, double_t endY = -1, std::optional<bool> isUserCoord = {});  // for 2d histos
   virtual Data& ProjectY(double_t startX = 0, double_t endX = -1, std::optional<bool> isUserCoord = {});  // for 2d histos
@@ -1239,8 +1240,8 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   static void ReadModify(const boost::property_tree::ptree& tree, modify_t& modify, const std::string& prefix = "");
   static void PutModify(boost::property_tree::ptree& tree, const modify_t& modify, const std::string& prefix = "");
 
-  // the ranges of a projection without those whose limits are not finite numbers (reported): the projection covers the whole axis there
-  static std::vector<std::tuple<uint8_t, double_t, double_t>> FiniteRanges(const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges, std::optional<bool> isUserCoord);
+  // sets the projection, without ranges whose limits are not finite numbers (reported): the projection covers the whole axis there
+  void SetProjInfo(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges, std::optional<bool> isUserCoord, std::optional<bool> isProfile = {}, std::optional<uint8_t> averagedAxis = {});
   struct proj_info_t {
     std::vector<uint8_t> dims;                                    // dimensions to project on (can be one or two)
     std::vector<std::tuple<uint8_t, double_t, double_t>> ranges;  // range restrictions on other dimensions
