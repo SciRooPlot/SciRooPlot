@@ -112,6 +112,11 @@ for name in BAD_AXES:
     plot = S.Plot(f"axis_{name}", "axes", "1d")
     plot[1].AddData(name, "bad_axes")
     p.pm.AddPlot(plot)
+# points all at one place: a line through them draws nothing, they are drawn as points
+p.source("one_place", {"same": ROOT.TGraph(3, array("d", [2.0] * 3), array("d", [5.0] * 3))})
+plot = S.Plot("a_one_place", "robust", "1d")
+plot[1].AddData("same", "one_place")
+p.pm.AddPlot(plot)
 
 # a 2d function that is NaN or infinite somewhere: ROOT leaves its 3d view empty (one that is a number everywhere is not reported)
 UNDEFINED_2D = {"nan": "sqrt(x*y)", "infinite": "1/(x-0.5)+y", "none": "sqrt(x*x+y*y)"}
@@ -285,6 +290,8 @@ said = p.plot("axes").warnings("ROOT cannot draw such an axis")
 for name, (_, axis) in BAD_AXES.items():
     own = [line for line in said if f"axis_{name} " in line]
     check(f"an axis ROOT cannot draw is reported: {name}", len(own) == 1 and f"The {axis} axis of pad 1 goes from" in own[0] if axis else not own, " | ".join(own))
+drawn = run.drawn("a_one_place", "robust")
+check("a graph whose points are all at one place is drawn as points", bool(drawn) and "P" in drawn[0][1] and "L" not in drawn[0][1], str(drawn))
 for name, text in UNDEFINED_2D.items():
     said = [line for line in run.warnings() if text in line]
     reported = len(said) == 1 and "is NaN or infinite in parts of its range, e.g. at (" in said[0]
