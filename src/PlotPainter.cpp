@@ -6120,8 +6120,9 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
   if constexpr (is_graph_1d<data_type>()) data_ptr->SetBit(TGraph::kResetHisto);
 
   // without a drawing option SciRooPlot decides, the same for histograms and graphs: a fill is drawn (hist, for a graph area),
-  // so is a marker set for the data (points; the defaults of the pad always set one), data with errors is a measurement (points),
-  // data without errors a shape (hist, for a graph line); 2d histograms, graphs and functions are coloured (colz). Data its alias cannot draw is drawn the same way
+  // so is a marker set for the data (points; the defaults of the pad always set one), data with errors is a measurement and the rows of a
+  // tree or table (Scatter) are points, other data is a shape (hist, for a graph line); 2d histograms, graphs and functions are coloured
+  // (colz). Data its alias cannot draw is drawn the same way
   // (ROOT's default for an empty option draws a graph or a histogram without stored errors not at all)
   auto defaultAlias = [&](auto* object) -> optional<draw_option_t> {
     using object_type = std::decay_t<decltype(object)>;
@@ -6134,7 +6135,7 @@ void PlotPainter::ProcessData(item_state_t& state, T&& data_ptr)
           singlePoint = object->GetPointX(i) == object->GetPointX(0) && object->GetPointY(i) == object->GetPointY(0);
       }
       if (DrawnWithFill(state, object)) return (isHist) ? hist : area;
-      if (data->GetMarkerStyle() || data->GetMarkerSize() || HasErrors(object, true) || singlePoint) return points;
+      if (data->GetMarkerStyle() || data->GetMarkerSize() || HasErrors(object, true) || singlePoint || data->GetDataInfo().IsScatter()) return points;
       return (isHist) ? hist : line;
     } else if constexpr (is_hist_2d<object_type>() || is_hist_3d<object_type>() || is_graph_2d<object_type>() || is_func_2d<object_type>()) {
       return colz;

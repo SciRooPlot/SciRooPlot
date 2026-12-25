@@ -271,7 +271,7 @@ string Placeholders::Text(const string& word, TNamed* drawn) const
         }
       } else if (!dataInfo.dataDims.empty()) {
         if (dataInfo.isProfileNoScatter.value_or(false)) text = dataInfo.isEfficiency.value_or(false) ? "eff. " : "prof. ";
-        const bool isScatter = dataInfo.isProfileNoScatter && !*dataInfo.isProfileNoScatter;
+        const bool isScatter = dataInfo.IsScatter();
         const size_t nDims = (isScatter && dataInfo.dataDims.size() != 3) ? 2 : dataInfo.dataDims.size();  // a scatter: x and y (and z), not their errors
         for (size_t dim = nDims; dim-- > 0;) {
           text += ((dim == nDims - 1) ? "" : ":") + dataInfo.dataDims[dim].var;

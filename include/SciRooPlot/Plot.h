@@ -1284,10 +1284,11 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
     };
     entry_range_t entries;
     void Set(const data_info_t& other);  // adopts the request (dims, weight, kind); throws when no dimensions are given
+    bool IsScatter() const { return !isProfileNoScatter.value_or(true); }
     bool IsSingleProc() const
     {
       // disable multi processing in case scatter (order might be relevant) or range is requested
-      return !isProfileNoScatter.value_or(true) || entries.max.has_value();
+      return IsScatter() || entries.max.has_value();
     }
     std::string GetNameSuffix() const;
     std::string GetDescription() const;  // human readable version of the name suffix
