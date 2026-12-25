@@ -11,7 +11,7 @@ type or missing in one input (the error names what the tree is chained from and 
 an RNTuple in others. The reading summary names the inputs a chain is made of. A tree in a file whose folders have * [ ] in their
 names (run[1]/) is read like any other, also by requests that are read on several threads.
 Covers: chained trees (AO2D-like folders in the order of the file, wildcards in directories, ordering by
-Entries, the first match per whole file, schema problems), RNTuple chains, an RNTuple without rows.
+Entries, the first match per whole file, schema problems), RNTuple chains, an RNTuple without rows, a damaged column.
 """
 
 import os
@@ -252,4 +252,23 @@ check("an RNTuple without rows: warned about for each request, no crash", read.r
 counts = [read.drawn(f"no_rows_first_{what}", "no_rows")[0][0] if read.drawn(f"no_rows_first_{what}", "no_rows") else None for what in REQUESTS]
 got = [None if obj is None else obj.GetN() if obj.InheritsFrom("TGraph") else obj.GetEntries() for obj in counts]
 check("an RNTuple without rows chained with one that has some: their rows are read", got == [10, 5, 10], str(got))
+
+# values of a tree whose bytes in the file are damaged: the column and the file as reason, not a mistake in the request
+damaged = Project("damaged")
+D = p.path("damaged.root")
+write_tree(D, {"idx": np.arange(5000, dtype=np.int64), "v": np.random.default_rng(1).normal(size=5000)})
+f = ROOT.TFile(D)
+begin = f.Get("t").GetBranch("v").GetBasketSeek(0)
+f.Close()
+with open(D, "r+b") as f:
+    f.seek(begin + 100)
+    f.write(bytes(range(200)))
+damaged.pm.AddDataSource("damaged", D)
+for column in ("idx", "v"):
+    plot = S.Plot(column, "damaged", "1d")
+    plot[1].AddData("t", "damaged").Project1D(column)
+    damaged.pm.AddPlot(plot)
+read = damaged.plot("damaged")
+said = read.errors("the file is probably damaged (copy it again)")
+check("a column whose values are damaged in the file: the reason, only its plot lost", len(said) == 1 and "column v in row 0" in said[0] and bool(read.drawn("idx", "damaged")) and not read.drawn("v", "damaged"), " | ".join(read.errors()[:4]))
 finish()
