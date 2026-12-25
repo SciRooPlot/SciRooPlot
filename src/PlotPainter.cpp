@@ -4217,6 +4217,9 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
         // a 2d frame gets ROOT's floor for log z below, whether its minimum is stored or not
         axisHist_ptr->SetMinimum(0.5 * positiveMinimum);
       }
+    } else if (isLog && frameDim == 3) {
+      ignoreLog("ROOT draws 3d data at its positions on a linear axis, whatever the numbers written at the axis");
+      disableLog();
     } else if (isLog && !isDependentAxis) {
       const int32_t firstBin = std::max(axis_ptr->GetFirst(), 1);
       const int32_t lastBin = std::min(axis_ptr->GetLast(), axis_ptr->GetNbins());
@@ -4231,8 +4234,8 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
         const double_t newMin = (userRangeMin && *userRangeMin > 0.) ? *userRangeMin : 0.9 * *graphPositiveMinimumX;
         axis_ptr->Set(axis_ptr->GetNbins(), newMin, axis_ptr->GetBinUpEdge(lastBin));
         axis_ptr->SetRange();
-      } else if (frameDim > 1 && axis_ptr->GetBinLowEdge(lastBin) <= 0. && axis_ptr->GetBinUpEdge(lastBin) > 0.) {
-        // ROOT starts the log axis of 2d and 3d data at a bin edge: without a positive one it draws nothing, and may crash in a 3d view
+      } else if (frameDim == 2 && axis_ptr->GetBinLowEdge(lastBin) <= 0. && axis_ptr->GetBinUpEdge(lastBin) > 0.) {
+        // ROOT starts the log axis of 2d data at a bin edge: without a positive one it draws nothing, and may crash in a 3d view
         ignoreLog("none of the bins shown starts above zero");
         disableLog();
       } else if (axis_ptr->GetBinLowEdge(firstBin) < 0.) {  // ROOT itself copes with a range starting at zero
@@ -4247,14 +4250,10 @@ void PlotPainter::ApplyAxisSettings(pad_state_t& padState, char axisLabel, const
           // only the last bin reaches above zero: ROOT starts it at a tenth of its width, which lies beyond an end right above zero
           const bool startBeyondEnd = bin > lastBin && 0.1 * axis_ptr->GetBinWidth(lastBin) >= axis_ptr->GetBinUpEdge(lastBin);
           // start at the first positive bin edge (ROOT would otherwise draw the bins with negative edges left of the frame); set as bins:
-          // SetRangeUser up to the last upper edge would add the overflow bin. The empty frame of a 3d function (whose bins mean nothing)
-          // gets an axis starting there instead: ROOT paints an empty 3d histogram on a log axis from its first bin (ROOT bug)
+          // SetRangeUser up to the last upper edge would add the overflow bin
           if (startBeyondEnd) {
             ignoreLog("the axis range has no positive values");
             disableLog();
-          } else if constexpr (is_func_3d<data_type>()) {
-            axis_ptr->Set(axis_ptr->GetNbins(), axis_ptr->GetBinLowEdge(std::min(bin, lastBin)), axis_ptr->GetBinUpEdge(lastBin));
-            axis_ptr->SetRange();
           } else {
             axis_ptr->SetRange(std::min(bin, lastBin), lastBin);
           }

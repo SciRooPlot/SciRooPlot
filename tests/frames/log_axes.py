@@ -19,7 +19,9 @@ value and coordinates at and below zero (variant crossing), without a range and 
 - a log x or y axis of a flat frame with SetMoreLogLabelsIfFew (x of the base plots) whose range holds fewer than three powers of ten is
   labelled between the powers of ten too, with no hint; a plot without base plot keeps ROOT's labels; Axis::SetMoreLogLabels reaches the drawn x, y and z axis, and with SetMoreLogLabels(false) on an
   axis holding no power of ten, the hint names it
-- 2d and 3d data without a bin starting above zero on a log axis: the log scale is off with a warning (ROOT draws nothing, or crashes)
+- 2d data without a bin starting above zero on a log axis: the log scale is off with a warning (ROOT draws nothing, or crashes)
+- the log scale of an axis of 3d data (histograms, functions) is off with a warning: ROOT writes a log axis beside data drawn at linear
+  positions
 Covers: lowest bins of log z not drawn, log y minimum from bins and points outside the frame, graph on log x
 lost its small-x points, widening below the first positive bin edge, log x frame below zero ends at the last bin,
 lower range at or below zero warns, the y range of a graph from the points shown, the z range of a 2d graph read before it is
@@ -137,12 +139,11 @@ for k, (name, axis, (low, high)) in enumerate(NEGATIVE_RANGES):
         if log:
             plot[1][axis].SetLog()
         p.pm.AddPlot(plot)
-# 2d and 3d data whose only bin above zero on an axis starts at or below it
-lonely = {"lonely2": ROOT.TH2D("lonely2", "", 2, -3.0, 1.0, 1, 0.0, 1.0), "lonely3": ROOT.TH3D("lonely3", "", 2, -3.0, 1.0, 1, 0.0, 1.0, 1, 0.0, 1.0)}
+# 2d data whose only bin above zero on an axis starts at or below it
+lonely = {"lonely2": ROOT.TH2D("lonely2", "", 2, -3.0, 1.0, 1, 0.0, 1.0)}
 lonely["lonely2"].Fill(0.5, 0.5)
-lonely["lonely3"].Fill(0.5, 0.5, 0.5)
 p.source("lonely", lonely)
-LONELY = [(name, axis, option) for name, axes, options in (("lonely2", "XY", ("colz", "lego")), ("lonely3", "XYZ", ("box",))) for axis in axes for option in options]
+LONELY = [(name, axis, option) for name, axes, options in (("lonely2", "XY", ("colz", "lego")),) for axis in axes for option in options]
 for name, axis, option in LONELY:
     plot = S.Plot(f"{name}_{axis}_{option}", "log", "2d")
     plot[1].AddData(name, "lonely").SetDrawOption(getattr(S, option))
@@ -322,7 +323,8 @@ for i, case in enumerate(todo):
     logs = case["log"]
     flags = {"X": pad.GetLogx(), "Y": pad.GetLogy(), "Z": pad.GetLogz()}
     if dim(case["kind"]) == 3:
-        check(f"log scale kept: {what}", all(flags[a] for a in logs), str(flags))
+        warned = [any(f"The log scale of the {a} axis of pad 1 is ignored: ROOT draws 3d data at its positions on a linear axis" in m for m in run.messages(f"c{i}", "log")) for a in logs]
+        check(f"no log scale for 3d data, with a warning: {what}", not any(flags.values()) and all(warned), f"{flags}, warned {warned}")
         continue
     frame = run.frame(f"c{i}", "log")
     obj, opt = run.drawn(f"c{i}", "log")[0]

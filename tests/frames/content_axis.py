@@ -157,11 +157,11 @@ for i, case in enumerate(todo):
     elif setting == "log_z":
         padObj.cd()
         log = palette.GetLog() if hasattr(palette, "GetLog") else 0  # ROOT before 6.38 has no log option of the scale
-        linear = bool(palette) and padObj.GetLogz() and log == 0
+        linear = bool(palette) and not padObj.GetLogz() and log == 0
         n = scaleHist.GetContour() if scaleHist else 0
         levels = [scaleHist.GetContourLevel(k) for k in range(n)]
         spread = n > 1 and all(close(b - a, levels[1] - levels[0], 1e-6) for a, b in zip(levels, levels[1:]))
-        check(f"{what}: with a log binned z axis the colour scale stays linear (levels spread linearly)", linear and spread, f"log {log}, levels {levels[:3]}")
+        check(f"{what}: with a log binned z axis (ignored) the colour scale stays linear (levels spread linearly)", linear and spread, f"log {log}, levels {levels[:3]}")
     elif setting == "divisions":
         scaleDivisions = scaleHist.GetZaxis().GetNdivisions() % 1000000 if scaleHist else None
         check(f"{what}: the divisions of 'C' on the colour scale, those of 'Z' on the binned z axis", scaleDivisions == 4 and frame.GetZaxis().GetNdivisions() % 1000000 == 503, f"scale {scaleDivisions}, z {frame.GetZaxis().GetNdivisions() % 1000000}")
@@ -183,7 +183,7 @@ ok = len(flatLevels) > 1 and close(flatFrame.GetMinimum(), 4.5, 1e-9) and close(
 check("a 3d histogram of one value: range widened by 10 % of it, the colour levels spread over the widened range", ok, f"frame {flatFrame and (flatFrame.GetMinimum(), flatFrame.GetMaximum())}, levels {flatLevels[:1]} … {flatLevels[-1:]}")
 signedFrame = run.frame_hist("signed_log_z", "named")
 signedPad = run.pad("signed_log_z", "named")
-ok = bool(signedFrame) and signedPad.GetLogz() and close(signedFrame.GetMinimum(), -5.0, 1e-9) and close(signedFrame.GetMaximum(), 4.0, 1e-9)
+ok = bool(signedFrame) and not signedPad.GetLogz() and close(signedFrame.GetMinimum(), -5.0, 1e-9) and close(signedFrame.GetMaximum(), 4.0, 1e-9)
 check("contents below zero keep their range with a log binned z axis", ok, f"frame {signedFrame and (signedFrame.GetMinimum(), signedFrame.GetMaximum())}")
 check("a 'C' axis in a pad without a 3d histogram is warned about", any("The C axis of pad 1 is ignored" in m for m in run.messages("no_th3", "named")), " | ".join(run.messages("no_th3", "named")))
 finish()
