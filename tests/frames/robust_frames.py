@@ -102,6 +102,10 @@ for name, text in UNDEFINED_2D.items():
     plot = S.Plot(f"a_undefined_2d_{name}", "robust", "2d")
     plot[1].AddFunction(text).SetRangeX(-10.0, 10.0).SetRangeY(-10.0, 10.0).SetNpx(20, 20).SetDrawOption(S.surf)
     p.pm.AddPlot(plot)
+# nowhere a number: the colour scale had its ends swapped (and was never finished with few divisions)
+plot = S.Plot("a_nowhere_2d", "robust", "2d")
+plot[1].AddFunction("sqrt(-2-y*y)*x").SetRangeX(-10.0, 10.0).SetRangeY(-10.0, 10.0).SetDrawOption(S.colz)
+p.pm.AddPlot(plot)
 
 # a function that is NaN everywhere in its range, and an efficiency of three dimensions: not drawn, each with the reason
 plot = S.Plot("a_nowhere", "robust", "1d")
@@ -264,6 +268,10 @@ for name, text in UNDEFINED_2D.items():
     said = [line for line in run.warnings() if text in line]
     reported = len(said) == 1 and "is NaN or infinite in parts of its range, e.g. at (" in said[0]
     check(f"a 2d function is reported if it is not a number everywhere: {name}", not said if name == "none" else reported, " | ".join(said))
+frame = run.frame_hist("a_nowhere_2d", "robust")
+span = (frame.GetMinimum(), frame.GetMaximum()) if frame else None
+said = [line for line in run.warnings() if "sqrt(-2-y*y)*x" in line]
+check("a 2d function nowhere a number has a colour scale from 0 to 1 and is reported", span == (0.0, 1.0) and len(said) == 1 and "everywhere in its range" in said[0], f"{span} | " + " | ".join(said))
 named = {message_name(case["kind"], case["variant"], source_of(case["variant"], case["storage"])) for case in todo if holds_nonfinite(case["kind"], case["variant"], case["storage"])}
 unreported = sorted(name for name in named if not any(message_text(line).startswith(f"{name} ") and "NaN" in line for line in run.warnings()))
 check("data with a NaN or infinite value is reported by name", not unreported, ", ".join(unreported))

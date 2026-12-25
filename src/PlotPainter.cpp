@@ -2991,7 +2991,7 @@ void PlotPainter::DataRanges(item_state_t& state, T& data_ptr, optional<draw_opt
     if constexpr (is_func_1d<data_type>()) AvoidPoles(state, data_ptr);
     if constexpr (is_func_2d<data_type>() || is_func_3d<data_type>()) {
       if (data->GetNpy()) data_ptr->SetNpy(*data->GetNpy());
-      if constexpr (is_func_2d<data_type>()) WarnOfUndefinedValues(state, data_ptr);
+      if constexpr (is_func_2d<data_type>()) HandleUndefinedValues(state, data_ptr);
     } else if (data->GetNpy()) {
       Warn(state, "The number of points along y of SetNpx applies only to 2d and 3d functions, not to {}.", DataName(*data));
     }
@@ -3424,6 +3424,10 @@ void PlotPainter::FrameOfFunction(item_state_t& state, T data_ptr)
       padRange('Y', rangeMinY, rangeMaxY, data_ptr->GetNpy(), data->GetMinRangeY(), data->GetMaxRangeY());
       data_ptr->SetRange(rangeMinX, rangeMinY, rangeMaxX, rangeMaxY);
       frameFuncRange = {rangeMinX, rangeMaxX, rangeMinY, rangeMaxY};
+      if (const TH1* samples = data_ptr->GetHistogram(); samples->GetMinimum() > samples->GetMaximum()) {  // nowhere a number (see HandleUndefinedValues)
+        data_ptr->SetMinimum(0.);
+        data_ptr->SetMaximum(1.);
+      }
     } else {
       std::tie(rangeMinX, rangeMaxX) = FiniteRange(state, data_ptr, rangeMinX, rangeMaxX, true);
       data_ptr->SetRange(rangeMinX, rangeMaxX);
@@ -3609,6 +3613,12 @@ void PlotPainter::TakeFrameHistogram(item_state_t& state, T data_ptr)
       // by 0.9 times the lowest point when no point is below zero
       if (data_ptr->GetMinimum() != kUnsetRange) axisHist_ptr->SetMinimum(data_ptr->GetMinimum());
       if (data_ptr->GetMaximum() != kUnsetRange) axisHist_ptr->SetMaximum(data_ptr->GetMaximum());
+    }
+    if constexpr (is_func_2d<data_type>()) {
+      if (axisHist_ptr->GetMinimum() > axisHist_ptr->GetMaximum()) {  // nowhere a number (see HandleUndefinedValues)
+        axisHist_ptr->SetMinimum(0.);
+        axisHist_ptr->SetMaximum(1.);
+      }
     }
     if constexpr (is_graph_2d<data_type>()) {
       // the histogram of a 2d graph holds its Delaunay triangulation, which the frame does not use (see FrameOption) and which a
@@ -4691,22 +4701,35 @@ void PlotPainter::LeaveOutUndefinedValues(const item_state_t& state, TF1* func)
 //**************************************************************************************************
 /**
  * ROOT leaves the 3D view of a 2D function empty if one of the values it samples is NaN or infinite, and paints it on a map in the
- * lowest colour.
+ * lowest colour. Without any other value it finds a range with swapped ends, in which the axis of the colour scale is never finished
+ * with few divisions: such a function gets the range 0 to 1 (see also TakeFrameHistogram).
  */
 //**************************************************************************************************
-void PlotPainter::WarnOfUndefinedValues(const item_state_t& state, TF2* func)
+void PlotPainter::HandleUndefinedValues(const item_state_t& state, TF2* func)
 {
   const int32_t nX = func->GetNpx();
   const int32_t nY = func->GetNpy();
   const double_t stepX = (func->GetXmax() - func->GetXmin()) / nX;
   const double_t stepY = (func->GetYmax() - func->GetYmin()) / nY;
-  for (int32_t i = 0; i < nX * nY; ++i) {
+  bool isDefined{};  // somewhere
+  optional<std::pair<double_t, double_t>> undefined;
+  for (int32_t i = 0; i < nX * nY && !(isDefined && undefined); ++i) {
     const double_t x = func->GetXmin() + (i % nX + 0.5) * stepX;
     const double_t y = func->GetYmin() + (i / nX + 0.5) * stepY;
-    if (std::isfinite(func->Eval(x, y))) continue;
+    if (std::isfinite(func->Eval(x, y))) {
+      isDefined = true;
+    } else if (!undefined) {
+      undefined = {x, y};
+    }
+  }
+  if (!undefined) return;
+  if (isDefined) {
     Warn(state, "Function {} is NaN or infinite in parts of its range, e.g. at ({:g}, {:g}): a 3D view of it stays empty, a map shows its lowest colour there. Give it a range where it is a number (SetRangeX, SetRangeY).",
-         DataName(*state.data), x, y);
-    return;
+         DataName(*state.data), undefined->first, undefined->second);
+  } else {
+    Warn(state, "Function {} is NaN or infinite everywhere in its range: there is nothing to draw. Give it a range where it is a number (SetRangeX, SetRangeY).", DataName(*state.data));
+    func->SetMinimum(0.);
+    func->SetMaximum(1.);
   }
 }
 

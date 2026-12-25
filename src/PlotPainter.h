@@ -494,7 +494,7 @@ class PlotPainter
   static constexpr double_t kLargestTime{1e15};             // seconds: the calendar functions have no date for much larger ones (years are 32 bit)
   static void AvoidPoles(const item_state_t& state, TF1* func);
   static void LeaveOutUndefinedValues(const item_state_t& state, TF1* func);
-  static void WarnOfUndefinedValues(const item_state_t& state, TF2* func);
+  static void HandleUndefinedValues(const item_state_t& state, TF2* func);
   struct warn_at_t {
     bool frame{};  // a warning about data giving the frame, given when the frame is made (index 0)
   };
