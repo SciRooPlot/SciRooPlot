@@ -162,6 +162,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | In a joined pdf (mode `pdf+`) of plots of different sizes all pages were as wide as the first: tall plots after a wide one were cut off, and lines had the widths of the first | Every page is as in the pdf file of its plot | behaviour | Nothing. |
 | A 3d function read from a file that holds only its values (compiled code) was drawn half destroyed for some numbers of steps | Its whole surface | behaviour | Nothing. |
 | Macros drew 3d functions of compiled code not at all, scaled ones unscaled and black ones in red, 3d histograms with bins of varying width along one axis did not compile, and Poisson errors and errors of 0 of histograms became the roots of the contents | They draw them as in the plot | file format | Make such macros again. |
+| Every 3d histogram in a layout with a common colour scale (`2d_2x2`) had a narrow one of its own at the edge of its pad | Only the common one | behaviour | Nothing. |
 
 ### Command line
 
