@@ -498,6 +498,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   hints.HintTextSyntax(canvas_ptr.get());
   if (logger::detail::hints_shown()) mResult.inputLooks = hints.InputLooks(canvas_ptr.get());
 
+  RefineBands();
   CheckFontSizes(canvas_ptr->GetListOfPrimitives());
   if (mScale != 1. || mOnScreen) {
     // axes, hatched fill areas, the ends of error bars and the dashes of line styles are painted with the absolute sizes defined in gStyle
@@ -1273,6 +1274,32 @@ void PlotPainter::FinishFunctionCurves(pad_state_t& padState)
 
 //**************************************************************************************************
 /**
+ * Puts points between those of the graphs drawn as error band, whose frames are known now, on a smooth curve for a smoothed band. ROOT's own
+ * smoothing (4, E6 for histograms) takes the outline of the band as one line: it flares out over its last interval, far beyond the errors, and
+ * falls apart where the frame cuts it. A straight band (3) gets them only where it leaves the frame: ROOT moves its corners there onto the
+ * edge of the frame, and the band between them and the next points is not that of the errors. Done last, such that the placeholders, hints
+ * and boxes see the points as given; with many points neither is seen.
+ */
+//**************************************************************************************************
+void PlotPainter::RefineBands()
+{
+  constexpr int32_t kMaxPoints{500};
+  for (const auto& [pad, graph, isSmooth] : mPaint.bands) {
+    if (graph->GetN() < 2 || graph->GetN() > kMaxPoints) continue;
+    const auto frameX = FrameValues(pad, 'X'), frameY = FrameValues(pad, 'Y');
+    bool leavesFrame{};
+    for (int32_t i = 0; i < graph->GetN() && !leavesFrame; ++i) {
+      const double_t x = graph->GetPointX(i), y = graph->GetPointY(i);
+      leavesFrame = x < frameX.first || x > frameX.second || y - graph->GetErrorYlow(i) < frameY.first || y + graph->GetErrorYhigh(i) > frameY.second;
+    }
+    if (!isSmooth && !leavesFrame) continue;
+    transforms::RefineBand(graph, kBandSteps, isSmooth, pad->GetLogx(), pad->GetLogy(), frameX, frameY);
+    graph->SetBit(kRefined);
+  }
+}
+
+//**************************************************************************************************
+/**
  * The clipped steps are ROOT's steps cut at the frame, which is known now: HIST goes down to the base line of the steps at the outer edges
  * and fills down to it (0, or the lower frame edge if that is above 0 or on a log axis); HIST ][ (hist_open) also leaves out the bins at
  * the ends that lie on the base line, with the step down to them: bins with the content of the base and, if the base is the lower frame
@@ -1939,6 +1966,9 @@ void PlotPainter::DrawItem(item_state_t& state, T data_ptr, optional<draw_option
   PrepareDrawnCopy(state, data_ptr, alias);
   if constexpr (is_func_1d<data_type>()) {
     if (optionAlias && (*optionAlias == curve || *optionAlias == area_smooth) && dataIndex != 0) padState.functionCurves.push_back(data_ptr);
+  }
+  if constexpr (is_graph_1d<data_type>()) {
+    if (optionAlias && (*optionAlias == band || *optionAlias == band_smooth) && dataIndex != 0) mPaint.bands.emplace_back(padState.pad_ptr, data_ptr, *optionAlias == band_smooth);
   }
 
   // first data is only used to define the axes
@@ -3208,7 +3238,7 @@ void PlotPainter::ApplyDataStyle(item_state_t& state, T data_ptr, optional<draw_
       data_ptr->SetMarkerSize(*markerSize);
     }
     if constexpr (is_hist_1d<data_type>()) {
-      if (alias == boxes_nomarkers || alias == band || alias == band_smooth) data_ptr->SetMarkerSize(0.);  // E2, E5 and E6 always draw the markers
+      if (alias == boxes_nomarkers) data_ptr->SetMarkerSize(0.);  // E2 always draws the markers
     }
     if (auto lineColor = get_first(data->GetLineColor(),
                                    fromPad(pick(usedDefaults.color, pad.GetDefaultLineColors())),
@@ -7405,7 +7435,8 @@ PlotPainter::legend_symbol_t PlotPainter::GetLegendSymbol(TObject* obj, string o
       return symbol;
     }
     if (has('2') || has('3') || has('4') || has('5')) {  // error boxes and bands, drawn only with errors
-      if (hasErrors) symbol = (has('3') || has('4')) ? area(outline_t::none) : box((has('5')) ? outline_t::thin : outline_t::none);
+      const bool isBand = has('3') || has('4');          // also of errors that are all zero, as those of a histogram may be
+      if (hasErrors || (isBand && (graph->GetEY() || graph->GetEYhigh()) && !graph->InheritsFrom(TGraphPolar::Class()))) symbol = (isBand) ? area(outline_t::none) : box((has('5')) ? outline_t::thin : outline_t::none);
     } else if (hasErrors && !has('X')) {
       symbol.elements = E;
     }
@@ -10112,7 +10143,8 @@ optional<PlotPainter::frame_count_t> PlotPainter::CountInFrame(const TObject* ob
       if (content != 0.) counted.Add(hist->GetXaxis()->GetBinCenter(bin), content, frame, logValues);
     }
   } else if (const auto* graph = dynamic_cast<const TGraph*>(obj)) {
-    for (int32_t i = 0; i < graph->GetN(); ++i)
+    const int32_t steps = (graph->TestBit(kRefined)) ? kBandSteps : 1;  // only the given points
+    for (int32_t i = 0; i < graph->GetN(); i += steps)
       counted.Add(graph->GetPointX(i), graph->GetPointY(i), frame, logValues);
   } else {
     return nullopt;

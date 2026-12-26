@@ -418,9 +418,14 @@ def one_bin(name, content, owned=True):
     return own(h) if owned else h
 
 
+def given_indices(graph):
+    """the numbers of the points of a drawn graph that were given (an error band may get 19 points between each two of them)"""
+    return range(0, graph.GetN(), 20 if graph.TestBit(1 << 22) else 1)
+
+
 def points_of(graph):
-    """the points of a graph as (x, y)"""
-    return [(graph.GetPointX(i), graph.GetPointY(i)) for i in range(graph.GetN())]
+    """the given points of a graph as (x, y)"""
+    return [(graph.GetPointX(i), graph.GetPointY(i)) for i in given_indices(graph)]
 
 
 def collection(kind, name):

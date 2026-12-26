@@ -148,8 +148,6 @@ inline const std::map<draw_option_t, std::string> defaultDrawOptions_Hist{
   {hbars, "HIST HBAR"},
   {area, "HIST LF2"},
   {area_smooth, "HIST CF"},
-  {band, "E5"},
-  {band_smooth, "E6"},
   {boxes, "E2"},
   {boxes_nomarkers, "E2"},  // the markers are removed before drawing
   {text, "HIST TEXT"},
@@ -162,7 +160,8 @@ inline const std::map<draw_option_t, std::string> defaultDrawOptions_Func{
   {area, "L"},
   {area_smooth, "C"},
 };
-// aliases missing for one of the 1d types are drawn by converting to the other type (bars: graph bars with gaps, text: histogram with the values)
+// aliases missing for one of the 1d types are drawn by converting to the other type (bars: graph bars with gaps, text: histogram with the values;
+// band, band_smooth: the band of a graph, which gets points between its own, see RefineBands)
 
 // the x errors of graphs are removed before drawing for all points aliases without _xerr (as for histograms with X0),
 // and area is drawn as the line through the points, with the polygon between them and zero filled below it (as HIST LF2 of histograms)
@@ -182,7 +181,7 @@ inline const std::map<draw_option_t, std::string> defaultDrawOptions_Graph{
   {bars, "X B"},
   {area, "X L"},
   {band, "3"},
-  {band_smooth, "4"},
+  {band_smooth, "3"},
   {boxes, "P2"},
   {boxes_nomarkers, "2"},
   {brackets, "[]"},
@@ -267,6 +266,9 @@ class PlotPainter
   // the frame values are counted against (x1, y1, x2, y2): a billionth of its span wider, since a value at a range end set by the user is
   // drawn on the edge, but comes back from a log axis a rounding error beyond it (10^log10(8) = 7.999...)
   static std::array<double_t, 4> CountedFrame(const TVirtualPad* pad);
+  // set for a drawn graph with points between the given ones, which are every kBandSteps-th (see RefineBands)
+  static constexpr uint32_t kRefined = BIT(22);
+  static constexpr int32_t kBandSteps{20};
   // the values of an object counted against its frame; hbar: a histogram drawn with HBAR, its bins along y and its values along x
   static std::optional<frame_count_t> CountInFrame(const TObject* obj, const TVirtualPad* pad, bool hbar = false);
   // the name of the data an object of the last painted plot draws, as messages give it (kept only at verbosity debug; empty otherwise)
@@ -383,6 +385,7 @@ class PlotPainter
   void FinishPad(pad_state_t& padState);
   void FinishClippedSteps(pad_state_t& padState);
   static void FinishFunctionCurves(pad_state_t& padState);
+  void RefineBands();
   void MoveColorScale(pad_state_t& padState);
   void RedrawAxes(pad_state_t& padState);
   enum class box_pass_t : uint8_t {
@@ -725,6 +728,7 @@ class PlotPainter
     // added to an axis widens it after the graph is drawn, horizontal bars show the contents along x), as those of histograms the bins in it
     // (a polar graph by the bins of its frame histogram: the pad of a polar frame has no such axes)
     std::unordered_map<const TObject*, std::pair<TPad*, const TH1*>> graphFrames;
+    std::vector<std::tuple<TPad*, TGraph*, bool>> bands;  // drawn as error band, smoothed or not: see RefineBands
   };
   paint_state_t mPaint;
   // what one GeneratePlot leaves for the caller (the getters above): reset at its start
