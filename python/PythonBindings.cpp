@@ -165,6 +165,20 @@ struct type_caster<setting_double_t> {
   static handle cast(const setting_double_t& src, return_value_policy, handle) { return py::float_(src.value).release(); }
 };
 
+// custom caster for every list of values: a pandas Series is taken in its order (reading it by number, as a sequence is read, looks its
+// index up: a sorted Series came in the order before sorting, a filtered one raised a KeyError)
+template <typename Value>
+struct type_caster<vector<Value, std::allocator<Value>>> : list_caster<vector<Value, std::allocator<Value>>, Value> {
+  using base_t = list_caster<vector<Value, std::allocator<Value>>, Value>;
+  bool load(handle src, bool convert)
+  {
+    if (!py::isinstance<py::sequence>(src) || !py::hasattr(src, "iloc")) return base_t::load(src, convert);
+    PyObject* inOrder = PySequence_List(src.ptr());
+    if (!inOrder) throw py::error_already_set();
+    return base_t::load(py::reinterpret_steal<py::list>(inOrder), convert);
+  }
+};
+
 // custom caster for Data::data_dim_t: accepts "var", (var, nBins), (var, edges), (var, nBins, range)
 template <>
 struct type_caster<Data::data_dim_t> {
