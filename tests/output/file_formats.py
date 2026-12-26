@@ -510,4 +510,34 @@ check("markers larger than half of the picture are drawn at that size", len(run.
 for style, margin in STYLES.items():
     said = [line for line in run.warnings("which ROOT cannot draw") if f"corner_{style} " in line]
     check(f"markers over the edge of a picture get room where ROOT needs it: style {style}", (len(said) == 1 and f"the {margin} margin is made" in said[0]) if margin else not said, " | ".join(said) or run.log[-300:])
+
+# ---------------------------------------------------------------------------------------------
+# lines and dashes of the vector formats
+# ---------------------------------------------------------------------------------------------
+v = Project("vector_look", bases=("1d", "2d"))
+steps = ROOT.TH1D("steps", "", 5, 0.0, 5.0)
+grid = ROOT.TH2D("grid", "", 3, 0.0, 3.0, 3, 0.0, 3.0)
+for i in range(1, 6):
+    steps.SetBinContent(i, i)
+for i in range(1, 4):
+    for j in range(1, 4):
+        grid.SetBinContent(i, j, i + j)
+v.source("s", {"steps": steps, "grid": grid})
+plot = S.Plot("outlines", "look", "1d").SetWidth(1400)
+plot[1].AddData("steps", "s", "steps").SetDrawOption(S.hist).SetLine(ROOT.kDashed, 9, "#ff0000")
+v.pm.AddPlot(plot)
+run = v.plot("look", ".+", "svg")
+OUTLINES = {"outlines": {"red": (9.0, True)}}
+NAMES = {"#ff0000": "red"}
+for name, expected in OUTLINES.items():
+    svg = ElementTree.fromstring(contents(v.path("out", "look", f"{name}.svg")))
+    found = collections.defaultdict(set)
+    for element in svg.iter():
+        colour = element.get("stroke")
+        if NAMES.get(colour, colour) in expected:
+            found[NAMES.get(colour, colour)].add((float(element.get("stroke-width", 1)), element.get("stroke-dasharray") is not None))
+    check(f"svg of plot {name}: lines with their widths and dashes", found == {colour: {look} for colour, look in expected.items()}, str(dict(found)))
+    if name == "outlines":
+        width = float(svg.get("viewBox").split()[2])
+        check("svg: its unit, in which it holds the widths, is a pixel of the canvas", abs(width - 1400) < 2, f"{width} units")
 finish()

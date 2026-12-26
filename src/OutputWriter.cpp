@@ -811,7 +811,19 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
   if (isGifMode && !mGifName.empty()) return AddGifFrame(fullPlot, canvas);
 
   float_t previousLineScalePS = gStyle->GetLineScalePS();
-  auto lineScaleGuard = make_scope_guard([previousLineScalePS]() { gStyle->SetLineScalePS(previousLineScalePS); });
+  float_t previousPaperWidthCm{};
+  float_t previousPaperHeightCm{};
+  gStyle->GetPaperSize(previousPaperWidthCm, previousPaperHeightCm);
+  auto pageGuard = make_scope_guard([previousLineScalePS, previousPaperWidthCm, previousPaperHeightCm]() {
+    gStyle->SetLineScalePS(previousLineScalePS);
+    gStyle->SetPaperSize(previousPaperWidthCm, previousPaperHeightCm);
+  });
+  // ROOT writes the widths of lines, the lengths of dashes and the outlines of markers into a svg file in units of the picture, of which there are
+  // 72 per inch of the paper: with paper as large as the canvas in these units a unit is a pixel of the canvas, as in a bitmap
+  if (mode == plot_mode_t::svg) {
+    constexpr double_t kUnitCm{2.54 / 72.};
+    gStyle->SetPaperSize(static_cast<float_t>(canvas->GetWw() * kUnitCm), static_cast<float_t>((canvas->GetWh() + 1) * kUnitCm));  // (its width decides)
+  }
   if (mode.IsPdf() || mode == plot_mode_t::eps || mode == plot_mode_t::ps) {
     float_t paperWidthCm{};
     float_t paperHeightCm{};
