@@ -128,6 +128,7 @@ DESCRIPTIONS = {  # name: (definition, label, expected label)
     "projection_open_end": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProjectX(2, -1, S.bin_numbers), L, "hPtEta|s|#it{p}_{T}|bins from 2 of #eta"),
     "projection_whole_axis": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProjectX(0, 0, S.bin_numbers), L, "hPtEta|s|#it{p}_{T}|"),
     "projection_user": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProjectY(2.0, 5.5), L, "hPtEta|s|#eta|2 < #it{p}_{T} < 5.5"),
+    "projection_user_sums": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProjectY(3 * 1.1, 0.7 + 4.1), L, "hPtEta|s|#eta|3.3 < #it{p}_{T} < 4.8"),  # limits calculated: 3.3000000000000003
     "projection_untitled": (lambda pad, lab: pad.AddData("hUntitled", "s", lab).ProjectX(2, 5, S.bin_numbers), L, "hUntitled|s|x|bins 2-5 of y"),
     "profile": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProfileX(), L, "hPtEta|s|prof. #it{p}_{T}|"),
     "profile_as_graph": (lambda pad, lab: pad.AddData("hPtEta", "s", lab).ProfileX().SetDrawOption(S.points_line), L, "hPtEta|s|prof. #it{p}_{T}|"),
