@@ -14,8 +14,8 @@ other pads, a flat panel beside a 3d view): as pdf of every data kind, in every 
 variants of the data are the single-pad plots' part).
 The canvas of mode root+ holds the code for ROOT's web canvas as a text of the command it runs at every paint, compiled only in a web
 canvas.
-No mode gives errors, or warnings mode root+ does not give for the same data. Texts with characters beyond ASCII, which ROOT's png, jpg and
-gif output draws wrongly, are warned about there, once per text and run, not in the vector formats.
+No mode gives errors, or warnings mode root+ does not give for the same data. Texts with characters beyond ASCII, which ROOT draws
+wrongly in all pictures but svg, are warned about there, once per text and run, not in mode svg.
 Mode html needs ROOT 6.42 (before, ROOT writes PostScript under that name): with an older ROOT it is refused with an error and writes
 nothing.
 A json file holds one palette, with which JSROOT colours every map: that of the first pad drawing a map (its own or that of pad 0, a ROOT
@@ -30,7 +30,7 @@ A colour scale lies within its axis, also with colour levels above the range, an
 A 3d histogram of zeros has a colour scale from 0 to 1 and no undefined positions.
 Dashed and transparent lines are painted in png and gif as in the other formats: the dashes run along the whole curve, and no part of a
 transparent line is painted twice.
-Covers: multi-panel plots (maps, legend strip, grid, 3d views), texts beyond ASCII in bitmaps, mode html with an older ROOT."""
+Covers: multi-panel plots (maps, legend strip, grid, 3d views), texts beyond ASCII in all pictures but svg, mode html with an older ROOT."""
 
 import collections
 import json
@@ -40,7 +40,7 @@ import shutil
 import xml.etree.ElementTree as ElementTree
 import zlib
 
-from srptest import BITMAP_MODES, DATA_KINDS, FILE_MODES, LAYOUT_BASES, LAYOUTS, VARIANTS, Project, ROOT, S, add_data, base_of, bitmap, canvas_tree, cases, check, describe, finish, gif_info, has_layout, has_variant, layout_plot, np, python, read_canvas, rgb, source_of, write_tree
+from srptest import DATA_KINDS, FILE_MODES, LAYOUT_BASES, LAYOUTS, VARIANTS, Project, ROOT, S, add_data, base_of, bitmap, canvas_tree, cases, check, describe, finish, gif_info, has_layout, has_variant, layout_plot, np, python, read_canvas, rgb, source_of, write_tree
 
 ROOT_642 = ROOT.gROOT.GetVersionInt() >= 64200
 MODES = tuple(mode for mode in FILE_MODES if ROOT_642 or mode != "html")
@@ -352,7 +352,7 @@ for name in ("map", "graph"):
 run = m.plot("palettes", "^different$", "png,json")
 check("png,json: the warning about the other palettes of the json file", len(run.warnings("A json file holds one palette")) == 1, str(run.warnings()))
 
-# texts beyond ASCII: ROOT's bitmaps draw them wrongly (one warning per text and run), vector formats draw them
+# texts beyond ASCII: all pictures but svg draw them wrongly (one warning per text and run)
 q = Project("non_ascii", bases=("1d",))
 counts = ROOT.TH1D("counts", ";Z\u00e4hlrate;#Delta#phi", 10, 0.0, 10.0)
 counts.Fill(3.0)
@@ -362,11 +362,11 @@ for name in ("first", "second"):  # the same texts in two plots
     plot[1].AddData("counts", "texts", "\u03c0\u2070 data")
     plot[1].AddLegend()
     q.pm.AddPlot(plot)
-for mode in ("png", "jpg", "gif", "pdf", "svg"):
+for mode in ("png", "jpg", "gif", "pdf", "eps", "ps", "pdf+", "svg"):
     run = q.plot("texts", ".+", mode)
     warned = sorted(re.findall(r'The text "(.*?)" has characters beyond ASCII', "\n".join(run.warnings())))
-    expected = sorted(["Z\u00e4hlrate", "\u03c0\u2070 data"]) if mode in BITMAP_MODES else []
-    check(f"{mode}: texts beyond ASCII warned about once each in bitmaps only", warned == expected, str(warned))
+    expected = sorted(["Z\u00e4hlrate", "\u03c0\u2070 data"]) if mode != "svg" else []
+    check(f"{mode}: texts beyond ASCII warned about once each, not in svg", warned == expected, str(warned))
 
 
 # ---------------------------------------------------------------------------------------------
