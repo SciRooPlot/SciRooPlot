@@ -164,6 +164,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | Macros drew 3d functions of compiled code not at all, scaled ones unscaled and black ones in red, 3d histograms with bins of varying width along one axis did not compile, and Poisson errors and errors of 0 of histograms became the roots of the contents | They draw them as in the plot | file format | Make such macros again. |
 | Every 3d histogram in a layout with a common colour scale (`2d_2x2`) had a narrow one of its own at the edge of its pad | Only the common one | behaviour | Nothing. |
 | The window of a plot with a fill colour but no fill style (`plot.SetFillColor(kRed)` with a shipped base plot) had that colour, the files of the plot are white | The window is white too | behaviour | Set the fill style as well: `plot.SetFill(kRed, 1001)`. |
+| Maps in json files had no colour scale and possibly other colours when drawn by JSROOT, 2d graphs drawn as maps or surfaces were missing | JSROOT draws them as the other formats show them (the file holds what the web canvas adapts, a 2d graph as the histogram ROOT draws it with) | behaviour | Nothing. |
 
 ### Command line
 
