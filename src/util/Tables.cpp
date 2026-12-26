@@ -214,9 +214,10 @@ static optional<ROOT::RDF::RCsvDS::ROptions> table_options(const string& fileNam
       return nullopt;
     }
   }
-  // blanks beside the delimiter (1, 2.5), which ROOT makes part of the names and values
+  // blanks beside the delimiter (1, 2.5), which ROOT makes part of the names and values (a cell of blanks between tabs alone needs no
+  // copy: it is named below)
   const auto hasBlanks = [&](const vector<string>& fields) {
-    return delimiter != ' ' && delimiter != '\t' && std::any_of(fields.begin(), fields.end(), [&](const string& field) { return field != trim(field); });
+    return delimiter != ' ' && std::any_of(fields.begin(), fields.end(), [&](const string& field) { return field != trim(field) && (delimiter != '\t' || !trim(field).empty()); });
   };
   const bool needsCopy = std::any_of(lines.begin(), lines.end(), [&](const auto& entry) { return hasBlanks(split(entry.second, delimiter)); });
   if (needsCopy) {
@@ -539,7 +540,8 @@ optional<table_file_t> open_table(const string& inputFileName)
       output << line << '\n';
       continue;
     }
-    auto fields = (isAligned) ? split_words(line) : split(trim(line), copyDelimiter);
+    // (tabs at the ends of a line can delimit empty cells)
+    auto fields = (isAligned) ? split_words(line) : split((copyDelimiter == '\t') ? line : trim(line), copyDelimiter);
     for (auto& field : fields) {
       field = trim(field);
     }
