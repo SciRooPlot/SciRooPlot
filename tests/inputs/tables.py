@@ -103,6 +103,8 @@ for name, text in {
     "blanks_comment": "# a, b\n1, 2.5\n3, 4\n",
 }.items():
     TABLES[f"{name}.csv"] = (text, b"", {"a": [1, 3], "b": [2.5, 4]})
+TABLES["blanks_tabs.tsv"] = ("a \t b\n1\t 2.5\n3 \t4\n", b"", {"a": [1, 3], "b": [2.5, 4]})
+TABLES["blanks_tabs_empty.tsv"] = ("a\tb\tc\n1\t 2.5\t\n\t3\t7\n5\t4\t\n", b"", {"a": [1.0, NAN, 5.0], "b": [2.5, 3, 4]})
 TABLES["blanks_late.csv"] = ("a,b\n" + "".join(f"{i},{i}\n" for i in range(200)) + "200, 2.5\n", b"", {"a": list(range(201)), "b": [*range(200), 2.5]})
 TABLES["blank_cell_late.csv"] = ("b,a\n" + "".join(f"{i},{i}\n" for i in range(200)) + "1.5,\n2.5,  \n", b"", {"a": [*range(200), math.nan, math.nan], "b": [*range(200), 1.5, 2.5]})
 for file_name, (text, raw, _) in TABLES.items():
