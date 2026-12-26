@@ -27,6 +27,8 @@ A file cut short (here by a limit of the file size, as by a full disk or quota, 
 mode writing pictures, web files or ROOT files, in pdf+ and gif+ too, and the run fails.
 A colour scale lies within its axis, also with colour levels above the range, and shows the steps the boxes of a 3d histogram are coloured with.
 A 3d histogram of zeros has a colour scale from 0 to 1 and no undefined positions.
+Dashed and transparent lines are painted in png and gif as in the other formats: the dashes run along the whole curve, and no part of a
+transparent line is painted twice.
 Covers: multi-panel plots (maps, legend strip, grid, 3d views), texts beyond ASCII in bitmaps, mode html with an older ROOT."""
 
 import collections
@@ -654,4 +656,53 @@ for data in ("flat", "cube", "zeros"):
     if data != "flat":
         check(f"{data}: the colour scale has equal steps, as the colours of the boxes", len(scale) > 1 and max(h for *_, h in scale) - min(h for *_, h in scale) <= 1.0, str([h for *_, h in scale]))
     check(f"{data}: no undefined positions in svg and pdf files", "nan" not in svg and b"nan" not in contents(m.path("out", "scales", f"{data}.pdf")))
+
+# ---------------------------------------------------------------------------------------------
+# dashed and transparent lines of the bitmaps
+# ---------------------------------------------------------------------------------------------
+b = Project("bitmap_lines", bases=("1d",))
+wave = ROOT.TGraph(300)
+for i in range(300):
+    wave.SetPoint(i, i * 10.0 / 299, 5 + 3 * np.sin(i / 50))
+bars = ROOT.TH1D("bars", "", 25, 0.0, 10.0)
+for i in range(1, 26):
+    bars.SetBinContent(i, 5 + 3 * np.sin(i / 4))
+b.source("s", {"wave": wave, "bars": bars})
+DRAWN = {  # what is drawn with a line of a style, a width and an alpha
+    "curve": lambda pad, *look: pad.AddData("wave", "s").SetDrawOption(S.line).SetLine(*look),
+    "function": lambda pad, *look: pad.AddData("2 + x / 2", S.kUserFunctions).SetLine(*look),
+    "steps": lambda pad, *look: pad.AddData("bars", "s").SetDrawOption(S.hist).SetLine(*look),
+    "slope": lambda pad, *look: pad.AddLine((1.0, 1.0), (9.0, 8.0)).SetLine(*look),
+    "outline": lambda pad, *look: pad.AddText(0.3, 0.7, "      ").SetTextSize(0.2).SetBorder(*look),
+}
+LOOKS = {"solid": (1, 0.99, 1.0), "dashed": (2, 1.0, 0.5), "dotted": (3, 1.0, 1 / 3), "transparent": (1, 0.3, 0.3), "both": (2, 0.4, 0.2)}  # line style, alpha, share of the ink of the solid line
+for what, draw in DRAWN.items():
+    for look, (style, alpha, _) in LOOKS.items():
+        plot = S.Plot(f"{what}_{look}", "lines", "1d")
+        plot[1]["X"].SetRange(0.0, 10.0)
+        plot[1]["Y"].SetRange(0.0, 10.0)
+        draw(plot[1], style, 4.0, "#ff0000", alpha)
+        b.pm.AddPlot(plot)
+
+
+def ink(path):
+    """how much of the picture is painted red: a pixel of pure red counts 1 (sum), and the strongest one"""
+    pixels = bitmap(path)
+    if pixels is None:
+        return 0.0, 0.0
+    red, green = ((pixels >> 16) & 0xFF).astype(int), ((pixels >> 8) & 0xFF).astype(int)
+    amount = np.where((red - green > 15) & (red > 200), (255 - green) / 255.0, 0.0)
+    return float(amount.sum()), float(amount.max())
+
+
+for mode in ("png", "gif"):  # (jpg blurs the colours)
+    run = b.plot("lines", ".+", mode)
+    check(f"{mode}: plots with dashed and transparent lines, no errors", not run.errors(), " | ".join(run.errors()[:2]))
+    for what in DRAWN:
+        total = ink(b.path("out", "lines", f"{what}_solid.{mode}"))[0]
+        for look, (_, alpha, share) in LOOKS.items():
+            amount, strongest = ink(b.path("out", "lines", f"{what}_{look}.{mode}"))
+            got = amount / total if total else 0.0
+            check(f"{mode}: {what} with a {look} line: painted as much of it as its dashes and alpha give", total > 100 and abs(got - share) < 0.12 * share + 0.02, f"{got:.3f} of a solid line, expected {share:.3f}")
+            check(f"{mode}: {what} with a {look} line: no part of it painted twice", strongest < alpha + 0.12, f"{strongest:.2f}, alpha {alpha}")
 finish()

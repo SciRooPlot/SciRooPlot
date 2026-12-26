@@ -121,8 +121,7 @@ over the z range of the pad; add `Z` (`"MOLLWEIDE Z"`) for a colour scale, which
 paints unprojected below the map. The map covers the range of the frame: restrict it on the pad (`plot[1]['Y'].SetRange(45, 90)` for the Arctic), a range
 on the data is ignored with a warning; data drawn after a map must be a map of the same projection (otherwise a WARNING and it is not drawn).
 As in ROOT, the x and y axes show the projected coordinates: on a whole-sphere map they match longitude and latitude
-at its edges, on a part of the sphere not (hide them with `SetLabelSize(0)`, `SetTickLength(0)` and `SetAxisColor(kWhite)`: ROOT draws transparent
-lines opaque in png); `"MERCATOR"` gives the latitude in units of
+at its edges, on a part of the sphere not (hide them with `SetLabelSize(0)`, `SetTickLength(0)` and `SetAxisColor(kWhite)`); `"MERCATOR"` gives the latitude in units of
 ln tan(π/4 + b/2) and needs latitudes strictly inside ±90 (otherwise ROOT draws the map unprojected).
 ROOT paints a projected map as contours between the bin centres, so it ends half a bin inside the frame: use bins that are small against the range
 (on a section with coarse bins the half bin shows as a blank strip). Regions such as countries are a TH2Poly with own polygons, drawn as a plain colour map.

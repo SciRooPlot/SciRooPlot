@@ -741,7 +741,7 @@ void PlotManager::WindowBrowser::CopyToClipboard(TCanvas* canvas)
     gROOT->SetBatch(true);
     auto batchGuard = make_scope_guard([wasBatch]() { gROOT->SetBatch(wasBatch); });
     auto infoGuard = filter_root_messages([](Int_t level, Bool_t, const char*, const char*) { return level <= kInfo; });
-    canvas->Print(file.data());
+    OutputWriter::SaveBitmap(canvas, file);
   }
   const bool copied = std::filesystem::exists(file, ec) && gSystem->Exec(command.data()) == 0;
   std::filesystem::remove(file, ec);
