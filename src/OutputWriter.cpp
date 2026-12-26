@@ -42,6 +42,7 @@
 #include <TLegend.h>
 #include <TLegendEntry.h>
 #include <TNamed.h>
+#include <TPDF.h>
 #include <TPave.h>
 #include <TPaveText.h>
 #include <TPostScript.h>
@@ -716,13 +717,36 @@ bool PlotManager::OutputWriter::AddGifFrame(Plot& fullPlot, const shared_ptr<TCa
 
 //**************************************************************************************************
 /**
+ * ROOT's writer of pdf files, giving every page the size, orientation and line widths its plot has in a file of its own: ROOT makes all pages
+ * as wide as the first, turns them if that one is wide, which cuts tall plots off, and scales their lines as those of the first.
+ */
+//**************************************************************************************************
+class PlotManager::OutputWriter::PagesWriter : public TPDF
+{
+ public:
+  void NewPage() override
+  {
+    if (gPad) {
+      float_t width{}, height{};
+      gStyle->GetPaperSize(width, height);
+      const float_t ratio = static_cast<float_t>(gPad->GetWh()) / static_cast<float_t>(gPad->GetWw());
+      Range(std::min(width, height / ratio), std::min(height, width * ratio));
+      SetLineScale(gStyle->GetLineScalePS() / 4.f);  // (as TPDF::Open takes it)
+      fPageOrientation = (ratio < 1.f) ? 2 : 1;      // (landscape, portrait)
+    }
+    TPDF::NewPage();
+  }
+};
+
+//**************************************************************************************************
+/**
  * Adds the plot as a page to the pdf of mode pdf+.
  */
 //**************************************************************************************************
 bool PlotManager::OutputWriter::AddPdfPage(Plot& fullPlot, const shared_ptr<TCanvas>& canvas)
 {
   if (mPdfName.empty()) return false;
-  // the first page opens the file ('[' writes no page); every plot is a page with a bookmark: its name, with the groups below the one all share
+  // the first page opens the file; every plot is a page with a bookmark: its name, with the groups below the one all share
   if (!mPdfPages) {
     const string folderName = std::filesystem::path(mPdfName).parent_path().string();
     if (!CreateFolder(folderName)) return false;
@@ -732,7 +756,14 @@ bool PlotManager::OutputWriter::AddPdfPage(Plot& fullPlot, const shared_ptr<TCan
       return false;
     }
     mJoinedFile = StartPartFile(mPdfName);
-    canvas->Print((mJoinedFile + "[").data());
+    constexpr int32_t kPortrait{111};
+    canvas->cd();
+    auto* writer = new PagesWriter;  // (deleted by ROOT once the file is closed)
+    writer->SetName(mJoinedFile.data());
+    writer->Open(mJoinedFile.data(), kPortrait);
+    writer->SetBit(TPad::kPrintingPS);
+    gROOT->GetListOfSpecials()->Add(writer);  // TPad::Print draws with the writer it finds by the name of the file
+    gVirtualPS = nullptr;
   }
   const string& group = fullPlot.GetGroup();
   const string below = (group.size() > mPdfGroup.size()) ? group.substr(mPdfGroup.empty() ? 0 : mPdfGroup.size() + 1) + "/" : "";
