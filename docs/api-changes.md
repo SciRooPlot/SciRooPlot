@@ -151,6 +151,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A line of `settings.info` that cannot be read (a stray `{` or quotation mark typed into it) reset all settings, and the next `srp` setting stored that | The other lines still count, a message names the line | behaviour | Nothing. |
 | A table with blanks beside its delimiters (`1, 2.5, 3`) could not be plotted: they became part of the names of the columns and of the values, which were read as text, with a warning; a cell of blanks in a column of numbers made it text | The blanks are left out; a cell of blanks is an empty one | behaviour | Nothing; a column asked for as `" b"` is now `"b"`. |
 | Lines in svg files (axes, frames, curves, dashes, outlines of markers) were drawn with their widths in units of 1/72 inch on a picture 567 of them wide: about twice as thick as in the other formats for a plot of 1000 pixels, four times for a wide one | They have their widths and lengths as in the other formats, and the picture has the size of the canvas in pixels | behaviour | Nothing; a page showing a svg file at its natural size shows it larger: give the size. |
+| The fill patterns 3001 to 3025 were solid in svg files and hid the data below | They are patterns, as in the other formats | behaviour | Nothing. |
 
 ### Command line
 

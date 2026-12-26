@@ -24,6 +24,8 @@
 #else
 #include <RVersion.h>
 #endif
+#include <RStipples.h>
+#include <TAttFill.h>
 #include <TCanvas.h>
 #include <TColor.h>
 #include <TExec.h>
@@ -64,6 +66,7 @@
 
 #include "Config.h"
 #include "DataReader.h"
+#include "DataTransforms.h"
 #include "OutputWriter.h"
 #include "PlotManagerImpl.h"
 #include "PlotPainter.h"
@@ -938,7 +941,10 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
   }
   {
     auto linesGuard = KeepCandleLines((mode.IsPdf()) ? canvas.get() : nullptr);
+    vector<fill_pattern_t> patterns;
+    auto patternsGuard = (mode == plot_mode_t::svg) ? MarkFillPatterns(canvas.get(), patterns) : nullptr;
     canvas->SaveAs(fullName.data());
+    if (mode == plot_mode_t::svg && util::is_complete_file(fullName)) RepairSvg(fullName, patterns);
   }
   std::error_code writtenError;
   if (!std::filesystem::is_regular_file(fullName, writtenError)) {
@@ -986,6 +992,134 @@ vector<TPad*> PlotManager::OutputWriter::PadsOf(TPad* canvas)
     }
   }
   return pads;
+}
+
+//**************************************************************************************************
+/**
+ * What is drawn with a fill on the canvas and in its pads: data, boxes, shapes and the symbols of the legends.
+ */
+//**************************************************************************************************
+vector<TAttFill*> PlotManager::OutputWriter::FillsOf(TPad* canvas)
+{
+  vector<TAttFill*> fills;
+  auto add = [&fills](TObject* object) {
+    auto* fill = dynamic_cast<TAttFill*>(object);
+    if (fill && std::find(fills.begin(), fills.end(), fill) == fills.end()) fills.push_back(fill);
+  };
+  for (TPad* pad : PadsOf(canvas)) {
+    add(pad);
+    for (TObject* object : *pad->GetListOfPrimitives()) {
+      add(object);
+      if (auto* legend = dynamic_cast<TLegend*>(object)) {
+        for (TObject* entry : *legend->GetListOfPrimitives())
+          add(entry);
+      }
+    }
+  }
+  return fills;
+}
+
+//**************************************************************************************************
+/**
+ * ROOT draws the fill patterns 3001 to 3025 solid into svg files, over what lies below: while a svg file is written (the guard returned) such fills have
+ * a colour nothing else has, by which RepairSvg finds them in the file.
+ */
+//**************************************************************************************************
+std::shared_ptr<void> PlotManager::OutputWriter::MarkFillPatterns(TPad* canvas, vector<fill_pattern_t>& patterns)
+{
+  // a colour as ROOT writes it into a svg file
+  auto written = [](const TColor& color) {
+    return fmt::format("#{:02x}{:02x}{:02x}", static_cast<int32_t>(255.f * color.GetRed()), static_cast<int32_t>(255.f * color.GetGreen()), static_cast<int32_t>(255.f * color.GetBlue()));
+  };
+  struct marked_t {
+    TAttFill* fill;
+    int16_t style, color;
+  };
+  auto marked = std::make_shared<vector<marked_t>>();
+  auto marks = std::make_shared<map<std::pair<int16_t, int16_t>, std::unique_ptr<TColor>>>();  // by style and colour
+  set<string> used;
+  for (TAttFill* fill : FillsOf(canvas)) {
+    const std::pair key{fill->GetFillStyle(), fill->GetFillColor()};
+    const TColor* color = gROOT->GetColor(key.second);
+    if (key.first <= 3000 || key.first > 3025 || !color) continue;
+    auto& mark = (*marks)[key];
+    if (!mark) {
+      if (used.empty()) {
+        for (TObject* defined : *gROOT->GetListOfColors()) {
+          if (defined) used.insert(written(*static_cast<TColor*>(defined)));
+        }
+      }
+      auto part = [](uint32_t value) { return static_cast<float_t>((value % 256 + 0.5) / 255.); };
+      uint32_t rgb{0x010203};
+      while (used.count(fmt::format("#{:06x}", rgb)))
+        rgb += 0x10;
+      mark = std::make_unique<TColor>(TColor::GetFreeColorIndex(), part(rgb >> 16), part(rgb >> 8), part(rgb), "", color->GetAlpha());
+      used.insert(written(*mark));
+      patterns.push_back({key.first - 3000, written(*mark), written(*color)});
+    }
+    marked->push_back({fill, key.first, key.second});
+    fill->SetFillStyle(kSolidFill);
+    fill->SetFillColor(static_cast<Color_t>(mark->GetNumber()));
+  }
+  return {nullptr, [marked, marks](void*) {
+            for (const auto& [fill, style, color] : *marked) {
+              fill->SetFillStyle(style);
+              fill->SetFillColor(color);
+            }
+          }};
+}
+
+//**************************************************************************************************
+/**
+ * Fills what was marked with its pattern: the 16 x 16 pixels ROOT fills bitmaps with, neighbouring ones joined by lines.
+ */
+//**************************************************************************************************
+void PlotManager::OutputWriter::RepairSvg(const string& path, const vector<fill_pattern_t>& patterns)
+{
+  if (patterns.empty()) return;
+  constexpr int32_t kSize{16};
+  string text;
+  {
+    std::ifstream in(path, std::ios::binary);
+    text.assign(std::istreambuf_iterator<char>(in), {});
+  }
+  string definitions;
+  for (const auto& [style, mark, color] : patterns) {
+    auto isSet = [pixels = gStipples[style]](int32_t x, int32_t y) {
+      const int32_t bit = ((y + kSize) % kSize) * kSize + (x + kSize) % kSize;
+      return ((pixels[bit / 8] >> (bit % 8)) & 1) != 0;
+    };
+    // (joined diagonally as well, the pixels of a pattern with every second one set would fill it)
+    int32_t nSet{};
+    for (int32_t i = 0; i < kSize * kSize; ++i)
+      nSet += isSet(i % kSize, i / kSize);
+    const bool isDense = 5 * nSet > 2 * kSize * kSize;
+    string lines;
+    for (int32_t y = -1; y < kSize; ++y) {
+      for (int32_t x = -1; x < kSize; ++x) {
+        const bool right = isSet(x + 1, y);
+        const bool down = isSet(x, y + 1);
+        if (isSet(x, y)) {
+          lines += fmt::format("M{},{}h{}", x + 0.5, y + 0.5, (right) ? 1 : 0);
+          if (down) lines += fmt::format("M{},{}v1", x + 0.5, y + 0.5);
+          if (!isDense && !right && !down && isSet(x + 1, y + 1)) lines += fmt::format("M{},{}l1,1", x + 0.5, y + 0.5);
+        } else if (!isDense && right && down && !isSet(x + 1, y + 1)) {
+          lines += fmt::format("M{},{}l-1,1", x + 1.5, y + 0.5);
+        }
+      }
+    }
+    const string id = fmt::format("fill_{}_{}", 3000 + style, color.substr(1));
+    definitions += fmt::format("<pattern id=\"{}\" width=\"{}\" height=\"{}\" patternUnits=\"userSpaceOnUse\"><path d=\"{}\" fill=\"none\" stroke=\"{}\" stroke-linecap=\"round\"/></pattern>\n",
+                               id, kSize, kSize, lines, color);
+    const string solid = "fill=\"" + mark + "\"";
+    const string pattern = "fill=\"url(#" + id + ")\"";
+    for (size_t position = text.find(solid); position != string::npos; position = text.find(solid, position + pattern.size()))
+      text.replace(position, solid.size(), pattern);
+  }
+  const string begin = "<defs>\n";
+  const size_t start = text.find(begin);
+  if (start != string::npos) text.insert(start + begin.size(), definitions);
+  if (!util::write_file(path, text)) logger::warning("Could not complete the picture {}.", path);
 }
 
 //**************************************************************************************************

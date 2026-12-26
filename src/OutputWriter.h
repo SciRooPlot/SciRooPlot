@@ -32,6 +32,7 @@
 
 #include "Validation.h"
 
+class TAttFill;
 class TCanvas;
 class TLegend;
 class TPad;
@@ -122,6 +123,15 @@ class PlotManager::OutputWriter
   void NoteWritten(const std::string& path);
   static void ReserveColorIndices(TCanvas* canvas);
   static std::vector<TPad*> PadsOf(TPad* canvas);
+  static std::vector<TAttFill*> FillsOf(TPad* canvas);
+  // a fill pattern (style 3001 to 3025) in a svg file: its style, the colour it is written with and its own colour (#rrggbb)
+  struct fill_pattern_t {
+    int32_t style{};
+    std::string mark;
+    std::string color;
+  };
+  static std::shared_ptr<void> MarkFillPatterns(TPad* canvas, std::vector<fill_pattern_t>& patterns);  // while the return value lives
+  static void RepairSvg(const std::string& path, const std::vector<fill_pattern_t>& patterns);
   static void PrepareMacro(TCanvas* canvas);
   static void RepairMacro(const std::string& path, const std::vector<const TLegend*>& legends, const std::map<std::string, std::string>& polarGrids, uint32_t width, uint32_t height);
   std::string mOutputDirectory;

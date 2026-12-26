@@ -512,7 +512,7 @@ for style, margin in STYLES.items():
     check(f"markers over the edge of a picture get room where ROOT needs it: style {style}", (len(said) == 1 and f"the {margin} margin is made" in said[0]) if margin else not said, " | ".join(said) or run.log[-300:])
 
 # ---------------------------------------------------------------------------------------------
-# lines and dashes of the vector formats
+# lines, dashes and fill patterns of the vector formats
 # ---------------------------------------------------------------------------------------------
 v = Project("vector_look", bases=("1d", "2d"))
 steps = ROOT.TH1D("steps", "", 5, 0.0, 5.0)
@@ -525,6 +525,13 @@ for i in range(1, 4):
 v.source("s", {"steps": steps, "grid": grid})
 plot = S.Plot("outlines", "look", "1d").SetWidth(1400)
 plot[1].AddData("steps", "s", "steps").SetDrawOption(S.hist).SetLine(ROOT.kDashed, 9, "#ff0000")
+v.pm.AddPlot(plot)
+PATTERNS = {3001: "#ff0000", 3004: "#00ff00", 3025: "#0000ff"}
+plot = S.Plot("patterns", "look", "1d")
+for i, (style, colour) in enumerate(PATTERNS.items()):
+    plot[1].AddData("steps", "s", f"steps {i}").Scale(3 - i).SetDrawOption(S.hist).SetFill(style, colour)
+plot[1].AddData("steps", "s", "again").Scale(0.5).SetDrawOption(S.hist).SetFill(3004, PATTERNS[3004])
+plot[1].AddLegend()
 v.pm.AddPlot(plot)
 run = v.plot("look", ".+", "svg")
 OUTLINES = {"outlines": {"red": (9.0, True)}}
@@ -540,4 +547,8 @@ for name, expected in OUTLINES.items():
     if name == "outlines":
         width = float(svg.get("viewBox").split()[2])
         check("svg: its unit, in which it holds the widths, is a pixel of the canvas", abs(width - 1400) < 2, f"{width} units")
+data = contents(v.path("out", "look", "patterns.svg")).decode()
+filled = set(re.findall(r'<path d="[^"]*" fill="url\(#([^)]+)\)"', data))
+defined = {identifier: colour for identifier, colour in re.findall(r'<pattern id="([^"]+)".*?stroke="([^"]+)"', data)}
+check("svg: fill patterns are drawn as patterns in their colours", len(filled) == 3 and set(defined) == filled and sorted(defined.values()) == sorted(PATTERNS.values()), f"{filled} {defined}")
 finish()
