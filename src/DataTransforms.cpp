@@ -1326,10 +1326,17 @@ TF3* ScaleFunc(TF3* func, double_t domainFactorX, double_t domainFactorY, double
 {
   func->AddToGlobalList(false);
   auto origFunc = std::shared_ptr<TF3>(func);
+  // a function read from a file without its formula is 0 outside its range, also where a step of the grid ROOT paints it with ends beyond it by rounding
+  auto within = [](double_t value, double_t min, double_t max) {
+    const double_t rounding = 1e-9 * (max - min);
+    return (value < min - rounding || value > max + rounding) ? value : std::clamp(value, min, max);
+  };
   auto* newFunc = new TF3(
     origFunc->GetName(),
-    [origFunc, domainFactorX, domainFactorY, domainFactorZ, contentFactor](double_t* x, double_t*) {
-      return contentFactor * origFunc->Eval(x[0] / domainFactorX, x[1] / domainFactorY, x[2] / domainFactorZ);
+    [origFunc, domainFactorX, domainFactorY, domainFactorZ, contentFactor, within](double_t* x, double_t*) {
+      return contentFactor * origFunc->Eval(within(x[0] / domainFactorX, origFunc->GetXmin(), origFunc->GetXmax()),
+                                            within(x[1] / domainFactorY, origFunc->GetYmin(), origFunc->GetYmax()),
+                                            within(x[2] / domainFactorZ, origFunc->GetZmin(), origFunc->GetZmax()));
     },
     origFunc->GetXmin() * domainFactorX, origFunc->GetXmax() * domainFactorX,
     origFunc->GetYmin() * domainFactorY, origFunc->GetYmax() * domainFactorY,

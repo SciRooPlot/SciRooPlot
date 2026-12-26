@@ -5728,7 +5728,9 @@ void PlotPainter::ApplyFuncModifiers(item_state_t& state, PtrT& ptr, const Plot:
   const double_t domainFactorX = domainX.value_or(1.);
   const double_t domainFactorY = domainY.value_or(1.);
   const double_t domainFactorZ = domainZ.value_or(1.);
-  if (domainFactorX != 1. || domainFactorY != 1. || domainFactorZ != 1. || contentFactor) {
+  bool isSampled{};  // read from a file without its formula: the copy takes care of the ends of its range
+  if constexpr (is_func_3d<ptr_type>()) isSampled = ptr->HasSave() && !ptr->GetFormula();
+  if (domainFactorX != 1. || domainFactorY != 1. || domainFactorZ != 1. || contentFactor || isSampled) {
     if constexpr (is_func_1d<ptr_type>()) {
       ptr = ScaleFunc(ptr, domainFactorX, contentFactor.value_or(1.));
     } else if constexpr (is_func_2d<ptr_type>()) {
