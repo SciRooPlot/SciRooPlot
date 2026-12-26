@@ -561,4 +561,40 @@ run = v.plot("look", ".+", "eps")
 for name in OUTLINES:
     text = contents(v.path("out", "look", f"{name}.eps"))
     check(f"eps of plot {name}: no box outlined with the width and dashes of the line before it", re.search(rb"\d\s+bl\s", text.split(b"%%EndProlog", 1)[-1]) is None)
+
+# ---------------------------------------------------------------------------------------------
+# folders with characters that mean something in a file format or to ROOT
+# ---------------------------------------------------------------------------------------------
+for folder in ("a (b", "a) b", "R&D <1>", 'say "x"', "it's 50%"):
+    where = v.path("odd", folder)
+    for modes in ("pdf,svg,eps,png", "json,xml,root"):
+        run = v.plot("look", "^outlines$", modes, env={"SCIROOPLOT_OUTDIR": where})
+        check(f"output folder {folder}: no errors in modes {modes}", not run.errors(), " | ".join(run.errors()[:2]))
+        for mode in modes.split(","):
+            path = os.path.join(where, "look", f"outlines.{mode}")
+            written = os.path.isfile(path)
+            check(f"output folder {folder}: {mode} file written", written)
+            data = contents(path) if written else b""
+            if mode == "svg":
+                try:
+                    title = next((e.text.strip() for e in ElementTree.fromstring(data).iter() if e.tag.endswith("title")), "")
+                except ElementTree.ParseError as error:
+                    title = f"no xml: {error}"
+                check(f"output folder {folder}: svg file readable, its title is the file", title == path, title)
+            elif mode == "pdf":
+                title = re.search(rb"/Title (\(.*)", data)
+                check(f"output folder {folder}: the title of the pdf file ends where it should", title is None or title.group(1).count(b"(") == title.group(1).count(b")") == 1, str(title and title.group(1)))
+            elif mode in ("root", "xml", "json"):
+                check(f"output folder {folder}: canvas readable from the {mode} file", bool(read_canvas(path)) if written else False)
+# (ROOT takes what comes after a # or ? off the path and deletes the file that is left before it writes)
+kept = v.path("odd", "run")
+with open(kept, "w") as f:
+    f.write("data")
+for folder in ("run#1", "run?1"):
+    for mode in ("root", "xml", "root+", "data"):
+        run = v.plot("look", "^outlines$", mode, env={"SCIROOPLOT_OUTDIR": v.path("odd", folder)})
+        refused = run.errors("ROOT cannot write its files to a path with # or ?")
+        check(f"output folder {folder}: mode {mode} refused, the file named as the part before the {folder[3]} kept", len(refused) == 1 and os.path.isfile(kept) and run.rc != 0, " | ".join(run.errors()[:3]))
+    run = v.plot("look", "^outlines$", "pdf,svg,json,png", env={"SCIROOPLOT_OUTDIR": v.path("odd", folder)})
+    check(f"output folder {folder}: pdf, svg, json and png files written", not run.errors() and len(os.listdir(v.path("odd", folder, "look"))) == 4, " | ".join(run.errors()[:3]))
 finish()

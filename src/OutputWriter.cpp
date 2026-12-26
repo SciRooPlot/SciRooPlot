@@ -26,6 +26,7 @@
 #endif
 #include <RStipples.h>
 #include <TAttFill.h>
+#include <TBufferJSON.h>
 #include <TCanvas.h>
 #include <TColor.h>
 #include <TExec.h>
@@ -118,18 +119,19 @@ void remove_at_signal(const string& partFile)
     if (sigaction(signal, nullptr, &current) == 0 && current.sa_handler == SIG_DFL) std::signal(signal, remove_part_and_end);
   }
 }
-// ROOT writes the name of the file into a pdf as its title: that of the finished one, with spaces up to the same length, as a pdf holds
-// the positions of its parts
-void name_final_file(const string& partFile, const string& file)
+// ROOT writes the path of the file into a pdf as its title: that of the finished one, with spaces up to the same length, as a pdf holds
+// the positions of its parts; the name alone where a parenthesis or backslash in the path would end or change the title
+void name_final_file(const string& writtenFile, const string& file)
 {
-  std::fstream stream(partFile, std::ios::in | std::ios::out | std::ios::binary);
-  string head(1024, '\0');
+  std::fstream stream(writtenFile, std::ios::in | std::ios::out | std::ios::binary);
+  string head(1024 + writtenFile.size(), '\0');
   stream.read(head.data(), static_cast<std::streamsize>(head.size()));
   stream.clear();
-  const string title = "(" + partFile + ")";
+  const string title = "(" + writtenFile + ")";
   const size_t position = head.find(title);
   if (position == string::npos) return;
-  string finalTitle = "(" + file + ")";
+  string finalTitle = "(" + ((file.find_first_of("()\\") == string::npos) ? file : std::filesystem::path(file).filename().string()) + ")";
+  if (finalTitle == title) return;
   finalTitle.resize(title.size(), ' ');
   stream.seekp(static_cast<std::streamoff>(position));
   stream << finalTitle;
@@ -155,6 +157,19 @@ bool PlotManager::OutputWriter::CanWrite(const string& path)
   std::error_code error;
   if (std::filesystem::exists(path, error)) return std::filesystem::is_regular_file(path, error) && !gSystem->AccessPathName(path.data(), kWritePermission);
   return !gSystem->AccessPathName(std::filesystem::path(path).parent_path().string().data(), kWritePermission);
+}
+
+//**************************************************************************************************
+/**
+ * Whether ROOT can write a file of its own at the path (reported otherwise): it takes a path for a URL, drops what comes after a # or ? and would delete
+ * the file at what is left.
+ */
+//**************************************************************************************************
+bool PlotManager::OutputWriter::IsRootPath(const string& path) const
+{
+  if (path.find_first_of("#?") == string::npos) return true;
+  logger::error("Nothing is written to {}: ROOT cannot write its files to a path with # or ?. Set another output folder with {}.", path, HowToSetOutputDirectory());
+  return false;
 }
 
 //**************************************************************************************************
@@ -239,7 +254,7 @@ bool PlotManager::OutputWriter::CloseJoinedFile()
   if (mPdfLastPage) {
     mPdfLastPage->Print((mJoinedFile + "]").data());  // closes the file without another page
     mPdfLastPage.reset();
-    if (!mPartFile.empty() && mPartFile.size() > mPdfName.size()) name_final_file(mPartFile, mPdfName);
+    if (mPartFile.empty() || mPartFile.size() > mPdfName.size()) name_final_file(mPartFile.empty() ? mPdfName : mPartFile, mPdfName);
     return finish(mPdfName, mPdfPages);
   }
   return true;
@@ -276,7 +291,7 @@ bool PlotManager::OutputWriter::SavePlotsToRootFile()
       logger::warning("The plots are saved to {}: {} is the file of mode data.", InOutputFolder(filePath), mDataRootFile);
     }
     const string fileName = std::filesystem::path(filePath).filename().string();
-    if (!IsFreeOfInputs(filePath)) return false;
+    if (!IsRootPath(filePath) || !IsFreeOfInputs(filePath)) return false;
     if (!CreateFolder(std::filesystem::path(filePath).parent_path().string())) return false;
     const string tmpPath = util::temporary_file(filePath);
     TFile outputFile(tmpPath.data(), "RECREATE");
@@ -373,7 +388,7 @@ bool PlotManager::OutputWriter::SaveDataToRootFile(const set<std::pair<string, s
   if (!anyData) return true;
   if (!CreateOutputDirectory()) return false;
   const string filePath = OutputFolder() + "/" + mDataRootFile;
-  if (!IsFreeOfInputs(filePath)) return false;
+  if (!IsRootPath(filePath) || !IsFreeOfInputs(filePath)) return false;
   const string tmpPath = util::temporary_file(filePath);
   TFile outputFile(tmpPath.data(), "RECREATE");
   if (outputFile.IsZombie()) {
@@ -970,6 +985,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
   }
   // written: the file exists and, if one was there before, it could be written over (a failed write leaves the earlier file; its time
   // cannot tell, file systems with timestamps in seconds keep it for a picture written again within the same second)
+  if ((mode == plot_mode_t::root || mode == plot_mode_t::xml) && !IsRootPath(fullName)) return false;
   if (mode == plot_mode_t::root && !IsFreeOfInputs(fullName)) return false;
   if (!CanWrite(fullName)) {
     logger::error("Could not write {}.", fullName);
@@ -979,7 +995,13 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     auto linesGuard = KeepCandleLines((mode.IsPdf()) ? canvas.get() : nullptr);
     vector<fill_pattern_t> patterns;
     auto patternsGuard = (mode == plot_mode_t::svg) ? MarkFillPatterns(canvas.get(), patterns) : nullptr;
-    if (mode == plot_mode_t::eps || mode == plot_mode_t::ps) {
+    if (mode == plot_mode_t::json) {
+      TBufferJSON::ExportToFile(fullName.data(), canvas.get());
+    } else if (mode == plot_mode_t::root || mode == plot_mode_t::xml) {
+      TDirectory::TContext keepCurrentDirectory;
+      const std::unique_ptr<TFile> file(TFile::Open(fullName.data(), "RECREATE"));
+      if (file && !file->IsZombie()) canvas->Write();
+    } else if (mode == plot_mode_t::eps || mode == plot_mode_t::ps) {
       constexpr int32_t kPortrait{111}, kLandscape{112}, kEps{113};
       OutlineWriter<TPostScript> writer(fullName);
       const int32_t orientation = (canvas->GetWh() < canvas->GetWw()) ? kLandscape : kPortrait;
@@ -994,6 +1016,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
       canvas->SaveAs(fullName.data());
     }
     if (mode == plot_mode_t::svg && util::is_complete_file(fullName)) RepairSvg(fullName, patterns);
+    if (mode == plot_mode_t::pdf) name_final_file(fullName, fullName);
   }
   std::error_code writtenError;
   if (!std::filesystem::is_regular_file(fullName, writtenError)) {
@@ -1120,17 +1143,31 @@ std::shared_ptr<void> PlotManager::OutputWriter::MarkFillPatterns(TPad* canvas, 
 
 //**************************************************************************************************
 /**
- * Fills what was marked with its pattern: the 16 x 16 pixels ROOT fills bitmaps with, neighbouring ones joined by lines.
+ * Changes what ROOT writes wrongly into a svg file: the characters & and < in the path of the file, its title, are escaped (nothing could read the file),
+ * and what was marked is filled with its pattern: the 16 x 16 pixels ROOT fills bitmaps with, neighbouring ones joined by lines.
  */
 //**************************************************************************************************
 void PlotManager::OutputWriter::RepairSvg(const string& path, const vector<fill_pattern_t>& patterns)
 {
-  if (patterns.empty()) return;
+  if (patterns.empty() && path.find_first_of("&<") == string::npos) return;
   constexpr int32_t kSize{16};
   string text;
   {
     std::ifstream in(path, std::ios::binary);
     text.assign(std::istreambuf_iterator<char>(in), {});
+  }
+  if (const size_t position = text.find(path); position != string::npos) {
+    string title;
+    for (const char c : path) {
+      if (c == '&') {
+        title += "&amp;";
+      } else if (c == '<') {
+        title += "&lt;";
+      } else {
+        title += c;
+      }
+    }
+    text.replace(position, path.size(), title);
   }
   string definitions;
   for (const auto& [style, mark, color] : patterns) {

@@ -89,6 +89,7 @@ class PlotManager::OutputWriter
   bool SavePlotsToRootFile();
   std::string JoinedFile(const std::vector<std::string>& groups, const std::string& ending, std::string* commonGroup = nullptr) const;
   bool SaveDataToRootFile(const std::set<std::pair<std::string, std::string>>& keys);
+  bool IsRootPath(const std::string& path) const;
   bool IsFreeOfInputs(const std::string& path) const;
   static bool CanWrite(const std::string& path);
   static bool ReplaceOutputFile(const std::string& tmpPath, const std::string& filePath, bool writeError);
