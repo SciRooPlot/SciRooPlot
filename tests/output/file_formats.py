@@ -539,6 +539,9 @@ for i, (style, colour) in enumerate(PATTERNS.items()):
 plot[1].AddData("steps", "s", "again").Scale(0.5).SetDrawOption(S.hist).SetFill(3004, PATTERNS[3004])
 plot[1].AddLegend()
 v.pm.AddPlot(plot)
+plot = S.Plot("nested", "outer/inner", "1d")
+plot[1].AddData("steps", "s")
+v.pm.AddPlot(plot)
 run = v.plot("look", ".+", "svg")
 OUTLINES = {"outlines": {"red": (9.0, True), "lime": (6.0, True), "blue": (4.0, False), "magenta": (7.0, False)}, "boxes": {"red": (5.0, True)}}
 NAMES = {"#ff0000": "red", "#00ff00": "lime", "#0000ff": "blue", "#ff00ff": "magenta"}
@@ -597,4 +600,8 @@ for folder in ("run#1", "run?1"):
         check(f"output folder {folder}: mode {mode} refused, the file named as the part before the {folder[3]} kept", len(refused) == 1 and os.path.isfile(kept) and run.rc != 0, " | ".join(run.errors()[:3]))
     run = v.plot("look", "^outlines$", "pdf,svg,json,png", env={"SCIROOPLOT_OUTDIR": v.path("odd", folder)})
     check(f"output folder {folder}: pdf, svg, json and png files written", not run.errors() and len(os.listdir(v.path("odd", folder, "look"))) == 4, " | ".join(run.errors()[:3]))
+# the canvas in a ROOT file is found by the name of the plot, also in a nested group
+v.plot("outer/inner", ".+", "root")
+f = ROOT.TFile.Open(v.path("out", "outer", "inner", "nested.root"))
+check("mode root: TFile::Get finds the canvas by the name of the plot", bool(f.Get("nested")), str([key.GetName() for key in f.GetListOfKeys()]))
 finish()

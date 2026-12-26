@@ -998,9 +998,10 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     if (mode == plot_mode_t::json) {
       TBufferJSON::ExportToFile(fullName.data(), canvas.get());
     } else if (mode == plot_mode_t::root || mode == plot_mode_t::xml) {
+      // by the name of the plot: its unique name holds the group, whose slashes TFile::Get takes for folders of the file
       TDirectory::TContext keepCurrentDirectory;
       const std::unique_ptr<TFile> file(TFile::Open(fullName.data(), "RECREATE"));
-      if (file && !file->IsZombie()) canvas->Write();
+      if (file && !file->IsZombie()) canvas->Write(fullPlot.GetName().data());
     } else if (mode == plot_mode_t::eps || mode == plot_mode_t::ps) {
       constexpr int32_t kPortrait{111}, kLandscape{112}, kEps{113};
       OutlineWriter<TPostScript> writer(fullName);

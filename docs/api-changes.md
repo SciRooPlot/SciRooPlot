@@ -154,6 +154,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | The fill patterns 3001 to 3025 were solid in svg files and hid the data below | They are patterns, as in the other formats | behaviour | Nothing. |
 | The outlines of boxes (frames of further pads, legends, texts, regions, option `box`) had the width and dashes of the line drawn before them in eps and ps files, and were thin solid lines in svg files | They have their own | behaviour | Nothing. |
 | In an output folder with `&`, `<`, a quotation mark or a parenthesis in its path, svg and pdf files could be unreadable and `root`, `xml` and `json` files were not written; with `#` or `?`, ROOT deleted the file named as the part before it | The files are written as anywhere else; ROOT files (modes `root`, `xml`, `root+`, `data`) are refused with an error where the path has a `#` or `?` | behaviour | Nothing. |
+| The canvas in the file of mode `root` or `xml` was stored as `<plot>:<group>`, which `TFile::Get` cannot find for a group with folders | It is stored as `<plot>` | behaviour | Read it as `file.Get("<plot>")`. |
 
 ### Command line
 
