@@ -5,16 +5,18 @@ weights with errors from the sum of their squares) from numpy arrays of any nume
 TGraphErrors with optional errors; table makes a tree of a dict of arrays, a structured array, a DataFrame or a 2d array with column
 names: numbers and bools keep their type, strings become std::string, columns that cannot be stored are skipped with a warning naming
 the reason (a type that cannot be stored, a name a branch cannot have or one taken before, several values per row). Wrong input raises an exception saying what is wrong (a TypeError for the wrong kind of argument, a ValueError for wrong
-values). Masked entries of numpy masked arrays count as NaN. Arrays, lists of numbers and dicts of columns given to AddDataSource directly raise a TypeError naming the helpers; a dict of
+values). Masked entries of numpy masked arrays count as NaN. A pandas Series given to a call of
+the plot definition is taken in its order. Arrays, lists of numbers and dicts of columns given to AddDataSource directly raise a TypeError naming the helpers; a dict of
 ROOT objects one saying they are given as a list. Handed to
 AddDataSource, a table works with Project1D and Filter (also on strings), a histogram is drawn as filled.
 Covers: histo, histo2d, graph, table and their checks.
 """
 
 import math
+import os
 
 import numpy as np
-from srptest import ROOT, Project, S, auto_axis, captured, check, finish, skip
+from srptest import ROOT, WORK, Project, S, auto_axis, captured, check, finish, skip
 
 try:
     import pandas as pd
@@ -187,6 +189,30 @@ g = S.graph("g", [1.0, 2.0], np.ma.masked_array([3.0, 4.0], [False, True]))
 check("graph: a masked value is no number", g.GetPointY(0) == 3 and math.isnan(g.GetPointY(1)), f"{g.GetPointY(1)}")
 raises("graph: x and y of other lengths", lambda: S.graph("e", [1, 2], [3]), ValueError, "same length")
 raises("graph: errors of another length", lambda: S.graph("e", [1, 2], [3, 4], xerr=[1]), ValueError, "as many entries as the points")
+
+# a Series given to a call of the plot definition is taken in its order, whatever its index: sorted, filtered or named rows
+shuffled = pd.DataFrame({"x": [3.0, 1.0, 2.0], "y": [30.0, 10.0, 20.0]})
+SERIES = {"sorted": shuffled.sort_values("x"), "filtered": shuffled[shuffled.x < 3], "named": shuffled.set_index(pd.Index(["c", "a", "b"]))}
+CALLS = {
+    "AddPoints": lambda pad, x, y: pad.AddPoints(x, y),
+    "SetDefaultMarkerStyles": lambda pad, x, y: pad.SetDefaultMarkerStyles(x.astype(int) if hasattr(x, "astype") else [int(v) for v in x]),
+    "SetLabels": lambda pad, x, y: pad["X"].SetLabels(pd.Series(list(zip(x, "abc")), index=x.index) if hasattr(x, "index") and not isinstance(x, list) else list(zip(x, "abc"))),
+    "SetContours": lambda pad, x, y: pad.AddData("h", "s").SetContours(x),
+    "Project1D edges": lambda pad, x, y: pad.AddData("t", "s").Project1D(("x", x)),
+}
+for order, frame in SERIES.items():
+    for name, call in CALLS.items():
+        if order == "named" and name in ("SetContours", "Project1D edges"):
+            continue  # (levels and edges have to increase)
+        saved = []
+        for i, (xs, ys) in enumerate(((frame.x, frame.y), (frame.x.tolist(), frame.y.tolist()))):
+            plot = S.Plot("series", "g")
+            _, printed = captured(lambda plot=plot, xs=xs, ys=ys, call=call: call(plot[1], xs, ys))
+            manager = S.PlotManager()
+            manager.AddPlot(plot)
+            manager.SavePlots(file=os.path.join(WORK, f"series{i}.info"))
+            saved.append((printed, open(os.path.join(WORK, f"series{i}.info")).read()))
+        check(f"{name} of a {order} Series: as of the list of its values", saved[0] == saved[1] and not saved[0][0], f"{saved}")
 
 # table
 n = 600
