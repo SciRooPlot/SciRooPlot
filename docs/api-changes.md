@@ -126,6 +126,8 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A map set to a range that begins or ends where its only bins with content end (a bin from 0 to 1, a range from 1) was empty without a word | A warning, as for other ranges without content | behaviour | Nothing. |
 | `<selection>` wrote calculated limits with their rounding errors (`3.3000000000000003 < x`) | Rounded to ten digits (`3.3 < x`) | behaviour | Nothing. |
 | The automatic y range with an x range also took in points of a graph whose x errors only end at the x range (the bin beside a range that ends between two bins, also of a histogram drawn as graph) | Only points of which something is shown | behaviour | Nothing. |
+| `band` cut by an axis range was not the band of the errors: it was narrower or displaced up to the next point inside, for histograms it ended at the last bin centre inside, and a TGraphMultiErrors had none where its points lie beyond the frame | Cut at the frame; for histograms drawn as graph (`3`), with points between the given ones where the frame cuts it. An x range inside the bins of a histogram drawn as `band` or `band_smooth` that gives the frame ends where it is set, not at the edge of a bin | behaviour | Nothing. The raw option `E5` still gives ROOT's band. |
+| `band_smooth` was ROOT's own smoothing (`E6`, `4`): the band flared out over its last interval, far beyond the errors, and fell apart where an axis range cut it | Smooth through the ends of the errors up to its last point; drawn with `3`, for histograms as graph, with points on the smooth curve between the given ones | behaviour | Nothing. The raw options `E6` and `4` still give ROOT's band. |
 
 ### Input validation
 
