@@ -125,6 +125,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A projection or profile range with an infinite limit (`Data::ProjectX(5, INFINITY)`, `inf` in Python) was ignored with a warning: the whole axis was projected | This side is open: all bins from 5 on, without the overflow | behaviour | Nothing. |
 | A map set to a range that begins or ends where its only bins with content end (a bin from 0 to 1, a range from 1) was empty without a word | A warning, as for other ranges without content | behaviour | Nothing. |
 | `<selection>` wrote calculated limits with their rounding errors (`3.3000000000000003 < x`) | Rounded to ten digits (`3.3 < x`) | behaviour | Nothing. |
+| The automatic y range with an x range also took in points of a graph whose x errors only end at the x range (the bin beside a range that ends between two bins, also of a histogram drawn as graph) | Only points of which something is shown | behaviour | Nothing. |
 
 ### Input validation
 

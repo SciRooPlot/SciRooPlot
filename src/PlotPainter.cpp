@@ -3666,7 +3666,10 @@ void PlotPainter::RangeOfShownPoints(item_state_t& state, T data_ptr)
   if (logX) shownX.first = std::max(shownX.first, std::numeric_limits<double_t>::min());
   static const auto isShown = [](const TGraph* graph, int32_t i) {
     const double_t x = graph->GetPointX(i);
-    return x + std::max(graph->GetErrorXhigh(i), 0.) >= shownX.first && x - std::max(graph->GetErrorXlow(i), 0.) <= shownX.second;
+    if (x >= shownX.first && x <= shownX.second) return true;
+    // (an x error that ends at the edge of the frame, as that of the bin beside a range ending between two bins, shows nothing of the point)
+    const double_t errorLow = std::max(graph->GetErrorXlow(i), 0.), errorHigh = std::max(graph->GetErrorXhigh(i), 0.);
+    return x + errorHigh > shownX.first + 1e-6 * errorHigh && x - errorLow < shownX.second - 1e-6 * errorLow;
   };
   int32_t nShown = 0;
   for (int32_t i = 0; i < data_ptr->GetN() && (userMin || userMax || logX); ++i) {

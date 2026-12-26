@@ -277,8 +277,10 @@ def shown_points(graph, rangeX, logX=False):
     """the points of a graph drawn into an x range: those whose x error bar reaches into it (on a log axis above zero)"""
     shown = []
     for i in range(graph.GetN()):
-        low, high = graph.GetPointX(i) - max(graph.GetErrorXlow(i), 0.0), graph.GetPointX(i) + max(graph.GetErrorXhigh(i), 0.0)
-        if high >= rangeX[0] and low <= rangeX[1] and not (logX and high <= 0):
+        x = graph.GetPointX(i)
+        low, high = x - max(graph.GetErrorXlow(i), 0.0), x + max(graph.GetErrorXhigh(i), 0.0)
+        beyond = max(rangeX[0] - high, low - rangeX[1])  # one that ends at the edge of the range shows nothing of the point
+        if (rangeX[0] <= x <= rangeX[1] or beyond < -1e-9 * (high - low)) and not (logX and high <= 0):
             shown.append(i)
     return shown
 
