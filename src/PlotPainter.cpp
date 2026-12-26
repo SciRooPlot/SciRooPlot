@@ -1099,6 +1099,14 @@ void PlotPainter::FinishPad(pad_state_t& padState)
       poly->SetMaximum(axisHist_ptr->GetMaximum());
     }
   }
+  if (axisHist_ptr && axisHist_ptr->GetDimension() == 2 && axisHist_ptr->TestBit(TH1::kUserContour)) {
+    // colour levels given above the range: the colour scale would reach up to them, beyond its axis (and png files would lack its last
+    // colour), so those of the frame lie just above its range, where no content reaches them either
+    const double_t min = axisHist_ptr->GetMinimum();
+    const double_t max = axisHist_ptr->GetMaximum();
+    for (int32_t i = 0; i < axisHist_ptr->GetContour(); ++i)
+      axisHist_ptr->SetContourLevel(i, std::min(axisHist_ptr->GetContourLevel(i), max + 1e-9 * std::abs(max - min)));
+  }
   if (axisHist_ptr && !flatFrame) {
     for (char axisLabel : {'X', 'Y', 'Z'}) {
       for (const auto* axis : AxisSettings(pad, padDefaults, axisLabel)) {
@@ -2361,7 +2369,7 @@ void PlotPainter::SetColorLevels(item_state_t& state, T data_ptr)
       if constexpr (!is_graph_2d<data_type>()) {  // a 2d graph gets them when painted (KeepAtEveryPaint)
         data_ptr->SetContour(nLevels, levels);
       }
-      if (firstMap || axisHist_ptr->GetContour() < nLevels) axisHist_ptr->SetContour(nLevels, levels);
+      if (firstMap || axisHist_ptr->GetContour() < nLevels) axisHist_ptr->SetContour(nLevels, is_hist_3d<data_type>() ? nullptr : levels);
       if constexpr (is_hist_3d<data_type>()) {
         if (firstMap) {
           // ROOT colours the boxes of a 3d histogram from the whole palette, linearly in the content (THistPainter::PaintH3Box), and only

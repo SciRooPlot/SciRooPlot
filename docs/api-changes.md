@@ -156,6 +156,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | In an output folder with `&`, `<`, a quotation mark or a parenthesis in its path, svg and pdf files could be unreadable and `root`, `xml` and `json` files were not written; with `#` or `?`, ROOT deleted the file named as the part before it | The files are written as anywhere else; ROOT files (modes `root`, `xml`, `root+`, `data`) are refused with an error where the path has a `#` or `?` | behaviour | Nothing. |
 | The canvas in the file of mode `root` or `xml` was stored as `<plot>:<group>`, which `TFile::Get` cannot find for a group with folders | It is stored as `<plot>` | behaviour | Read it as `file.Get("<plot>")`. |
 | Transparent fills and palettes were opaque in eps and ps files, without a word | The same, with a warning once per run | behaviour | Use pdf for such plots. |
+| With colour levels above the range of the map (`SetContours({..., 100.})`), the colour scale reached up to them, over the title and beyond the picture, or lacked its last colour in png files; beside a 3d histogram it showed levels its boxes do not have | It ends with its axis and shows the equal steps of the boxes | behaviour | Nothing. |
 
 ### Command line
 

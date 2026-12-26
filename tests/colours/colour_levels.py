@@ -1,7 +1,8 @@
 """The colour levels of the first map of a pad (Data::SetContours: a number of equal levels or the levels themselves) are those of its colour
-scale and of the map, also fewer than ROOT's 20 (its default without levels); levels of later data (contour lines over a map) are their
+scale (levels above the range of the map end with the scale) and of the map, also fewer than ROOT's 20 (its default without levels); levels of later data (contour lines over a map) are their
 own and leave the scale alone unless they are more. The boxes of a 3d histogram, which ROOT colours from the whole palette, take the
-colours of the scale: the pad paints with a palette of one colour per level; levels given as values warn there (equal steps).
+colours of the scale: the pad paints with a palette of one colour per level; levels given as values warn there and scale and boxes take
+as many equal steps.
 Every 2d kind and the 3d histograms, also with hostile values (all zero, crossing zero, near the largest float, all one value).
 Covers: the frame takes the levels of the first data, a 3d histogram a palette of one colour per level; levels of 2d graphs and 2d
 functions (were ignored; contour lines over them gave the scale their levels).
@@ -49,8 +50,10 @@ for i, case in enumerate(todo):
     levels = LEVELS[case["levels"]]
     n = len(levels) if isinstance(levels, list) else (levels or 20)
     found = levels_of(frame)
-    if isinstance(levels, list):
-        ok = found == levels
+    if isinstance(levels, list) and case["kind"] in DATA_2D:
+        # those above the range of the map lie just above it: the scale ends there
+        top = frame.GetMaximum() + 1e-9 * abs(frame.GetMaximum() - frame.GetMinimum())
+        ok = len(found) == n and all(abs(have - min(level, top)) <= 1e-9 * max(1.0, abs(top)) for have, level in zip(found, levels))
     else:
         ok = len(found) == n and abs(found[0] - frame.GetMinimum()) <= 1e-9 * max(1.0, abs(frame.GetMinimum()))
     check(f"the colour scale has the levels of the first map: {what}", ok, f"{len(found)} levels {found[:3]}, expected {n}")

@@ -3,8 +3,8 @@ of the frame and of the data, with the colour levels spread over it; its title i
 warned about (ROOT colours the boxes linearly) and not applied; with a log scale on the binned z axis the colour scale stays linear, with
 its colours and its range (also from contents below zero); the settings of 'Z' (also its divisions) stay on the binned z axis and do not reach the colour scale, the divisions of 'C'
 are those of the colour scale; the colour scale takes the text colour and alpha of the pad; a 'C' axis in a pad without a 3d histogram
-is warned about. The look set on 'C' (colours, alphas, ticks) and colour levels given for the data are also those of the scale in a
-ColorScale() cell. A 3d histogram of one value in every bin gets the range widened by 10 % of it, with the colour levels spread over it.
+is warned about. The look set on 'C' (colours, alphas, ticks) is also that of the scale in a
+ColorScale() cell, which has as many colour levels as given for the data, in equal steps (as ROOT colours the boxes). A 3d histogram of one value in every bin gets the range widened by 10 % of it, with the colour levels spread over it.
 Cases: every 3d histogram kind × a range on 'C' (both ends, minimum, maximum), a title on 'C', a log 'C', a log 'Z', a range and title on 'Z',
 divisions on 'C' and 'Z', and the named cases.
 Reference: the frame, data and colour scale read back (minimum, maximum, colour levels, the colour scale's axis title and divisions, the
@@ -67,7 +67,7 @@ for name, zLook in (("z_look_cell", True), ("plain_cell", False)):
     if zLook:
         plot[1]["Z"].SetLabelColor(S.kRed).SetTitleColor(S.kBlue).SetAxisColor(S.kGreen).SetTickLength(0.11).SetNumDivisions(203)
     p.pm.AddPlot(plot)
-# colour levels given for the 3d histogram: the scale in a ColorScale() cell has the same levels
+# colour levels given for the 3d histogram: the scale in a ColorScale() cell has as many, in the equal steps of the boxes
 LEVELS = [10.0, 50.0, 100.0, 300.0]
 plot = S.Plot("levels_cell", S.PanelLayout([[S.Panel(), S.ColorScale(1)]]))
 plot.SetGroup("named")
@@ -124,7 +124,8 @@ check("the look of 'Z' does not reach the scale in a ColorScale() cell", zLookCe
 levelsCell = run.pad("levels_cell", "named", 2)
 levelsScale = levelsCell.GetPrimitive("color_scale_pad_2") if levelsCell else None
 cellLevels = [levelsScale.GetContourLevel(k) for k in range(levelsScale.GetContour())] if levelsScale else None
-check("colour levels given for a 3d histogram are those of the scale in a ColorScale() cell", cellLevels == LEVELS, f"{cellLevels}, expected {LEVELS}")
+steps = [b - a for a, b in zip(cellLevels, cellLevels[1:])] if cellLevels else []
+check("colour levels given for a 3d histogram: as many equal steps of the scale in a ColorScale() cell", len(steps) == len(LEVELS) - 1 and all(close(step, steps[0], 1e-6) for step in steps), f"{cellLevels}, expected {len(LEVELS)}")
 
 for i, case in enumerate(todo):
     what = describe(case)
