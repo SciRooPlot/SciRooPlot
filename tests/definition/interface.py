@@ -4,11 +4,13 @@ Every public method of the headers (as the API reference lists them, generated f
 and parameter names, unless the reference marks it C++ only, and every binding is such a method. Operators are compared by their number
 of parameters (Python cannot name them). The default values are the same (an empty optional, list or text {} of C++ is None, [] or '' of Python;
 objects made by a constructor are not compared). The differences by design are listed below with their reason. The message functions of
-the C++ logger (Logger.h) are those of Python's SciRooPlot.logger.
+the C++ logger (Logger.h) are those of Python's SciRooPlot.logger. The comments of the headers on the classes and methods are the texts
+help() shows for them.
 Covers: the differences by design between the C++ and the Python interface (listed below); the classes the stubs declare for the data of
 a pad by its number.
 """
 
+import importlib.util
 import math
 import os
 
@@ -118,6 +120,23 @@ for method, call in (("__call__", pad.__call__), ("GetData", pad.GetData)):
     declared = set(declared.group(1).split(" | ")) if declared else set()
     handed = {type(call(dataID)).__name__ for dataID in (1, 2)}
     check(f"the stubs declare the classes Pad.{method} hands out for the data and the ratio of a pad", handed == {"Data", "Ratio"} and handed <= declared, f"handed out {sorted(handed)}, declared {sorted(declared)}")
+# the comments of the headers, as the build takes them for the bindings: in the help of the class or method, unless Python does not have it
+spec = importlib.util.spec_from_file_location("reference", os.path.join(SOURCE, "scripts", "generate-api-reference.py"))
+reference = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(reference)
+headers = {name: (reference.ROOT / "include/SciRooPlot" / name).read_text() for name in reference.HEADERS}
+missing, described = [], 0
+for name, arguments, text in reference.descriptions(headers):
+    cls, _, method = name.partition(".")
+    params = tuple(arguments.split(",")) if arguments else ()
+    if method and key(cls, method, params) not in py:
+        continue
+    owner = getattr(S, cls, None) or getattr(S.PlotManager, cls, None)
+    help_ = (getattr(owner, method) if method else owner).__doc__ if owner else ""
+    described += 1
+    if owner and text not in (help_ or ""):
+        missing.append(f"{name}({arguments})")
+check("the help of Python shows the comments of the headers", not missing and described > 150, f"{described} described, not shown: {missing}")
 named = S.Plot("name", "group").AppendGroup("sub")
 check("a plot tells its name and group", (named.GetName(), named.GetGroup()) == ("name", "group/sub"), f"{named.GetName()}, {named.GetGroup()}")
 # the message functions of the C++ logger (those taking a format or none; a hint also its id; not those of the library, in logger::detail)

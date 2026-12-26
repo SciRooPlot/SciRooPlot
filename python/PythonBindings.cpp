@@ -60,6 +60,7 @@
 #include <variant>
 #include <vector>
 
+#include "MethodDescriptions.h"
 #include "util/Binning.h"
 #include "util/Strings.h"
 
@@ -268,6 +269,63 @@ struct type_caster<color_t> {
   }
 };
 }  // end namespace pybind11::detail
+
+//**************************************************************************************************
+/**
+ * The comment of the headers on a class, method or function with these arguments (as "min, max"), nullptr if it has none.
+ */
+//**************************************************************************************************
+const char* description(const string& name, const string& arguments = "")
+{
+  const auto* found = std::find_if(std::begin(kDescriptions), std::end(kDescriptions), [&](const description_t& entry) { return name == entry.name && arguments == entry.arguments; });
+  return (found != std::end(kDescriptions)) ? found->text : nullptr;
+}
+
+//**************************************************************************************************
+/**
+ * A class of the Python module whose methods show the comments of the headers in help() and in the stubs: py::class_ looking up the
+ * comment of each method by the names of its arguments. A text given to def wins (methods only Python has).
+ */
+//**************************************************************************************************
+template <class T, class... Options>
+class described_class : public py::class_<T, Options...>
+{
+ public:
+  using base_t = py::class_<T, Options...>;
+  using base_t::base_t;
+  described_class(py::handle scope, const char* name) : base_t(scope, name, description(name)) {}
+
+  template <typename Function, typename... Extra>
+  described_class& def(const char* name, Function&& function, const Extra&... extra)
+  {
+    base_t::def(name, std::forward<Function>(function), Describe(name, extra...), extra...);
+    return *this;
+  }
+  template <typename Init, typename... Extra, typename = std::enable_if_t<!std::is_convertible_v<Init, const char*>>>
+  described_class& def(Init&& init, const Extra&... extra)
+  {
+    base_t::def(std::forward<Init>(init), Describe("__init__", extra...), extra...);
+    return *this;
+  }
+  template <typename Function, typename... Extra>
+  described_class& def_static(const char* name, Function&& function, const Extra&... extra)
+  {
+    base_t::def_static(name, std::forward<Function>(function), Describe(name, extra...), extra...);
+    return *this;
+  }
+
+ private:
+  template <typename... Extra>
+  const char* Describe(const char* method, const Extra&... extra) const
+  {
+    string arguments;
+    [[maybe_unused]] auto addName = [&arguments](const auto& option) {
+      if constexpr (std::is_base_of_v<py::arg, std::decay_t<decltype(option)>>) arguments += (arguments.empty() ? "" : ",") + string(option.name);
+    };
+    (addName(extra), ...);
+    return description(this->attr("__name__").template cast<string>() + "." + method, arguments);
+  }
+};
 
 //**************************************************************************************************
 /**
@@ -490,8 +548,8 @@ struct PlotDisplay {
 //**************************************************************************************************
 void export_plot_manager(py::module_& m)
 {
-  py::class_<PlotManager> plotManager(m, "PlotManager");
-  py::class_<PlotManager::DataSource>(plotManager, "DataSource")
+  described_class<PlotManager> plotManager(m, "PlotManager");
+  described_class<PlotManager::DataSource>(plotManager, "DataSource")
     .def("MergeInputs", &PlotManager::DataSource::MergeInputs, arg("merge") = true, ref_int);
   plotManager
     .def(py::init<const string&>(), arg("projectName") = "")
@@ -561,10 +619,10 @@ void export_plot_manager(py::module_& m)
     .def("LoadPlots", &PlotManager::LoadPlots, arg("name") = ".+", arg("group") = ".+", arg("file") = py::none())
     .def("SavePlots", &PlotManager::SavePlots, arg("name") = ".+", arg("group") = ".+", arg("file") = py::none())
     .def("GeneratePlots", &PlotManager::GeneratePlots, arg("mode") = "show", arg("name") = ".+", arg("group") = ".+")
-    .def("Show", &PlotDisplay::ShowPlot, arg("plot"), "Shows the plot below the cell of a Jupyter notebook, elsewhere in a window, without adding it to the manager or writing a file.")
+    .def("Show", &PlotDisplay::ShowPlot, arg("plot"), "shows the plot below the cell of a Jupyter notebook, elsewhere in a window; neither adds it to the manager nor writes a file")
     .def("Show", &PlotDisplay::ShowData, arg("layout") = "",
-         "Shows histograms, graphs and functions in one frame, with a legend if there are several, without a plot definition: Show(h1, h2). "
-         "The layout is that of a base plot (1d, or 2d for 2d data, unless given); one with ratio divides them by the first: Show(h1, h2, layout=\"1d_ratio\").")
+         "histograms, graphs and functions in one frame without a plot definition, e.g. Show(h1, h2), with a legend if there are several; "
+         "2d data alone; layout: name of a base plot (default: 1d, or 2d for 2d data), one with ratio divides them by the first, e.g. \"1d_ratio\"")
     .def("SetOutputDirectory", &PlotManager::SetOutputDirectory, arg("path"))
     .def("SetDataRootFile", &PlotManager::SetDataRootFile, arg("fileName"))
     .def("SaveProject", &PlotManager::SaveProject)
@@ -591,20 +649,20 @@ void export_plot_manager(py::module_& m)
 //**************************************************************************************************
 void export_panel_layout(py::module_& m)
 {
-  py::class_<Panel>(m, "Panel", "One axis frame of a layout, sizes in units of the standard panel.")
+  described_class<Panel>(m, "Panel")
     .def(py::init<double_t, double_t>(), arg("width") = 1., arg("height") = 1.)
     .def("ColorScale", &Panel::ColorScale, ref_int)
     .def("Span", &Panel::Span, arg("columns"), arg("rows") = 1, ref_int)
     .def("SpacingAbove", &Panel::SpacingAbove, arg("pixel"), ref_int)
     .def("SpacingLeft", &Panel::SpacingLeft, arg("pixel"), ref_int);
-  m.def("Gap", &Gap, "Separates independent panels: both sides keep their axis labels and titles.");
-  m.def("Empty", overload_cast<>(&Empty), "A cell of the grid without axis frame, its remaining space becomes a pad for texts.");
-  m.def("Empty", overload_cast<double_t, double_t>(&Empty), arg("width"), arg("height"), "An empty cell with a size of its own, e.g. a strip for a common legend.");
-  m.def("Hole", overload_cast<>(&Hole), "An empty cell without pad: it takes no pad number and stays blank.");
-  m.def("Hole", overload_cast<double_t, double_t>(&Hole), arg("width"), arg("height"), "An empty cell without pad with a size of its own.");
-  m.def("ColorScale", overload_cast<>(&ColorScale), "A cell holding the colour scale of the z group of the panel to its left.");
-  m.def("ColorScale", overload_cast<uint8_t>(&ColorScale), arg("padID"), "A cell holding the colour scale of the z group of the given pad.");
-  py::class_<PanelLayout>(m, "PanelLayout", "Arrangement of panels (rows from top to bottom) and the lengths of the standard plot in pixels.")
+  m.def("Gap", &Gap, description("Gap"));
+  m.def("Empty", overload_cast<>(&Empty), description("Empty"));
+  m.def("Empty", overload_cast<double_t, double_t>(&Empty), arg("width"), arg("height"), description("Empty", "width,height"));
+  m.def("Hole", overload_cast<>(&Hole), description("Hole"));
+  m.def("Hole", overload_cast<double_t, double_t>(&Hole), arg("width"), arg("height"), description("Hole", "width,height"));
+  m.def("ColorScale", overload_cast<>(&ColorScale), description("ColorScale"));
+  m.def("ColorScale", overload_cast<uint8_t>(&ColorScale), arg("padID"), description("ColorScale", "padID"));
+  described_class<PanelLayout>(m, "PanelLayout")
     .def(py::init<vector<vector<Panel>>>(), py::arg_v("rows", vector<vector<Panel>>{{Panel()}}, "[[Panel()]]"))
     .def(py::init<const PanelLayout&, vector<vector<Panel>>>(), arg("sizes"), arg("rows"))
     .def("SetPanelSize", &PanelLayout::SetPanelSize, arg("pixel"), ref_int)
@@ -623,7 +681,7 @@ void export_panel_layout(py::module_& m)
     .def("SetLineWidth", &PanelLayout::SetLineWidth, arg("width"), ref_int)
     .def("SetMarkerSize", &PanelLayout::SetMarkerSize, arg("size"), ref_int)
     .def("SetCommonTitles", &PanelLayout::SetCommonTitles, arg("common") = true, ref_int);
-  py::class_<BasePlotShape>(m, "BasePlotShape", "Proportions of the panels of PlotManager.MakeBasePlot, in units of the standard panel.")
+  described_class<BasePlotShape>(m, "BasePlotShape")
     .def(py::init<>())
     .def("SetAspectRatio", &BasePlotShape::SetAspectRatio, arg("ratio"), ref_int)
     .def("SetRatioHeight", &BasePlotShape::SetRatioHeight, arg("height"), ref_int);
@@ -638,7 +696,7 @@ void export_panel_layout(py::module_& m)
  */
 //**************************************************************************************************
 template <class Self, class... Options>
-void def_marker_setters(py::class_<Self, Options...>& cls)
+void def_marker_setters(described_class<Self, Options...>& cls)
 {
   cls
     .def("SetMarker", [](Self& self, int16_t style, float_t size, color_t color, float_t alpha) -> Self& { return self.SetMarker(style, size, color, alpha); }, arg("style"), arg("size"), arg("color"), arg("alpha") = 1.f, ref_int)
@@ -654,7 +712,7 @@ void def_marker_setters(py::class_<Self, Options...>& cls)
  */
 //**************************************************************************************************
 template <class Self, class... Options>
-void def_line_setters(py::class_<Self, Options...>& cls)
+void def_line_setters(described_class<Self, Options...>& cls)
 {
   cls
     .def("SetLine", [](Self& self, int16_t style, float_t width, color_t color, float_t alpha) -> Self& { return self.SetLine(style, width, color, alpha); }, arg("style"), arg("width"), arg("color"), arg("alpha") = 1.f, ref_int)
@@ -670,7 +728,7 @@ void def_line_setters(py::class_<Self, Options...>& cls)
  */
 //**************************************************************************************************
 template <class Self, class... Options>
-void def_fill_setters(py::class_<Self, Options...>& cls)
+void def_fill_setters(described_class<Self, Options...>& cls)
 {
   cls
     .def("SetFill", [](Self& self, int16_t style, color_t color, float_t alpha) -> Self& { return self.SetFill(style, color, alpha); }, arg("style"), arg("color"), arg("alpha") = 1.f, ref_int)
@@ -685,7 +743,7 @@ void def_fill_setters(py::class_<Self, Options...>& cls)
  */
 //**************************************************************************************************
 template <class Self, class... Options>
-void def_text_setters(py::class_<Self, Options...>& cls)
+void def_text_setters(described_class<Self, Options...>& cls)
 {
   cls
     .def("SetText", [](Self& self, int16_t font, float_t size, color_t color, float_t alpha) -> Self& { return self.SetText(font, size, color, alpha); }, arg("font"), arg("size"), arg("color"), arg("alpha") = 1.f, ref_int)
@@ -701,7 +759,7 @@ void def_text_setters(py::class_<Self, Options...>& cls)
  */
 //**************************************************************************************************
 template <class Self, class... Options>
-void def_border_setters(py::class_<Self, Options...>& cls)
+void def_border_setters(described_class<Self, Options...>& cls)
 {
   cls
     .def("SetBorder", [](Self& self, int16_t style, float_t width, color_t color, float_t alpha) -> Self& { return self.SetBorder(style, width, color, alpha); }, arg("style"), arg("width"), arg("color"), arg("alpha") = 1.f, ref_int)
@@ -717,7 +775,7 @@ void def_border_setters(py::class_<Self, Options...>& cls)
  */
 //**************************************************************************************************
 template <class Self, class... Options>
-void def_position_setters(py::class_<Self, Options...>& cls)
+void def_position_setters(described_class<Self, Options...>& cls)
 {
   cls
     .def("SetPosition", [](Self& self, double_t x, double_t y) -> Self& { return self.SetPosition(x, y); }, arg("x"), arg("y"), ref_int)
@@ -744,7 +802,7 @@ void export_plot(py::module_& m)
     self[padID] = std::move(replacement);
     py::detail::keep_alive_impl(selfObject, py::capsule(old, [](void* kept) { delete static_cast<Pad*>(kept); }));
   };
-  py::class_<Plot> plot(m, "Plot");
+  described_class<Plot> plot(m, "Plot");
   plot
     .def(py::init<const string&, const string&, const optional<string>&>(), arg("name"), arg("group") = "", arg("basePlot") = nullopt)
     .def(py::init<const string&, const PanelLayout&>(), arg("name"), arg("layout"))
@@ -781,7 +839,7 @@ void export_plot(py::module_& m)
 //**************************************************************************************************
 void export_pad(py::module_& m)
 {
-  py::class_<Pad> pad(m, "Pad");
+  described_class<Pad> pad(m, "Pad");
   pad
     .def("Print", &Pad::Print)
     .def("AddData", overload_cast<const string&, const string&, const optional<string>&>(&Pad::AddData), arg("name"), arg("dataSource"), arg("label") = nullopt, ref_int)
@@ -888,7 +946,7 @@ void export_pad(py::module_& m)
  */
 //**************************************************************************************************
 template <class Self, class... Options>
-void def_data_setters(py::class_<Self, Options...>& cls)
+void def_data_setters(described_class<Self, Options...>& cls)
 {
   using data_dims_t = vector<Data::data_dim_t>;
   using ranges_t = vector<tuple<uint8_t, double_t, double_t>>;
@@ -1005,7 +1063,7 @@ Data data_from_sequence(const py::sequence& nameAndSource)
 //**************************************************************************************************
 void export_data(py::module_& m)
 {
-  py::class_<Data> data(m, "Data");
+  described_class<Data> data(m, "Data");
   data
     .def(py::init<>())
     .def(py::init<const string&, const string&, const optional<string>&>(), arg("name"), arg("dataSource") = "", arg("label") = nullopt)
@@ -1029,7 +1087,7 @@ void export_data(py::module_& m)
 //**************************************************************************************************
 void export_ratio(py::module_& m)
 {
-  py::class_<Ratio, Data> ratio(m, "Ratio");
+  described_class<Ratio, Data> ratio(m, "Ratio");
   ratio
     .def(py::init<const Data&, const Data&>(), arg("numerator"), arg("denominator"))
     .def(py::init<const Ratio&>(), arg("other"))  // a copy, as in C++
@@ -1043,7 +1101,7 @@ void export_ratio(py::module_& m)
     .def("Result", &Ratio::Result, ref_int);
   def_data_setters(ratio);
   // only here, after Ratio is registered
-  py::class_<Data>(m.attr("Data")).def("AsRatio", &Data::AsRatio, ref_int);
+  described_class<Data>(m.attr("Data")).def("AsRatio", &Data::AsRatio, ref_int);
   // functions and points (AddPoints) given in the plot definition as data, e.g. in a ratio
   m.attr("kUserFunctions") = kUserFunctions;
   m.attr("kUserGraphs") = kUserGraphs;
@@ -1057,7 +1115,7 @@ void export_ratio(py::module_& m)
 //**************************************************************************************************
 void export_axis(py::module_& m)
 {
-  py::class_<Axis>(m, "Axis")
+  described_class<Axis>(m, "Axis")
     .def("Print", &Axis::Print)
     .def("SetTitle", &Axis::SetTitle, arg("title"), ref_int)
     .def("SetRange", overload_cast<double_t, double_t>(&Axis::SetRange), arg("min"), arg("max"), ref_int)
@@ -1106,7 +1164,7 @@ void export_axis(py::module_& m)
 //**************************************************************************************************
 void export_image_box(py::module_& m)
 {
-  py::class_<ImageBox> imageBox(m, "ImageBox");
+  described_class<ImageBox> imageBox(m, "ImageBox");
   imageBox
     .def("Print", &ImageBox::Print)
     .def("SetWidth", &ImageBox::SetWidth, arg("width"), ref_int)
@@ -1121,7 +1179,7 @@ void export_image_box(py::module_& m)
 //**************************************************************************************************
 void export_text_box(py::module_& m)
 {
-  py::class_<TextBox> textBox(m, "TextBox");
+  described_class<TextBox> textBox(m, "TextBox");
   textBox
     .def("Print", &TextBox::Print)
     .def("SetText", overload_cast<const string&>(&TextBox::SetText), arg("text"), ref_int)
@@ -1146,7 +1204,7 @@ void export_text_box(py::module_& m)
 //**************************************************************************************************
 void export_stats_box(py::module_& m)
 {
-  py::class_<StatsBox> statsBox(m, "StatsBox");
+  described_class<StatsBox> statsBox(m, "StatsBox");
   statsBox
     .def(py::init<>())
     .def("Print", &StatsBox::Print)
@@ -1169,7 +1227,7 @@ void export_stats_box(py::module_& m)
 //**************************************************************************************************
 void export_legend_box(py::module_& m)
 {
-  py::class_<LegendBox> legendBox(m, "LegendBox");
+  described_class<LegendBox> legendBox(m, "LegendBox");
   legendBox
     .def("Print", &LegendBox::Print)
     .def("AddEntry", &LegendBox::AddEntry, arg("label") = "", ref_int)
@@ -1212,7 +1270,7 @@ void export_legend_box(py::module_& m)
 //**************************************************************************************************
 void export_legend_entry(py::module_& m)
 {
-  py::class_<LegendEntry> legendEntry(m, "LegendEntry");
+  described_class<LegendEntry> legendEntry(m, "LegendEntry");
   legendEntry
     .def(py::init<>())
     .def("Print", &LegendEntry::Print)
@@ -1239,7 +1297,7 @@ void export_legend_entry(py::module_& m)
 //**************************************************************************************************
 void export_shape(py::module_& m)
 {
-  py::class_<Shape> shape(m, "Shape", "A line, arrow, region, ellipse or polygon in a pad that is not data (Pad.AddLine, AddArrow, AddRegion, ...).");
+  described_class<Shape> shape(m, "Shape");
   shape
     .def("Print", &Shape::Print)
     .def("SetPadCoordinates", &Shape::SetPadCoordinates, ref_int)

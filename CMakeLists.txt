@@ -287,11 +287,25 @@ set_target_properties(SciRooPlot PROPERTIES
 set(ALL_TARGETS SciRooPlot)
 
 if(BUILD_PYTHON_BINDINGS)
+  # the comments of the headers as the descriptions of the methods in Python
+  set(METHOD_DESCRIPTIONS ${CMAKE_CURRENT_BINARY_DIR}/python/MethodDescriptions.h)
+  file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/python)
+  add_custom_command(
+    OUTPUT ${METHOD_DESCRIPTIONS}
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/generate-api-reference.py --descriptions ${METHOD_DESCRIPTIONS}
+    DEPENDS
+      scripts/generate-api-reference.py
+      include/SciRooPlot/Plot.h
+      include/SciRooPlot/PlotManager.h
+      include/SciRooPlot/PanelLayout.h
+    VERBATIM
+  )
   pybind11_add_module(SciRooPlotPython
     python/PythonBindings.cpp
+    ${METHOD_DESCRIPTIONS}
   )
   target_link_libraries(SciRooPlotPython PRIVATE SciRooPlot)
-  target_include_directories(SciRooPlotPython PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_include_directories(SciRooPlotPython PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_BINARY_DIR}/python)
   target_compile_definitions(SciRooPlotPython PRIVATE
     SCIROOPLOT_ROOT_PYTHON_DIR="${ROOT_LIBRARY_DIR}"
   )
