@@ -907,6 +907,27 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
       warnedNoPdfImages = true;
     }
   }
+  // PostScript knows no transparency: ROOT paints everything opaque in eps and ps files, over what lies below. Said once per run
+  if ((mode == plot_mode_t::eps || mode == plot_mode_t::ps) && !mWarnedOpaque) {
+    auto isTransparent = [](int32_t index) {
+      const TColor* color = gROOT->GetColor(index);
+      return color && color->GetAlpha() > 0.f && color->GetAlpha() < 1.f;
+    };
+    const vector<TAttFill*> fills = FillsOf(canvas.get());
+    bool hasTransparent = std::any_of(fills.begin(), fills.end(), [&isTransparent](const TAttFill* fill) {
+      return fill->GetFillStyle() > 0 && fill->GetFillStyle() < 4000 && isTransparent(fill->GetFillColor());
+    });
+    for (const auto& [padID, palette] : mapPalettes) {
+      gROOT->ProcessLine(palette.data());
+      hasTransparent |= isTransparent(gStyle->GetColorPalette(0));
+    }
+    if (!mapPalettes.empty()) gStyle->SetPalette(kBird);  // as after painting
+    if (hasTransparent) {
+      logger::mute_scope heard(mutesFormat);
+      logger::warning("Transparent fills are opaque in the {} files, where they may hide data: PostScript has no transparency. Use pdf for plots with transparent fills.", mode.name);
+      mWarnedOpaque = true;
+    }
+  }
   // only ROOT's "PDF not implemented yet" of TASImage::Paint is dropped (SciRooPlot warned above), every other message passes
   auto noPdfImagesGuard = filter_root_messages([silenceNoPdfImages](Int_t, Bool_t, const char* location, const char* msg) {
     return silenceNoPdfImages && TString(location) == "TASImage::Paint" && TString(msg).Contains("PDF");

@@ -512,7 +512,7 @@ for style, margin in STYLES.items():
     check(f"markers over the edge of a picture get room where ROOT needs it: style {style}", (len(said) == 1 and f"the {margin} margin is made" in said[0]) if margin else not said, " | ".join(said) or run.log[-300:])
 
 # ---------------------------------------------------------------------------------------------
-# lines, dashes, box outlines and fill patterns of the vector formats
+# lines, dashes, box outlines, fill patterns and transparent fills of the vector formats
 # ---------------------------------------------------------------------------------------------
 v = Project("vector_look", bases=("1d", "2d"))
 steps = ROOT.TH1D("steps", "", 5, 0.0, 5.0)
@@ -539,6 +539,14 @@ for i, (style, colour) in enumerate(PATTERNS.items()):
 plot[1].AddData("steps", "s", "again").Scale(0.5).SetDrawOption(S.hist).SetFill(3004, PATTERNS[3004])
 plot[1].AddLegend()
 v.pm.AddPlot(plot)
+for name, base, draw in (
+    ("fill", "1d", lambda pad: pad.AddData("steps", "s").SetDrawOption(S.hist).SetFill(1001, ROOT.kRed, 0.4)),
+    ("map", "2d", lambda pad: (pad.SetPalette(ROOT.kViridis, 0.4), pad.AddData("grid", "s").SetDrawOption(S.colz))),
+    ("opaque", "1d", lambda pad: pad.AddData("steps", "s").SetDrawOption(S.hist).SetFill(1001, ROOT.kRed)),
+):
+    plot = S.Plot(name, f"alpha_{name}", base)
+    draw(plot[1])
+    v.pm.AddPlot(plot)
 plot = S.Plot("nested", "outer/inner", "1d")
 plot[1].AddData("steps", "s")
 v.pm.AddPlot(plot)
@@ -564,6 +572,15 @@ run = v.plot("look", ".+", "eps")
 for name in OUTLINES:
     text = contents(v.path("out", "look", f"{name}.eps"))
     check(f"eps of plot {name}: no box outlined with the width and dashes of the line before it", re.search(rb"\d\s+bl\s", text.split(b"%%EndProlog", 1)[-1]) is None)
+# PostScript has no transparency: said once per run
+for name, expected in (("fill", 1), ("map", 1), ("opaque", 0)):
+    for mode in ("eps", "ps", "png,eps"):
+        run = v.plot(f"alpha_{name}", ".+", mode)
+        warned = run.warnings("Transparent fills are opaque in the")
+        check(f"mode {mode} of plot {name}: {'one warning' if expected else 'no warning'} that transparent fills are opaque", len(warned) == expected and not run.errors(), run.log[-300:])
+    check(f"mode pdf of plot {name}: transparent fills are drawn, no warning", not v.plot(f"alpha_{name}", ".+", "pdf").warnings("opaque"))
+run = v.plot("alpha_.+", ".+", "eps")
+check("eps files of several plots with transparent fills: one warning per run", len(run.warnings("Transparent fills are opaque in the")) == 1, run.log[-600:])
 
 # ---------------------------------------------------------------------------------------------
 # folders with characters that mean something in a file format or to ROOT
