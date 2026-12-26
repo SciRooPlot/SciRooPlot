@@ -9,6 +9,7 @@ graph, and 1d data of other kinds only in a cartesian frame (not in a 3d frame).
 Histograms, functions and 2d graphs drawn as boxes or a surface lie in a 3d view where the axes of its frame say: with a range of the pad inside or beyond their own, and with
 other axes than the first data of the pad. Every bin inside the frame has its content there, the frame around the data is empty; a 2d
 function is drawn over the whole frame, with a warning if that goes beyond its range. Data of which nothing lies in the box gets a warning.
+A 3d function read from a file has the surface of its formula up to the ends of its range, also if the file holds only its values.
 Covers: 3d views over a flat map and flat maps in a 3d view drawn silently, polar graphs and cartesian data in one pad drawn silently, a 2d graph drawn as points or lines covering the data before
 it, the colour boxes of a 3d histogram on walls in the palette maximum, wide black edges hiding the colours of small 3d boxes, black faces
 of 3d functions, a plane of colour behind the coloured points and a mesh under the lines of a 2d graph reaching below zero, bins stretched over the box of a 3d view whose axes have
@@ -18,7 +19,7 @@ another range (drawn at wrong coordinates), an iso surface reaching out of the b
 import itertools
 import re
 
-from srptest import DATA_1D, DATA_2D, DATA_3D, DATA_KINDS, DATA_POLAR, ROOT, Project, S, add_data, cases, check, close, data_name, data_objects, describe, drawn_type, finish, in_chunks, message_name, pixels, rgba
+from srptest import DATA_1D, DATA_2D, DATA_3D, DATA_KINDS, DATA_POLAR, ROOT, Project, S, add_data, bitmap, cases, check, close, data_name, data_objects, describe, drawn_type, finish, in_chunks, message_name, pixels, rgba
 
 OPTIONS = {  # aliases of what the data is drawn as, flat and in 3d (None: the default of the kind)
     "hist2d": ("colz", "cont", "box", "text", "lego", "surf", "surf_col"),
@@ -328,4 +329,28 @@ for i, case in enumerate(looks):
         check(f"no background painted behind the box: {what}", pad.GetFrameFillColor() == 0, f"frame fill colour {pad.GetFrameFillColor()}")
 check("no warnings but those of data not drawn and TH2Poly drawn flat", all("It is not drawn" in w or "drawing it as col" in w or "is drawn beyond its range" in w or UNSEEN.search(w) for w in run.warnings()), " | ".join(w for w in run.warnings() if "It is not drawn" not in w)[:500])
 check("no errors", not run.errors(), " | ".join(run.errors()[:5]))
+
+# 3d functions read from a file, by formula and compiled (stored as their values up to the ends of the range): the same surface, whatever the steps
+STEPS = (5, 7, 11, 20)
+ROOT.gInterpreter.Declare("double stored_surface(double* x, double*) { return x[0] * x[1] * x[2] - 60.; }")
+s3 = Project("stored_3d", bases=("2d",))
+functions = {}
+for n in STEPS:
+    functions[f"formula{n}"] = ROOT.TF3(f"formula{n}", "x*y*z-60", 1.0, 10.0, 1.0, 10.0, 1.0, 10.0)
+    functions[f"compiled{n}"] = ROOT.TF3(f"compiled{n}", ROOT.stored_surface, 1.0, 10.0, 1.0, 10.0, 1.0, 10.0, 0)
+for name, function in functions.items():
+    n = int(re.sub(r"\D", "", name))
+    function.SetNpx(n)
+    function.SetNpy(n)
+    function.SetNpz(n)
+    plot = S.Plot(name, "surfaces", "2d")
+    plot[1].AddData(name, "functions")
+    s3.pm.AddPlot(plot)
+s3.source("functions", functions)
+run = s3.plot("surfaces", ".+", "png")
+check("3d functions read from a file: no errors", not run.errors(), " | ".join(run.errors()[:2]))
+for n in STEPS:
+    first, second = (bitmap(s3.path("out", "surfaces", f"{kind}{n}.png")) for kind in ("formula", "compiled"))
+    differing = float((first != second).mean()) if first is not None and second is not None and first.shape == second.shape else 1.0
+    check(f"a compiled 3d function read from a file, {n} steps: the surface of its formula", differing < 0.005, f"{differing:.4f} of the pixels differ")
 finish()
