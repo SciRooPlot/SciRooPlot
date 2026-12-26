@@ -20,6 +20,7 @@
 
 #include "SciRooPlot/Logger.h"
 
+#include <TArrayF.h>
 #include <TArrow.h>
 #include <TAttMarker.h>
 #include <TAxisModLab.h>
@@ -3378,7 +3379,12 @@ void PlotPainter::SetUpFrame(item_state_t& state, T data_ptr, const string& pola
     if (IsLog(pad, padDefaults, 'X').value_or(false) && data_ptr->GetXmin() > 0.) SetLogAxis(pad_ptr, 'X', true);
     SpanConstantFunction(state, data_ptr);
   }
-  if (!polargram) TakeFrameHistogram(state, data_ptr);
+  bool storesRange{true};  // read before the graph is deleted below (a polar one is deleted already)
+  if (!polargram) {
+    if constexpr (is_hist_1d<data_type>()) storesRange = data_ptr->GetMinimumStored() != kUnsetRange || data_ptr->GetMaximumStored() != kUnsetRange;
+    if constexpr (is_graph_1d<data_type>()) storesRange = data_ptr->GetMinimum() != kUnsetRange || data_ptr->GetMaximum() != kUnsetRange;
+    TakeFrameHistogram(state, data_ptr);
+  }
   if (axisHist_ptr) axisHist_ptr->SetStats(false);  // before it is painted: ROOT goes through all bins several times for the numbers of the box
   const string drawOptAxis = FrameOption(state, data_ptr);
   if (!polargram) {
@@ -3394,6 +3400,8 @@ void PlotPainter::SetUpFrame(item_state_t& state, T data_ptr, const string& pola
   const int32_t frameDim = axisHist_ptr->GetDimension();
   if constexpr (is_hist_3d<data_type>()) contentFrame = true;
   hbarFrame = IsHBarFrame(pad_ptr, axisHist_ptr);
+
+  if (!storesRange) SpanConstantData(padState, is_hist_1d<data_type>());
 
   // a user range beyond the axes of the frame histogram widens the frame
   if (!pad_ptr->GetView() && !polargram) WidenFrame(state, drawOptAxis);
@@ -3591,6 +3599,47 @@ void PlotPainter::SpanConstantFunction(item_state_t& state, T data_ptr)
     if (yMin < 0.) yMin -= 0.05 * (yMax - yMin);  // ROOT's margins (yMARGIN): below a minimum under zero, and above
     data_ptr->SetMinimum(yMin);
     data_ptr->SetMaximum(yMax + 0.05 * (yMax - yMin));
+  }
+}
+
+//**************************************************************************************************
+/**
+ * Whether the values of a histogram, which go from low to high, are one value up to rounding noise: the contents of a TH1F have seven
+ * digits, the error of a profile is the root of a difference.
+ */
+//**************************************************************************************************
+bool PlotPainter::IsConstant(const TH1* hist, double_t low, double_t high)
+{
+  const double_t relTol = (hist->InheritsFrom(TArrayF::Class()) || hist->InheritsFrom(TProfile::Class())) ? 1e-6 : 1e-9;
+  return high - low <= relTol * std::max(std::abs(low), std::abs(high));
+}
+
+//**************************************************************************************************
+/**
+ * The range ROOT gives a histogram or graph of one value everywhere, for values equal up to rounding noise (the ratio of data to the same
+ * data scaled): ROOT spans the noise, with labels of 16 digits or a frame it cannot draw.
+ */
+//**************************************************************************************************
+void PlotPainter::SpanConstantData(pad_state_t& padState, bool isHist)
+{
+  TH1* frame = padState.axisHist_ptr;
+  const char valueLabel = (padState.hbarFrame) ? 'X' : 'Y';
+  if (MinRange(padState.pad, padState.padDefaults, valueLabel) || MaxRange(padState.pad, padState.padDefaults, valueLabel)) return;
+  // a graph gives its range, with the errors, to its histogram; for a histogram the pad has it, with the errors where they are drawn
+  const auto [low, high] = (isHist) ? FrameValues(padState.pad_ptr, valueLabel) : std::pair{frame->GetMinimumStored(), frame->GetMaximumStored()};
+  const double_t value = 0.5 * (low + high);
+  if (low >= high || !IsConstant(frame, low, high)) return;
+  if (!isHist) {  // TGraph::GetHistogram
+    frame->SetMinimum(value - 0.1);
+    frame->SetMaximum(value + 1.1);
+  } else if (value > 0. && IsLog(padState.pad, padState.padDefaults, valueLabel).value_or(false)) {  // THistPainter::PaintInit
+    frame->SetMinimum(0.0005 * value);
+    frame->SetMaximum(value * 2. * (0.9 / 0.95));
+  } else {
+    double_t min = std::min(0., 2. * value), max = std::max(0., 2. * value);
+    if (min < 0.) min -= 0.05 * (max - min);
+    frame->SetMinimum(min);
+    frame->SetMaximum(max + 0.05 * (max - min));
   }
 }
 
@@ -4024,11 +4073,11 @@ void PlotPainter::EmptyMapFrame(item_state_t& state, const std::pair<double_t, d
   const bool contentRange = (frameDim == 3) && ReadContentAxis(state, min, max);
   // (the log z of a 3d frame is the scale of its binned z axis: the contents are coloured linearly)
   if (frameDim == 2 && pad_ptr->GetLogz() && min <= 0. && max > 0.) min = std::min(1., 0.001 * max);
-  // contents of one value (a flat map, a ratio of a map by itself): ROOT widens the range by 10 % of the value for the colour scale,
+  // contents of one value, also up to rounding noise (a flat map, a ratio of a map by itself): ROOT widens the range by 10 % of the value for the colour scale,
   // but data drawn on a frame with equal ends gets the lowest colour; the ends not set by the user are widened the same way here
   // (contents of zero only stay as they are: COL leaves such cells empty)
   bool widened = false;
-  if (min == max && min != 0.) {
+  if (min != 0. && min <= max && IsConstant(axisHist_ptr, min, max)) {
     const double_t widening = 0.1 * std::abs(min);
     const char valueLabel = (frameDim == 3) ? 'C' : 'Z';
     if (!MinRange(pad, padDefaults, valueLabel) && !storedRangeZ.first) {

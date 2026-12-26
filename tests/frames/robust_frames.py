@@ -13,10 +13,11 @@ a function giving the frame whose range on a log x axis ends right above zero is
 Covers: crashes on NaN points of TGraphMultiErrors and on empty 2d graphs, misplaced errors of
 2d graphs after removing NaN points, the whole run lost to one plot ROOT could not paint, a map of one value painted in the lowest
 colour (its scale had equal ends), the reasons given for a function NaN everywhere and for an efficiency of three dimensions, a function NaN in part of its range drawn as an empty plot (NaN frame), a function NaN at one point
-(a removable singularity, inside the range or at one of its ends) taken for one ROOT cannot draw, the frame of an empty TEfficiency (0 to 1.1) hiding the data after it.
+(a removable singularity, inside the range or at one of its ends) taken for one ROOT cannot draw, the frame of an empty TEfficiency (0 to 1.1) hiding the data after it, data of one value up to rounding noise (a ratio by itself scaled) with axes of 16 digits or without frame.
 """
 
 import math
+import random
 from array import array
 
 from srptest import (
@@ -91,6 +92,38 @@ plot = S.Plot("a_infinite_log", "robust", "1d")
 plot[1].AddFunction("exp(2/x)").SetRangeX(1e-3, 100.0)
 plot[1]["X"].SetLog()
 p.pm.AddPlot(plot)
+
+# one value everywhere, exactly or up to rounding noise (a ratio by itself scaled): the same frame
+rng = random.Random(1)
+CONSTANT = {"TH1D": 3e4, "negative": -0.3, "TH1F": 3e4, "TProfile": 0.1, "TGraph": 3e4, "TH2D": 1.0, "log": 3e4, "log_graph": 3e4}
+constant = {}
+for name, value in CONSTANT.items():
+    for noise in (False, True):
+        values = [value * (1 + noise * rng.randint(-3, 3) * (1e-7 if name == "TH1F" else 2.3e-16)) for _ in range(9)]
+        key = f"{name}{'_noise' if noise else ''}"
+        if "graph" in name.lower():
+            obj = ROOT.TGraph(9, array("d", range(9)), array("d", values))
+            obj.SetName(key)
+        elif name == "TH2D":
+            obj = ROOT.TH2D(key, "", 3, 0, 3, 3, 0, 3)
+            for i, v in enumerate(values):
+                obj.SetBinContent(i % 3 + 1, i // 3 + 1, v)
+        else:
+            obj = getattr(ROOT, name if name.startswith("T") else "TH1D")(key, "", 9, 0, 9)
+            for i, v in enumerate(values):
+                if name == "TProfile":
+                    obj.Fill(i + 0.5, value)
+                    obj.Fill(i + 0.5, v)
+                else:
+                    obj.SetBinContent(i + 1, v)
+                    obj.SetBinError(i + 1, 0)
+        constant[key] = obj
+        plot = S.Plot(key, "constant", "2d" if name == "TH2D" else "1d")
+        plot[1].AddData(key, "constant")
+        if name.startswith("log"):
+            plot[1]["Y"].SetLog()
+        p.pm.AddPlot(plot)
+p.source("constant", constant)
 
 # functions ROOT cannot draw (reported): the frame spans the values they have, with axes instead of an empty page
 UNDRAWABLE = {"gaps": ("3*sqrt(sin(x))", 2.0, 3.2), "infinite": ("1e308+x", 0.5, 1.2), "nowhere": ("sqrt(-2-x*x)", 0.5, 1.2)}
@@ -341,4 +374,12 @@ check("a 2d function nowhere a number has a colour scale from 0 to 1 and is repo
 named = {message_name(case["kind"], case["variant"], source_of(case["variant"], case["storage"])) for case in todo if holds_nonfinite(case["kind"], case["variant"], case["storage"])}
 unreported = sorted(name for name in named if not any(message_text(line).startswith(f"{name} ") and "NaN" in line for line in run.warnings()))
 check("data with a NaN or infinite value is reported by name", not unreported, ", ".join(unreported))
+constants = p.plot("constant")
+for name, value in CONSTANT.items():
+    ends = []
+    for key in (name, f"{name}_noise"):
+        frame, frameHist = constants.frame(key, "constant"), constants.frame_hist(key, "constant")
+        ends.append(None if not frame else (frameHist.GetMinimum(), frameHist.GetMaximum()) if name == "TH2D" else frame["Y"])
+    alike = all(ends) and all(math.isclose(a, b, rel_tol=1e-6) for a, b in zip(*ends))
+    check(f"values equal up to rounding noise have the frame of one value: {name}", alike and ends[1][1] - ends[1][0] > 1e-5 * abs(value), str(ends))
 finish()
