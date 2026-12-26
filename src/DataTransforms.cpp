@@ -81,6 +81,11 @@ bool SetBinRange(TAxis* axis, const optional<double_t>& min, const optional<doub
   return std::max(first, 1) <= std::min(last, axis->GetNbins());  // false: no bin in the range, ROOT then selects all bins
 }
 
+//**************************************************************************************************
+/**
+ * The first and last bin of a range on the axis, both within the axis. Without a limit, the bin the axis shows there now.
+ */
+//**************************************************************************************************
 std::pair<int32_t, int32_t> BinRange(const TAxis* axis, const optional<double_t>& min, const optional<double_t>& max)
 {
   int32_t first = axis->GetFirst();
@@ -431,6 +436,11 @@ TH1* ToHist(TGraph2D* graph)
   return hist;
 }
 
+//**************************************************************************************************
+/**
+ * The letter of an axis by its number (0: x, 1: y, 2: z), empty for others.
+ */
+//**************************************************************************************************
 string GetAxisStr(int16_t i)
 {
   switch (i) {

@@ -124,7 +124,7 @@ const std::regex& shipped_base_plot()
 
 //**************************************************************************************************
 /**
- * PlotManager hands its work over to its implementation.
+ * The public methods of the manager hand their work over to its implementation.
  */
 //**************************************************************************************************
 PlotManager::PlotManager(const string& projectName) : mImpl(std::make_unique<Impl>(projectName)) {}
@@ -170,6 +170,14 @@ void PlotManager::AddColorOverview(const string& name, const string& group, cons
 void PlotManager::AddColorOverview(const string& name, const string& group, const string& basePlot, uint8_t padID) { mImpl->AddColorOverview(name, group, basePlot, padID); }
 bool PlotManager::SavePlots(const string& name, const string& group, const optional<string>& file) const { return mImpl->SavePlots(name, group, file); }
 bool PlotManager::LoadPlots(const string& name, const string& group, const optional<string>& file) { return mImpl->LoadPlots(name, group, file); }
+
+//**************************************************************************************************
+/**
+ * Generates the plots as GeneratePlots of the implementation, framed by what concerns the whole run: hint count, messages and plots for the
+ * run report, hints across plots. Returns false if a plot could not be made, the hints fail the run (strict mode) or the report could not
+ * be written.
+ */
+//**************************************************************************************************
 bool PlotManager::GeneratePlots(const string& mode, const string& name, const string& group)
 {
   logger::detail::hint_count() = {};
@@ -403,7 +411,7 @@ bool PlotManager::Impl::Remove(vector<Plot>& plots, const string& uniqueName)
 
 //**************************************************************************************************
 /**
- * Adds plot to the manager.
+ * Adds a plot to the manager.
  */
 //**************************************************************************************************
 void PlotManager::Impl::AddPlot(Plot plot)
@@ -540,7 +548,7 @@ Plot PlotManager::MakeBasePlot(const string& name, const PanelLayout& sizes, con
 
 //**************************************************************************************************
 /**
- * Adds base plot to the manager.
+ * Adds a base plot to the manager.
  */
 //**************************************************************************************************
 void PlotManager::Impl::AddBasePlot(Plot basePlot)
@@ -705,7 +713,7 @@ std::pair<string, string> PlotManager::Impl::NameAndGroup(const string& uniqueNa
 
 //**************************************************************************************************
 /**
- * Saves plots matching name and group regex to file.
+ * Saves the plots whose name and group match the regular expressions to a file.
  */
 //**************************************************************************************************
 bool PlotManager::Impl::SavePlots(const string& name, const string& group, const optional<string>& file) const
@@ -726,7 +734,7 @@ bool PlotManager::Impl::SavePlots(const string& name, const string& group, const
 
 //**************************************************************************************************
 /**
- * Loads plots matching name and group regex from file.
+ * Loads the plots whose name and group match the regular expressions from a file.
  */
 //**************************************************************************************************
 bool PlotManager::Impl::LoadPlots(const string& name, const string& group, const optional<string>& file)
@@ -835,7 +843,7 @@ bool PlotManager::Impl::LoadPlots(const string& name, const string& group, const
 
 //**************************************************************************************************
 /**
- * Generates plots matching name and group regex.
+ * Generates the plots whose name and group match the regular expressions.
  */
 //**************************************************************************************************
 bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, const string& group)
@@ -2201,7 +2209,7 @@ optional<std::pair<double_t, double_t>> PlotManager::Impl::EllipseRadii(const ve
 
 //**************************************************************************************************
 /**
- * Shows which plots are currently loaded in the framework.
+ * Lists the plots of the manager.
  */
 //**************************************************************************************************
 void PlotManager::Impl::ListPlots() const

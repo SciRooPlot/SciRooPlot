@@ -549,8 +549,12 @@ optional<double_t> PlotHints::FillBase(const TVirtualPad* pad, const TObject* ob
   return (area && area->GetN() == graph->GetN() + 2) ? optional<double_t>{area->GetPointY(0)} : nullopt;
 }
 
-// whether the option draws the errors of a 1d histogram or graph: a histogram with an E, or with stored errors unless HIST is given
-// (THistPainter::MakeChopt), a graph unless X is given (lines, curves, bars and areas alone)
+//**************************************************************************************************
+/**
+ * Whether the option draws the errors of a 1d histogram or graph: a histogram with an E, or with stored errors unless HIST is given
+ * (THistPainter::MakeChopt), a graph unless X is given (lines, curves, bars and areas alone).
+ */
+//**************************************************************************************************
 bool PlotHints::DrawsErrors(const TObject* obj, const string& drawOption)
 {
   const TString option = PlotPainter::SymbolOption(drawOption);

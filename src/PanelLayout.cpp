@@ -40,6 +40,11 @@ using std::vector;
 namespace SciRooPlot
 {
 
+//**************************************************************************************************
+/**
+ * Constructor from the size of the panel in units of the standard panel.
+ */
+//**************************************************************************************************
 Panel::Panel(double_t width, double_t height) : mWidth(width), mHeight(height)
 {
   if (!(width > 0.) || !(height > 0.) || !std::isfinite(width) || !std::isfinite(height)) {
@@ -47,6 +52,11 @@ Panel::Panel(double_t width, double_t height) : mWidth(width), mHeight(height)
   }
 }
 
+//**************************************************************************************************
+/**
+ * User accessors for the panel. A value that cannot be used is reported and ignored.
+ */
+//**************************************************************************************************
 Panel& Panel::ColorScale()
 {
   mColorScale = true;
@@ -76,6 +86,11 @@ Panel& Panel::SpacingLeft(double_t pixel)
   return *this;
 }
 
+//**************************************************************************************************
+/**
+ * The special cells of a layout: gaps, empty cells, holes and cells with a colour scale (see PanelLayout.h).
+ */
+//**************************************************************************************************
 Panel Gap()
 {
   Panel gap;
@@ -129,6 +144,11 @@ Panel ColorScale(uint8_t padID)
   return cell;
 }
 
+//**************************************************************************************************
+/**
+ * Constructors from rows of panels, with the standard lengths or those of another layout.
+ */
+//**************************************************************************************************
 PanelLayout::PanelLayout(vector<vector<Panel>> rows) : mRows(std::move(rows)) {}
 
 PanelLayout::PanelLayout(const PanelLayout& sizes, vector<vector<Panel>> rows) : PanelLayout(sizes)
@@ -136,7 +156,12 @@ PanelLayout::PanelLayout(const PanelLayout& sizes, vector<vector<Panel>> rows) :
   mRows = std::move(rows);
 }
 
-// a length that is not a finite number, negative or (where not allowed) zero is reported and ignored: the value set before stays
+//**************************************************************************************************
+/**
+ * Whether a length can be used: a finite number that is not negative or, where not allowed, zero. Otherwise it is reported and the value
+ * set before stays.
+ */
+//**************************************************************************************************
 bool PanelLayout::ValidLength(const char* setter, double_t pixel, bool zeroAllowed, const char* value)
 {
   const string what = fmt::format("{} of {}", value, setter);
@@ -146,12 +171,21 @@ bool PanelLayout::ValidLength(const char* setter, double_t pixel, bool zeroAllow
   return false;
 }
 
-// offsets and tick lengths may be negative (outward ticks, labels inside)
+//**************************************************************************************************
+/**
+ * Whether an offset or tick length can be used: any finite number, also a negative one (outward ticks, labels inside).
+ */
+//**************************************************************************************************
 bool PanelLayout::ValidOffset(const char* setter, double_t pixel)
 {
   return Plot::CheckFinite(pixel, fmt::format("length of {}", setter));
 }
 
+//**************************************************************************************************
+/**
+ * User accessors for the lengths of the layout, in pixels of the plot. A value that cannot be used is reported and ignored.
+ */
+//**************************************************************************************************
 PanelLayout& PanelLayout::SetPanelSize(double_t pixel)
 {
   if (ValidLength("PanelLayout::SetPanelSize", pixel, false)) mPanelSize = pixel;

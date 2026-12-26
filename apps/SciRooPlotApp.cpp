@@ -297,7 +297,7 @@ struct listing_t {
 
 //**************************************************************************************************
 /**
- * srp help.
+ * srp help: lists the commands.
  */
 //**************************************************************************************************
 int command_help(const vector<string>&)
@@ -389,7 +389,7 @@ int command_help(const vector<string>&)
 
 //**************************************************************************************************
 /**
- * srp open.
+ * srp open: shows a ROOT file in the browser of ROOT.
  */
 //**************************************************************************************************
 int command_open(const vector<string>& words)
@@ -412,7 +412,7 @@ int command_open(const vector<string>& words)
 
 //**************************************************************************************************
 /**
- * srp plot.
+ * srp plot: shows objects of ROOT files in the shipped look, without a project.
  */
 //**************************************************************************************************
 int command_plot(const vector<string>& words)
@@ -732,7 +732,7 @@ int command_lock_stdin(const vector<string>&)
 
 //**************************************************************************************************
 /**
- * srp colorwheel.
+ * srp colorwheel: shows the colours of ROOT or saves them to a file.
  */
 //**************************************************************************************************
 int command_colorwheel(const vector<string>& words)
@@ -872,7 +872,7 @@ int command_add(const vector<string>& words)
 
 //**************************************************************************************************
 /**
- * srp settings.
+ * srp settings: lists the settings with their current values.
  */
 //**************************************************************************************************
 int command_settings(const vector<string>&)
@@ -892,7 +892,7 @@ int command_settings(const vector<string>&)
 
 //**************************************************************************************************
 /**
- * srp info.
+ * srp info: shows the version, the installation and what it was built with.
  */
 //**************************************************************************************************
 int command_info(const vector<string>&)
@@ -933,7 +933,7 @@ int command_info(const vector<string>&)
 
 //**************************************************************************************************
 /**
- * srp projects.
+ * srp projects: lists all projects, or shows one.
  */
 //**************************************************************************************************
 int command_projects(const vector<string>& words)
@@ -1044,7 +1044,7 @@ int command_projects(const vector<string>& words)
 
 //**************************************************************************************************
 /**
- * srp get.
+ * srp get: prints a property or declared setting of a project.
  */
 //**************************************************************************************************
 int command_get(const vector<string>& words)
@@ -1077,7 +1077,7 @@ int command_get(const vector<string>& words)
 
 //**************************************************************************************************
 /**
- * srp set.
+ * srp set: changes a property or declared setting of a project.
  */
 //**************************************************************************************************
 int command_set(const vector<string>& words)
