@@ -26,6 +26,7 @@ error before anything is written.
 A file cut short (here by a limit of the file size, as by a full disk or quota, which ROOT does not report) is an error, not a created plot, in every
 mode writing pictures, web files or ROOT files, in pdf+ and gif+ too, and the run fails.
 A colour scale lies within its axis, also with colour levels above the range, and shows the steps the boxes of a 3d histogram are coloured with.
+A 3d histogram of zeros has a colour scale from 0 to 1 and no undefined positions.
 Covers: multi-panel plots (maps, legend strip, grid, 3d views), texts beyond ASCII in bitmaps, mode html with an older ROOT."""
 
 import collections
@@ -629,19 +630,22 @@ check("mode root: TFile::Get finds the canvas by the name of the plot", bool(f.G
 m = Project("scales", bases=("2d",))
 flat = ROOT.TH2D("flat", "", 4, 0.0, 4.0, 4, 0.0, 4.0)
 cube = ROOT.TH3D("cube", "", 3, 0.0, 3.0, 3, 0.0, 3.0, 3, 0.0, 3.0)
+zeros = cube.Clone("zeros")
 for i in range(16):
     flat.SetBinContent(i % 4 + 1, i // 4 + 1, i + 1)
 for i in range(27):
     cube.SetBinContent(i % 3 + 1, i // 3 % 3 + 1, i // 9 + 1, i + 1)
-m.source("s", {"flat": flat, "cube": cube})
-for data, option, levels in (("flat", "COLZ", (0.0, 4.0, 8.0, 12.0, 30.0, 60.0)), ("cube", "BOX2Z", (0.0, 2.0, 4.0, 20.0, 27.0, 60.0))):
+zeros.SetEntries(1)
+m.source("s", {"flat": flat, "cube": cube, "zeros": zeros})
+for data, option, levels in (("flat", "COLZ", (0.0, 4.0, 8.0, 12.0, 30.0, 60.0)), ("cube", "BOX2Z", (0.0, 2.0, 4.0, 20.0, 27.0, 60.0)), ("zeros", "BOX2Z", ())):
     plot = S.Plot(data, "scales", "2d")
     plot[1].AddData(data, "s").SetDrawOption(option)
-    plot[1].GetData(1).SetContours(levels)
+    if levels:
+        plot[1].GetData(1).SetContours(levels)
     m.pm.AddPlot(plot)
-run = m.plot("scales", ".+", "svg")
+run = m.plot("scales", ".+", "svg,pdf")
 check("colour scales: no errors", not run.errors(), " | ".join(run.errors()[:2]))
-for data in ("flat", "cube"):
+for data in ("flat", "cube", "zeros"):
     svg = contents(m.path("out", "scales", f"{data}.svg")).decode()
     height = float(re.search(r'viewBox="0 0 \S+ (\S+)"', svg).group(1))
     boxes = [tuple(float(v) for v in box) for box in re.findall(r'<rect x="(\S+)" y="(\S+)" width="(\S+)" height="(\S+)"', svg)]
@@ -649,4 +653,5 @@ for data in ("flat", "cube"):
     check(f"{data}: the colours of the scale lie within the picture", len(scale) > 1 and all(0 <= y and y + h <= height for _, y, _, h in scale), str(scale))
     if data != "flat":
         check(f"{data}: the colour scale has equal steps, as the colours of the boxes", len(scale) > 1 and max(h for *_, h in scale) - min(h for *_, h in scale) <= 1.0, str([h for *_, h in scale]))
+    check(f"{data}: no undefined positions in svg and pdf files", "nan" not in svg and b"nan" not in contents(m.path("out", "scales", f"{data}.pdf")))
 finish()
