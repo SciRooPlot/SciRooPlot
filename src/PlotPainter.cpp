@@ -534,6 +534,7 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   canvas_ptr->cd();
   const string webOnce = WebOnceCommand();
   const string webEachPaint = WebEachPaintCommand(canvas_ptr.get());
+  mResult.webAdaptation = fmt::format("{{{}{} }}", webOnce, webEachPaint);
   const bool webTitles = !anyHidesTitle;
   // the code for the web canvas is a text the interpreter compiles only there: as a part of the command it would be compiled at every
   // paint of the canvas anywhere, and the interpreter keeps the memory of all it compiled

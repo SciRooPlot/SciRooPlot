@@ -348,6 +348,8 @@ class PlotPainter
   const std::map<pad_axis_t, std::pair<double_t, double_t>>& GetFrameRanges() const { return mResult.frameRanges; }
   // the pads drawing a map, each with the interpreter command setting its palette
   const std::map<uint8_t, std::string>& GetMapPalettes() const { return mResult.mapPalettes; }
+  // the code adapting the canvas (the current pad) to what JSROOT draws unlike ROOT
+  const std::string& GetWebAdaptation() const { return mResult.webAdaptation; }
   // the look of each 1d data item of a plot, for the hints at an input that looks different in the plots of a run (from verbosity hint on)
   struct input_look_t {
     std::string input;  // name and data source as drawn
@@ -730,6 +732,7 @@ class PlotPainter
     std::set<pad_axis_t> labelledAxes;           // the axes with bin labels of the flat frames of this paint
     std::set<uint8_t> contentScales;             // the pads whose colour scale shows the contents of a 3d histogram (the C axis)
     std::map<uint8_t, std::string> mapPalettes;  // the pads drawing a map: the command setting their palette
+    std::string webAdaptation;                   // see GetWebAdaptation
     // the shared axes whose log scale found no positive data, and why it is ignored
     std::map<pad_axis_t, std::string> droppedLogs;
     std::map<pad_axis_t, std::string> emptyRanges;  // the shared axes with one range end beyond the data, and the warning

@@ -25,6 +25,7 @@ hold the time they were written), and report everything once (also plots that ca
 error before anything is written.
 A file cut short (here by a limit of the file size, as by a full disk or quota, which ROOT does not report) is an error, not a created plot, in every
 mode writing pictures, web files or ROOT files, in pdf+ and gif+ too, and the run fails.
+The json canvas is adapted to JSROOT, which draws it: its maps have their colour scale and range, 2d graphs drawn as maps are histograms.
 A colour scale lies within its axis, also with colour levels above the range, and shows the steps the boxes of a 3d histogram are coloured with.
 A 3d histogram of zeros has a colour scale from 0 to 1 and no undefined positions.
 Dashed and transparent lines are painted in png and gif as in the other formats: the dashes run along the whole curve, and no part of a
@@ -94,8 +95,15 @@ def contents(path):
 
 
 def json_tree(canvas):
-    """the primitives of a canvas as json keeps them: names without the number of a copy (axis_hist_pad_1_1), no colour reservation"""
-    return [(depth, cls, re.sub(r"(axis_hist_pad_\d+)_\d+$", r"\1", name), opt) for depth, cls, name, opt in canvas_tree(canvas, reservation=False)]
+    """the primitives of a canvas as json keeps them: names without the number of a copy (axis_hist_pad_1_1), no colour reservation, and
+    without what the canvas is adapted to for JSROOT (2d graphs drawn as maps are histograms, the range of the colours in the options, …)"""
+
+    def plain(option):
+        option = re.sub(r";(HMIN|HMAX):[^;]*|;force_saved", "", option).upper()
+        option = re.sub(r"\bX0\b", "", option.replace("SAME0", "SAME").replace("EX0", "E").replace("COLZ01", "COLZ").replace("COL01", "COL"))
+        return " ".join((option.replace("Z", "") if "AXI" in option else option).split())
+
+    return [(depth, re.sub("^TGraph2D.*", "TH2D", cls), re.sub(r"(axis_hist_pad_\d+)_\d+$", r"\1", name).replace("web_canvas_adapted", "web_canvas"), plain(opt)) for depth, cls, name, opt in canvas_tree(canvas, reservation=False)]
 
 
 def format_problem(mode, path, canvas):
@@ -315,6 +323,12 @@ for name, (base, setup, _, _) in JSON_PLOTS.items():
         plot[padID].AddData("curve" if base == "1d" else "map", "maps")
     setup(plot)
     m.pm.AddPlot(plot)
+points = ROOT.TGraph2D(4, np.array([0.0, 0.0, 1.0, 1.0]), np.array([0.0, 1.0, 0.0, 1.0]), np.array([1.0, 2.0, 3.0, 5.0]))
+m.source("points", {"points": points})
+for name, data in (("map", ("map", "maps")), ("graph", ("points", "points"))):
+    plot = S.Plot(name, "browser", "2d")
+    plot[1].AddData(*data)
+    m.pm.AddPlot(plot)
 run = m.plot("palettes", ".+", "json")
 check("json palettes: no errors", not run.errors(), " | ".join(run.errors()[:2]))
 for name, (base, _, expected, warned) in JSON_PLOTS.items():
@@ -324,6 +338,16 @@ for name, (base, _, expected, warned) in JSON_PLOTS.items():
     check(f"json of plot {name}: the palette of the first pad drawing a map", matches, f"{got}, expected {expected}")
     warnings = [line for line in run.warnings() if "A json file holds one palette" in line and f"Plot {name} " in line]
     check(f"json of plot {name}: {'one warning naming ' + warned if warned else 'no warning'} about other palettes", len(warnings) == (1 if warned else 0) and (not warned or warned in warnings[0]), str(warnings))
+# JSROOT draws the colour scale of a map only with its range in the options of the frame, and a 2d graph only as points or triangles
+m.plot("browser", ".+", "json")
+for name in ("map", "graph"):
+    primitives = [item for item in json.loads(contents(m.path("out", "browser", f"{name}.json")))["fPrimitives"]["arr"] if item.get("_typename") == "TPad"][0]["fPrimitives"]
+    drawn = [(item["_typename"], item.get("fName", ""), item.get("fMinimum"), item.get("fMaximum"), option) for item, option in zip(primitives["arr"], primitives["opt"]) if "_typename" in item]
+    frame = next((item for item in drawn if item[1] == "axis_hist_pad_1"), None)
+    ranges = [float(value) for value in re.findall(r"HM(?:IN|AX):([^;]+)", frame[4])] if frame else []
+    check(f"json of a 2d {name}: the range of the colour scale in the options of the frame", ranges == list(frame[2:4]), str(frame))
+    maps = [item[0] for item in drawn if item[1].startswith("1:")]
+    check(f"json of a 2d {name}: the data is a histogram", maps == ["TH2D"], str(maps))
 # a mode after the first of several says what only it can say
 run = m.plot("palettes", "^different$", "png,json")
 check("png,json: the warning about the other palettes of the json file", len(run.warnings("A json file holds one palette")) == 1, str(run.warnings()))

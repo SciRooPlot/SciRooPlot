@@ -1265,7 +1265,7 @@ bool PlotManager::Impl::GeneratePlot(Plot& plot, const plot_mode_t& mode, shared
   }
 
   mWriter.ForgetLastWrittenFile();  // a file of its own is reported (a plot added to a gif or pdf of several plots has none)
-  const bool written = mWriter.WriteOutput(fullPlot, mode, canvas, painter.GetMapPalettes());
+  const bool written = mWriter.WriteOutput(fullPlot, mode, canvas, painter.GetMapPalettes(), painter.GetWebAdaptation());
   if (reports) mReportedPlots.push_back({Plot::Label(fullPlot), fullPlot.GetName(), fullPlot.GetGroup(), (written) ? mWriter.LastWrittenFile() : "", std::move(reportedPads)});
   return written;
 }
