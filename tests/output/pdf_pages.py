@@ -2,7 +2,7 @@
 the name of the plot, with the groups below the one all pages share. Plots that cannot be made (missing data, a missing base plot,
 failing while painted) are left out, also as the last one; if none can be made no pdf is reported as saved. The file is <group>.pdf next
 to the folder of the deepest group all pages are in, <project>.pdf in the output directory if they have none. Every page is the plot as
-mode pdf writes it. Mode pdf+ is no mode to give together with others.
+mode pdf writes it, in the size and orientation of that file, also beside plots of other sizes. Mode pdf+ is no mode to give together with others.
 Checked in the pdf file itself: the pages, their bookmarks and their drawing commands.
 Covers: pages of different canvas sizes, a single page, plots of several groups, the name and place of the file."""
 
@@ -36,6 +36,12 @@ for name, group in (("lastPaintFails", "book"), ("alone", "failing")):  # a 2d h
     plot = S.Plot(name, group, "2d")
     plot[1].AddRatio(S.Data(data_name("hist2d"), "inputs"), S.Data(data_name("hist"), "inputs"))
     p.pm.AddPlot(plot)
+SHAPES = ((1000, 500), (400, 1000), (700, 700), (300, 1200), (1200, 300), (2000, 1000))  # wide and tall canvases, the first one wide
+for i, (width, height) in enumerate(SHAPES):
+    plot = S.Plot(f"shape{i}", "shapes", "1d")
+    plot.SetDimensions(width, height)
+    add_data(plot[1], "hist")
+    p.pm.AddPlot(plot)
 # groups of the pages -> file and bookmarks
 GROUPS = {
     "deep": (["docs/rot", "docs/rot", "docs/rot"], "docs/rot.pdf", ["deep0", "deep1", "deep2"]),
@@ -55,6 +61,12 @@ def pages_of(path):
         data = file.read()
     contents = [int(n) for n in re.findall(rb"/Type /Page\s.*?/Contents (\d+) 0 R", data, re.S)]
     return [re.search(rb"\n%d 0 obj.*?stream\r?\n(.*?)endstream" % n, data, re.S).group(1) for n in contents]
+
+
+def boxes_of(path):
+    """the parts of the pages shown and their rotation, in page order"""
+    with open(path, "rb") as file:
+        return re.findall(rb"/CropBox \[([^]]*)\]\s*/Rotate (\d+)", file.read())
 
 
 def pdfs():
@@ -81,6 +93,16 @@ check("plots of every base plot: one pdf, a page per plot with its name as bookm
 differing = [name for name, page in zip(names, pages) if single[name] != [page]]
 check("every page is the plot as mode pdf writes it", len(pages) == len(names) and not differing, f"{differing}")
 check("the pdf is reported with its pages, the plots as created", f"Saved {len(names)} plots to kinds.pdf." in run.log and run.log.count("Created plot") == len(names), run.log[-300:])
+
+run = p.plot("shapes", "shape.*", "pdf")
+files = [p.path("out", "shapes", f"shape{i}.pdf") for i in range(len(SHAPES))]
+alone = [(pages_of(path), boxes_of(path)) for path in files]
+run = p.plot("shapes", "shape.*", "pdf+")
+together = (pages_of(p.path("out", "shapes.pdf")), boxes_of(p.path("out", "shapes.pdf")))
+for i, (width, height) in enumerate(SHAPES):
+    page, box = alone[i]
+    check(f"a plot of {width} x {height} pixels beside plots of other sizes: its page has the size and orientation of its own pdf file", together[1][i : i + 1] == box, f"{together[1][i : i + 1]}, {box}")
+    check(f"a plot of {width} x {height} pixels beside plots of other sizes: its page is drawn as in its own pdf file", together[0][i : i + 1] == page)
 
 for what, pattern in (("three plots", "page.*"), ("the last one misses its data", "(page.*|lastMissing)"), ("the last one misses its base plot", "(page.*|lastNoBase)"), ("the last one fails while painted", "(page.*|lastPaintFails)")):
     run = p.plot("book", pattern, "pdf+")

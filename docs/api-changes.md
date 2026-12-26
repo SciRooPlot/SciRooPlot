@@ -159,6 +159,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | With colour levels above the range of the map (`SetContours({..., 100.})`), the colour scale reached up to them, over the title and beyond the picture, or lacked its last colour in png files; beside a 3d histogram it showed levels its boxes do not have | It ends with its axis and shows the equal steps of the boxes | behaviour | Nothing. |
 | A 3d histogram of zeros gave pdf and svg files with undefined positions (`nan`), which lacked all that was drawn after it | They are complete, the colour scale goes from 0 to 1 | behaviour | Nothing. |
 | In png, jpg and gif files dashed curves of many points were solid, dotted ones vanished, sloped transparent lines were opaque, and the outlines of boxes had no dashes | They look as in the other formats | behaviour | Nothing. |
+| In a joined pdf (mode `pdf+`) of plots of different sizes all pages were as wide as the first: tall plots after a wide one were cut off, and lines had the widths of the first | Every page is as in the pdf file of its plot | behaviour | Nothing. |
 
 ### Command line
 
