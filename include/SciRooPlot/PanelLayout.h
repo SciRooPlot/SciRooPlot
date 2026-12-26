@@ -35,17 +35,12 @@ class Plot;
 class Panel
 {
  public:
-  explicit Panel(double_t width = 1., double_t height = 1.);
-  Panel& ColorScale();  // room for the colour scale of this panel to its right
-  // The cell covers several columns and/or rows of the grid (as colspan and rowspan in an HTML table): it is listed once,
-  // in the row where it starts, and the rows below leave out the positions it covers. In a direction it spans, its size
-  // follows from the columns or rows it covers (including what lies between them) and the size given here is not used.
+  explicit Panel(double_t width = 1., double_t height = 1.);  // width and height, 1 is a standard panel
+  Panel& ColorScale();                                        // leaves room for a colour scale on the right
+  // covers several columns or rows of the grid: listed once, where it starts, and left out in the rows below; its size follows from what it covers
   Panel& Span(uint8_t columns, uint8_t rows = 1);
-  // Space in pixels between this cell and the touching cells above it (left of it), e.g. Panel(1, 0.37).SpacingAbove(12) for a ratio
-  // panel set off a little from its panel (the axes stay shared). Rows and columns are straight, so the space holds for the whole
-  // boundary: every cell along it gets it, and cells along one boundary that give a space must give the same.
-  Panel& SpacingAbove(double_t pixel);  // space to the touching cells above, instead of PanelLayout::SetPanelSpacing
-  Panel& SpacingLeft(double_t pixel);   // space to the touching cells on the left, instead of PanelLayout::SetPanelSpacing
+  Panel& SpacingAbove(double_t pixel);  // space to the touching panels above, pixels (default: that of the layout)
+  Panel& SpacingLeft(double_t pixel);   // space to the touching panels on the left, pixels (default: that of the layout)
 
  private:
   friend class PanelLayout;
@@ -72,27 +67,22 @@ class Panel
   uint8_t mScaleOf{};  // 0: the panel to the left
 };
 
-// Separates independent panels: both sides keep their axis labels and titles.
-// Between the panels of a row it separates columns, a row containing only a Gap() separates two rows.
+// separates panels, which then keep their own axes: between the panels of a row, or as only cell of a row
 Panel Gap();
 
-// A cell of the grid without axis frame: it keeps the size of its row and column, the neighbouring panels
-// show their axes towards it and the remaining space becomes a pad (numbered like the panels) for texts.
+// cell without axes, a pad for texts; the panels around it show their axes towards it
 Panel Empty();
-// An empty cell with a size of its own, for rows or columns without panels, e.g. a strip for a common legend:
-// {Empty(1, 0.25).Span(3)} above three panels.
+// as Empty, with a size of its own, e.g. a strip for a legend above three panels: Empty(1, 0.25).Span(3)
 Panel Empty(double_t width, double_t height);
 
-// An empty cell without pad: it takes no pad number and stays blank, e.g. the corner where a ratio row meets a panel attached on the right.
-// The panels around it show their axes towards it as next to Empty().
+// as Empty, but without a pad (it takes no pad number)
 Panel Hole();
+// as Hole, with a size of its own
 Panel Hole(double_t width, double_t height);
 
-// A cell holding the colour scale of a group of panels sharing the z axis (Plot::ShareAxis('Z', ...)): the group of the panel to its
-// left, or of the panel with the given pad number (a panel in no z group: its own scale, e.g. for a map beside its projection).
-// Its panels then lose their own colour scales. The cell is as wide as the room
-// of the colour scale of Panel().ColorScale() (SetColorScaleMargin, its scale placed by SetColorScaleOffset and SetColorScaleWidth) and may span rows.
+// cell with one colour scale for all panels sharing the z axis (Plot::ShareAxis) with the panel on its left, or for that panel alone
 Panel ColorScale();
+// as ColorScale, for the pad with this number
 Panel ColorScale(uint8_t padID);
 
 //**************************************************************************************************
@@ -114,25 +104,25 @@ Panel ColorScale(uint8_t padID);
 class PanelLayout
 {
  public:
-  explicit PanelLayout(std::vector<std::vector<Panel>> rows = {{Panel()}});
-  PanelLayout(const PanelLayout& sizes, std::vector<std::vector<Panel>> rows);  // same lengths, other panels
+  explicit PanelLayout(std::vector<std::vector<Panel>> rows = {{Panel()}});     // rows of panels from top to bottom
+  PanelLayout(const PanelLayout& sizes, std::vector<std::vector<Panel>> rows);  // sizes of another layout, other panels
 
-  PanelLayout& SetPanelSize(double_t pixel);                                              // 638: axis frame of Panel(1, 1)
-  PanelLayout& SetMargins(double_t top, double_t bottom, double_t left, double_t right);  // 32, 118, 118, 32: space around the panels (bottom and left hold the labels and titles)
-  PanelLayout& SetColorScaleMargin(double_t pixel);                                       // 268: right margin of a panel with colour scale
-  PanelLayout& SetColorScaleOffset(double_t pixel);                                       // 5.12: distance of the colour scale from the frame
-  PanelLayout& SetColorScaleWidth(double_t pixel);                                        // 46.08: width of the colour scale
-  PanelLayout& SetPanelSpacing(double_t pixel);                                           // 0: space between touching panels (their axes stay shared), per boundary: Panel::SpacingAbove/SpacingLeft
-  PanelLayout& SetTextSize(double_t pixel);                                               // 31.52: axis labels, legends and texts
-  PanelLayout& SetTitleSize(double_t pixel);                                              // 39.4: axis titles
-  PanelLayout& SetTickLength(double_t pixel);                                             // 19.15
-  PanelLayout& SetLabelOffset(double_t pixel);                                            // 3.94: distance of the labels from the axis
-  PanelLayout& SetXTitleOffset(double_t pixel);                                           // 63.04: distance of the middle of the x title from the axis
-  PanelLayout& SetYTitleOffset(double_t pixel);                                           // 0: automatic, next to the widest label (otherwise the distance of its middle from the axis)
-  PanelLayout& SetZTitleOffset(double_t pixel);                                           // 0: automatic, next to the widest label of the colour scale (otherwise its distance from it; 3d views: always next to the labels)
-  PanelLayout& SetLineWidth(float_t width);                                               // 5 (ROOT line width in pixel)
-  PanelLayout& SetMarkerSize(float_t size);                                               // 1.4 (ROOT marker size, 1 = 8 pixel)
-  PanelLayout& SetCommonTitles(bool common = true);                                       // true: one title for a row (column) of touching panels showing the same one
+  PanelLayout& SetPanelSize(double_t pixel);                                              // frame of a standard panel, pixels (default: 638)
+  PanelLayout& SetMargins(double_t top, double_t bottom, double_t left, double_t right);  // space around the panels, for labels and titles, pixels (default: 32, 118, 118, 32)
+  PanelLayout& SetColorScaleMargin(double_t pixel);                                       // space on the right of a panel with colour scale, pixels (default: 268)
+  PanelLayout& SetColorScaleOffset(double_t pixel);                                       // distance of the colour scale from the frame, pixels (default: 5.12)
+  PanelLayout& SetColorScaleWidth(double_t pixel);                                        // width of the colour scale, pixels (default: 46.08)
+  PanelLayout& SetPanelSpacing(double_t pixel);                                           // space between touching panels, which still share their axes, pixels (default: 0)
+  PanelLayout& SetTextSize(double_t pixel);                                               // axis labels, legends and texts, pixels (default: 31.52)
+  PanelLayout& SetTitleSize(double_t pixel);                                              // axis titles, pixels (default: 39.4)
+  PanelLayout& SetTickLength(double_t pixel);                                             // pixels (default: 19.15)
+  PanelLayout& SetLabelOffset(double_t pixel);                                            // distance of the labels from the axis, pixels (default: 3.94)
+  PanelLayout& SetXTitleOffset(double_t pixel);                                           // distance of the middle of the title from the axis, pixels (default: 63.04)
+  PanelLayout& SetYTitleOffset(double_t pixel);                                           // as SetXTitleOffset, 0: next to the widest label (default: 0)
+  PanelLayout& SetZTitleOffset(double_t pixel);                                           // distance of the title from the colour scale, pixels, 0: next to the widest label (default: 0)
+  PanelLayout& SetLineWidth(float_t width);                                               // pixels (default: 5)
+  PanelLayout& SetMarkerSize(float_t size);                                               // 1 is 8 pixels (default: 1.4)
+  PanelLayout& SetCommonTitles(bool common = true);                                       // one title for touching panels in a row or column that have the same one (default: on)
 
  private:
   friend class Panel;

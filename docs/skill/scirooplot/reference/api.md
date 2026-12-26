@@ -7,59 +7,59 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 ## PlotManager
 *central object: data sources, plots, base plots, project files*
 
-- `PlotManager(const std::string& projectName = "")`
-- `bool SaveProject()`
+- `PlotManager(const std::string& projectName = "")` — name of the project given to srp; without one nothing is saved to a project
+- `bool SaveProject()` — saves data sources and plots for the command plot, at the end of the program; false if something could not be saved
 - `DataSource AddDataSource(const std::string& dataSource, const std::vector<std::string>& inputs, bool replace = false)`
-- `DataSource AddDataSource(const std::string& dataSource, const std::string& input, bool replace = false)`
-- `DataSource AddDataSource(const std::string& dataSource, const std::vector<TObject*>& inputs, bool replace = false)`
-- `DataSource AddDataSource(const std::string& dataSource, TObject* input, bool replace = false)`
-- `bool SaveDataSources(const std::optional<std::string>& file = {})`
-- `void LoadDataSources(const std::optional<std::string>& file = {}, bool replace = false)`
-- `std::vector<std::string> ExpandInputs(const std::string& dataSource)`
-- `void AddPlot(Plot plot)`
-- `void AddBasePlot(Plot basePlot)`
-- `static Plot MakeBasePlot(const std::string& name = "1d", const PanelLayout& sizes = PanelLayout(), const BasePlotShape& shape = BasePlotShape())`
-- `void AddColorOverview(const std::string& name, const std::string& group, const std::vector<color_t>& colors = {})`
-- `void AddColorOverview(const std::string& name, const std::string& group, const std::string& basePlot, uint8_t padID = 1)`
-- `bool SavePlots(const std::string& name = ".+", const std::string& group = ".+", const std::optional<std::string>& file = {})`
-- `bool LoadPlots(const std::string& name = ".+", const std::string& group = ".+", const std::optional<std::string>& file = {})`
-- `bool GeneratePlots(const std::string& mode = "show", const std::string& name = ".+", const std::string& group = ".+")`
-- `void ListPlots()`
-- `void ClearDataBuffer()`
-- `void ClearCanvasRegistry()`
-- `bool Setting(const std::string& name, bool defaultValue, const std::string& description = "")`
-- `int Setting(const std::string& name, int defaultValue, const std::string& description = "")`
-- `double Setting(const std::string& name, double defaultValue, const std::string& description = "")`
-- `std::string Setting(const std::string& name, const std::string& defaultValue, const std::string& description = "", const std::vector<std::string>& choices = {})`
-- `std::string Setting(const std::string& name, const char* defaultValue, const std::string& description = "", const std::vector<std::string>& choices = {})`
-- `void SetOutputDirectory(const std::string& path)`
-- `void SetDataRootFile(const std::string& fileName)`
+- `DataSource AddDataSource(const std::string& dataSource, const std::string& input, bool replace = false)` — file, folder or wildcard, also a part of a file: "file.root:folder"; replace: removes what was added before instead of adding to it
+- `DataSource AddDataSource(const std::string& dataSource, const std::vector<TObject*>& inputs, bool replace = false)` — copies of these ROOT objects, a named list or directory becomes a folder
+- `DataSource AddDataSource(const std::string& dataSource, TObject* input, bool replace = false)` — copy of a ROOT object, a named list or directory becomes a folder
+- `bool SaveDataSources(const std::optional<std::string>& file = {})` — default file: that of the project
+- `void LoadDataSources(const std::optional<std::string>& file = {}, bool replace = false)` — default file: that of the project; replace: removes what was added before instead of adding to it
+- `std::vector<std::string> ExpandInputs(const std::string& dataSource)` — files read for a data source, with folders and wildcards replaced by what they stand for
+- `void AddPlot(Plot plot)` — needs a group; replaces a plot of the same name and group
+- `void AddBasePlot(Plot basePlot)` — layout and defaults that plots build on, by its name
+- `static Plot MakeBasePlot(const std::string& name = "1d", const PanelLayout& sizes = PanelLayout(), const BasePlotShape& shape = BasePlotShape())` — base plots that look alike: text sizes, distances and line widths are the same in every panel of every layout; the name describes the panels: <type>[_wide|_tall][_<columns>x<rows>][_ratio][_gap], with type 1d, or 2d with room for a colour scale; _wide, _tall: longer panels; a grid of panels sharing their axes; _ratio: a ratio panel below each (only 1d); _gap: space between the panels, each with its own axes; e.g. 1d_ratio, 2d, 1d_wide, 1d_2x1_ratio; pads are numbered row by row; a 2d grid without gaps has one colour scale for all panels, in a pad after the first row (2d_2x2: panels 1, 2, 4, 5); sizes: other text sizes, margins, ..., e.g. PanelLayout().SetTextSize(24) (its panels are not used); shape: other proportions
+- `void AddColorOverview(const std::string& name, const std::string& group, const std::vector<color_t>& colors = {})` — plot showing these colours with their numbers (default: those the data get)
+- `void AddColorOverview(const std::string& name, const std::string& group, const std::string& basePlot, uint8_t padID = 1)` — plot showing the default colours of this base plot
+- `bool SavePlots(const std::string& name = ".+", const std::string& group = ".+", const std::optional<std::string>& file = {})` — name and group: regular expressions; default file: that of the project
+- `bool LoadPlots(const std::string& name = ".+", const std::string& group = ".+", const std::optional<std::string>& file = {})` — name and group: regular expressions; default file: that of the project
+- `bool GeneratePlots(const std::string& mode = "show", const std::string& name = ".+", const std::string& group = ".+")` — mode of the command plot, e.g. "show" or "pdf"; name and group: regular expressions; false if a plot could not be made
+- `void ListPlots()` — prints name, group and description of the plots added
+- `void ClearDataBuffer()` — forgets the data read, to free memory or read it again
+- `void ClearCanvasRegistry()` — forgets the plots made, so that they are not written again in mode root+
+- `bool Setting(const std::string& name, bool defaultValue, const std::string& description = "")` — switch set with srp set <project> <name> on or off, otherwise the default
+- `int Setting(const std::string& name, int defaultValue, const std::string& description = "")` — number set with srp set <project> <name> <value>, otherwise the default
+- `double Setting(const std::string& name, double defaultValue, const std::string& description = "")` — number set with srp set <project> <name> <value>, otherwise the default
+- `std::string Setting(const std::string& name, const std::string& defaultValue, const std::string& description = "", const std::vector<std::string>& choices = {})` — text set with srp set <project> <name> <value>, otherwise the default; choices: the only values allowed
+- `std::string Setting(const std::string& name, const char* defaultValue, const std::string& description = "", const std::vector<std::string>& choices = {})` — text set with srp set <project> <name> <value>, otherwise the default; choices: the only values allowed
+- `void SetOutputDirectory(const std::string& path)` — folder the plots are saved in
+- `void SetDataRootFile(const std::string& fileName)` — name of the ROOT file written in mode data (default: "Data.root")
 - `color_t`: a ROOT colour (`kRed + 1`, `632`), `"#rrggbb"` or `{r, g, b}` from 0 to 1 (Python: tuple); transparency with the alpha setters
 
 ## PlotManager::DataSource
 *returned by AddDataSource; merged, data is read from all inputs holding it instead of the first*
 
-- `DataSource& MergeInputs(bool merge = true)`
+- `DataSource& MergeInputs(bool merge = true)` — reads the inputs as if hadd had merged them, instead of only the first input holding the data: trees are chained, rows of tables appended, histograms, profiles and efficiencies added (counts, not normalised ones); graphs and functions still come from the first input
 
 ## Plot
 *plot[padID] gives the Pad (padID 0: defaults for all pads); plot += other adds another plot; also has the fill setters*
 
 - `Plot()` — C++ only
-- `Plot(const std::string& name, const std::string& group = "", const std::optional<std::string>& basePlot = {})`
-- `Plot(const std::string& name, const PanelLayout& layout)` — a base plot with the panels and lengths of the layout and the look of the shipped plots (see PanelLayout.h)
-- `Pad& GetPad(uint8_t padID)`
-- `Plot(const Plot& other, const std::string& name, const std::optional<std::string>& group = {})`
+- `Plot(const std::string& name, const std::string& group = "", const std::optional<std::string>& basePlot = {})` — the group may have subgroups: "group/subgroup"
+- `Plot(const std::string& name, const PanelLayout& layout)` — a base plot with the panels and sizes of the layout and the look of the shipped base plots
+- `Pad& GetPad(uint8_t padID)` — as plot[padID]
+- `Plot(const Plot& other, const std::string& name, const std::optional<std::string>& group = {})` — copy with another name and, if given, another group
 - `Plot& SetName(const std::string& name)`
-- `Plot& SetGroup(const std::string& group)`
-- `Plot& AppendGroup(const std::string& subgroup)`
-- `Plot& SetDescription(const std::string& description)` — what the plot shows, in a sentence: listed with it (plot ... list)
-- `Plot& SetBasePlot(const std::string& basePlot)`
-- `Plot& SetDimensions(int32_t width, int32_t height, bool fixAspectRatio = false)`
-- `Plot& SetWidth(int32_t width)`
-- `Plot& SetHeight(int32_t height)`
-- `Plot& SetFixAspectRatio(bool fixAspectRatio = true)`
-- `Plot& SetTransparent()`
-- `Plot& ShareAxis(char axis, const std::vector<uint8_t>& pads)`
+- `Plot& SetGroup(const std::string& group)` — may have subgroups: "group/subgroup"
+- `Plot& AppendGroup(const std::string& subgroup)` — adds a subgroup to the group
+- `Plot& SetDescription(const std::string& description)` — what the plot shows, in a sentence; listed with the plot
+- `Plot& SetBasePlot(const std::string& basePlot)` — name of the base plot the plot builds on
+- `Plot& SetDimensions(int32_t width, int32_t height, bool fixAspectRatio = false)` — size of the plot, pixels; fixAspectRatio: keeps the proportions when its window is resized
+- `Plot& SetWidth(int32_t width)` — pixels
+- `Plot& SetHeight(int32_t height)` — pixels
+- `Plot& SetFixAspectRatio(bool fixAspectRatio = true)` — keeps the proportions when the window is resized
+- `Plot& SetTransparent()` — no background fill
+- `Plot& ShareAxis(char axis, const std::vector<uint8_t>& pads)` — the pads share range, log scale and time format of the axis ('X', 'Y' or 'Z'): what one of them (or pad 0) sets holds for all, without a range they show the union of their ranges; touching panels of a base plot share x per column and y per row already; a pad listed again leaves its earlier group, an empty list undoes all groups of the axis; 3d views (lego, surfaces) share only z, polar drawings nothing, 3d histograms share the range of their colour axis 'C' in a z group
 - `const std::string& GetName()`
 - `const std::string& GetGroup()`
 
@@ -67,230 +67,230 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 *pad[axis] gives the Axis ('X', 'Y', 'Z', and 'C' for the content of a 3d histogram: its colour scale); pad(dataID) the Data (counting from 1); pad += other adds another pad, e.g. plot[2] += plot[1] (its data after those of the pad); also has the fill setters*
 
 - `Pad()` — C++ only
-- `Data& operator()(uint16_t dataID)`
-- `Data& AddData(const std::string& name, const std::string& dataSource, const std::optional<std::string>& label = {})`
-- `Data& AddData(const Data& data, const std::optional<std::string>& label = {})`
-- `Data& AddFunction(const std::string& function, const std::optional<std::string>& label = {})`
-- `Data& AddPoints(const std::vector<double_t>& x, const std::vector<double_t>& y, const std::optional<std::string>& label = {})`
-- `Data& AddPoints(const std::vector<std::pair<double_t, double_t>>& positions, const std::optional<std::string>& label = {})`
-- `Ratio& AddRatio(const Data& numerator, const Data& denominator, const std::optional<std::string>& label = {})`
-- `Ratio& AddRatio(const Ratio& ratio, const std::optional<std::string>& label = {})`
-- `Ratio& AddRatio(const std::string& numeratorName, const std::string& numeratorDataSource, const std::string& denominatorName, const std::string& denominatorDataSource, const std::optional<std::string>& label = {})`
-- `TextBox& AddText(double_t xPos, double_t yPos, const std::string& text)`
-- `TextBox& AddText(double_t xPos, double_t yPos, const std::vector<std::string>& lines)`
-- `TextBox& AddText(const std::string& text)`
-- `TextBox& AddText(const std::vector<std::string>& lines)`
-- `TextBox& AddText(box_placement_t placement, const std::string& text)`
-- `TextBox& AddText(box_placement_t placement, const std::vector<std::string>& lines)`
-- `LegendBox& AddLegend(double_t xPos, double_t yPos, const std::optional<std::string>& title = {})`
-- `LegendBox& AddLegend(const std::optional<std::string>& title = {})`
-- `LegendBox& AddLegend(box_placement_t placement, const std::optional<std::string>& title = {})`
-- `ImageBox& AddImage(double_t xPos, double_t yPos, const std::string& path)`
-- `ImageBox& AddImage(const std::string& path)`
-- `ImageBox& AddImage(box_placement_t placement, const std::string& path)`
-- `Shape& AddLine(std::pair<double_t, double_t> pos1, std::pair<double_t, double_t> pos2)` — not cut at the frame
-- `Shape& AddArrow(std::pair<double_t, double_t> pos1, std::pair<double_t, double_t> pos2)` — from pos1 to pos2, not cut at the frame
+- `Data& operator()(uint16_t dataID)` — as GetData
+- `Data& AddData(const std::string& name, const std::string& dataSource, const std::optional<std::string>& label = {})` — label: text of its legend row, may hold values of the data: "mean = <mean[.2f]>"
+- `Data& AddData(const Data& data, const std::optional<std::string>& label = {})` — data prepared before, e.g. from a template
+- `Data& AddFunction(const std::string& function, const std::optional<std::string>& label = {})` — formula as for a TF1, e.g. "sin(x)/x"; of x and y: a 2d function
+- `Data& AddPoints(const std::vector<double_t>& x, const std::vector<double_t>& y, const std::optional<std::string>& label = {})` — points at (x[i], y[i])
+- `Data& AddPoints(const std::vector<std::pair<double_t, double_t>>& positions, const std::optional<std::string>& label = {})` — points given as pairs (x, y)
+- `Ratio& AddRatio(const Data& numerator, const Data& denominator, const std::optional<std::string>& label = {})` — looks like the numerator; without a data source the denominator takes that of the numerator
+- `Ratio& AddRatio(const Ratio& ratio, const std::optional<std::string>& label = {})` — ratio prepared before
+- `Ratio& AddRatio(const std::string& numeratorName, const std::string& numeratorDataSource, const std::string& denominatorName, const std::string& denominatorDataSource, const std::optional<std::string>& label = {})` — names and data sources of numerator and denominator
+- `TextBox& AddText(double_t xPos, double_t yPos, const std::string& text)` — upper left corner, fractions of the frame
+- `TextBox& AddText(double_t xPos, double_t yPos, const std::vector<std::string>& lines)` — upper left corner, fractions of the frame, one text per line
+- `TextBox& AddText(const std::string& text)` — placed automatically where it covers no data
+- `TextBox& AddText(const std::vector<std::string>& lines)` — placed automatically where it covers no data, one text per line
+- `TextBox& AddText(box_placement_t placement, const std::string& text)` — as close as possible to this corner of the frame
+- `TextBox& AddText(box_placement_t placement, const std::vector<std::string>& lines)` — as close as possible to this corner of the frame, one text per line
+- `LegendBox& AddLegend(double_t xPos, double_t yPos, const std::optional<std::string>& title = {})` — upper left corner, fractions of the frame; its rows are the data with a label
+- `LegendBox& AddLegend(const std::optional<std::string>& title = {})` — placed automatically where it covers no data; its rows are the data with a label
+- `LegendBox& AddLegend(box_placement_t placement, const std::optional<std::string>& title = {})` — as close as possible to this corner of the frame; its rows are the data with a label
+- `ImageBox& AddImage(double_t xPos, double_t yPos, const std::string& path)` — image file (png, jpg, ...), upper left corner, fractions of the frame; default width: 0.2 of the frame
+- `ImageBox& AddImage(const std::string& path)` — image file, placed automatically where it covers no data
+- `ImageBox& AddImage(box_placement_t placement, const std::string& path)` — image file, as close as possible to this corner of the frame
+- `Shape& AddLine(std::pair<double_t, double_t> pos1, std::pair<double_t, double_t> pos2)` — from pos1 to pos2 in axis values, not cut at the frame
+- `Shape& AddArrow(std::pair<double_t, double_t> pos1, std::pair<double_t, double_t> pos2)` — from pos1 to pos2 in axis values, not cut at the frame
 - `Shape& AddVerticalLine(double_t x)` — over the height of the frame
 - `Shape& AddHorizontalLine(double_t y)` — over the width of the frame
-- `Shape& AddRegion(std::pair<double_t, double_t> pos1, std::pair<double_t, double_t> pos2)` — rectangle between two corners, cut at the frame
-- `Shape& AddRegionX(double_t x1, double_t x2)` — over the height of the frame
-- `Shape& AddRegionY(double_t y1, double_t y2)` — over the width of the frame
-- `Shape& AddEllipse(std::pair<double_t, double_t> center, double_t radiusX, double_t radiusY)`
-- `Shape& AddPolygon(const std::vector<std::pair<double_t, double_t>>& points)` — closed automatically, cut at the frame
-- `Axis& GetAxis(const char axis)`
-- `Data& GetData(uint16_t dataID)`
-- `LegendBox& GetLegend(uint8_t legendID)`
-- `TextBox& GetText(uint8_t textID)`
-- `Shape& GetShape(uint8_t shapeID)`
-- `ImageBox& GetImage(uint8_t imageID)`
-- `Data& SetRefFunc(const std::string& refFunc)` — "": no reference function, also not the one of the base plot or of pad 0
-- `Data& SetFrame(const std::string& name, const std::string& dataSource)` — input that only defines the axis frame (not drawn, not numbered)
-- `Data& SetFrame(const Data& data)`
-- `Pad& SetPosition(double_t xlow, double_t ylow, double_t xup, double_t yup)`
-- `Pad& SetMargins(float_t top, float_t bottom, float_t left, float_t right)`
-- `Pad& SetTopMargin(float_t top)`
-- `Pad& SetBottomMargin(float_t bottom)`
-- `Pad& SetRightMargin(float_t right)`
-- `Pad& SetLeftMargin(float_t left)`
-- `Pad& SetView(double_t theta, double_t phi)` — 3d drawings (lego, surf, triangles, 3d points), degrees: theta above the x-y plane, phi around the z axis (ROOT: 30, 30)
-- `Pad& SetPalette(int32_t palette, std::optional<float_t> alpha = {})`
-- `Pad& SetPalette(const std::vector<std::tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})`
-- `Pad& SetPalette(const std::vector<std::pair<color_t, float_t>>& gradient, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})`
-- `Pad& SetDefaultTextSize(float_t size)`
+- `Shape& AddRegion(std::pair<double_t, double_t> pos1, std::pair<double_t, double_t> pos2)` — rectangle between two corners in axis values, cut at the frame
+- `Shape& AddRegionX(double_t x1, double_t x2)` — from x1 to x2 over the height of the frame
+- `Shape& AddRegionY(double_t y1, double_t y2)` — from y1 to y2 over the width of the frame
+- `Shape& AddEllipse(std::pair<double_t, double_t> center, double_t radiusX, double_t radiusY)` — centre and radii in axis values
+- `Shape& AddPolygon(const std::vector<std::pair<double_t, double_t>>& points)` — corners in axis values, closed automatically, cut at the frame
+- `Axis& GetAxis(const char axis)` — 'X', 'Y', 'Z', or 'C' for the colour scale of a 3d histogram
+- `Data& GetData(uint16_t dataID)` — number in the order added, counted from 1
+- `LegendBox& GetLegend(uint8_t legendID)` — number in the order added, counted from 1
+- `TextBox& GetText(uint8_t textID)` — number in the order added, counted from 1
+- `Shape& GetShape(uint8_t shapeID)` — number in the order added, counted from 1
+- `ImageBox& GetImage(uint8_t imageID)` — number in the order added, counted from 1
+- `Data& SetRefFunc(const std::string& refFunc)` — function drawn behind the data, e.g. "1" in a ratio pad; "": none, also not that of the base plot
+- `Data& SetFrame(const std::string& name, const std::string& dataSource)` — data that only defines the axes: not drawn, not numbered
+- `Data& SetFrame(const Data& data)` — data that only defines the axes: not drawn, not numbered
+- `Pad& SetPosition(double_t xlow, double_t ylow, double_t xup, double_t yup)` — lower left and upper right corner, fractions of the plot
+- `Pad& SetMargins(float_t top, float_t bottom, float_t left, float_t right)` — space around the frame, fractions of the pad
+- `Pad& SetTopMargin(float_t top)` — fraction of the pad height
+- `Pad& SetBottomMargin(float_t bottom)` — fraction of the pad height
+- `Pad& SetRightMargin(float_t right)` — fraction of the pad width
+- `Pad& SetLeftMargin(float_t left)` — fraction of the pad width
+- `Pad& SetView(double_t theta, double_t phi)` — direction of 3d views, degrees: theta above the x-y plane, phi around the z axis (ROOT: 30, 30)
+- `Pad& SetPalette(int32_t palette, std::optional<float_t> alpha = {})` — colours of 2d and 3d data: ROOT's palette, e.g. kBird; alpha: 0 (transparent) to 1 (opaque)
+- `Pad& SetPalette(const std::vector<std::tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})` — gradient through (r, g, b, position), all from 0 to 1 (default: 255 colours)
+- `Pad& SetPalette(const std::vector<std::pair<color_t, float_t>>& gradient, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})` — gradient through (colour, position), positions from 0 to 1 (default: 255 colours)
+- `Pad& SetDefaultTextSize(float_t size)` — fraction of the shorter side of the pad, e.g. 0.04, or pixels for fonts ending in 3, e.g. 43
 - `Pad& SetDefaultTextColor(color_t color)`
-- `Pad& SetDefaultTextAlpha(float_t alpha)`
-- `Pad& SetDefaultTextFont(int16_t font)`
-- `Pad& SetDefaultAlpha(float_t alpha)`
-- `Pad& SetDefaultColors(const std::vector<color_t>& colors)`
-- `Pad& SetDefaultColors(const std::vector<std::tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})`
-- `Pad& SetDefaultColors(const std::vector<std::pair<color_t, float_t>>& gradient, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})`
-- `Pad& SetDefaultMarkerAlpha(float_t alpha)`
-- `Pad& SetDefaultMarkerSize(float_t size)`
-- `Pad& SetDefaultMarkerColors(const std::vector<color_t>& colors)`
-- `Pad& SetDefaultMarkerColors(const std::vector<std::tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})`
-- `Pad& SetDefaultMarkerColors(const std::vector<std::pair<color_t, float_t>>& gradient, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})`
-- `Pad& SetDefaultMarkerStyles(const std::vector<int16_t>& styles)`
-- `Pad& SetDefaultLineAlpha(float_t alpha)`
-- `Pad& SetDefaultLineWidth(float_t width)`
-- `Pad& SetDefaultLineColors(const std::vector<color_t>& colors)`
-- `Pad& SetDefaultLineColors(const std::vector<std::tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})`
-- `Pad& SetDefaultLineColors(const std::vector<std::pair<color_t, float_t>>& gradient, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})`
-- `Pad& SetDefaultLineStyles(const std::vector<int16_t>& styles)`
-- `Pad& SetDefaultFillAlpha(float_t alpha)`
-- `Pad& SetDefaultFillColors(const std::vector<color_t>& colors)`
-- `Pad& SetDefaultFillColors(const std::vector<std::tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})`
-- `Pad& SetDefaultFillColors(const std::vector<std::pair<color_t, float_t>>& gradient, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})`
-- `Pad& SetDefaultFillStyles(const std::vector<int16_t>& styles)`
-- `Pad& SetDefaultCandleBoxRange(float_t range)` — fraction of the entries within the box of a candle (ROOT: 0.5); whiskers of 1.5 box lengths change with it
-- `Pad& SetDefaultCandleWhiskerRange(float_t range)` — fraction of the entries within whiskers reaching to the extremes (candle_minmax, candle_meanline; ROOT: 1), no others
-- `Pad& SetDefaultBoxCoordinates(coordinates_t coordinates)` — of the legends, texts, statistics boxes and images that set none (default: frame_coordinates)
-- `Pad& SetDefaultShapeCoordinates(coordinates_t coordinates)` — of the shapes that set none (default: user_coordinates)
-- `Pad& SetTransparent()`
+- `Pad& SetDefaultTextAlpha(float_t alpha)` — 0 (transparent) to 1 (opaque)
+- `Pad& SetDefaultTextFont(int16_t font)` — ROOT's font number: 42 is Helvetica with sizes as fraction of the pad, 43 the same with sizes in pixels
+- `Pad& SetDefaultAlpha(float_t alpha)` — of markers, lines and fills, 0 (transparent) to 1 (opaque)
+- `Pad& SetDefaultColors(const std::vector<color_t>& colors)` — for markers, lines and fills: one per data in the order added, then again from the first
+- `Pad& SetDefaultColors(const std::vector<std::tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})` — for markers, lines and fills: gradient through (r, g, b, position), over nColors colours (default: one per data)
+- `Pad& SetDefaultColors(const std::vector<std::pair<color_t, float_t>>& gradient, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})` — for markers, lines and fills: gradient through (colour, position), over nColors colours (default: one per data)
+- `Pad& SetDefaultMarkerAlpha(float_t alpha)` — 0 (transparent) to 1 (opaque)
+- `Pad& SetDefaultMarkerSize(float_t size)` — 1 is 8 pixels (base plots: 1.4)
+- `Pad& SetDefaultMarkerColors(const std::vector<color_t>& colors)` — one per data in the order added, then again from the first
+- `Pad& SetDefaultMarkerColors(const std::vector<std::tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})` — gradient through (r, g, b, position), over nColors colours (default: one per data)
+- `Pad& SetDefaultMarkerColors(const std::vector<std::pair<color_t, float_t>>& gradient, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})` — gradient through (colour, position), over nColors colours (default: one per data)
+- `Pad& SetDefaultMarkerStyles(const std::vector<int16_t>& styles)` — one per data in the order added, then again from the first
+- `Pad& SetDefaultLineAlpha(float_t alpha)` — 0 (transparent) to 1 (opaque)
+- `Pad& SetDefaultLineWidth(float_t width)` — pixels, whole numbers (base plots: 5)
+- `Pad& SetDefaultLineColors(const std::vector<color_t>& colors)` — one per data in the order added, then again from the first
+- `Pad& SetDefaultLineColors(const std::vector<std::tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})` — gradient through (r, g, b, position), over nColors colours (default: one per data)
+- `Pad& SetDefaultLineColors(const std::vector<std::pair<color_t, float_t>>& gradient, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})` — gradient through (colour, position), over nColors colours (default: one per data)
+- `Pad& SetDefaultLineStyles(const std::vector<int16_t>& styles)` — one per data in the order added, then again from the first
+- `Pad& SetDefaultFillAlpha(float_t alpha)` — 0 (transparent) to 1 (opaque)
+- `Pad& SetDefaultFillColors(const std::vector<color_t>& colors)` — one per data in the order added, then again from the first
+- `Pad& SetDefaultFillColors(const std::vector<std::tuple<float_t, float_t, float_t, float_t>>& rgbEndpoints, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})` — gradient through (r, g, b, position), over nColors colours (default: one per data)
+- `Pad& SetDefaultFillColors(const std::vector<std::pair<color_t, float_t>>& gradient, std::optional<float_t> alpha = {}, std::optional<int32_t> nColors = {})` — gradient through (colour, position), over nColors colours (default: one per data)
+- `Pad& SetDefaultFillStyles(const std::vector<int16_t>& styles)` — one per data in the order added, then again from the first
+- `Pad& SetDefaultCandleBoxRange(float_t range)` — fraction of the entries within the box of a candle (ROOT: 0.5)
+- `Pad& SetDefaultCandleWhiskerRange(float_t range)` — fraction of the entries within the whiskers of candle_minmax and candle_meanline (ROOT: 1)
+- `Pad& SetDefaultBoxCoordinates(coordinates_t coordinates)` — of legends, texts, statistics boxes and images that set none (default: frame_coordinates)
+- `Pad& SetDefaultShapeCoordinates(coordinates_t coordinates)` — of shapes that set none (default: user_coordinates)
+- `Pad& SetTransparent()` — no background fill
 - `Pad& SetFrameFill(int16_t style, color_t color, float_t alpha = 1.f)`
 - `Pad& SetFrameFillColor(color_t color)`
-- `Pad& SetFrameFillStyle(int16_t style)`
-- `Pad& SetFrameFillAlpha(float_t alpha)`
+- `Pad& SetFrameFillStyle(int16_t style)` — as SetFillStyle
+- `Pad& SetFrameFillAlpha(float_t alpha)` — 0 (transparent) to 1 (opaque)
 - `Pad& SetFrameBorder(int16_t style, float_t width, color_t color, float_t alpha = 1.f)`
 - `Pad& SetFrameBorderColor(color_t color)`
-- `Pad& SetFrameBorderAlpha(float_t alpha)`
-- `Pad& SetFrameBorderStyle(int16_t style)`
-- `Pad& SetFrameBorderWidth(float_t width)`
-- `Pad& SetFrameTransparent()`
-- `Pad& SetRedrawAxes(bool redraw = true)`
-- `Pad& AcceptHint(const std::string& id)` — the hint with this id (printed after it) is meant: not given again for this pad (pad 0: for all pads)
+- `Pad& SetFrameBorderAlpha(float_t alpha)` — 0 (transparent) to 1 (opaque)
+- `Pad& SetFrameBorderStyle(int16_t style)` — as SetLineStyle
+- `Pad& SetFrameBorderWidth(float_t width)` — pixels, whole numbers; 0: no border
+- `Pad& SetFrameTransparent()` — no fill inside the frame
+- `Pad& SetRedrawAxes(bool redraw = true)` — draws the axes again on top of the data, which may cover their ticks (base plots: on for 2d)
+- `Pad& AcceptHint(const std::string& id)` — the hint with this id (printed after it) is meant and not given again for this pad; pad 0: for all pads
 - `color_t`: a ROOT colour (`kRed + 1`, `632`), `"#rrggbb"` or `{r, g, b}` from 0 to 1 (Python: tuple); transparency with the alpha setters
 
 ## Plot::Pad::Axis
 
 - `Axis()` — C++ only
-- `Axis& SetTitle(const std::string& title)`
-- `Axis& SetRange(double_t min, double_t max)`
-- `Axis& SetRange()` — removes the range set before: the axis follows the data
-- `Axis& SetMaxRange(double_t max)`
-- `Axis& SetMinRange(double_t min)`
-- `Axis& SetRoomAboveMax(double_t frameFraction)` — fraction of the frame kept free above everything drawn in the pad (0.3: the data end 30 % below the top)
-- `Axis& SetRoomBelowMin(double_t frameFraction)` — fraction of the frame kept free below everything drawn in the pad
-- `Axis& SetColor(color_t color)`
-- `Axis& SetAxisColor(color_t color)`
-- `Axis& SetAxisAlpha(float_t alpha)`
-- `Axis& SetNumDivisions(int32_t numDivisions)`
-- `Axis& SetMaxDigits(int32_t maxDigits)`
-- `Axis& SetTickLength(float_t tickLength)`
-- `Axis& SetTitleFont(int16_t font)`
-- `Axis& SetLabelFont(int16_t font)`
-- `Axis& SetTitleSize(float_t size)`
-- `Axis& SetLabelSize(float_t size)`
+- `Axis& SetTitle(const std::string& title)` — written as in ROOT, e.g. "#it{p}_{T} (GeV/#it{c})"; without it the title stored with the data is shown
+- `Axis& SetRange(double_t min, double_t max)` — without a range the axis follows the data
+- `Axis& SetRange()` — removes the range set before
+- `Axis& SetMaxRange(double_t max)` — upper end only, the lower one stays as it is
+- `Axis& SetMinRange(double_t min)` — lower end only, the upper one stays as it is
+- `Axis& SetRoomAboveMax(double_t frameFraction)` — free space above the data, fraction of the frame: 0.3 leaves the upper 30 % empty, e.g. for a legend (not used if the maximum is set)
+- `Axis& SetRoomBelowMin(double_t frameFraction)` — free space below the data, fraction of the frame (not used if the minimum is set)
+- `Axis& SetColor(color_t color)` — line, ticks, labels and title
+- `Axis& SetAxisColor(color_t color)` — line and ticks only
+- `Axis& SetAxisAlpha(float_t alpha)` — line and ticks only, 0 (transparent) to 1 (opaque)
+- `Axis& SetNumDivisions(int32_t numDivisions)` — 510: about 10 intervals of 5 small ones each, at round values; -510: exactly 10 and 5 (ROOT: 510)
+- `Axis& SetMaxDigits(int32_t maxDigits)` — longer numbers are written with a common power of ten at the end of the axis (ROOT: 5, base plots: 3)
+- `Axis& SetTickLength(float_t tickLength)` — fraction of the frame, negative: ticks to the outside (ROOT: 0.03)
+- `Axis& SetTitleFont(int16_t font)` — ROOT's font number: 42 is Helvetica with sizes as fraction of the pad, 43 the same with sizes in pixels
+- `Axis& SetLabelFont(int16_t font)` — as SetTitleFont
+- `Axis& SetTitleSize(float_t size)` — fraction of the shorter side of the pad, e.g. 0.05, or pixels for fonts ending in 3, e.g. 43; 0: no title
+- `Axis& SetLabelSize(float_t size)` — as SetTitleSize, 0: no labels
 - `Axis& SetTitleColor(color_t color)`
 - `Axis& SetLabelColor(color_t color)`
-- `Axis& SetTitleAlpha(float_t alpha)`
-- `Axis& SetLabelAlpha(float_t alpha)`
-- `Axis& SetTitleOffset(float_t offset)`
-- `Axis& SetLabelOffset(float_t offset)`
-- `Axis& SetLabelAngle(float_t angle)` — degrees, counter-clockwise: alphanumeric bin labels of an x axis (ROOT tilts no other labels)
-- `Axis& SetTitleCenter(bool center = true)`
-- `Axis& SetLabelCenter(bool center = true)`
-- `Axis& SetLog(bool isLog = true)`
-- `Axis& SetGrid(bool isGrid = true)`
-- `Axis& SetOppositeTicks(bool isOppositeTicks = true)`
-- `Axis& SetNoExponent(bool isNoExponent = true)`
-- `Axis& SetMoreLogLabels(bool isMoreLogLabels = true)` — log axis: also label 2 to 9 times the powers of ten (ROOT leaves out those that would overlap)
-- `Axis& SetMoreLogLabelsIfFew(bool isMoreLogLabelsIfFew = true)` — log axis: SetMoreLogLabels where its range holds fewer than three powers of ten (set on x by the base plots); SetMoreLogLabels decides where set
-- `Axis& SetHideClippedLabels(bool hide = true)` — drop a label whose text would reach beyond the pad (e.g. at the edge shared with a touching pad); on by default in the base plots, false keeps the labels
-- `Axis& SetColorScaleOffset(float_t offset)` — Z axis (C for a 3d histogram): distance of the colour scale from the frame, fraction of the pad width (ROOT: 0.005)
-- `Axis& SetColorScaleWidth(float_t width)` — Z axis (C for a 3d histogram): width of the colour scale, fraction of the pad width (ROOT: 0.045)
-- `Axis& SetTimeFormat(const std::string& timeFormat)`
-- `Axis& SetLabels(const std::vector<std::pair<double_t, std::string>>& labels = {})`
-- `Axis& SetTickOrientation(const std::string& tickOrientation)`
+- `Axis& SetTitleAlpha(float_t alpha)` — 0 (transparent) to 1 (opaque)
+- `Axis& SetLabelAlpha(float_t alpha)` — 0 (transparent) to 1 (opaque)
+- `Axis& SetTitleOffset(float_t offset)` — distance from the axis in units of 1.6 title sizes (ROOT: 1); Y and Z: 0 places it next to the widest label
+- `Axis& SetLabelOffset(float_t offset)` — distance from the axis, fraction of the pad (ROOT: 0.005)
+- `Axis& SetLabelAngle(float_t angle)` — degrees, counter-clockwise; only for text labels of the bins of an x axis
+- `Axis& SetTitleCenter(bool center = true)` — in the middle of the axis instead of at its end
+- `Axis& SetLabelCenter(bool center = true)` — between the ticks instead of at them
+- `Axis& SetLog(bool isLog = true)` — shows only positive values
+- `Axis& SetGrid(bool isGrid = true)` — lines across the frame at the main ticks; only X and Y
+- `Axis& SetOppositeTicks(bool isOppositeTicks = true)` — ticks also on the opposite side of the frame; only X and Y (base plots: on)
+- `Axis& SetNoExponent(bool isNoExponent = true)` — numbers written out: 20000 instead of 20 with a common power of ten, log axis: 0.01 instead of 10^{-2} (base plots: on for X)
+- `Axis& SetMoreLogLabels(bool isMoreLogLabels = true)` — log axis: labels also at 2 to 9 times the powers of ten, where they do not overlap
+- `Axis& SetMoreLogLabelsIfFew(bool isMoreLogLabelsIfFew = true)` — as SetMoreLogLabels, only if the range holds fewer than three powers of ten; SetMoreLogLabels wins if set (base plots: on for X)
+- `Axis& SetHideClippedLabels(bool hide = true)` — leaves out labels that would reach beyond the pad, e.g. where two pads touch (base plots: on)
+- `Axis& SetColorScaleOffset(float_t offset)` — distance of the colour scale from the frame, fraction of the pad width; only Z, C for a 3d histogram (ROOT: 0.005)
+- `Axis& SetColorScaleWidth(float_t width)` — width of the colour scale, fraction of the pad width; only Z, C for a 3d histogram (ROOT: 0.045)
+- `Axis& SetTimeFormat(const std::string& timeFormat)` — shows values in seconds as time, e.g. "%H:%M"; they count from 1995, or from 1970 (unix time) with "%F1970-01-01 00:00:00" at the end
+- `Axis& SetLabels(const std::vector<std::pair<double_t, std::string>>& labels = {})` — ticks and labels only at these values, e.g. {{0., "0"}, {3.14159, "#pi"}}, empty text: only the tick, no argument: automatic again; only X and Y
+- `Axis& SetTickOrientation(const std::string& tickOrientation)` — side of the ticks, "+-": both; X: "+" inside, "-" outside, Y: the other way round
 - `color_t`: a ROOT colour (`kRed + 1`, `632`), `"#rrggbb"` or `{r, g, b}` from 0 to 1 (Python: tuple); transparency with the alpha setters
 
 ## Plot::Pad::Data
 *every setter returns the Data, so calls can be chained; also has the marker, line and fill setters*
 
 - `Data()`
-- `Data(const std::string& name, const std::string& dataSource = {}, const std::optional<std::string>& label = {})` — without data source only as denominator of a ratio (takes the numerator's)
-- `Data operator()(const std::string& name, const std::optional<std::string>& dataSource = {})`
-- `Ratio& AsRatio()`
+- `Data(const std::string& name, const std::string& dataSource = {}, const std::optional<std::string>& label = {})` — without data source only as denominator of a ratio: that of the numerator
+- `Data operator()(const std::string& name, const std::optional<std::string>& dataSource = {})` — copy of this data as template, with another name and, if given, another data source; of a ratio: its numerator with the look of the ratio
+- `Ratio& AsRatio()` — for ratios got with plot[padID](dataID); throws for other data
 - `Data& SetDataSource(const std::string& dataSource)`
-- `Data& ApplyStyle(const Data& style)` — takes over what is set of the look of other data: marker, line, fill, drawing option, legend row, ranges, ...
-- `Data& SetRangeX(double_t min, double_t max)`
-- `Data& SetRangeX()` — no range restriction in x
-- `Data& SetMaxRangeX(double_t max)`
-- `Data& SetMinRangeX(double_t min)`
-- `Data& SetRangeY(double_t min, double_t max)`
-- `Data& SetRangeY()` — no range restriction in y
-- `Data& SetMaxRangeY(double_t max)`
-- `Data& SetMinRangeY(double_t min)`
-- `Data& SetLegendLabel(const std::string& legendLabel)`
-- `Data& SetLegend(uint8_t legendID)`
-- `Data& SetLegendEntry(const LegendEntry& legendEntry)`
-- `LegendEntry& GetLegendEntry()` — the look of the data's legend row (made if not set yet): plot[1](2).GetLegendEntry().AddSymbolOf(1)
-- `Data& SetDrawOption(const std::string& drawOption)`
-- `Data& SetDrawOption(draw_option_t optionAlias)`
-- `Data& SetDrawOption()`
-- `Data& SetTextFormat(const std::string& textFormat)`
-- `Data& SetTextAngle(float_t angle)` — degrees, of the values written by text and points_text (ROOT: 0 to 90)
-- `Data& SetShowStats(const std::string& format = "emr", const std::optional<std::string>& title = {})`
-- `Data& SetStatsBox(const StatsBox& statsBox)`
-- `Data& SetColor(color_t color)`
-- `Data& SetAlpha(float_t alpha)`
-- `Data& SetDefinesFrame(bool define = true)` — this data (drawn as usual) defines the axis frame; the last one in a pad wins
-- `Data& SetKeepInputStyle(bool keep = true)` — line, marker and fill stored with the input win over the defaults of the pad
-- `Data& SetContours(const std::vector<double>& contours)` — colour levels (also of the colour scale, if this is the first map of the pad)
-- `Data& SetContours(int32_t nContours)` — n equal colour levels (a 3d histogram: its boxes too)
-- `Data& SetNpx(int32_t nx, std::optional<int32_t> ny = {})`
-- `Data& Normalize()` — the sum of the bins becomes 1
-- `Data& Normalize(double_t min, double_t max)`
-- `Data& NormalizeArea()` — the area (contents times bin widths, added up) becomes 1; for data already divided by the bin widths (e.g. dN/dpT), counts need Density()
-- `Data& NormalizeArea(double_t min, double_t max)`
-- `Data& NormalizeToMaximum()`
-- `Data& NormalizeToMaximum(double_t min, double_t max)`
-- `Data& NormalizeColumns()`
-- `Data& NormalizeRows()`
-- `Data& Scale(double_t scaleFactor)`
-- `Data& DivideBinWidth(bool divideBinWidth = true)`
-- `Data& Density()`
-- `Data& RebinX(uint16_t nGroup)`
-- `Data& RebinY(uint16_t nGroup)`
-- `Data& RebinZ(uint16_t nGroup)`
-- `Data& RebinXY(uint16_t nGroupX, uint16_t nGroupY)`
-- `Data& RebinXYZ(uint16_t nGroupX, uint16_t nGroupY, uint16_t nGroupZ)`
-- `Data& RebinX(const std::vector<double_t>& edges)`
-- `Data& RebinY(const std::vector<double_t>& edges)`
-- `Data& RebinZ(const std::vector<double_t>& edges)`
-- `Data& ScaleX(double_t scaleFactor)`
-- `Data& ScaleY(double_t scaleFactor)`
-- `Data& ScaleZ(double_t scaleFactor)`
-- `Data& Smooth(uint16_t nIterSmooth = 1)`
-- `Data& Cumulative(bool forward = true)`
-- `Data& Project(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})`
-- `Data& ProjectX()` — onto x, range in y (2d and 3d histos)
-- `Data& ProjectX(double_t minY, double_t maxY, std::optional<range_unit_t> unit = {})`
-- `Data& ProjectY()` — onto y, range in x (2d and 3d histos)
-- `Data& ProjectY(double_t minX, double_t maxX, std::optional<range_unit_t> unit = {})`
-- `Data& Profile(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})` — mean of the only axis besides dims, along dims
-- `Data& Profile(uint8_t averagedAxis, const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})` — mean of averagedAxis along dims
-- `Data& ProfileX()` — for 2d histos
-- `Data& ProfileX(double_t minY, double_t maxY, std::optional<range_unit_t> unit = {})`
-- `Data& ProfileY()` — for 2d histos
-- `Data& ProfileY(double_t minX, double_t maxX, std::optional<range_unit_t> unit = {})`
-- `Data& Project(const std::vector<data_dim_t>& dataDims, std::optional<std::string> weight = {})`
-- `Data& Project1D(data_dim_t x, std::optional<std::string> weight = {})`
-- `Data& Project2D(data_dim_t x, data_dim_t y, std::optional<std::string> weight = {})`
-- `Data& Scatter(const std::string& x, const std::string& y)`
-- `Data& Scatter(const std::string& x, const std::string& y, const std::string& xErr, const std::string& yErr)`
-- `Data& Scatter(const std::string& x, const std::string& y, const std::string& xErrLow, const std::string& xErrHigh, const std::string& yErrLow, const std::string& yErrHigh)`
-- `Data& Scatter(const std::string& x, const std::string& y, const std::string& z)`
-- `Data& Profile(const std::vector<data_dim_t>& dataDims, const std::string& profile, std::optional<std::string> weight = {})`
-- `Data& Profile1D(data_dim_t x, const std::string& profile, std::optional<std::string> weight = {})`
-- `Data& Profile2D(data_dim_t x, data_dim_t y, const std::string& profile, std::optional<std::string> weight = {})`
-- `Data& Efficiency1D(data_dim_t x, const std::string& passed, std::optional<std::string> weight = {})`
-- `Data& Efficiency2D(data_dim_t x, data_dim_t y, const std::string& passed, std::optional<std::string> weight = {})`
-- `Data& Define(const std::string& key, const std::string& value)`
-- `Data& Filter(const std::string& filter)`
-- `Data& Join(const join_tree_t& tree, const std::vector<std::string>& keys = {}, const std::string& alias = "", bool keepUnmatched = false)`
-- `Data& JoinByIndex(const join_tree_t& tree, const std::string& indexColumn, const std::string& alias = "", bool keepUnmatched = false)`
-- `Data& Entries(uint32_t nEntries)`
-- `Data& Entries(uint32_t entryMin, uint32_t entryMax)`
+- `Data& ApplyStyle(const Data& style)` — takes over the look set in other data: colours, markers, lines, drawing option, legend row, ranges, ...
+- `Data& SetRangeX(double_t min, double_t max)` — draws the data only in this range
+- `Data& SetRangeX()` — removes the range set before
+- `Data& SetMaxRangeX(double_t max)` — upper end only, the lower one stays as it is
+- `Data& SetMinRangeX(double_t min)` — lower end only, the upper one stays as it is
+- `Data& SetRangeY(double_t min, double_t max)` — draws the data only in this range; lines of a 1d histogram go on along its edge, its points are all drawn
+- `Data& SetRangeY()` — removes the range set before
+- `Data& SetMaxRangeY(double_t max)` — upper end only, the lower one stays as it is
+- `Data& SetMinRangeY(double_t min)` — lower end only, the upper one stays as it is
+- `Data& SetLegendLabel(const std::string& legendLabel)` — text of the legend row, may hold values of the data: "mean = <mean[.2f]>"; "": no row
+- `Data& SetLegend(uint8_t legendID)` — number of the legend in the pad, counted from 1 (default: 1)
+- `Data& SetLegendEntry(const LegendEntry& legendEntry)` — look and place of the legend row, prepared before
+- `LegendEntry& GetLegendEntry()` — legend row of the data, to change its look or place
+- `Data& SetDrawOption(const std::string& drawOption)` — option string as in ROOT, e.g. "HIST C"
+- `Data& SetDrawOption(draw_option_t optionAlias)` — how the data is drawn, e.g. points, curve, band, colz
+- `Data& SetDrawOption()` — removes the option set before, the default fits the data
+- `Data& SetTextFormat(const std::string& textFormat)` — format of values written by text and points_text, e.g. ".2f" (default: "g")
+- `Data& SetTextAngle(float_t angle)` — angle of values written by text and points_text, 0 to 90 degrees
+- `Data& SetShowStats(const std::string& format = "emr", const std::optional<std::string>& title = {})` — statistics box of a histogram; letters of TStyle::SetOptStat, e.g. e entries, m mean, r standard deviation; title: its first line
+- `Data& SetStatsBox(const StatsBox& statsBox)` — place and look of the statistics box
+- `Data& SetColor(color_t color)` — marker, line and fill
+- `Data& SetAlpha(float_t alpha)` — marker, line and fill, 0 (transparent) to 1 (opaque)
+- `Data& SetDefinesFrame(bool define = true)` — the axes follow this data instead of the first; the last one set in a pad wins
+- `Data& SetKeepInputStyle(bool keep = true)` — markers, lines and fills stored with the input win over the defaults of the pad
+- `Data& SetContours(const std::vector<double>& contours)` — colour levels at these values; the first map of the pad also sets those of the colour scale
+- `Data& SetContours(int32_t nContours)` — number of equal colour levels
+- `Data& SetNpx(int32_t nx, std::optional<int32_t> ny = {})` — number of points a function is drawn with, in x and y (ROOT: 100 for 1d, 30 for 2d; AddFunction: 1000 for 1d)
+- `Data& Normalize()` — sum of the bins becomes 1; with DivideBinWidth the area
+- `Data& Normalize(double_t min, double_t max)` — as Normalize, but only the bins (points) in this x range count; an infinite limit leaves its side open
+- `Data& NormalizeArea()` — area (contents times bin widths) becomes 1, for data already divided by the bin widths; for counts use Density
+- `Data& NormalizeArea(double_t min, double_t max)` — as NormalizeArea, but only the bins (points) in this x range count; an infinite limit leaves its side open
+- `Data& NormalizeToMaximum()` — highest bin becomes 1
+- `Data& NormalizeToMaximum(double_t min, double_t max)` — as NormalizeToMaximum, but only the bins (points) in this x range count; an infinite limit leaves its side open
+- `Data& NormalizeColumns()` — 2d histograms: sum of the bins at each x becomes 1
+- `Data& NormalizeRows()` — 2d histograms: sum of the bins at each y becomes 1
+- `Data& Scale(double_t scaleFactor)` — multiplies the contents
+- `Data& DivideBinWidth(bool divideBinWidth = true)` — divides the contents by the bin widths (2d: areas)
+- `Data& Density()` — probability density from counts: as DivideBinWidth and Normalize
+- `Data& RebinX(uint16_t nGroup)` — merges groups of this many bins
+- `Data& RebinY(uint16_t nGroup)` — merges groups of this many bins
+- `Data& RebinZ(uint16_t nGroup)` — merges groups of this many bins
+- `Data& RebinXY(uint16_t nGroupX, uint16_t nGroupY)` — as RebinX and RebinY
+- `Data& RebinXYZ(uint16_t nGroupX, uint16_t nGroupY, uint16_t nGroupZ)` — as RebinX, RebinY and RebinZ
+- `Data& RebinX(const std::vector<double_t>& edges)` — merges the bins between these edges, which must be bin edges of the input
+- `Data& RebinY(const std::vector<double_t>& edges)` — merges the bins between these edges, which must be bin edges of the input
+- `Data& RebinZ(const std::vector<double_t>& edges)` — merges the bins between these edges, which must be bin edges of the input
+- `Data& ScaleX(double_t scaleFactor)` — multiplies the x values, e.g. to change the unit
+- `Data& ScaleY(double_t scaleFactor)` — multiplies the y values; 1d data: as Scale
+- `Data& ScaleZ(double_t scaleFactor)` — multiplies the z values; 2d data: as Scale
+- `Data& Smooth(uint16_t nIterSmooth = 1)` — number of times ROOT's smoothing is applied (2d: only once)
+- `Data& Cumulative(bool forward = true)` — running sum of the bins of a 1d histogram, from the first bin or with false from the last
+- `Data& Project(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})` — histogram along the axes dims (0: x, 1: y, ...); ranges (axis, min, max) of the others: axis values, or bin numbers with bin_numbers as last argument
+- `Data& ProjectX()` — onto x, over all y (and z)
+- `Data& ProjectX(double_t minY, double_t maxY, std::optional<range_unit_t> unit = {})` — onto x, over this range in y; with bin_numbers as last argument in bins
+- `Data& ProjectY()` — onto y, over all x (and z)
+- `Data& ProjectY(double_t minX, double_t maxX, std::optional<range_unit_t> unit = {})` — onto y, over this range in x; with bin_numbers as last argument in bins
+- `Data& Profile(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})` — mean of the only axis besides dims, along the axes dims; ranges as for Project
+- `Data& Profile(uint8_t averagedAxis, const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})` — mean of averagedAxis along the axes dims; ranges as for Project
+- `Data& ProfileX()` — 2d histograms: mean of y along x
+- `Data& ProfileX(double_t minY, double_t maxY, std::optional<range_unit_t> unit = {})` — as ProfileX, over this range in y; with bin_numbers as last argument in bins
+- `Data& ProfileY()` — 2d histograms: mean of x along y
+- `Data& ProfileY(double_t minX, double_t maxX, std::optional<range_unit_t> unit = {})` — as ProfileY, over this range in x; with bin_numbers as last argument in bins
+- `Data& Project(const std::vector<data_dim_t>& dataDims, std::optional<std::string> weight = {})` — histogram of up to three columns of a tree or table; weight: expression each row counts with
+- `Data& Project1D(data_dim_t x, std::optional<std::string> weight = {})` — histogram of a column or expression of a tree or table, e.g. "sqrt(x*x + y*y)"; weight: expression each row counts with
+- `Data& Project2D(data_dim_t x, data_dim_t y, std::optional<std::string> weight = {})` — 2d histogram of two columns or expressions; weight: expression each row counts with
+- `Data& Scatter(const std::string& x, const std::string& y)` — graph with a point per row of a tree or table, from columns or expressions
+- `Data& Scatter(const std::string& x, const std::string& y, const std::string& xErr, const std::string& yErr)` — as Scatter(x, y), with symmetric errors
+- `Data& Scatter(const std::string& x, const std::string& y, const std::string& xErrLow, const std::string& xErrHigh, const std::string& yErrLow, const std::string& yErrHigh)` — as Scatter(x, y), with asymmetric errors
+- `Data& Scatter(const std::string& x, const std::string& y, const std::string& z)` — points in 3d (a 2d graph), e.g. drawn as points_colz or triangles
+- `Data& Profile(const std::vector<data_dim_t>& dataDims, const std::string& profile, std::optional<std::string> weight = {})` — mean of the column profile in bins of one or two others; weight: expression each row counts with
+- `Data& Profile1D(data_dim_t x, const std::string& profile, std::optional<std::string> weight = {})` — mean of the column profile in bins of x; weight: expression each row counts with
+- `Data& Profile2D(data_dim_t x, data_dim_t y, const std::string& profile, std::optional<std::string> weight = {})` — mean of the column profile in bins of x and y; weight: expression each row counts with
+- `Data& Efficiency1D(data_dim_t x, const std::string& passed, std::optional<std::string> weight = {})` — fraction of the rows in bins of x for which the expression passed is true, with binomial errors
+- `Data& Efficiency2D(data_dim_t x, data_dim_t y, const std::string& passed, std::optional<std::string> weight = {})` — fraction of the rows in bins of x and y for which the expression passed is true
+- `Data& Define(const std::string& key, const std::string& value)` — new column key for use in expressions, value: its C++ expression
+- `Data& Filter(const std::string& filter)` — keeps only rows passing the C++ expression, e.g. "abs(eta) < 0.8"; several calls: all must pass
+- `Data& Join(const join_tree_t& tree, const std::vector<std::string>& keys = {}, const std::string& alias = "", bool keepUnmatched = false)` — adds the columns of another tree, as "alias.column" (default alias: name of the tree) or "column"; without keys row by row, with keys (one or two integer columns) by equal values, for a tree of the same data source within each input; rows without a match are skipped, or kept with keepUnmatched: "alias.matched" tells them, their joined columns are NaN, 0 or empty
+- `Data& JoinByIndex(const join_tree_t& tree, const std::string& indexColumn, const std::string& alias = "", bool keepUnmatched = false)` — as Join, for the row whose number indexColumn holds, counted within the joined tree of the same input, e.g. JoinByIndex("O2collision", "fIndexCollisions") for AO2D files; indexColumn may be a column of a tree joined before
+- `Data& Entries(uint32_t nEntries)` — only the first rows
+- `Data& Entries(uint32_t entryMin, uint32_t entryMax)` — only the rows from entryMin up to, not including, entryMax, counted from 0
 - `color_t`: a ROOT colour (`kRed + 1`, `632`), `"#rrggbb"` or `{r, g, b}` from 0 to 1 (Python: tuple); transparency with the alpha setters
 - `data_dim_t`: `"var"` (100 automatic bins; integer columns: bins of whole-number width), `{"var", nBins}`, `{"var", nBins, {min, max}}` or `{"var", {edges...}}` (Python: tuples)
 - `join_tree_t`: `"tree"` (same data source) or `{"tree", "dataSource"}` (Python: list)
@@ -298,14 +298,14 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 ## Plot::Pad::Ratio
 *has all setters, modifiers and selections of Data (returning the Ratio) except Scatter(x, y, z), plus the following*
 
-- `Ratio(const Data& numerator, const Data& denominator)` — inputs from numerator and denominator, appearance from numerator; a denominator without data source takes the numerator's
+- `Ratio(const Data& numerator, const Data& denominator)` — looks like the numerator; without a data source the denominator takes that of the numerator
 - `Ratio(const std::string& numeratorName, const std::string& numeratorDataSource, const std::string& denominatorName, const std::string& denominatorDataSource, const std::optional<std::string>& label = {})`
-- `Ratio& SetCorrelated(bool correlated = true)`
-- `Ratio& SetErrors(ratio_errors_t errors)` — whose errors the ratio carries (default both_errors)
-- `Ratio& Numer()` — following modifiers act on the numerator, before the division
-- `Ratio& Denom()` — following modifiers act on the denominator, before the division
-- `Ratio& Both()` — following modifiers act on numerator and denominator, before the division
-- `Ratio& Result()` — following modifiers act on the ratio itself (default)
+- `Ratio& SetCorrelated(bool correlated = true)` — numerator is part of the denominator, e.g. after a cut: binomial errors
+- `Ratio& SetErrors(ratio_errors_t errors)` — whose errors the ratio shows: both_errors (default), numer_errors or denom_errors
+- `Ratio& Numer()` — modifiers and selections called after it act on the numerator, before the division
+- `Ratio& Denom()` — modifiers and selections called after it act on the denominator, before the division
+- `Ratio& Both()` — modifiers and selections called after it act on numerator and denominator, before the division
+- `Ratio& Result()` — modifiers called after it act on the ratio itself (default)
 - `Ratio& Project(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges = {}, std::optional<range_unit_t> unit = {})`
 - `Ratio& ProjectX()`
 - `Ratio& ProjectX(double_t minY, double_t maxY, std::optional<range_unit_t> unit = {})`
@@ -340,11 +340,11 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 ## Plot::Pad::Box<BoxType>
 *common to TextBox, LegendBox and StatsBox, which also have the position, border, text and fill setters*
 
-- `BoxType& SetSize(double_t width, double_t height)`
-- `BoxType& SetTransparent()`
-- `BoxType& SetNoBox()`
-- `BoxType& SetMargin(float_t margin)`
-- `BoxType& SetLineSpacing(float_t lineSpacing)`
+- `BoxType& SetSize(double_t width, double_t height)` — width and height, fractions of the frame, with other coordinates of the pad (default: fits the text)
+- `BoxType& SetTransparent()` — no background fill
+- `BoxType& SetNoBox()` — no background fill and no border
+- `BoxType& SetMargin(float_t margin)` — space between border and text, fraction of the pad (legends and texts: 0.01)
+- `BoxType& SetLineSpacing(float_t lineSpacing)` — space between lines, in text heights (default: 0.3)
 
 ## Plot::Pad::TextBox
 
@@ -352,17 +352,17 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `TextBox(const std::vector<std::string>& lines)` — C++ only
 - `TextBox(double_t xPos, double_t yPos, const std::string& text)` — C++ only
 - `TextBox(double_t xPos, double_t yPos, const std::vector<std::string>& lines)` — C++ only
-- `TextBox& SetText(const std::string& text)` — lines separated by newlines
-- `TextBox& SetText(const std::vector<std::string>& lines)`
-- `TextBox& SetTextAlign(int16_t align)` — 11 to 33 (default 12; a digit 0: its default) for the lines in the box; a single line at (x, y) is aligned at that point (21: centred above it)
+- `TextBox& SetText(const std::string& text)` — lines separated by "\n", may hold values of the data: "<mean:1[.2f]>" of data 1
+- `TextBox& SetText(const std::vector<std::string>& lines)` — one text per line
+- `TextBox& SetTextAlign(int16_t align)` — ROOT's alignment, tens: left, centre, right (1 to 3), units: bottom, middle, top (1 to 3); a single line at a set position is aligned at that point, 21: centred above it (default: 12)
 
 ## Plot::Pad::ImageBox
 *an image file (e.g. a logo); in pdf files only with ROOT 6.42 or newer; also has the position setters*
 
 - `ImageBox(double_t xPos, double_t yPos, const std::string& path)` — C++ only
 - `ImageBox(const std::string& path)` — C++ only
-- `ImageBox& SetWidth(double_t width)` — fraction of the frame width, of the pad width in pad and user coordinates (no SetSize: one side may follow from the aspect ratio)
-- `ImageBox& SetHeight(double_t height)` — fraction of the frame height, of the pad height in pad and user coordinates
+- `ImageBox& SetWidth(double_t width)` — fraction of the frame, with other coordinates of the pad; the height follows from the image unless set
+- `ImageBox& SetHeight(double_t height)` — fraction of the frame, with other coordinates of the pad; the width follows from the image unless set
 
 ## Plot::Pad::StatsBox
 *placement and appearance of the statistics box of a data item (Data::SetStatsBox); has the setters of Box*
@@ -373,56 +373,56 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 
 - `LegendBox(const std::optional<std::string>& title = {})` — C++ only
 - `LegendBox(double_t xPos, double_t yPos, const std::optional<std::string>& title = {})` — C++ only
-- `LegendEntry& AddEntry(const std::string& label = "")` — a row of its own (with an empty label: an empty line)
-- `LegendEntry& AddDataEntry(uint8_t padID, uint16_t dataID)`
+- `LegendEntry& AddEntry(const std::string& label = "")` — row of its own; without label: an empty line
+- `LegendEntry& AddDataEntry(uint8_t padID, uint16_t dataID)` — row for data drawn in another pad, with its symbol, look and label
 - `LegendBox& SetTitle(const std::string& title)`
-- `LegendBox& SetNumColumns(uint8_t numColumns)`
-- `LegendBox& SetColumnSpacing(float_t spacing)` — space after the widest label of a column, in units of the text height (default 1)
-- `LegendBox& SetOrderTopDown(bool topDown = true)` — entries top to bottom, then the next column (default: left to right, then the next row)
-- `LegendBox& SetDefaultSymbolElements(const std::string& symbolElements)`
-- `LegendBox& SetDefaultColor(color_t color)`
-- `LegendBox& SetDefaultAlpha(float_t alpha)`
+- `LegendBox& SetNumColumns(uint8_t numColumns)` — default: 1
+- `LegendBox& SetColumnSpacing(float_t spacing)` — space between columns, in text heights (default: 1)
+- `LegendBox& SetOrderTopDown(bool topDown = true)` — fills the first column before the next one (default: row by row)
+- `LegendBox& SetDefaultSymbolElements(const std::string& symbolElements)` — for rows that set none, letters: L line, P marker, F fill, E error bar (default: as the data is drawn)
+- `LegendBox& SetDefaultColor(color_t color)` — marker, line and fill of the symbols
+- `LegendBox& SetDefaultAlpha(float_t alpha)` — marker, line and fill of the symbols, 0 (transparent) to 1 (opaque)
 - `LegendBox& SetDefaultLineColor(color_t color)`
-- `LegendBox& SetDefaultLineAlpha(float_t alpha)`
-- `LegendBox& SetDefaultLineStyle(int16_t style)`
-- `LegendBox& SetDefaultLineWidth(float_t width)`
+- `LegendBox& SetDefaultLineAlpha(float_t alpha)` — 0 (transparent) to 1 (opaque)
+- `LegendBox& SetDefaultLineStyle(int16_t style)` — as SetLineStyle
+- `LegendBox& SetDefaultLineWidth(float_t width)` — pixels, whole numbers
 - `LegendBox& SetDefaultMarkerColor(color_t color)`
-- `LegendBox& SetDefaultMarkerAlpha(float_t alpha)`
-- `LegendBox& SetDefaultMarkerStyle(int16_t style)`
-- `LegendBox& SetDefaultMarkerSize(float_t size)`
+- `LegendBox& SetDefaultMarkerAlpha(float_t alpha)` — 0 (transparent) to 1 (opaque)
+- `LegendBox& SetDefaultMarkerStyle(int16_t style)` — as SetMarkerStyle
+- `LegendBox& SetDefaultMarkerSize(float_t size)` — 1 is 8 pixels
 - `LegendBox& SetDefaultFillColor(color_t color)`
-- `LegendBox& SetDefaultFillAlpha(float_t alpha)`
-- `LegendBox& SetDefaultFillStyle(int16_t style)`
-- `LegendBox& SetSymbolColScale(float_t scale)`
+- `LegendBox& SetDefaultFillAlpha(float_t alpha)` — 0 (transparent) to 1 (opaque)
+- `LegendBox& SetDefaultFillStyle(int16_t style)` — as SetFillStyle
+- `LegendBox& SetSymbolColScale(float_t scale)` — factor for the width of the symbols (default: 1)
 - `color_t`: a ROOT colour (`kRed + 1`, `632`), `"#rrggbb"` or `{r, g, b}` from 0 to 1 (Python: tuple); transparency with the alpha setters
 
 ## Plot::Pad::Shape
 *a line, arrow, region, ellipse or polygon that is not data (Pad::AddLine, AddArrow, AddVerticalLine, AddRegionX, ...); also has the line and fill setters*
 
-- `Shape& SetPadCoordinates()` — positions (and radii of an ellipse) as fractions of the pad (0 to 1)
-- `Shape& SetFrameCoordinates()` — positions (and radii of an ellipse) as fractions of the frame ((0, 0): lower left, (1, 1): upper right corner)
-- `Shape& SetUserCoordinates()` — positions as axis values (default, see Pad::SetDefaultShapeCoordinates)
-- `Shape& SetBehindData()` — drawn after the frame and before the data (default: after the data)
-- `Shape& SetOnTop()` — drawn after the legends and texts (default: before them, so that they avoid it)
-- `Shape& SetArrowHead(const std::string& style)` — the option of TArrow: "|>" (default), ">", "<|>", "<>", "-|>-", ...
-- `Shape& SetArrowSize(float_t size)` — size of the arrow head as in ROOT: its length is 0.7 times this fraction of the longer side of the canvas (default 0.03)
-- `Shape& SetArc(double_t phiMin, double_t phiMax)` — part of an ellipse, in degrees (default: 0 to 360)
-- `Shape& SetRotation(double_t theta)` — rotation of an ellipse, in degrees
+- `Shape& SetPadCoordinates()` — positions and radii as fractions of the pad
+- `Shape& SetFrameCoordinates()` — positions and radii as fractions of the frame, (0, 0) is its lower left and (1, 1) its upper right corner
+- `Shape& SetUserCoordinates()` — positions and radii as axis values (default)
+- `Shape& SetBehindData()` — drawn before the data instead of after them
+- `Shape& SetOnTop()` — drawn after legends and texts, which then do not avoid it
+- `Shape& SetArrowHead(const std::string& style)` — option of TArrow, e.g. ">", "<|>", "-|>-" (default: "|>")
+- `Shape& SetArrowSize(float_t size)` — size of the head as in ROOT: its length is 0.7 times this fraction of the longer side of the plot (default: 0.03)
+- `Shape& SetArc(double_t phiMin, double_t phiMax)` — only this part of an ellipse, degrees (default: 0, 360)
+- `Shape& SetRotation(double_t theta)` — of an ellipse, degrees
 
 ## Plot::Pad::LegendEntry
 *a legend row: the appearance of the row of a data item (Data::GetLegendEntry, SetLegendEntry) or a row added with LegendBox::AddEntry; also has the marker, line, fill and text setters*
 
 - `LegendEntry()`
-- `LegendEntry& SetLabel(const std::string& label)`
-- `LegendEntry& SetRefData(uint16_t refDataID)`
-- `LegendEntry& SetSymbolElements(const std::string& symbolElements)`
-- `LegendEntry& AddSymbolOf(uint16_t dataID)`
-- `LegendEntry& AddSymbolOf(const std::vector<uint16_t>& dataIDs)`
-- `LegendEntry& AtTop()`
-- `LegendEntry& BeforeData(uint16_t dataID)`
-- `LegendEntry& AfterData(uint16_t dataID)`
-- `LegendEntry& SetColor(color_t color)`
-- `LegendEntry& SetAlpha(float_t alpha)`
+- `LegendEntry& SetLabel(const std::string& label)` — text of the row; for the row of a data item use Data::SetLegendLabel
+- `LegendEntry& SetRefData(uint16_t refDataID)` — number of the data whose symbol and values the row shows
+- `LegendEntry& SetSymbolElements(const std::string& symbolElements)` — letters: L line, P marker, F fill, E error bar (default: as the data is drawn)
+- `LegendEntry& AddSymbolOf(uint16_t dataID)` — the symbol also shows that of other data, e.g. a line over its band
+- `LegendEntry& AddSymbolOf(const std::vector<uint16_t>& dataIDs)` — the symbol also shows those of several other data
+- `LegendEntry& AtTop()` — row before all others
+- `LegendEntry& BeforeData(uint16_t dataID)` — row before that of the data with this number
+- `LegendEntry& AfterData(uint16_t dataID)` — row after that of the data with this number, e.g. a model drawn under the data but listed after it
+- `LegendEntry& SetColor(color_t color)` — marker, line and fill
+- `LegendEntry& SetAlpha(float_t alpha)` — marker, line and fill, 0 (transparent) to 1 (opaque)
 - `color_t`: a ROOT colour (`kRed + 1`, `632`), `"#rrggbb"` or `{r, g, b}` from 0 to 1 (Python: tuple); transparency with the alpha setters
 
 ## marker setters
@@ -430,9 +430,9 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 
 - `Derived& SetMarker(int16_t style, float_t size, color_t color, float_t alpha = 1.f)`
 - `Derived& SetMarkerColor(color_t color)`
-- `Derived& SetMarkerAlpha(float_t alpha)`
-- `Derived& SetMarkerStyle(int16_t style)`
-- `Derived& SetMarkerSize(float_t size)`
+- `Derived& SetMarkerAlpha(float_t alpha)` — 0 (transparent) to 1 (opaque)
+- `Derived& SetMarkerStyle(int16_t style)` — ROOT's marker number, e.g. kFullCircle
+- `Derived& SetMarkerSize(float_t size)` — 1 is 8 pixels (base plots: 1.4)
 - `color_t`: a ROOT colour (`kRed + 1`, `632`), `"#rrggbb"` or `{r, g, b}` from 0 to 1 (Python: tuple); transparency with the alpha setters
 
 ## line setters
@@ -440,9 +440,9 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 
 - `Derived& SetLine(int16_t style, float_t width, color_t color, float_t alpha = 1.f)`
 - `Derived& SetLineColor(color_t color)`
-- `Derived& SetLineAlpha(float_t alpha)`
-- `Derived& SetLineStyle(int16_t style)`
-- `Derived& SetLineWidth(float_t width)`
+- `Derived& SetLineAlpha(float_t alpha)` — 0 (transparent) to 1 (opaque)
+- `Derived& SetLineStyle(int16_t style)` — ROOT's line style, e.g. kSolid, kDashed, kDotted
+- `Derived& SetLineWidth(float_t width)` — pixels, whole numbers (base plots: 5)
 - `color_t`: a ROOT colour (`kRed + 1`, `632`), `"#rrggbb"` or `{r, g, b}` from 0 to 1 (Python: tuple); transparency with the alpha setters
 
 ## fill setters
@@ -450,8 +450,8 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 
 - `Derived& SetFill(int16_t style, color_t color, float_t alpha = 1.f)`
 - `Derived& SetFillColor(color_t color)`
-- `Derived& SetFillStyle(int16_t style)`
-- `Derived& SetFillAlpha(float_t alpha)`
+- `Derived& SetFillStyle(int16_t style)` — ROOT's fill style: 1001 solid, 0 none, 3001 to 3025 patterns
+- `Derived& SetFillAlpha(float_t alpha)` — 0 (transparent) to 1 (opaque)
 - `color_t`: a ROOT colour (`kRed + 1`, `632`), `"#rrggbb"` or `{r, g, b}` from 0 to 1 (Python: tuple); transparency with the alpha setters
 
 ## text setters
@@ -459,9 +459,9 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 
 - `Derived& SetText(int16_t font, float_t size, color_t color, float_t alpha = 1.f)`
 - `Derived& SetTextColor(color_t color)`
-- `Derived& SetTextAlpha(float_t alpha)`
-- `Derived& SetTextFont(int16_t font)`
-- `Derived& SetTextSize(float_t size)`
+- `Derived& SetTextAlpha(float_t alpha)` — 0 (transparent) to 1 (opaque)
+- `Derived& SetTextFont(int16_t font)` — ROOT's font number: 42 is Helvetica with sizes as fraction of the pad, 43 the same with sizes in pixels
+- `Derived& SetTextSize(float_t size)` — fraction of the shorter side of the pad, e.g. 0.04, or pixels for fonts ending in 3, e.g. 43
 - `color_t`: a ROOT colour (`kRed + 1`, `632`), `"#rrggbb"` or `{r, g, b}` from 0 to 1 (Python: tuple); transparency with the alpha setters
 
 ## border setters
@@ -469,56 +469,56 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 
 - `Derived& SetBorder(int16_t style, float_t width, color_t color, float_t alpha = 1.f)`
 - `Derived& SetBorderColor(color_t color)`
-- `Derived& SetBorderAlpha(float_t alpha)`
-- `Derived& SetBorderStyle(int16_t style)`
-- `Derived& SetBorderWidth(float_t width)`
+- `Derived& SetBorderAlpha(float_t alpha)` — 0 (transparent) to 1 (opaque)
+- `Derived& SetBorderStyle(int16_t style)` — as SetLineStyle
+- `Derived& SetBorderWidth(float_t width)` — pixels, whole numbers; 0: no border
 - `color_t`: a ROOT colour (`kRed + 1`, `632`), `"#rrggbb"` or `{r, g, b}` from 0 to 1 (Python: tuple); transparency with the alpha setters
 
 ## position setters
 *TextBox, LegendBox, StatsBox, ImageBox*
 
-- `Derived& SetPosition(double_t x, double_t y)`
-- `Derived& SetPadCoordinates()` — position and size as fractions of the pad (0 to 1)
-- `Derived& SetFrameCoordinates()` — position and size as fractions of the frame ((0, 0): lower left, (1, 1): upper right corner; default, see Pad::SetDefaultBoxCoordinates)
-- `Derived& SetUserCoordinates()` — position as axis values (size as fractions of the pad)
-- `Derived& SetAutoPlacement(box_placement_t placement = best_corner)`
+- `Derived& SetPosition(double_t x, double_t y)` — upper left corner, fractions of the frame unless other coordinates are set
+- `Derived& SetPadCoordinates()` — position and size as fractions of the pad
+- `Derived& SetFrameCoordinates()` — position and size as fractions of the frame, (0, 0) is its lower left and (1, 1) its upper right corner (default)
+- `Derived& SetUserCoordinates()` — position as axis values, size as fractions of the pad
+- `Derived& SetAutoPlacement(box_placement_t placement = best_corner)` — placed where it covers no data, close to the best or the given corner of the frame
 
 ## Panel
 *a cell of a PanelLayout, in units of the standard panel; `Gap()` separates independent panels, `Empty()` leaves a cell without axes, `Empty(width, height)` one with a size of its own, `Hole()` (or `Hole(width, height)`) an empty cell without pad (no pad number), `ColorScale()` (or `ColorScale(padID)`) a cell holding one colour scale for the panels sharing the z axis with the panel left of it (or with pad padID)*
 
-- `Panel(double_t width = 1., double_t height = 1.)`
-- `Panel& ColorScale()` — room for the colour scale of this panel to its right
-- `Panel& Span(uint8_t columns, uint8_t rows = 1)`
-- `Panel& SpacingAbove(double_t pixel)` — space to the touching cells above, instead of PanelLayout::SetPanelSpacing
-- `Panel& SpacingLeft(double_t pixel)` — space to the touching cells on the left, instead of PanelLayout::SetPanelSpacing
+- `Panel(double_t width = 1., double_t height = 1.)` — width and height, 1 is a standard panel
+- `Panel& ColorScale()` — leaves room for a colour scale on the right
+- `Panel& Span(uint8_t columns, uint8_t rows = 1)` — covers several columns or rows of the grid: listed once, where it starts, and left out in the rows below; its size follows from what it covers
+- `Panel& SpacingAbove(double_t pixel)` — space to the touching panels above, pixels (default: that of the layout)
+- `Panel& SpacingLeft(double_t pixel)` — space to the touching panels on the left, pixels (default: that of the layout)
 
 ## PanelLayout
 *arrangement of panels and the sizes shared by all base plots*
 
-- `PanelLayout(std::vector<std::vector<Panel>> rows = {{Panel()}})`
-- `PanelLayout(const PanelLayout& sizes, std::vector<std::vector<Panel>> rows)` — same lengths, other panels
-- `PanelLayout& SetPanelSize(double_t pixel)` — 638: axis frame of Panel(1, 1)
-- `PanelLayout& SetMargins(double_t top, double_t bottom, double_t left, double_t right)` — 32, 118, 118, 32: space around the panels (bottom and left hold the labels and titles)
-- `PanelLayout& SetColorScaleMargin(double_t pixel)` — 268: right margin of a panel with colour scale
-- `PanelLayout& SetColorScaleOffset(double_t pixel)` — 5.12: distance of the colour scale from the frame
-- `PanelLayout& SetColorScaleWidth(double_t pixel)` — 46.08: width of the colour scale
-- `PanelLayout& SetPanelSpacing(double_t pixel)` — 0: space between touching panels (their axes stay shared), per boundary: Panel::SpacingAbove/SpacingLeft
-- `PanelLayout& SetTextSize(double_t pixel)` — 31.52: axis labels, legends and texts
-- `PanelLayout& SetTitleSize(double_t pixel)` — 39.4: axis titles
-- `PanelLayout& SetTickLength(double_t pixel)` — 19.15
-- `PanelLayout& SetLabelOffset(double_t pixel)` — 3.94: distance of the labels from the axis
-- `PanelLayout& SetXTitleOffset(double_t pixel)` — 63.04: distance of the middle of the x title from the axis
-- `PanelLayout& SetYTitleOffset(double_t pixel)` — 0: automatic, next to the widest label (otherwise the distance of its middle from the axis)
-- `PanelLayout& SetZTitleOffset(double_t pixel)` — 0: automatic, next to the widest label of the colour scale (otherwise its distance from it; 3d views: always next to the labels)
-- `PanelLayout& SetLineWidth(float_t width)` — 5 (ROOT line width in pixel)
-- `PanelLayout& SetMarkerSize(float_t size)` — 1.4 (ROOT marker size, 1 = 8 pixel)
-- `PanelLayout& SetCommonTitles(bool common = true)` — true: one title for a row (column) of touching panels showing the same one
+- `PanelLayout(std::vector<std::vector<Panel>> rows = {{Panel()}})` — rows of panels from top to bottom
+- `PanelLayout(const PanelLayout& sizes, std::vector<std::vector<Panel>> rows)` — sizes of another layout, other panels
+- `PanelLayout& SetPanelSize(double_t pixel)` — frame of a standard panel, pixels (default: 638)
+- `PanelLayout& SetMargins(double_t top, double_t bottom, double_t left, double_t right)` — space around the panels, for labels and titles, pixels (default: 32, 118, 118, 32)
+- `PanelLayout& SetColorScaleMargin(double_t pixel)` — space on the right of a panel with colour scale, pixels (default: 268)
+- `PanelLayout& SetColorScaleOffset(double_t pixel)` — distance of the colour scale from the frame, pixels (default: 5.12)
+- `PanelLayout& SetColorScaleWidth(double_t pixel)` — width of the colour scale, pixels (default: 46.08)
+- `PanelLayout& SetPanelSpacing(double_t pixel)` — space between touching panels, which still share their axes, pixels (default: 0)
+- `PanelLayout& SetTextSize(double_t pixel)` — axis labels, legends and texts, pixels (default: 31.52)
+- `PanelLayout& SetTitleSize(double_t pixel)` — axis titles, pixels (default: 39.4)
+- `PanelLayout& SetTickLength(double_t pixel)` — pixels (default: 19.15)
+- `PanelLayout& SetLabelOffset(double_t pixel)` — distance of the labels from the axis, pixels (default: 3.94)
+- `PanelLayout& SetXTitleOffset(double_t pixel)` — distance of the middle of the title from the axis, pixels (default: 63.04)
+- `PanelLayout& SetYTitleOffset(double_t pixel)` — as SetXTitleOffset, 0: next to the widest label (default: 0)
+- `PanelLayout& SetZTitleOffset(double_t pixel)` — distance of the title from the colour scale, pixels, 0: next to the widest label (default: 0)
+- `PanelLayout& SetLineWidth(float_t width)` — pixels (default: 5)
+- `PanelLayout& SetMarkerSize(float_t size)` — 1 is 8 pixels (default: 1.4)
+- `PanelLayout& SetCommonTitles(bool common = true)` — one title for touching panels in a row or column that have the same one (default: on)
 
 ## BasePlotShape
 *proportions of the panels of PlotManager::MakeBasePlot*
 
-- `BasePlotShape& SetAspectRatio(double_t ratio)` — 1.618: width / height of _wide panels, height / width of _tall ones
-- `BasePlotShape& SetRatioHeight(double_t height)` — 0.37: height of the ratio panels (the same under every kind of panel)
+- `BasePlotShape& SetAspectRatio(double_t ratio)` — longer by shorter side of _wide and _tall panels (default: 1.618)
+- `BasePlotShape& SetRatioHeight(double_t height)` — height of the ratio panels, 1 is a standard panel (default: 0.37)
 
 ## Enumerations
 

@@ -4,8 +4,13 @@
 The file lists every public method of the user-facing classes, one per line, as declared in the headers.
 It is committed to the repository; the CI compares it with a freshly generated version so that it cannot drift.
 Also writes the drawing options (drawing-options.md) and the version of CMakeLists.txt into SKILL.md.
+
+The comments of the headers describe the methods for users: behind the declaration or, if too long for that, in lines directly above it.
+usage: scripts/generate-api-reference.py [--check | --descriptions <file>]
+--descriptions writes them as the C++ header the Python bindings are compiled with, for help() and the stubs (called by the build).
 """
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -96,8 +101,8 @@ def python_constructors():
     """argument types of the constructors bound in python/PythonBindings.cpp, per class"""
     text = (ROOT / "python/PythonBindings.cpp").read_text()
     result = {}
-    for block in re.split(r"(?=py::class_<)", text)[1:]:
-        name = re.match(r"py::class_<(\w+)", block)[1]
+    for block in re.split(r"(?=(?:py::class_|described_class)<)", text)[1:]:
+        name = re.match(r"(?:py::class_|described_class)<(\w+)", block)[1]
         for args in re.findall(r"py::init<([^()]*)>\(\)", block):
             result.setdefault(name, set()).add(type_key(split_args(args)))
     return result
@@ -112,11 +117,11 @@ def ctor_key(args: str):
     return type_key(types)
 
 
-def methods(section: str, class_name: str):
-    result = []
+def declarations(section: str):
+    """the declarations of a class body or header, each on one line, with the comment behind or directly above it"""
     # macro definitions (with their continuation lines) and macro invocations like FORWARD_TO_DATA(SetColor)
     # are not declarations; the methods they generate are covered by the class remark
-    declarations = []
+    lines = []
     inMacro = False
     for line in section.splitlines():
         stripped = line.strip()
@@ -125,19 +130,31 @@ def methods(section: str, class_name: str):
             continue
         if re.fullmatch(r"[A-Z_]+\(\w+\)", stripped) or re.fullmatch(r"(public|protected|private):", stripped):
             continue
-        declarations.append(line)
-    # join declarations that span several lines
-    lines = []
-    for line in declarations:
-        if lines and not re.search(r"[;{}]\s*(//.*)?$", lines[-1]) and not lines[-1].strip().startswith("//"):
-            lines[-1] = lines[-1].rstrip() + " " + line.strip()
+        # join declarations that span several lines
+        if lines and lines[-1].strip() and not re.search(r"[;{}]\s*(//.*)?$", lines[-1]) and not lines[-1].strip().startswith("//"):
+            lines[-1] = lines[-1].rstrip() + " " + stripped
         else:
             lines.append(line)
+    result = []
+    above = []
     for line in lines:
         stripped = line.strip()
-        if not stripped or stripped.startswith(("//", "#", "friend", "using", "template", "class", "struct", "enum", "return ")):
+        if stripped.startswith("//"):
+            above.append(stripped[2:].strip())
             continue
-        decl = line.split("//", 1)[0]  # a comment may hold parentheses too
+        if stripped:
+            decl, _, behind = line.partition("//")  # a comment may hold parentheses too
+            comments = [comment for comment in (" ".join(c for c in above if not c.startswith("NOLINT")), behind.strip()) if comment and not comment.startswith("NOLINT")]
+            result.append((decl, "; ".join(comments)))
+        above = []  # an empty line separates the heading of a group from the comment of a method
+    return result
+
+
+def methods(section: str, class_name: str):
+    result = []
+    for decl, comment in declarations(section):
+        if decl.strip().startswith(("friend", "using", "template", "class", "struct", "enum", "return ")):
+            continue
         if re.search(r"\{\s*return\s+\w+<", decl):
             continue  # Ratio's forwards to the templates taking the arguments of the Data setters: covered by the remark of the class
         decl = re.sub(r"\)\s*(const\s*)?\{.*\}\s*;?\s*$", r") \1;", decl)  # an inline body may hold parentheses too
@@ -156,9 +173,6 @@ def methods(section: str, class_name: str):
             continue  # internal, copy and move constructors; helper structs are described in TYPES
         if "initializer_list" in args:
             continue  # overloads for braced lists; the std::vector overloads cover them
-        comment = ""
-        if "//" in line:
-            comment = line.split("//", 1)[1].strip()
         if ret == "" and name == short:
             if ctor_key(args) not in PY_CTORS.get(short, set()):
                 comment = f"{comment}; C++ only" if comment else "C++ only"
@@ -168,11 +182,66 @@ def methods(section: str, class_name: str):
     return result
 
 
+def argument_names(args: str):
+    """the names of the arguments of a declaration, as the Python bindings name them"""
+    return ",".join(re.search(r"(\w*)$", arg.split("=", 1)[0].strip())[1] for arg in split_args(args))
+
+
+def descriptions(texts):
+    """the comments of the headers for the Python module: (class or Class.method or function, argument names, comment)"""
+    own, bases, result = {}, {}, []
+    for header, declaration, title, _ in CLASSES:
+        text = texts[header]
+        name = title.split("::")[-1].split("<")[0] if " " not in title else declaration.split()[-1]
+        line = re.search(rf"^{re.escape(declaration)}(?: : (.*))?$", text, re.M)
+        bases[name] = re.findall(r"public (?:\w+::)*(\w+)", line[1] or "")
+        block = re.search(r"/\*\*\n((?: \*[^/\n]*(?:/[^\n]*)?\n)+) \*/\n//\*+\n$", text[: line.start()])
+        if block:
+            result.append((name, "", " ".join(re.sub(r"^ \* ?", "", part) for part in block[1].splitlines()).strip()))
+        own[name] = []
+        for decl, comment in declarations(public_section(text, declaration)):
+            decl = re.sub(r"\)\s*(const\s*)?(override\s*)?\{.*\}\s*;?\s*$", r") \1;", decl)
+            match = METHOD.match(decl)
+            if match and comment and match["name"] != "operator" and "initializer_list" not in match["args"] and "ptree" not in match["args"]:
+                own[name].append(("__init__" if match["name"] == name else match["name"], argument_names(match["args"]), comment))
+
+    def inherited(name):
+        found = {(method, args): comment for base in reversed(bases.get(name, [])) for method, args, comment in inherited(base) if method != "__init__"}
+        found.update({(method, args): comment for method, args, comment in own.get(name, [])})
+        return [(method, args, comment) for (method, args), comment in found.items()]
+
+    for name in own:
+        result += [(f"{name}.{method}", args, comment) for method, args, comment in inherited(name)]
+    for decl, comment in declarations(texts["PanelLayout.h"]):
+        if (match := re.match(r"Panel (\w+)\((.*)\);", decl)) and comment:  # the special cells: Gap(), Empty(), ...
+            result.append((match[1], argument_names(match[2]), comment))
+    return sorted(result)
+
+
+def write_descriptions(path: Path, texts):
+    rows = [f"  {{{', '.join(json.dumps(value, ensure_ascii=False) for value in row)}}}," for row in descriptions(texts)]
+    lines = [
+        "// Generated by scripts/generate-api-reference.py from the comments of the headers in include/SciRooPlot.",
+        "struct description_t {",
+        "  const char* name;       // of the class, Class.method or function",
+        "  const char* arguments;  // their names, separated by commas",
+        "  const char* text;",
+        "};",
+        "constexpr description_t kDescriptions[] = {",
+        *rows,
+        "};",
+    ]
+    path.write_text("\n".join(lines) + "\n")
+
+
 PY_CTORS = python_constructors()
 
 
 def main():
     texts = {h: (ROOT / "include/SciRooPlot" / h).read_text() for h in HEADERS}
+    if "--descriptions" in sys.argv:
+        write_descriptions(Path(sys.argv[sys.argv.index("--descriptions") + 1]), texts)
+        return
     out = [
         "# SciRooPlot API reference",
         "",
