@@ -5,7 +5,7 @@ weights with errors from the sum of their squares) from numpy arrays of any nume
 TGraphErrors with optional errors; table makes a tree of a dict of arrays, a structured array, a DataFrame or a 2d array with column
 names: numbers and bools keep their type, strings become std::string, columns that cannot be stored are skipped with a warning naming
 the reason (a type that cannot be stored, a name a branch cannot have or one taken before, several values per row). Wrong input raises an exception saying what is wrong (a TypeError for the wrong kind of argument, a ValueError for wrong
-values). Masked entries of numpy masked arrays count as NaN. A pandas Series given to a call of
+values). Masked entries of numpy masked arrays count as NaN. Dates and time differences are refused. A pandas Series given to a call of
 the plot definition is taken in its order. Arrays, lists of numbers and dicts of columns given to AddDataSource directly raise a TypeError naming the helpers; a dict of
 ROOT objects one saying they are given as a list. Handed to
 AddDataSource, a table works with Project1D and Filter (also on strings), a histogram is drawn as filled.
@@ -189,6 +189,14 @@ g = S.graph("g", [1.0, 2.0], np.ma.masked_array([3.0, 4.0], [False, True]))
 check("graph: a masked value is no number", g.GetPointY(0) == 3 and math.isnan(g.GetPointY(1)), f"{g.GetPointY(1)}")
 raises("graph: x and y of other lengths", lambda: S.graph("e", [1, 2], [3]), ValueError, "same length")
 raises("graph: errors of another length", lambda: S.graph("e", [1, 2], [3, 4], xerr=[1]), ValueError, "as many entries as the points")
+
+dates = pd.Series(pd.to_datetime(["2026-01-01", "2026-01-02", None]))
+for what, values in (("a Series", dates), ("an array of days", dates.to_numpy().astype("datetime64[D]")), ("a list", list(dates.to_numpy()))):
+    raises(f"graph: {what} of dates is no list of numbers", lambda values=values: S.graph("e", values, [1, 2, 3]), TypeError, "The x values are dates, not numbers")
+raises("histo: dates are no numbers", lambda: S.histo("e", dates), TypeError, "The values are dates, not numbers")
+raises("graph: time differences are no numbers", lambda: S.graph("e", [1, 2], pd.to_timedelta([1, 2], unit="s")), TypeError, "The y values are time differences, not numbers")
+seconds = (dates - np.datetime64("1970-01-01")) / np.timedelta64(1, "s")
+check("graph: dates converted as the error says are seconds, a missing one nan", S.graph("g", seconds, [1, 2, 3]).GetPointX(1) == 1767312000 and math.isnan(S.graph("g", seconds, [1, 2, 3]).GetPointX(2)), "")
 
 # a Series given to a call of the plot definition is taken in its order, whatever its index: sorted, filtered or named rows
 shuffled = pd.DataFrame({"x": [3.0, 1.0, 2.0], "y": [30.0, 10.0, 20.0]})
