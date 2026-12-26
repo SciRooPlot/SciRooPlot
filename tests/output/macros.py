@@ -9,15 +9,16 @@ named after the plot as a C++ identifier (ROOT names the macro's function after 
 digit and names C++ or ROOT's interpreter know (keywords, types, C functions, main) prefixed or followed by _; names that give the same
 file get a number, with a warning. Mode macro needs a display: without one it is refused with an error and writes nothing.
 The macro is written by ROOT (TCanvas::SaveAs): what ROOT's SavePrimitive gets wrong is not SciRooPlot's to guarantee, and these data are
-left out (ROOT_CANNOT): a TF3 of compiled code (ROOT writes its title as formula), a TGraphMultiErrors with an error of 0 (an ambiguous
+left out (ROOT_CANNOT): a TGraphMultiErrors with an error of 0 (an ambiguous
 SetPointEY call), every TProfile3D (its palette refers to a variable ROOT renamed), a TGraph2D of one point (pad ranges written with 6
 digits give an illegal range), an empty polar graph (the grid drawn alone is not written) and a TF1 of compiled code NaN in part of its
 range (its stored values are written with bare nan, which does not compile; drawn only where it is a number). SciRooPlot completes what ROOT leaves out
 of every macro: the max digits of axes (ROOT drops them from SetNdivisions) and line colour 1 of histograms (ROOT takes it as default, a
 histogram made by the macro takes the colour of the style) and the polar grid of a pad, drawn so that ROOT uses it (its divisions, labels
-and range are those of mode root+). Other attributes are not compared (colour scales in the frame's contour
+and range are those of mode root+), the values of 3d functions without a formula of their own (compiled or scaled; ROOT writes their title as
+formula) and the colour and width of their lines, and the errors of histograms that are Poisson errors or all 0. Other attributes are not compared (colour scales in the frame's contour
 levels).
-Covers: multi-panel plots (legend strip, grid, 3d views), the setup of a colour-scale cell before it, max digits of axes and
+Covers: multi-panel plots (legend strip, grid, 3d views), 3d histograms with bins of varying width on some of their axes, the setup of a colour-scale cell before it, max digits of axes and
 black lines of histograms, legend rows of data drawn with end caps or arrows (the macro draws the graph of each such row in the pad
 of its legend, under its own name: these are not among the primitives of mode root+), polar graphs in a grid with a range, divisions and a font of its own."""
 
@@ -34,7 +35,7 @@ if not subprocess.run(["root", "-b", "-q", "-l", "-e", "0"], capture_output=True
     skip("root-executable")
 
 # (kind, variant or None for every variant): macros ROOT cannot write
-ROOT_CANNOT = {("tf3_cpp", None), ("graph_multi", "zeros"), ("profile3d", None), ("graph2d", "single"), ("graph_polar", "empty"), ("tf1_cpp", "undefined")}
+ROOT_CANNOT = {("graph_multi", "zeros"), ("profile3d", None), ("graph2d", "single"), ("graph_polar", "empty"), ("tf1_cpp", "undefined")}
 
 
 def root_can(kind, variant):
@@ -116,6 +117,15 @@ p.pm.AddPlot(plot)
 plot = S.Plot("rebinned", "macros", "2d")
 plot[1].AddData("globe", "globe").RebinX(3).RebinY(3)
 p.pm.AddPlot(plot)
+# 3d functions that are not what their formula says: scaled, compiled; black lines, as wide as ROOT's default
+for name, kind in (("scaled3d", "tf3"), ("compiled3d", "tf3_cpp")):
+    plot = S.Plot(name, "macros", "2d")
+    add_data(plot[1], kind).ScaleZ(2.5).SetLine(1, 4.0, ROOT.kBlack)
+    p.pm.AddPlot(plot)
+# a 3d histogram whose bins vary along one axis only
+plot = S.Plot("bins3d", "macros", "2d")
+add_data(plot[1], "hist3d").RebinX([1.0, 2.0, 4.0, 10.0])
+p.pm.AddPlot(plot)
 # a polar grid with a range, divisions and a font of its own
 plot = S.Plot("polargrid", "macros", "1d")
 add_data(plot[1], "graph_polar")
@@ -161,6 +171,13 @@ void tree(TPad* pad, int depth) {
       TColor* colour = gROOT->GetColor(hist->GetLineColor());
       printf("LOOK|%d|%s|%s|%d|%d|%d\\n", depth, hist->GetName(), colour ? colour->AsHexString() : "none", hist->GetXaxis()->GetNdivisions(), hist->GetYaxis()->GetNdivisions(), hist->GetZaxis()->GetNdivisions());
     }
+    if (auto* hist = dynamic_cast<TH1*>(obj); hist && hist->GetDimension() == 1) printf("ERROR|%d|%s|%.3g|%.3g\\n", depth, hist->GetName(), hist->GetBinErrorLow(hist->GetMaximumBin()), hist->GetBinErrorUp(hist->GetMaximumBin()));
+    if (auto* func = dynamic_cast<TF3*>(obj)) {
+      TColor* colour = gROOT->GetColor(func->GetLineColor());
+      printf("FUNC|%d|%s|%s|%d", depth, func->GetName(), colour ? colour->AsHexString() : "none", func->GetLineWidth());
+      for (double part : {0.2, 0.4, 0.8}) printf("|%.3g", func->Eval(func->GetXmin() + part * (func->GetXmax() - func->GetXmin()), func->GetYmin() + part * (func->GetYmax() - func->GetYmin()), func->GetZmin() + part * (func->GetZmax() - func->GetZmin())));
+      printf("\\n");
+    }
     if (obj->InheritsFrom(TPad::Class())) tree(static_cast<TPad*>(obj), depth + 1);
     if (obj->InheritsFrom(TLegend::Class())) {
       printf("ROW|%s|columns|%d|%.3f %.3f\\n", obj->GetName(), static_cast<TLegend*>(obj)->GetNColumns(), static_cast<TLegend*>(obj)->GetMargin(), static_cast<TLegend*>(obj)->GetColumnSeparation());
@@ -205,7 +222,7 @@ def replay(path):
     lines = (proc.stdout + proc.stderr).splitlines()
     tree = [(int(depth), cls, obj, opt) for depth, cls, obj, opt in (line[5:].split("|", 3) for line in lines if line.startswith("TREE|"))]
     rows = sorted(tuple(line[4:].split("|", 3)) for line in lines if line.startswith("ROW|"))
-    hists = sorted(tuple(line[5:].split("|")) for line in lines if line.startswith("LOOK|"))
+    hists = sorted(tuple(line.split("|")) for line in lines if line.startswith(("LOOK|", "ERROR|", "FUNC|")))
     scales[path] = [line[6:].split("|") for line in lines if line.startswith("SCALE|")]
     polarGrids[path] = sorted(tuple(line[5:].split("|")) for line in lines if line.startswith("GRID|"))
     size = next(([int(v) for v in line[5:].split("|")] for line in lines if line.startswith("SIZE|")), None)
@@ -228,7 +245,8 @@ def legend_rows(pad):
 
 
 def looks(pad, depth=0):
-    """the line colour (rgb) and the divisions of the axes of every histogram of a canvas or pad and its sub-pads, as replay prints them"""
+    """the line colour (rgb) and the divisions of the axes of every histogram of a canvas or pad and its sub-pads, the errors of the highest bin of 1d
+    ones, and the line and some values of 3d functions, as replay prints them"""
     found = []
     for obj in pad.GetListOfPrimitives():
         if obj.InheritsFrom("TPad"):
@@ -236,7 +254,15 @@ def looks(pad, depth=0):
         elif obj.InheritsFrom("TH1"):
             colour = ROOT.gROOT.GetColor(obj.GetLineColor())
             divisions = (str(axis.GetNdivisions()) for axis in (obj.GetXaxis(), obj.GetYaxis(), obj.GetZaxis()))
-            found.append((str(depth), obj.GetName(), str(colour.AsHexString()) if colour else "none", *divisions))
+            found.append(("LOOK", str(depth), obj.GetName(), str(colour.AsHexString()) if colour else "none", *divisions))
+            if obj.GetDimension() == 1:
+                highest = obj.GetMaximumBin()
+                found.append(("ERROR", str(depth), obj.GetName(), f"{obj.GetBinErrorLow(highest):.3g}", f"{obj.GetBinErrorUp(highest):.3g}"))
+        elif obj.InheritsFrom("TF3"):
+            colour = ROOT.gROOT.GetColor(obj.GetLineColor())
+            limits = [(getattr(obj, f"Get{axis}min")(), getattr(obj, f"Get{axis}max")()) for axis in "XYZ"]
+            values = (f"{obj.Eval(*(low + part * (high - low) for low, high in limits)):.3g}" for part in (0.2, 0.4, 0.8))
+            found.append(("FUNC", str(depth), obj.GetName(), str(colour.AsHexString()) if colour else "none", str(obj.GetLineWidth()), *values))
     return found
 
 
@@ -293,6 +319,8 @@ jobs.append(("macro runs in ROOT and makes the canvas: colours given as hex code
 jobs.append(("macro runs in ROOT and makes the canvas: a function with a title of its own", p.path("out", "macros", "titled.C"), "titled", "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: a colour scale beside log axes", p.path("out", "macros", "logscale.C"), "logscale", "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: a legend with columns", p.path("out", "macros", "columns.C"), "columns", "macros"))
+for name, what in (("scaled3d", "a scaled 3d function"), ("compiled3d", "a scaled 3d function of compiled code"), ("bins3d", "a 3d histogram with bins of different widths along x")):
+    jobs.append((f"macro runs in ROOT and makes the canvas: {what}", p.path("out", "macros", f"{name}.C"), name, "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: a polar grid", p.path("out", "macros", "polargrid.C"), "polargrid", "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: a map projection", p.path("out", "macros", "projection.C"), "projection", "macros"))
 jobs.append(("macro runs in ROOT and makes the canvas: legend rows with end caps and arrows", p.path("out", "macros", "ends.C"), "ends", "macros"))
