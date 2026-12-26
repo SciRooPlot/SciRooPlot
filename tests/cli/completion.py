@@ -280,7 +280,7 @@ def zsh_tab(*lines, cfg=config):
         f.write(f'autoload -Uz compinit\ncompinit -u -d {home}/.zcompdump\nsource "{ENV_SCRIPT}"\nPS1="> "\n')
     pid, fd = pty.fork()
     if pid == 0:
-        os.execvpe("zsh", ["zsh", "-i"], dict(os.environ, ZDOTDIR=home, HOME=home, SCIROOPLOT_CONFIG_PATH=cfg, TERM="dumb"))
+        os.execvpe("zsh", ["zsh", "-i"], dict(os.environ, ZDOTDIR=home, HOME=home, SCIROOPLOT_CONFIG_PATH=cfg, TERM="dumb", COLUMNS="1000"))  # wide, since zsh cuts a line that does not fit
 
     def read(until, seconds=120):
         """what the terminal shows until the text until appears (at most for seconds)"""
