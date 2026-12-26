@@ -9,7 +9,7 @@ import re
 import numpy as np
 
 from .framework import ROOT, close, quiet
-from .data import DATA_KINDS, formula, given_points, number_text, rgba, source_of
+from .data import DATA_KINDS, formula, given_indices, given_points, number_text, rgba, source_of
 
 
 # ---------------------------------------------------------------------------------------------
@@ -242,7 +242,7 @@ def fingerprint_diff(a, b):
 
 
 def graph_values(graph):
-    """the points of a 1d or 2d graph as lists of values by name (x, y, z and the errors it has; per error dimension of a TGraphMultiErrors)"""
+    """the given points of a 1d or 2d graph as lists of values by name (x, y, z and the errors it has; per error dimension of a TGraphMultiErrors)"""
     n = graph.GetN()
     if graph.InheritsFrom("TGraph2D"):
         values = {k: [getattr(graph, f"Get{k.upper()}")()[i] for i in range(n)] for k in "xyz"} if n else {k: [] for k in "xyz"}
@@ -251,17 +251,18 @@ def graph_values(graph):
         elif graph.InheritsFrom("TGraph2DAsymmErrors"):
             values.update({f"e{k}{side}": [getattr(graph, f"GetError{k.upper()}{side}")(i) for i in range(n)] for k in "xyz" for side in ("low", "high")})
         return values
-    values = {"x": [graph.GetPointX(i) for i in range(n)], "y": [graph.GetPointY(i) for i in range(n)]}
+    given = given_indices(graph)
+    values = {"x": [graph.GetPointX(i) for i in given], "y": [graph.GetPointY(i) for i in given]}
     if graph.GetEY() or graph.GetEYlow():  # a TGraph has no errors (its getters give -1)
         for e in ("ErrorXlow", "ErrorXhigh", "ErrorYlow", "ErrorYhigh"):
-            values[e] = [getattr(graph, f"Get{e}")(i) for i in range(n)]
+            values[e] = [getattr(graph, f"Get{e}")(i) for i in given]
     if graph.InheritsFrom("TGraphBentErrors"):  # the displacements of the error bars (of x along y, of y along x)
         for e in ("EXlowd", "EXhighd", "EYlowd", "EYhighd"):
-            values[e] = [getattr(graph, f"Get{e}")()[i] for i in range(n)]
+            values[e] = [getattr(graph, f"Get{e}")()[i] for i in given]
     if graph.InheritsFrom("TGraphMultiErrors"):
         for d in range(graph.GetNYErrors()):
-            values[f"ey{d}low"] = [graph.GetErrorYlow(i, d) for i in range(n)]
-            values[f"ey{d}high"] = [graph.GetErrorYhigh(i, d) for i in range(n)]
+            values[f"ey{d}low"] = [graph.GetErrorYlow(i, d) for i in given]
+            values[f"ey{d}high"] = [graph.GetErrorYhigh(i, d) for i in given]
     return values
 
 

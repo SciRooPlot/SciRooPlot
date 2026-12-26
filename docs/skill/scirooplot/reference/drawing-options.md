@@ -30,8 +30,8 @@ data with a marker style or size set, with non-zero errors, from `Scatter` or a 
 | `hbars` | `HIST HBAR` | *as histogram* | – | – | – | – | – | – |
 | `area` | `HIST LF2` | `X L` | `L` | – | – | – | – | – |
 | `area_smooth` | `HIST CF` | *as histogram* | `C` | – | – | – | – | – |
-| `band` | `E5` | `3` | – | – | – | – | – | – |
-| `band_smooth` | `E6` | `4` | – | – | – | – | – | – |
+| `band` | *as graph* | `3` | – | – | – | – | – | – |
+| `band_smooth` | *as graph* | `3` | – | – | – | – | – | – |
 | `boxes` | `E2` | `P2` | – | – | – | – | – | – |
 | `boxes_nomarkers` | `E2` | `2` | – | – | – | – | – | – |
 | `brackets` | *as graph* | `[]` | – | – | – | – | – | – |

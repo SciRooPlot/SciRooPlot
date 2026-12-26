@@ -62,6 +62,9 @@ namespace SciRooPlot::transforms
 void RemoveGraphPoints(TGraph* graph, const std::function<bool(int32_t)>& remove);
 void SortGraph(TGraph* graph);
 void RemoveGraphPoint(TGraph* graph, int32_t i);
+std::vector<double_t*> ErrorArrays(TGraph* graph);
+std::vector<double_t> RefinedValues(const std::vector<double_t>& x, const std::vector<double_t>& y, int32_t nSteps, bool isSmooth);
+void RefineBand(TGraph* graph, int32_t nSteps, bool isSmooth, bool logX, bool logY, const std::pair<double_t, double_t>& frameX, const std::pair<double_t, double_t>& frameY);
 void RemoveGraphPoint(TGraph2D* graph, int32_t i);
 bool RemoveGraphPointsOutside(TGraph* graph, std::optional<double_t> minX, std::optional<double_t> maxX, std::optional<double_t> minY, std::optional<double_t> maxY, bool keepAll = false);
 void RemoveGraphPoints(TGraph2D* graph, const std::function<bool(int32_t)>& remove);

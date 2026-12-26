@@ -973,6 +973,18 @@ void RemoveGraphPoint(TGraph* graph, int32_t i)
 
 //**************************************************************************************************
 /**
+ * The arrays of errors of a graph (and displacements of bent errors), null for those its class does not have (not for a TGraphMultiErrors).
+ */
+//**************************************************************************************************
+vector<double_t*> ErrorArrays(TGraph* graph)
+{
+  vector<double_t*> arrays{graph->GetEX(), graph->GetEY(), graph->GetEXlow(), graph->GetEXhigh(), graph->GetEYlow(), graph->GetEYhigh()};
+  if (auto* bent = dynamic_cast<TGraphBentErrors*>(graph)) arrays.insert(arrays.end(), {bent->GetEXlowd(), bent->GetEXhighd(), bent->GetEYlowd(), bent->GetEYhighd()});
+  return arrays;
+}
+
+//**************************************************************************************************
+/**
  * Removes the points i of a graph for which remove(i) is true, the others keeping their order: in one pass over the arrays of the graph
  * (values, errors, displacements of bent errors), a TGraphMultiErrors point by point (see RemoveGraphPoint).
  */
@@ -996,14 +1008,139 @@ void RemoveGraphPoints(TGraph* graph, const std::function<bool(int32_t)>& remove
     }
     return;
   }
-  vector<double_t*> arrays{graph->GetX(), graph->GetY(), graph->GetEX(), graph->GetEY(), graph->GetEXlow(), graph->GetEXhigh(), graph->GetEYlow(), graph->GetEYhigh()};
-  if (auto* bent = dynamic_cast<TGraphBentErrors*>(graph)) arrays.insert(arrays.end(), {bent->GetEXlowd(), bent->GetEXhighd(), bent->GetEYlowd(), bent->GetEYhighd()});
+  vector<double_t*> arrays = ErrorArrays(graph);
+  arrays.insert(arrays.end(), {graph->GetX(), graph->GetY()});
   for (double_t* values : arrays) {
     if (!values) continue;  // the arrays a class does not have (TGraph's getters give nullptr)
     for (size_t k = 0; k < kept.size(); ++k)
       values[k] = values[kept[k]];
   }
   graph->Set(static_cast<int32_t>(kept.size()));  // keeps the first points of every array of the class
+}
+
+//**************************************************************************************************
+/**
+ * The values y at positions x with nSteps - 1 values more between each two, on straight lines or a smooth curve: between two points a cubic whose slopes at
+ * them are those of the parabolas through each point and its two neighbours (the slope of the line at the ends and where x turns or stands still).
+ */
+//**************************************************************************************************
+vector<double_t> RefinedValues(const vector<double_t>& x, const vector<double_t>& y, int32_t nSteps, bool isSmooth)
+{
+  const int32_t nLines = static_cast<int32_t>(x.size()) - 1;
+  // how much steeper than line i the curve is at the end it has in common with line k (times the width of line i)
+  auto steeper = [&](int32_t i, int32_t k) {
+    if (!isSmooth || k < 0 || k == nLines) return 0.;
+    const double_t width = x[i + 1] - x[i], otherWidth = x[k + 1] - x[k];
+    if (width * otherWidth <= 0.) return 0.;
+    return width * ((y[k + 1] - y[k]) * width / otherWidth - (y[i + 1] - y[i])) / (width + otherWidth);
+  };
+  vector<double_t> values{y.front()};
+  values.reserve(nLines * nSteps + 1);
+  for (int32_t i = 0; i < nLines; ++i) {
+    const double_t first = steeper(i, i - 1), last = steeper(i, i + 1);
+    for (int32_t step = 1; step < nSteps; ++step) {
+      const double_t t = static_cast<double_t>(step) / nSteps;
+      values.push_back(y[i] + (y[i + 1] - y[i]) * t + t * (1. - t) * ((1. - t) * first - t * last));
+    }
+    values.push_back(y[i + 1]);
+  }
+  return values;
+}
+
+//**************************************************************************************************
+/**
+ * Puts nSteps - 1 points between each two of a graph, with errors such that the band of its errors, drawn straight between the points, is
+ * smooth in a pad with these log scales (or goes straight between the given points: isSmooth false). The given points keep their values and
+ * y errors. What a log scale cannot show is put at the lower end of the frame (its ranges in axis values).
+ */
+//**************************************************************************************************
+void RefineBand(TGraph* graph, int32_t nSteps, bool isSmooth, bool logX, bool logY, const std::pair<double_t, double_t>& frameX, const std::pair<double_t, double_t>& frameY)
+{
+  const int32_t n = graph->GetN();
+  if (n < 2) return;
+  auto* multi = dynamic_cast<TGraphMultiErrors*>(graph);
+  if (multi) {
+    multi->GetEYlow();  // the sums of the errors of one made by its streamer (see RemoveGraphPoint)
+    multi->GetEYhigh();
+  }
+  auto toPad = [](double_t value, bool isLog, double_t min) { return (isLog) ? std::log10((value > 0.) ? value : min) : value; };
+  const int32_t nSets = (multi) ? multi->GetNYErrors() : 1;
+  vector<double_t> x(n), values(n);
+  for (int32_t i = 0; i < n; ++i)
+    x[i] = toPad(graph->GetPointX(i), logX, frameX.first);
+  auto refined = [&](auto valueAt) {
+    for (int32_t i = 0; i < n; ++i)
+      values[i] = toPad(valueAt(i), logY, frameY.first);
+    vector<double_t> curve = RefinedValues(x, values, nSteps, isSmooth);
+    for (double_t& value : curve)
+      value = (logY) ? std::pow(10., value) : value;
+    return curve;
+  };
+  const vector<double_t> center = refined([&](int32_t i) { return graph->GetPointY(i); });
+  vector<vector<double_t>> low, high;  // of each set of errors
+  for (int32_t e = 0; e < nSets; ++e) {
+    low.push_back(refined([&](int32_t i) { return graph->GetPointY(i) - ((multi) ? multi->GetErrorYlow(i, e) : graph->GetErrorYlow(i)); }));
+    high.push_back(refined([&](int32_t i) { return graph->GetPointY(i) + ((multi) ? multi->GetErrorYhigh(i, e) : graph->GetErrorYhigh(i)); }));
+  }
+
+  // the points as given, from the last to the first at their new places, and those between them
+  const int32_t nPoints = (n - 1) * nSteps + 1;
+  if (multi) {
+    // TGraphMultiErrors::SetPoint makes room for the point in all arrays but its error sets, and writes beyond their ends (ROOT bug)
+    struct ErrorSetsOf : TGraphMultiErrors {
+      static void Resize(TGraphMultiErrors& graph, int32_t size)
+      {
+        for (auto errors : {&ErrorSetsOf::fEyL, &ErrorSetsOf::fEyH}) {
+          for (TArrayD& values : graph.*errors)
+            values.Set(std::max(size, values.GetSize()));
+        }
+      }
+    };
+    ErrorSetsOf::Resize(*multi, nPoints);
+  }
+  graph->SetPoint(nPoints - 1, graph->GetPointX(n - 1), graph->GetPointY(n - 1));  // makes room for all
+  const vector<double_t*> arrays = (multi) ? vector<double_t*>{} : ErrorArrays(graph);
+  for (int32_t i = nPoints - 1; i >= 0; --i) {
+    const int32_t from = i / nSteps, step = i % nSteps;
+    if (step == 0) {
+      graph->SetPoint(i, graph->GetPointX(from), graph->GetPointY(from));
+      if (multi) {
+        multi->SetPointEX(i, multi->GetErrorXlow(from), multi->GetErrorXhigh(from));
+        for (int32_t e = 0; e < nSets; ++e)
+          multi->SetPointEY(i, e, multi->GetErrorYlow(from, e), multi->GetErrorYhigh(from, e));
+      }
+      for (double_t* errors : arrays) {
+        if (errors) errors[i] = errors[from];
+      }
+      continue;
+    }
+    const double_t padX = x[from] + (x[from + 1] - x[from]) * step / nSteps;
+    const double_t pointX = (logX) ? std::pow(10., padX) : padX;
+    if (multi) {
+      // ROOT leaves out the points of a TGraphMultiErrors beyond the frame, though their errors reach into it: these lie on its edge
+      auto inFrame = [](double_t value, const std::pair<double_t, double_t>& frame) {
+        const double_t inside = 1e-9 * (frame.second - frame.first);
+        return std::clamp(value, frame.first + inside, frame.second - inside);
+      };
+      const double_t pointY = inFrame(center[i], frameY);
+      graph->SetPoint(i, inFrame(pointX, frameX), pointY);
+      multi->SetPointEX(i, 0., 0.);
+      for (int32_t e = 0; e < nSets; ++e)
+        multi->SetPointEY(i, e, std::max(0., pointY - low[e][i]), std::max(0., high[e][i] - pointY));
+      continue;
+    }
+    for (double_t* errors : arrays) {
+      if (errors) errors[i] = 0.;
+    }
+    if (graph->GetEY()) {  // one error for both sides
+      graph->SetPoint(i, pointX, 0.5 * (low[0][i] + high[0][i]));
+      graph->GetEY()[i] = 0.5 * std::abs(high[0][i] - low[0][i]);
+    } else {
+      graph->SetPoint(i, pointX, center[i]);
+      if (graph->GetEYlow()) graph->GetEYlow()[i] = std::max(0., center[i] - low[0][i]);
+      if (graph->GetEYhigh()) graph->GetEYhigh()[i] = std::max(0., high[0][i] - center[i]);
+    }
+  }
 }
 
 //**************************************************************************************************
