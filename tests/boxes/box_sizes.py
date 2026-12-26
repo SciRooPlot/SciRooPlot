@@ -110,6 +110,7 @@ FORMULAS = {
     "text without argument": ("\\sqrt", "\\sqrt{\\,}"),
     "text of a fraction": ("\\frac{}{2}", "\\frac{\\,}{2}"),
     "text with an escaped brace": ("{\\alpha\\}", "{\\alpha\\}}"),
+    "text ending with a backslash": ("{\\beta x\\", "{\\beta x}"),
     "text with an unmatched bracket": ("\\left( x", "( x"),
     "text starting with an index": ("{}^{14}\\mathrm{C}", "{\\,}^{14}\\mathrm{C}"),
     "text starting with a bare index": ("_\\alpha", "{\\,}_\\alpha"),

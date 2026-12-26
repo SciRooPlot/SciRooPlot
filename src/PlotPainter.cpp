@@ -9977,6 +9977,8 @@ void PlotPainter::CompleteFormula(string& text)
     }
     result += text[i];
   }
+  // (a backslash the text ends with would make the first of them a character)
+  if (nOpen > 0 && text.back() == '\\' && result.back() == '\\' && (result.size() - result.find_last_not_of('\\') - 1) % 2 == 1) result.pop_back();
   result.append(nOpen, '}');
   static const std::regex left(R"(\\left(?![A-Za-z]))"), right(R"(\\right(?![A-Za-z]))");
   auto count = [&](const std::regex& command) { return std::distance(std::sregex_iterator(result.begin(), result.end(), command), std::sregex_iterator()); };
