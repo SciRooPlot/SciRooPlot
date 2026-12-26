@@ -4035,6 +4035,10 @@ void PlotPainter::EmptyMapFrame(item_state_t& state, const std::pair<double_t, d
       widened = true;
     }
   }
+  if (frameDim == 3 && min == max) {
+    max = min + 1.;  // (the boxes of a 3d histogram of zeros would have undefined corners, which pdf and svg files cannot hold)
+    widened = true;
+  }
   axisHist_ptr->Reset("ICE");  // reset integral, contents and errors
   axisHist_ptr->SetMinimum(min);
   axisHist_ptr->SetMaximum(max);
