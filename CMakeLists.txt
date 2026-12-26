@@ -274,6 +274,7 @@ target_link_libraries(SciRooPlot
     ROOT::Gpad
     ROOT::Net
     ROOT::ROOTDataFrame
+    ROOT::Postscript
     Boost::headers
     fmt::fmt
     ${FILESYSTEM_LIB}

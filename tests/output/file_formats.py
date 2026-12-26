@@ -512,7 +512,7 @@ for style, margin in STYLES.items():
     check(f"markers over the edge of a picture get room where ROOT needs it: style {style}", (len(said) == 1 and f"the {margin} margin is made" in said[0]) if margin else not said, " | ".join(said) or run.log[-300:])
 
 # ---------------------------------------------------------------------------------------------
-# lines, dashes and fill patterns of the vector formats
+# lines, dashes, box outlines and fill patterns of the vector formats
 # ---------------------------------------------------------------------------------------------
 v = Project("vector_look", bases=("1d", "2d"))
 steps = ROOT.TH1D("steps", "", 5, 0.0, 5.0)
@@ -523,8 +523,14 @@ for i in range(1, 4):
     for j in range(1, 4):
         grid.SetBinContent(i, j, i + j)
 v.source("s", {"steps": steps, "grid": grid})
-plot = S.Plot("outlines", "look", "1d").SetWidth(1400)
+plot = S.Plot("outlines", "look", "1d").SetWidth(1400)  # a line of 9, outlines of 6 (dashed), 4 and 7 pixels, each in its colour
 plot[1].AddData("steps", "s", "steps").SetDrawOption(S.hist).SetLine(ROOT.kDashed, 9, "#ff0000")
+plot[1].AddText(0.2, 0.5, "text").SetBorder(ROOT.kDashed, 6, "#00ff00")
+plot[1].AddLegend(0.2, 0.9).SetBorder(ROOT.kSolid, 4, "#0000ff")
+plot[1].AddRegion((1.0, 4.0), (2.0, 5.0)).SetLine(ROOT.kSolid, 7, "#ff00ff")
+v.pm.AddPlot(plot)
+plot = S.Plot("boxes", "look", "2d")
+plot[1].AddData("grid", "s").SetDrawOption("BOX").SetLine(ROOT.kDashed, 5, "#ff0000")
 v.pm.AddPlot(plot)
 PATTERNS = {3001: "#ff0000", 3004: "#00ff00", 3025: "#0000ff"}
 plot = S.Plot("patterns", "look", "1d")
@@ -534,8 +540,8 @@ plot[1].AddData("steps", "s", "again").Scale(0.5).SetDrawOption(S.hist).SetFill(
 plot[1].AddLegend()
 v.pm.AddPlot(plot)
 run = v.plot("look", ".+", "svg")
-OUTLINES = {"outlines": {"red": (9.0, True)}}
-NAMES = {"#ff0000": "red"}
+OUTLINES = {"outlines": {"red": (9.0, True), "lime": (6.0, True), "blue": (4.0, False), "magenta": (7.0, False)}, "boxes": {"red": (5.0, True)}}
+NAMES = {"#ff0000": "red", "#00ff00": "lime", "#0000ff": "blue", "#ff00ff": "magenta"}
 for name, expected in OUTLINES.items():
     svg = ElementTree.fromstring(contents(v.path("out", "look", f"{name}.svg")))
     found = collections.defaultdict(set)
@@ -543,7 +549,7 @@ for name, expected in OUTLINES.items():
         colour = element.get("stroke")
         if NAMES.get(colour, colour) in expected:
             found[NAMES.get(colour, colour)].add((float(element.get("stroke-width", 1)), element.get("stroke-dasharray") is not None))
-    check(f"svg of plot {name}: lines with their widths and dashes", found == {colour: {look} for colour, look in expected.items()}, str(dict(found)))
+    check(f"svg of plot {name}: lines and outlines of boxes with their widths and dashes", found == {colour: {look} for colour, look in expected.items()}, str(dict(found)))
     if name == "outlines":
         width = float(svg.get("viewBox").split()[2])
         check("svg: its unit, in which it holds the widths, is a pixel of the canvas", abs(width - 1400) < 2, f"{width} units")
@@ -551,4 +557,8 @@ data = contents(v.path("out", "look", "patterns.svg")).decode()
 filled = set(re.findall(r'<path d="[^"]*" fill="url\(#([^)]+)\)"', data))
 defined = {identifier: colour for identifier, colour in re.findall(r'<pattern id="([^"]+)".*?stroke="([^"]+)"', data)}
 check("svg: fill patterns are drawn as patterns in their colours", len(filled) == 3 and set(defined) == filled and sorted(defined.values()) == sorted(PATTERNS.values()), f"{filled} {defined}")
+run = v.plot("look", ".+", "eps")
+for name in OUTLINES:
+    text = contents(v.path("out", "look", f"{name}.eps"))
+    check(f"eps of plot {name}: no box outlined with the width and dashes of the line before it", re.search(rb"\d\s+bl\s", text.split(b"%%EndProlog", 1)[-1]) is None)
 finish()

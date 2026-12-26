@@ -100,6 +100,8 @@ class PlotManager::OutputWriter
   std::string mJoinedFile;  // where the pages or frames of a joined file are written: a temporary file (mPartFile), or the file itself
   std::string mPartFile;
   std::map<std::string, std::shared_ptr<TCanvas>> mCanvasRegistry;
+  template <typename writer_t>
+  class OutlineWriter;
   std::set<std::string> mNonAsciiTexts;  // reported once each (bitmap modes)
   // the animated gif of mode gif+: its file, the suffixes ROOT reads from the file name of a frame and of the one closing it, and the frame
   // painted last (written once the next one is painted, or at the end closing the gif, so a frame that fails cannot leave it unclosed)

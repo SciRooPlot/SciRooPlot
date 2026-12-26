@@ -41,7 +41,9 @@
 #include <TNamed.h>
 #include <TPave.h>
 #include <TPaveText.h>
+#include <TPostScript.h>
 #include <TROOT.h>
+#include <TSVG.h>
 #include <TStyle.h>
 #include <TSystem.h>
 #include <TText.h>
@@ -775,6 +777,40 @@ void PlotManager::OutputWriter::KeepMarkersInPicture(TCanvas* canvas)
 
 //**************************************************************************************************
 /**
+ * ROOT's writer of eps and ps (TPostScript) or svg files (TSVG), drawing the outlines of boxes (frames, legends, texts, regions, option BOX) as lines:
+ * ROOT gives them the width and dashes of whichever line was drawn last in PostScript, and none at all in svg files.
+ */
+//**************************************************************************************************
+template <typename writer_t>
+class PlotManager::OutputWriter::OutlineWriter : public writer_t
+{
+ public:
+  // TPad::Print draws with the writer it finds by the name of the file
+  explicit OutlineWriter(const string& file)
+  {
+    this->SetName(file.data());
+    gROOT->GetListOfSpecials()->Add(this);
+  }
+  OutlineWriter(const OutlineWriter&) = delete;
+  OutlineWriter& operator=(const OutlineWriter&) = delete;
+  ~OutlineWriter() override { gROOT->GetListOfSpecials()->Remove(this); }
+
+  void DrawBox(double_t x1, double_t y1, double_t x2, double_t y2) override
+  {
+    if (this->GetFillStyle() / 1000 != 0) {
+      writer_t::DrawBox(x1, y1, x2, y2);
+      return;
+    }
+    // from the middle of a side, so that every corner is joined
+    const double_t middle = 0.5 * (x1 + x2);
+    std::array<double_t, 6> x{middle, x2, x2, x1, x1, middle};
+    std::array<double_t, 6> y{y1, y1, y2, y2, y1, y1};
+    this->DrawPS(static_cast<Int_t>(x.size()), x.data(), y.data());
+  }
+};
+
+//**************************************************************************************************
+/**
  * Writes the plot to its file in the output directory, or a frame of the gif or a page of the pdf being made (mode root+ keeps the canvas for the ROOT file
  * written at the end of the run, mode data writes no file per plot). mapPalettes: the pads drawing a map with the commands setting their palettes.
  */
@@ -943,7 +979,20 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     auto linesGuard = KeepCandleLines((mode.IsPdf()) ? canvas.get() : nullptr);
     vector<fill_pattern_t> patterns;
     auto patternsGuard = (mode == plot_mode_t::svg) ? MarkFillPatterns(canvas.get(), patterns) : nullptr;
-    canvas->SaveAs(fullName.data());
+    if (mode == plot_mode_t::eps || mode == plot_mode_t::ps) {
+      constexpr int32_t kPortrait{111}, kLandscape{112}, kEps{113};
+      OutlineWriter<TPostScript> writer(fullName);
+      const int32_t orientation = (canvas->GetWh() < canvas->GetWw()) ? kLandscape : kPortrait;
+      writer.Open(fullName.data(), (mode == plot_mode_t::eps) ? kEps : orientation);
+      writer.SetBit(TPad::kPrintingPS);
+      canvas->Print(fullName.data(), mode.name.data());
+      gVirtualPS = &writer;  // (it only closes the current one)
+      writer.Close();
+      gVirtualPS = nullptr;
+    } else {
+      if (mode == plot_mode_t::svg) new OutlineWriter<TSVG>(fullName);  // (deleted by ROOT once the file is written)
+      canvas->SaveAs(fullName.data());
+    }
     if (mode == plot_mode_t::svg && util::is_complete_file(fullName)) RepairSvg(fullName, patterns);
   }
   std::error_code writtenError;
