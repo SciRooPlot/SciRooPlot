@@ -31,6 +31,7 @@
 #include <TColor.h>
 #include <TExec.h>
 #include <TF1.h>
+#include <TF3.h>
 #include <TFile.h>
 #include <TGaxis.h>
 #include <TGraph.h>
@@ -1289,21 +1290,7 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     mLastWrittenFile = fullName;
     NoteWritten(fullName);
   }
-  if (isMacroMode) {
-    vector<const TLegend*> legends;  // in the order they are written
-    for (TPad* pad : PadsOf(canvas.get())) {
-      for (TObject* object : *pad->GetListOfPrimitives()) {
-        if (auto* legend = dynamic_cast<TLegend*>(object)) legends.push_back(legend);
-      }
-    }
-    map<string, string> polarGrids;  // the option of the polar grid drawn in a pad, by the name of the pad
-    for (TPad* pad : PadsOf(canvas.get())) {
-      for (auto* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
-        if (link->GetObject()->InheritsFrom(TGraphPolargram::Class())) polarGrids.emplace(pad->GetName(), link->GetOption());
-      }
-    }
-    RepairMacro(fullName, legends, polarGrids, canvas->GetWw(), canvas->GetWh());
-  }
+  if (isMacroMode) RepairMacro(fullName, canvas.get());
   mManager.LogCreated(fullPlot);
   return true;
 }
@@ -1500,6 +1487,18 @@ void PlotManager::OutputWriter::PrepareMacro(TCanvas* canvas)
       TList* functions{nullptr};
       if (auto* hist = dynamic_cast<TH1*>(object)) {
         functions = hist->GetListOfFunctions();
+        // a 3d histogram is written with the edges of its bins on the axes where they vary, but ROOT makes one only with those of all axes or none
+        const std::array<TAxis*, 3> axes{hist->GetXaxis(), hist->GetYaxis(), hist->GetZaxis()};
+        const bool isVariable = std::any_of(axes.begin(), axes.end(), [](const TAxis* axis) { return axis->IsVariableBinSize(); });
+        if (hist->GetDimension() == 3 && isVariable) {
+          for (TAxis* axis : axes) {
+            if (axis->IsVariableBinSize()) continue;
+            vector<double_t> edges;
+            for (int32_t bin = 1; bin <= axis->GetNbins() + 1; ++bin)
+              edges.push_back(axis->GetBinLowEdge(bin));
+            axis->Set(axis->GetNbins(), edges.data());
+          }
+        }
         // a colour scale is written at its place in pad coordinates, which on a log axis are decades, but a pave made by a macro is given
         // in the values of the axes
         if (auto* palette = dynamic_cast<TPave*>(functions->FindObject("palette")); palette && placed.insert(palette).second) {
@@ -1552,25 +1551,99 @@ void PlotManager::OutputWriter::PrepareMacro(TCanvas* canvas)
 
 //**************************************************************************************************
 /**
+ * Writes the statements making a 3d function from its values on the grid ROOT paints it with (linear in between) into a macro: variable is its name there,
+ * constructor the beginning of the statement making it up to its first argument.
+ */
+//**************************************************************************************************
+void PlotManager::OutputWriter::WriteSamples(std::ostream& out, const TF3& function, const string& indent, const string& variable, const string& constructor)
+{
+  std::array<double_t, 3> min{}, max{};
+  function.GetRange(min[0], min[1], min[2], max[0], max[1], max[2]);
+  const std::array<int32_t, 3> n{function.GetNpx(), function.GetNpy(), function.GetNpz()};
+  auto position = [&](size_t axis, int32_t i) { return min[axis] + (max[axis] - min[axis]) * i / n[axis]; };
+  out << indent << "std::vector<double> " << variable << "_values{";
+  for (int32_t k = 0, count = 0; k <= n[2]; ++k) {
+    for (int32_t j = 0; j <= n[1]; ++j) {
+      for (int32_t i = 0; i <= n[0]; ++i, ++count) {
+        const double_t value = function.Eval(position(0, i), position(1, j), position(2, k));
+        if (count) out << ((count % 12) ? ", " : ",\n" + indent);
+        out << ((std::isfinite(value)) ? fmt::format("{:.6g}", value) : "NAN");
+      }
+    }
+  }
+  const string sizes = fmt::format("{}, {}, {}", n[0], n[1], n[2]);
+  const string from = fmt::format("{}, {}, {}", min[0], min[1], min[2]);
+  const string to = fmt::format("{}, {}, {}", max[0], max[1], max[2]);
+  out << "};\n"
+      << indent << "auto " << variable << "_function = [values = " << variable << "_values](double* x, double*) {\n"
+      << indent << "   const int n[3] = {" << sizes << "};\n"
+      << indent << "   const double from[3] = {" << from << "}, to[3] = {" << to << "};\n"
+      << indent << "   int bin[3];\n"
+      << indent << "   double part[3], sum = 0;\n"
+      << indent << "   for (int i = 0; i < 3; i++) {\n"
+      << indent << "      const double place = (x[i] - from[i]) / (to[i] - from[i]) * n[i];\n"
+      << indent << "      bin[i] = std::max(0, std::min(n[i] - 1, int(place)));\n"
+      << indent << "      part[i] = place - bin[i];\n"
+      << indent << "   }\n"
+      << indent << "   for (int c = 0; c < 8; c++) {\n"
+      << indent << "      const int i = c & 1, j = (c >> 1) & 1, k = c >> 2;\n"
+      << indent << "      const double weight = (i ? part[0] : 1 - part[0]) * (j ? part[1] : 1 - part[1]) * (k ? part[2] : 1 - part[2]);\n"
+      << indent << "      if (weight) sum += weight * values[bin[0] + i + (n[0] + 1) * (bin[1] + j + (n[1] + 1) * (bin[2] + k))];\n"
+      << indent << "   }\n"
+      << indent << "   return sum;\n"
+      << indent << "};\n"
+      << constructor << " " << variable << "_function, "
+      << fmt::format("{}, {}, {}, {}, {}, {}, 0);\n", min[0], max[0], min[1], max[1], min[2], max[2]);
+}
+
+//**************************************************************************************************
+/**
  * Adds to a macro written by ROOT what its SavePrimitive leaves out: the max digits of an axis, which ROOT writes into SetNdivisions
  * (n / 1000000) but drops when the macro calls it, so the divisions are no longer scaled by the pad width (crowded labels in narrow
  * panels), the columns of a legend and the width of its symbols, and line colour 1 of histograms, which ROOT leaves out as default while
  * a histogram made by the macro takes the colour of the style (black histograms came back blue). The added lines change nothing where
- * ROOT restores both itself. The canvas gets its size (width x height): ROOT writes the size of its window, which is a dummy as the
+ * ROOT restores both itself. The canvas gets its size: ROOT writes the size of its window, which is a dummy as the
  * canvas is never shown.
- * The grid of polar graphs is drawn (polarGrids: its option by the name of its pad): ROOT writes it as the grid of each graph but draws none
+ * The grid of polar graphs is drawn: ROOT writes it as the grid of each graph but draws none
  * of them, so that the first graph painted made a grid of its own, with ROOT's ranges, divisions and fonts instead of those of the plot.
+ * The kind of the errors of histograms (Poisson errors, errors of 0, which would become the roots of the contents) and the values of 3d functions without a formula of their own (compiled or scaled ones) are added: ROOT writes the title of
+ * such a function as its formula.
  */
 //**************************************************************************************************
-void PlotManager::OutputWriter::RepairMacro(const string& path, const vector<const TLegend*>& legends, const map<string, string>& polarGrids, uint32_t width, uint32_t height)
+void PlotManager::OutputWriter::RepairMacro(const string& path, TCanvas* canvas)
 {
+  vector<const TLegend*> legends;  // in the order they are written
+  vector<TF3*> functions;          // likewise
+  map<string, string> polarGrids;  // the option of the polar grid drawn in a pad, by the name of the pad
+  // the calls giving histograms their kind of errors, by the names of pad and histogram, to be made before their contents are set
+  map<std::pair<string, string>, vector<string>> errorCalls;
+  for (TPad* pad : PadsOf(canvas)) {
+    for (auto* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
+      TObject* object = link->GetObject();
+      if (auto* legend = dynamic_cast<TLegend*>(object)) legends.push_back(legend);
+      if (auto* function = dynamic_cast<TF3*>(object)) functions.push_back(function);
+      if (object->InheritsFrom(TGraphPolargram::Class())) polarGrids.emplace(pad->GetName(), link->GetOption());
+      auto* hist = dynamic_cast<TH1*>(object);
+      if (!hist || str_starts_with(hist->ClassName(), "TProfile")) continue;
+      vector<string> calls;
+      if (hist->GetSumw2N()) calls.push_back("Sumw2()");
+      std::array<double_t, TH1::kNstat> sums{};
+      hist->GetStats(sums.data());
+      const bool isWeighted = hist->GetSumw2N() && sums[0] != sums[1];  // (shows the errors of its weights)
+      if (hist->GetBinErrorOption() != TH1::kNormal && !isWeighted) {
+        calls.push_back((hist->GetBinErrorOption() == TH1::kPoisson) ? "SetBinErrorOption(TH1::kPoisson)" : "SetBinErrorOption(TH1::kPoisson2)");
+      }
+      if (!calls.empty()) errorCalls.emplace(std::pair{string(pad->GetName()), string(hist->GetName())}, calls);
+    }
+  }
   vector<string> lines;
   {
     std::ifstream in(path);
     for (string line; std::getline(in, line);)
       lines.push_back(line);
   }
-  static const std::regex newHist(R"(^\s*(TH[123][A-Z]\w*|TProfile\w*)\s*\*\s*(\w+)\s*=\s*new\s)");
+  static const std::regex newHist(R"rx(^\s*(TH[123][A-Z]\w*|TProfile\w*|TF3)\s*\*\s*(\w+)\s*=\s*new\s+\w+\(\s*"([^"]*)")rx");
+  static const std::regex newFunction(R"rx(^(\s*TF3\s*\*\s*(\w+)\s*=\s*new TF3\("[^"]*",).*$)rx");
   static const std::regex divisions(R"(^(\s*)(\S+->Get[XYZ]axis\(\))->SetNdivisions\((\d+)\);\s*$)");
   static const std::regex newCanvas(R"(^(\s*TCanvas\s*\*\s*\w+\s*=\s*new TCanvas\(.*,)\s*\d+,\s*\d+\);\s*$)");
   static const std::regex newLegend(R"(^\s*(?:TLegend\s*\*\s*)?(\w+)\s*=\s*new\s+TLegend\(.*;\s*$)");
@@ -1580,39 +1653,58 @@ void PlotManager::OutputWriter::RepairMacro(const string& path, const vector<con
   static const std::regex newPad(R"rx(^\s*TPad\s*\*\s*\w+\s*=\s*new TPad\("([^"]*)".*$)rx");
   static const std::regex gridOfGraph(R"(^(\s*)\w+->SetPolargram\((\w+)\);\s*$)");
   auto indent = [](const string& line) { return line.substr(0, line.find_first_not_of(' ')); };
-  set<string> withoutColor;
+  // left out by ROOT as the defaults of a line, but histograms and functions take theirs from the style
+  set<string> withoutColor;  // line colour 1
+  set<string> withoutWidth;  // line width 4 of a TF3
   std::smatch match;
   for (const auto& line : lines) {
-    if (str_contains(line, " = new ") && std::regex_search(line, match, newHist)) withoutColor.insert(match[2]);
+    if (str_contains(line, " = new ") && std::regex_search(line, match, newHist)) {
+      withoutColor.insert(match[2]);
+      if (match[1] == "TF3") withoutWidth.insert(match[2]);
+    }
   }
   for (const auto& line : lines) {
-    const size_t call = line.find("->SetLineColor(");
-    if (call != string::npos) withoutColor.erase(line.substr(indent(line).size(), call - indent(line).size()));
+    const string object = line.substr(indent(line).size(), line.find("->") - indent(line).size());
+    if (str_contains(line, "->SetLineColor(")) withoutColor.erase(object);
+    if (str_contains(line, "->SetLineWidth(")) withoutWidth.erase(object);
   }
   std::ostringstream out;
-  string made;  // a histogram without line colour, whose constructor statement has not ended yet
+  string made;  // a histogram or function some setting of which is left out, whose constructor statement has not ended yet
+  vector<string> madeCalls;
+  string padName;  // the pad being written
   string madeIndent;
   bool hasCanvas{};
   size_t nLegends{};
+  size_t nFunctions{};
   string polarGrid;  // the option of the grid of the pad being written, if it has one
   bool hasGrid{};    // none of its graphs has drawn it yet
   for (const auto& line : lines) {
     if (str_contains(line, " = new TPad(") && std::regex_match(line, match, newPad)) {
-      const auto grid = polarGrids.find(match[1]);
+      padName = match[1];
+      const auto grid = polarGrids.find(padName);
       hasGrid = grid != polarGrids.end();
       if (hasGrid) polarGrid = grid->second;
     }
     if (!hasCanvas && str_contains(line, " = new TCanvas(") && std::regex_match(line, match, newCanvas)) {
       hasCanvas = true;
       // a canvas is 4 x 28 pixels smaller than the size given to its constructor
-      out << match[1] << " " << width + 4 << ", " << height + 28 << ");\n";
+      out << match[1] << " " << canvas->GetWw() + 4 << ", " << canvas->GetWh() + 28 << ");\n";
       continue;
     }
     if (str_contains(line, "->Draw(") && std::regex_match(line, match, projected)) {
       out << match[1] << "gPad->GetListOfPrimitives()->Add(" << match[2] << ", " << match[3] << ");\n";
       continue;
     }
-    out << line << '\n';
+    const TF3* sampled{nullptr};
+    if (str_contains(line, " = new TF3(") && nFunctions < functions.size() && std::regex_match(line, match, newFunction)) {
+      TF3* function = functions[nFunctions++];
+      if (!function->GetFormula()) sampled = function;
+    }
+    if (sampled) {
+      WriteSamples(out, *sampled, indent(line), match[2], match[1]);
+    } else {
+      out << line << '\n';
+    }
     // the grid of the first graph of the pad: the later graphs find it in the pad and take it for their own
     if (hasGrid && str_contains(line, "->SetPolargram(") && std::regex_match(line, match, gridOfGraph)) {
       out << match[1] << match[2] << "->Draw(\"" << polarGrid << "\");\n";
@@ -1624,13 +1716,18 @@ void PlotManager::OutputWriter::RepairMacro(const string& path, const vector<con
           << indent(line) << match[1] << "->SetMargin(" << legend->GetMargin() << ");\n"
           << indent(line) << match[1] << "->SetColumnSeparation(" << legend->GetColumnSeparation() << ");\n";
     }
-    if (str_contains(line, " = new ") && std::regex_search(line, match, newHist) && withoutColor.count(match[2])) {
+    if (str_contains(line, " = new ") && std::regex_search(line, match, newHist) && (withoutColor.count(match[2]) || withoutWidth.count(match[2]) || errorCalls.count({padName, match[3]}))) {
       made = match[2];
+      const auto calls = errorCalls.find({padName, match[3]});
+      madeCalls = (calls == errorCalls.end()) ? vector<string>{} : calls->second;
       madeIndent = indent(line);
     }
     // right after the statement making it: ROOT writes loops without braces, so not before the first call on it
     if (!made.empty() && !line.empty() && line.back() == ';' && indent(line) == madeIndent) {
-      out << madeIndent << made << "->SetLineColor(1);\n";
+      if (withoutColor.count(made)) out << madeIndent << made << "->SetLineColor(1);\n";
+      if (withoutWidth.count(made)) out << madeIndent << made << "->SetLineWidth(4);\n";
+      for (const auto& call : madeCalls)
+        out << madeIndent << made << "->" << call << ";\n";
       made.clear();
     }
     if (str_contains(line, "->SetNdivisions(") && std::regex_match(line, match, divisions) && std::stoll(match[3]) >= 1000000) {
