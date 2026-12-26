@@ -577,7 +577,10 @@ optional<table_file_t> open_table(const vector<string>& inputFileNames)
     if (!table) return nullopt;
     if (!first) {
       first = table;
-      output << join_strings(table->columns, string(1, table->options.fDelimiter)) << '\n';
+      vector<string> names;
+      for (const auto& column : table->columns)
+        names.push_back((column.find(table->options.fDelimiter) != string::npos) ? "\"" + column + "\"" : column);
+      output << join_strings(names, string(1, table->options.fDelimiter)) << '\n';
     } else if (table->columns != first->columns || table->options.fDelimiter != first->options.fDelimiter) {
       if (table->columns != first->columns) {
         logger::error("Cannot merge table {} with {}: its columns are {} instead of {}.", inputFileName, inputFileNames.front(), join_strings(table->columns, ", "), join_strings(first->columns, ", "));

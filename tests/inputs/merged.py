@@ -110,9 +110,18 @@ os.makedirs(os.path.dirname(tablesOther[1]))
 with open(tablesOther[1], "w") as f:
     f.write("x,z\n1,2\n")
 
+# names of columns that hold the delimiter, in quotes
+tablesQuoted = []
+for i in range(2):
+    tablesQuoted.append(p.path("tables", f"quoted{i}", "quoted.csv"))
+    os.makedirs(os.path.dirname(tablesQuoted[i]))
+    with open(tablesQuoted[i], "w") as f:
+        f.write(f'"pt, raw",y\n{i},{i + 2}\n')
+
 tables = [p.path("tables", name, "tab.csv") for name in FILLS]
 p.pm.AddDataSource("first", files + tables)
 p.pm.AddDataSource("all", files + tables).MergeInputs()
+p.pm.AddDataSource("quoted", tablesQuoted).MergeInputs()
 p.pm.AddDataSource("switched", files).MergeInputs().MergeInputs(False)
 p.pm.AddDataSource("big", big).MergeInputs()
 p.pm.AddDataSource("some", some).MergeInputs()
@@ -156,6 +165,7 @@ for kind in ("sparse", "dense"):
     add(kind, "sums", [(kind, "all")], request=lambda d: d.Project([0]))
 add("tree", "sums", [("t", "all"), ("t", "first")], request=lambda d: d.Project1D(("x", 4, [0.0, 4.0])))
 add("table", "sums", [("tab", "all"), ("tab", "first")], request=lambda d: d.Scatter("x", "y"))
+add("quoted", "sums", [("quoted", "quoted")], request=lambda d: d.Scatter("y", "y"))
 add("big", "sums", [("th1c", "big")])
 add("some", "sums", [("h", "some")])
 add("folders", "sums", [("h", "folders"), ("h", "whole:DF_*"), ("h", "whole"), ("h", "folders_first"), ("h", "whole:DF_1")])
@@ -212,6 +222,9 @@ check("tree: chained over all inputs, else the first only", [d.GetEntries() for 
 drawn = run.objects("table", "sums")
 got = [[(g.GetPointX(i), g.GetPointY(i)) for i in range(g.GetN())] for g in drawn]
 check("table: the rows of all inputs one after the other (names of the columns above them or in a comment), else the first only", got == [[(1, 2), (3, 4), (5, 6.5), (7, 8)], [(1, 2), (3, 4)]], str(got))
+drawn = run.objects("quoted", "sums")
+got = [[g.GetPointX(i) for i in range(g.GetN())] for g in drawn]
+check("table: a column name in quotes that holds the delimiter", got == [[2, 3]], str(got))
 drawn = run.objects("big", "sums")
 check("small integers: the sum does not overflow", bool(drawn) and contents(drawn[0]) == [50 * c for c in contents(total("th1c"))], str(contents(drawn[0]) if drawn else None))
 check("an axis range stored with the first input: the statistics are those of all bins", bool(drawn) and drawn[0].GetEntries() == 300, str(drawn[0].GetEntries() if drawn else None))
