@@ -35,6 +35,7 @@
 #include <TFile.h>
 #include <TGaxis.h>
 #include <TGraph.h>
+#include <TGraph2D.h>
 #include <TGraphPolargram.h>
 #include <TH1.h>
 #include <TH2.h>
@@ -1062,10 +1063,11 @@ class PlotManager::OutputWriter::OutlineWriter : public writer_t
 //**************************************************************************************************
 /**
  * Writes the plot to its file in the output directory, or a frame of the gif or a page of the pdf being made (mode root+ keeps the canvas for the ROOT file
- * written at the end of the run, mode data writes no file per plot). mapPalettes: the pads drawing a map with the commands setting their palettes.
+ * written at the end of the run, mode data writes no file per plot). mapPalettes: the pads drawing a map with the commands setting their palettes;
+ * webAdaptation: the code adapting the canvas to JSROOT.
  */
 //**************************************************************************************************
-bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& mode, const shared_ptr<TCanvas>& canvas, const map<uint8_t, string>& mapPalettes)
+bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& mode, const shared_ptr<TCanvas>& canvas, const map<uint8_t, string>& mapPalettes, const string& webAdaptation)
 {
   if (!CreateOutputDirectory()) return false;
   const bool isMacroMode = (mode == plot_mode_t::macro);
@@ -1252,6 +1254,28 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
     vector<fill_pattern_t> patterns;
     auto patternsGuard = (mode == plot_mode_t::svg) ? MarkFillPatterns(canvas.get(), patterns) : nullptr;
     if (mode == plot_mode_t::json) {
+      // JSROOT runs none of the commands in a canvas, so the canvas is adapted to it before it is written (as the web canvas does itself)
+      const TVirtualPad::TContext keepPad(canvas.get(), true);
+      const int32_t maxDigits = TGaxis::GetMaxDigits();
+      gROOT->ProcessLine(webAdaptation.data());
+      TGaxis::SetMaxDigits(maxDigits);
+      vector<std::unique_ptr<TGraph2D>> graphs;  // the ones replaced below (a legend may point to them)
+      // it draws a 2d graph only as points or triangles: one drawn as a map or surface is written as the histogram ROOT draws it with
+      for (TPad* pad : PadsOf(canvas.get())) {
+        for (auto* link = pad->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
+          auto* graph = dynamic_cast<TGraph2D*>(link->GetObject());
+          TString option = link->GetOption();
+          option.ToUpper();
+          static const std::regex asHistogram("COL|CONT[0-4Z]|CONT($| )|SURF|LEGO|BOX|ARR");
+          if (!graph || !std::regex_search(option.Data(), asHistogram) || option.Contains("TRI")) continue;
+          auto* hist = static_cast<TH2D*>(graph->GetHistogram()->Clone(graph->GetName()));
+          hist->SetDirectory(nullptr);
+          hist->SetStats(false);
+          hist->SetBit(kCanDelete);
+          link->SetObject(hist);
+          graphs.emplace_back(graph);
+        }
+      }
       TBufferJSON::ExportToFile(fullName.data(), canvas.get());
     } else if (mode == plot_mode_t::root || mode == plot_mode_t::xml) {
       // by the name of the plot: its unique name holds the group, whose slashes TFile::Get takes for folders of the file

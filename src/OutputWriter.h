@@ -74,7 +74,7 @@ class PlotManager::OutputWriter
   static void KeepMarkersInPicture(TCanvas* canvas);
   static void SaveBitmap(TCanvas* canvas, const std::string& file);
   static std::shared_ptr<void> KeepCandleLines(TPad* pad);  // while the return value lives
-  bool WriteOutput(Plot& fullPlot, const plot_mode_t& mode, const std::shared_ptr<TCanvas>& canvas, const std::map<uint8_t, std::string>& mapPalettes);
+  bool WriteOutput(Plot& fullPlot, const plot_mode_t& mode, const std::shared_ptr<TCanvas>& canvas, const std::map<uint8_t, std::string>& mapPalettes, const std::string& webAdaptation);
   // the end of a GeneratePlots call: the gif or pdf of several plots is closed (false if it could not be written), the plots or their
   // data written to the ROOT file of modes root+ and data
   bool CloseJoinedFile();
