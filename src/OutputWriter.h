@@ -34,6 +34,7 @@
 
 class TAttFill;
 class TCanvas;
+class TF3;
 class TLegend;
 class TPad;
 class TVirtualPad;
@@ -140,7 +141,8 @@ class PlotManager::OutputWriter
   static std::shared_ptr<void> MarkFillPatterns(TPad* canvas, std::vector<fill_pattern_t>& patterns);  // while the return value lives
   static void RepairSvg(const std::string& path, const std::vector<fill_pattern_t>& patterns);
   static void PrepareMacro(TCanvas* canvas);
-  static void RepairMacro(const std::string& path, const std::vector<const TLegend*>& legends, const std::map<std::string, std::string>& polarGrids, uint32_t width, uint32_t height);
+  static void RepairMacro(const std::string& path, TCanvas* canvas);
+  static void WriteSamples(std::ostream& out, const TF3& function, const std::string& indent, const std::string& variable, const std::string& constructor);
   std::string mOutputDirectory;
   std::string mPictureFolder;
 };
