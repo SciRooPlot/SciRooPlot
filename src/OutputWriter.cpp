@@ -1794,8 +1794,7 @@ std::shared_ptr<void> PlotManager::OutputWriter::KeepCandleLines(TPad* pad)
 
 //**************************************************************************************************
 /**
- * ROOT's bitmap output (png, jpg, gif) draws a character beyond ASCII (ü, Δφ, π⁰) as its bytes, one wrong glyph each (vector formats
- * draw it): each such text drawn on the canvas is reported once per run, pointing to ROOT's # syntax.
+ * ROOT draws a character beyond ASCII (ü, Δφ, π⁰) as its bytes, one wrong glyph each, in all pictures but svg: each such text drawn on the canvas is reported once per run, pointing to ROOT's # syntax.
  */
 //**************************************************************************************************
 void PlotManager::OutputWriter::WarnNonAsciiTexts(TVirtualPad* pad)
@@ -1803,9 +1802,9 @@ void PlotManager::OutputWriter::WarnNonAsciiTexts(TVirtualPad* pad)
   auto check = [this](const char* text) {
     const bool isAscii = !text || std::all_of(text, text + strlen(text), [](char c) { return static_cast<unsigned char>(c) < 0x80; });
     if (isAscii || !mNonAsciiTexts.insert(text).second) return;
-    // only bitmaps have this to say: heard also from a mode after the first of several (pdf,png), whose other messages the first one gave
+    // not all modes have this to say: heard also from a mode after the first of several (svg,png), whose other messages the first one gave
     logger::mute_scope heard(logger::muted() && !mManager.mFurtherMode);
-    logger::warning("The text \"{}\" has characters beyond ASCII, which ROOT draws wrongly in png, jpg and gif files: write them with ROOT's # syntax (#Delta#phi, #pi^{{0}}, #ddot{{u}}).", text);
+    logger::warning("The text \"{}\" has characters beyond ASCII, which ROOT draws wrongly in all pictures but svg: write them with ROOT's # syntax (#Delta#phi, #pi^{{0}}, #ddot{{u}}).", text);
   };
   TIter next(pad->GetListOfPrimitives());
   while (TObject* obj = next()) {

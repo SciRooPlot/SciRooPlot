@@ -1236,7 +1236,7 @@ bool PlotManager::Impl::GeneratePlot(Plot& plot, const plot_mode_t& mode, shared
   if (!canvas) return false;
   PaintedCanvases()[canvas.get()] = nPainted;
   mPaintedAny = true;
-  if (isBitmapMode) mWriter.WarnNonAsciiTexts(canvas.get());
+  if (isBitmapMode || mode.IsPdf() || mode == plot_mode_t::eps || mode == plot_mode_t::ps) mWriter.WarnNonAsciiTexts(canvas.get());
   // the looks of its data, compared with those of the other plots of the run at its end
   if (!logger::muted() && !mFurtherMode && logger::detail::hints_wanted()) {
     for (const auto& look : painter.GetInputLooks()) {
