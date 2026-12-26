@@ -1456,6 +1456,7 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   template <typename... Args>                                                  \
   Ratio& METHOD(Args... args)                                                  \
   {                                                                            \
+    mIsSideUnused = false;                                                     \
     if (mModMode == modified_t::result) Data::METHOD(args...);                 \
     if (mModMode == modified_t::numer || mModMode == modified_t::both) {       \
       std::swap(Modify(), mNumerModify);                                       \
@@ -1497,6 +1498,7 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   Ratio& RebinY(const std::vector<double_t>& edges) { return RebinY<std::vector<double_t>>(edges); }
   Ratio& RebinZ(const std::vector<double_t>& edges) { return RebinZ<std::vector<double_t>>(edges); }
 
+  // the side the following modifiers act on, the same for all variables holding this ratio: chain the calls of one side after the other
   Ratio& Numer();   // following modifiers act on the numerator, before the division
   Ratio& Denom();   // following modifiers act on the denominator, before the division
   Ratio& Both();    // following modifiers act on numerator and denominator, before the division
@@ -1567,6 +1569,8 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
                           denom,
                           both };
   modified_t mModMode = modified_t::result;
+  bool mIsSideUnused{};  // no modifier or selection was called since Numer(), Denom() or Both()
+  Ratio& SelectSide(modified_t side);
   template <typename Select>
   Ratio& SelectInput(const char* call, Select select);  // a selection of input data on numerator and/or denominator (Numer(), Denom(), Both())
   modify_t mNumerModify;

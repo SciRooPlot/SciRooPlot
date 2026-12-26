@@ -174,6 +174,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | The window of a plot with a fill colour but no fill style (`plot.SetFillColor(kRed)` with a shipped base plot) had that colour, the files of the plot are white | The window is white too | behaviour | Set the fill style as well: `plot.SetFill(1001, kRed)`. |
 | Maps in json files had no colour scale and possibly other colours when drawn by JSROOT, 2d graphs drawn as maps or surfaces were missing | JSROOT draws them as the other formats show them (the file holds what the web canvas adapts, a 2d graph as the histogram ROOT draws it with) | behaviour | Nothing. |
 | Texts with characters beyond ASCII (`ü`, `Δφ`) came out garbled in pdf, eps and ps files without a word | The warning png, jpg and gif files have | behaviour | Use ROOT's `#` syntax (`#ddot{u}`, `#Delta#phi`), or svg. |
+| `num = ratio.Numer(); den = ratio.Denom()` followed by `num.RebinX(2)` rebinned the denominator without a word: both variables are the same ratio, whose modifiers act on the side selected last | A warning says so when a side is selected and another one right after it | behaviour | Write one side after the other: `ratio.Numer().RebinX(2).Denom().RebinX(2)`. |
 
 ### Command line
 

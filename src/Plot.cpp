@@ -3807,12 +3807,39 @@ auto Plot::Pad::Ratio::SetErrors(ratio_errors_t errors) -> decltype(*this)
 //**************************************************************************************************
 auto Plot::Pad::Ratio::Numer() -> decltype(*this)
 {
-  mModMode = modified_t::numer;
-  return *this;
+  return SelectSide(modified_t::numer);
 }
 auto Plot::Pad::Ratio::Denom() -> decltype(*this)
 {
-  mModMode = modified_t::denom;
+  return SelectSide(modified_t::denom);
+}
+auto Plot::Pad::Ratio::Both() -> decltype(*this)
+{
+  return SelectSide(modified_t::both);
+}
+auto Plot::Pad::Ratio::Result() -> decltype(*this)
+{
+  mModMode = modified_t::result;
+  return *this;
+}
+//**************************************************************************************************
+/**
+ * Selects the inputs the following modifiers act on. One side selected right after another is reported: num = ratio.Numer() and
+ * den = ratio.Denom() are the same ratio, so what is called on num then acts on the denominator.
+ */
+//**************************************************************************************************
+auto Plot::Pad::Ratio::SelectSide(modified_t side) -> decltype(*this)
+{
+  if (mIsSideUnused && mModMode != modified_t::result && mModMode != side) {
+    auto name = [](modified_t mode) { return (mode == modified_t::numer) ? "Numer" : (mode == modified_t::denom) ? "Denom"
+                                                                                                                 : "Both"; };
+    logger::warning("Ratio {}: {}() is followed by {}() without a modifier in between. All variables of a ratio share the side selected last, so further modifiers act on {}, also through a variable set to {}(). Write one side after the other: Numer().RebinX(2).Denom().RebinX(2).",
+                    GetName(), name(mModMode), name(side), (side == modified_t::numer) ? "the numerator" : (side == modified_t::denom) ? "the denominator"
+                                                                                                                                       : "both",
+                    name(mModMode));
+  }
+  mModMode = side;
+  mIsSideUnused = true;
   return *this;
 }
 //**************************************************************************************************
@@ -3829,6 +3856,7 @@ auto Plot::Pad::Ratio::SelectInput(const char* call, Select select) -> decltype(
                     GetName(), call, call);
     mModMode = modified_t::numer;
   }
+  mIsSideUnused = false;
   if (mModMode != modified_t::denom) select();
   if (mModMode == modified_t::denom || mModMode == modified_t::both) {
     // the selection of the denominator is made by Data on the swapped in denominator, as the modifiers (FORWARD_MODIFIER)
@@ -3847,16 +3875,6 @@ void Plot::Pad::Ratio::SwapDenominator(bool selection)
   } else {
     std::swap(Modify(), mDenomModify);
   }
-}
-auto Plot::Pad::Ratio::Both() -> decltype(*this)
-{
-  mModMode = modified_t::both;
-  return *this;
-}
-auto Plot::Pad::Ratio::Result() -> decltype(*this)
-{
-  mModMode = modified_t::result;
-  return *this;
 }
 //**************************************************************************************************
 /**

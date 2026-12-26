@@ -8,7 +8,7 @@ A ratio used as a template (ratio(name)) gives its numerator as data: the numera
 the ratio's look (also its over- and underflow bins shown); a ratio of numerator and denominator data takes the look of the numerator,
 its over- and underflow bins shown too. A ratio of histograms whose matched bins differ in width gets a hint.
 Covers: the ratio sides (both normalized, both rebinned, result scaled, numerator scaled), profiles
-rebinned before the division, a modifier refused where it is set naming the input of its side, a ratio as template.
+rebinned before the division, a modifier refused where it is set naming the input of its side, a side selected right after another, a ratio as template.
 """
 
 from srptest import (
@@ -280,6 +280,20 @@ for side, named, other in (("numer", "hnum", "hden"), ("denom", "hden", "hnum"),
     _, printed = captured(lambda ratio=ratio, side=side: SIDES[side](ratio).RebinX(0))
     said = [line for line in printed.splitlines() if line.startswith("[ WARN")]
     check(f"a modifier refused on the {side} side names {named}", len(said) == 1 and named in said[0] and other not in said[0], printed.strip())
+
+# sides kept in variables are the same ratio: said when one side is selected right after another, in chains and for the result not
+for what, calls, expected in (
+    ("the numerator, then the denominator", lambda r: (r.Numer(), r.Denom())[0].RebinX(2), ("Numer() is followed by Denom()", "act on the denominator")),
+    ("the denominator, then both", lambda r: (r.Denom(), r.Both())[0].RebinX(2), ("Denom() is followed by Both()", "act on both")),
+    ("each side with a modifier", lambda r: r.Numer().RebinX(2).Denom().RebinX(2).Both().Normalize().Result().Scale(2), None),
+    ("each side with a selection", lambda r: r.Numer().ProjectX().Denom().ProjectX(), None),
+    ("the same side twice", lambda r: (r.Numer(), r.Numer())[0].RebinX(2), None),
+    ("a side, then the result", lambda r: r.Both().Result().Scale(2), None),
+):
+    ratio = S.Plot("variables", "variables", "1d")[1].AddRatio(["hnum", "s"], ["hden", "s"])
+    _, printed = captured(lambda ratio=ratio, calls=calls: calls(ratio))
+    said = [line for line in printed.splitlines() if line.startswith("[ WARN")]
+    check(f"sides kept in variables: {what}", len(said) == (1 if expected else 0) and all(text in said[0] for text in expected or ()), printed.strip())
 
 # a ratio as template: its numerator with the numerator's modifiers (not the denominator, not the modifiers of the result), its over- and
 # underflow bins shown as set on the ratio
