@@ -10,7 +10,7 @@ Needs: Xvfb, openbox, xdotool, wmctrl, xwininfo, xprop, xclip (apt-get install x
 Also: show after a plot that could not be made opens one window, for the plot made after it; a plot painted again (l) or shown again
 (browsing back to it past a plot that cannot be made) gives its messages once, in the terminal and in the run report; a warning that
 only the scale switched with l brings is given once and not counted; a double-click on an axis and l do not repeat the warnings about
-the shared axes of the plot.
+the shared axes of the plot. The window of a plot with a fill colour but no fill style is white.
 
 usage: SRP_PREFIX=<build or install> SRP_TESTS_WORK=<folder> PYTHONPATH=tests python3 tests/output/windows.py [--wait 1]
 """
@@ -90,6 +90,7 @@ for name, isLog in (("p1", False), ("p1_log", True)):
 # a map with a colour scale
 plot = S.S.Plot("m", "map", "2d")
 plot[1].AddData("hist2d", "inputs")
+plot.SetFillColor(S.S.kRed)  # without a fill style: the canvas stays white
 p.pm.AddPlot(plot)
 # horizontal bars: ROOT draws the x axis of the histogram vertically, the code sets the vertical axis as Y
 plot = S.S.Plot("hb", "bars", "1d")
@@ -446,6 +447,10 @@ full, zoomed = FRAMES["p1"]["X"], xRanges[1] if len(xRanges) > 1 else None
 check("double-click after zooming the x axis by hand: the zoomed range", zoomed is not None and full[0] < zoomed[0] < zoomed[1] < full[1], f"printed {zoomed}, full range {full}")
 
 proc, log = start("show", "map")
+sh(f'import -window {window_id("m:map")} "{p.path("map.png")}"')
+image = picture(p.path("map.png"))
+corner = None if image is None else int(image[-10, -10]) & 0xFFFFFF
+check("a fill colour without fill style leaves the window white, as the files", corner == 0xFFFFFF, f"{corner} in its corner")
 double_click("m:map", SCALE, log.name)
 key("m:map", "x")
 check("show ends normally after a double-click on a colour scale", ended(proc) == 0, f"exit status {proc.returncode}")

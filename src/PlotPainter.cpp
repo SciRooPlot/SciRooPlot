@@ -362,6 +362,8 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   // apply user settings for plot
   canvas_ptr->SetFillColor(ColorWithAlpha(canvas_ptr->GetFillColor(), plot.GetFillColor(), plot.GetFillAlpha()));
   if (plot.GetFillStyle()) canvas_ptr->SetFillStyle(*plot.GetFillStyle());
+  // a window has the fill colour of its canvas also without fill, which the files leave white
+  if (mOnScreen && (canvas_ptr->GetFillStyle() == 0 || canvas_ptr->GetFillStyle() == 4000)) canvas_ptr->SetFillColor(kWhite);
 
   if (plot.IsFixAspectRatio()) canvas_ptr->SetFixedAspectRatio(*plot.IsFixAspectRatio());
 
