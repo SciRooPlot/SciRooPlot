@@ -22,11 +22,16 @@
 #include "SciRooPlot/PlotManager.h"
 
 #include <TDirectory.h>
+#include <TEfficiency.h>
 #include <TEnum.h>
 #include <TEnumConstant.h>
+#include <TF1.h>
+#include <TF2.h>
+#include <TGraph2D.h>
 #include <TGraphErrors.h>
 #include <TH1.h>
 #include <TH2.h>
+#include <TH3.h>
 #include <TSystem.h>
 #include <TTree.h>
 
@@ -46,6 +51,7 @@
 #include <memory>
 #include <numeric>
 #include <optional>
+#include <regex>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -55,6 +61,7 @@
 #include <vector>
 
 #include "util/Binning.h"
+#include "util/Strings.h"
 
 namespace py = pybind11;
 using namespace SciRooPlot;
@@ -413,19 +420,20 @@ void export_root_constants(py::module_& m)
 
 //**************************************************************************************************
 /**
- * The plots shown in the output of a notebook cell.
+ * The plots shown by Show: in the output of a notebook cell, elsewhere in a window.
  */
 //**************************************************************************************************
 namespace SciRooPlot
 {
-struct NotebookDisplay {
-  static void Show(PlotManager& manager, const Plot& plot)
+struct PlotDisplay {
+  static void ShowPlot(PlotManager& manager, const Plot& plot)
   {
     // only a kernel (Jupyter, JupyterLab, VS Code, SWAN) has an output for pictures; IPython is not imported for the check: in a kernel it is loaded
     const py::dict modules = py::module_::import("sys").attr("modules");
     const py::object shell = (modules.contains("IPython")) ? py::object(modules["IPython"].attr("get_ipython")()) : py::none();
     if (!py::hasattr(shell, "kernel")) {
-      throw std::runtime_error("Show displays a plot in a Jupyter notebook: in a program or a terminal, add the plot with AddPlot and open it in a window with GeneratePlots(\"show\") or the command plot.");
+      manager.ShowWindow(plot);  // the errors say why there is none
+      return;
     }
     // twice the pixels, shown at the size of the plot: sharp on screens of high resolution too
     constexpr int32_t scale = 2;
@@ -433,6 +441,44 @@ struct NotebookDisplay {
     if (picture.empty()) return;  // the errors say why
     const py::object display = modules["IPython"].attr("display");
     display.attr("display")(display.attr("Image")(arg("data") = py::bytes(picture), arg("format") = "png", arg("retina") = true));
+  }
+
+  static void ShowData(PlotManager& manager, const py::args& data, const string& layout)
+  {
+    if (data.empty()) throw py::type_error("Show needs a plot, or the histograms, graphs or functions to draw.");
+    const py::object ROOT = py::module_::import("ROOT");
+    const py::object TObjectClass = ROOT.attr("TObject");
+    vector<TObject*> objects;
+    bool isAny2d{};
+    for (auto item : data) {
+      if (py::isinstance<Plot>(item)) throw py::type_error("Show takes one plot (its layout is the one of its definition), or the data to draw instead of a plot.");
+      const string type = py::str(py::type::handle_of(item).attr("__name__"));
+      if (py::isinstance<py::str>(item)) {
+        throw py::type_error("Show cannot draw the text '" + item.cast<string>() + "': a layout is given by its name, Show(h1, h2, layout=\"1d_ratio\"); a file is opened first (ROOT.TFile.Open), or shown with srp plot in the terminal.");
+      }
+      if (!py::isinstance(item, TObjectClass)) {
+        const bool holdsObjects = (py::isinstance<py::list>(item) || py::isinstance<py::tuple>(item)) && py::len(item) > 0 && py::isinstance(item[py::int_(0)], TObjectClass);
+        if (holdsObjects) throw py::type_error("Show takes the data one after the other, Show(h1, h2), not in a " + type + " (for a list hists: Show(*hists)).");
+        throw py::type_error("Show draws histograms, graphs and functions, not a " + type + ": arrays are made into them with histo(), histo2d() or graph() first, e.g. Show(histo(\"h\", values)).");
+      }
+      auto* object = reinterpret_cast<TObject*>(ROOT.attr("addressof")(item).cast<std::uintptr_t>());
+      if (!object) throw py::value_error("Show: a ROOT object is null (a name not found by Get?).");
+      const auto* efficiency = dynamic_cast<TEfficiency*>(object);
+      const bool is2d = object->InheritsFrom(TH2::Class()) || object->InheritsFrom(TH3::Class()) || object->InheritsFrom(TF2::Class()) || object->InheritsFrom(TGraph2D::Class()) || (efficiency && efficiency->GetDimension() > 1);
+      if (!is2d && !efficiency && !object->InheritsFrom(TH1::Class()) && !object->InheritsFrom(TGraph::Class()) && !object->InheritsFrom(TF1::Class())) {
+        throw py::type_error("Show draws histograms, graphs and functions, not a " + type + ": add it to a data source and define a Plot of what it holds (trees with Project1D, ...).");
+      }
+      isAny2d = isAny2d || is2d;
+      objects.push_back(object);
+    }
+    if (isAny2d && objects.size() > 1) throw py::value_error("Show draws 2d data alone: give each in a call of its own.");
+    const string usedLayout = (!layout.empty()) ? layout : ((isAny2d) ? "2d" : "1d");
+    static const std::regex grid(R"(_\d+x\d+)");
+    if (std::regex_search(usedLayout, grid)) throw py::value_error("Show draws the data into one frame: layout " + usedLayout + " has several (define a Plot for them).");
+    if (objects.size() == 1 && util::str_ends_with(usedLayout, "_ratio")) throw py::value_error("Show needs at least two data for the ratio of layout " + usedLayout + " (each is divided by the first).");
+    PlotManager ownManager;  // the data and its plot are gone afterwards
+    const Plot plot = manager.PlotOfData(ownManager, objects, usedLayout);
+    if (!plot.GetName().empty()) ShowPlot(ownManager, plot);
   }
 };
 }  // end namespace SciRooPlot
@@ -515,7 +561,10 @@ void export_plot_manager(py::module_& m)
     .def("LoadPlots", &PlotManager::LoadPlots, arg("name") = ".+", arg("group") = ".+", arg("file") = py::none())
     .def("SavePlots", &PlotManager::SavePlots, arg("name") = ".+", arg("group") = ".+", arg("file") = py::none())
     .def("GeneratePlots", &PlotManager::GeneratePlots, arg("mode") = "show", arg("name") = ".+", arg("group") = ".+")
-    .def("Show", &NotebookDisplay::Show, arg("plot"), "Shows the plot below the cell of a Jupyter notebook, without adding it to the manager or writing a file.")
+    .def("Show", &PlotDisplay::ShowPlot, arg("plot"), "Shows the plot below the cell of a Jupyter notebook, elsewhere in a window, without adding it to the manager or writing a file.")
+    .def("Show", &PlotDisplay::ShowData, arg("layout") = "",
+         "Shows histograms, graphs and functions in one frame, with a legend if there are several, without a plot definition: Show(h1, h2). "
+         "The layout is that of a base plot (1d, or 2d for 2d data, unless given); one with ratio divides them by the first: Show(h1, h2, layout=\"1d_ratio\").")
     .def("SetOutputDirectory", &PlotManager::SetOutputDirectory, arg("path"))
     .def("SetDataRootFile", &PlotManager::SetDataRootFile, arg("fileName"))
     .def("SaveProject", &PlotManager::SaveProject)

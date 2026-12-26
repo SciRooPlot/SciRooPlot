@@ -128,9 +128,12 @@ class PlotManager
   void SetDataRootFile(const std::string& fileName);
 
  private:
-  // for Show of the Python module: the plot as png, scale times its size in pixels, without adding it (empty if it cannot be made)
-  friend struct NotebookDisplay;
+  // for Show of the Python module: the plot as png, scale times its size in pixels (empty if it cannot be made), or in a window, without
+  // adding it; and the plot of the data given instead of one, made in a manager that is empty before
+  friend struct PlotDisplay;
   std::string MakePicture(const Plot& plot, double_t scale);
+  bool ShowWindow(const Plot& plot);
+  Plot PlotOfData(PlotManager& manager, const std::vector<TObject*>& data, const std::string& layout) const;
 
   class Impl;           // the state and the work of the manager (src/PlotManagerImpl.h)
   class DataReader;     // its data sources and the reading of their data (src/DataReader.h)

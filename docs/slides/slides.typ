@@ -2181,7 +2181,7 @@
         [`AddColorOverview(name, group, colors = {})`], [Add a plot showing the given colours (default: SciRooPlot's own) with names and indices.],
         [#names("SavePlots(name = \".+\", group = \".+\", file = {})", "LoadPlots(name = \".+\", group = \".+\", file = {})")], [Write matching plots to, or load them from, a config file.],
         [`GeneratePlots(mode = "show", name = ".+", group = ".+")`], [Generate plots matching the request in the given mode (groups include their subgroups, `group$` excludes them).],
-        [`Show(plot)`], [Python: display the plot below the cell of a Jupyter notebook, without adding it.],
+        [`Show(plot)` / `Show(h1, h2)`], [Python: show a plot, or data without a definition, in a notebook or a window.],
         [`ListPlots()`], [Print all registered plots.],
         [#names("ClearDataBuffer()", "ClearCanvasRegistry()")], [Free the buffered input data, or clear the cache of already-generated canvases.],
         [`SetOutputDirectory(path)`], [Set the output directory for generated files.],

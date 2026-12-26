@@ -1805,9 +1805,15 @@ class PlotManager:
     @typing.overload
     def Setting(self, name: str, defaultValue: str, description: str = '', choices: list[str] = []) -> str:
         ...
+    @typing.overload
     def Show(self, plot: Plot) -> None:
         """
-        Shows the plot below the cell of a Jupyter notebook, without adding it to the manager or writing a file.
+        Shows the plot below the cell of a Jupyter notebook, elsewhere in a window, without adding it to the manager or writing a file.
+        """
+    @typing.overload
+    def Show(self, *args, layout: str = '') -> None:
+        """
+        Shows histograms, graphs and functions in one frame, with a legend if there are several, without a plot definition: Show(h1, h2). The layout is that of a base plot (1d, or 2d for 2d data, unless given); one with ratio divides them by the first: Show(h1, h2, layout="1d_ratio").
         """
     def __init__(self, projectName: str = '') -> None:
         ...

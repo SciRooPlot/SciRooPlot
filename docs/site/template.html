@@ -879,7 +879,8 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
 
   <div style="display:grid;gap:14px" id="notebooks">
     <h2 class="title">In a Jupyter notebook</h2>
-    <p><code>pm.Show(plot)</code> draws the plot right below the cell, without a file or a window. Change a cut or a range, run the cell again, and the picture is replaced.</p>
+    <p>For a first look give <code>pm.Show</code> the data itself, no plot definition needed: <code>pm.Show(histo("score", df.score))</code> draws one histogram, <code>pm.Show(h1, h2)</code> several with a legend, <code>pm.Show(h1, h2, layout="1d_ratio")</code> also their ratio to the first.</p>
+    <p>For titles, colours and ranges define a plot: <code>pm.Show(plot)</code> draws it right below the cell, without a file or a window. Change a cut or a range, run the cell again, and the picture is replaced.</p>
     <div class="step"><div class="text">
       <div class="code"><pre data-np="notebook"></pre><span class="tag">in a notebook</span></div>
       <p>When the plot is good, copy its lines into the <code>DefinePlots.py</code> of a project, with <code>pm.AddPlot(plot)</code> in place of <code>pm.Show(plot)</code>: <code>plot</code> then makes the pdf, with the look of all your other figures.</p>
@@ -1875,6 +1876,7 @@ const REF = [
 <tr><td>Start a project</td><td><code>srp init-py &lt;project&gt;</code> or <code>srp init-cpp &lt;project&gt;</code> (minimal), <code>srp example-py &lt;project&gt;</code> (the commented example plots with their data)</td></tr>
 <tr><td>Use a program you already have</td><td><code>srp add &lt;project&gt; &lt;program&gt; [&lt;outdir&gt;]</code></td></tr>
 <tr><td>Take over the project folder of someone else</td><td><code>srp add &lt;folder&gt;</code> (the name is read from the program, plots go to <code>output/</code> in the folder)</td></tr>
+<tr><td>Look at histograms, graphs or functions in memory (Python)</td><td><code>pm.Show(h1, h2)</code>, with their ratio <code>pm.Show(h1, h2, layout="1d_ratio")</code>: below the cell of a notebook, elsewhere in a window</td></tr>
 <tr><td>See a plot in a Jupyter notebook</td><td><code>pm.Show(plot)</code> displays it below the cell, without a file or a window (<a href="notebook/example.html">a complete notebook</a>)</td></tr>
 <tr><td>Write files from a notebook, <code>python3 -c</code> or stdin (no program to register)</td><td><code>pm.SetOutputDirectory("plots")</code>, then <code>pm.GeneratePlots("pdf", ".+", ".+")</code> in the same session: mode, name and group</td></tr>
 <tr><td>See and switch projects</td><td><code>srp projects [&lt;project&gt;]</code> (program, output folder, settings, plots and inputs), <code>srp select &lt;project&gt;</code></td></tr>

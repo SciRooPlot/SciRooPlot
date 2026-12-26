@@ -31,9 +31,13 @@
 #include <TBox.h>
 #include <TCanvas.h>
 #include <TColor.h>
+#include <TDirectory.h>
 #include <TEllipse.h>
 #include <TError.h>
+#include <TF1.h>
 #include <TFile.h>
+#include <TFormula.h>
+#include <TGraph.h>
 #include <TH1.h>
 #include <TLegend.h>
 #include <TLegendEntry.h>
@@ -50,6 +54,7 @@
 #include <boost/property_tree/info_parser.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <clocale>
 #include <cmath>
@@ -213,6 +218,98 @@ string PlotManager::MakePicture(const Plot& plot, double_t scale)
   const Plot& added = mImpl->mPlots.front();
   std::ifstream file(folder + "/" + added.GetGroup() + "/" + added.GetName() + ".png", std::ios::binary);
   return {std::istreambuf_iterator<char>(file), {}};
+}
+
+//**************************************************************************************************
+/**
+ * The plot in a window, for showing it from a program or a terminal: made like a plot added to the manager, which does not keep it.
+ */
+//**************************************************************************************************
+bool PlotManager::ShowWindow(const Plot& plot)
+{
+  vector<Plot> plots = std::exchange(mImpl->mPlots, {});
+  auto guard = make_scope_guard([&]() { mImpl->mPlots = std::move(plots); });
+  mImpl->AddPlot(plot);
+  return !mImpl->mPlots.empty() && GeneratePlots("show");
+}
+
+//**************************************************************************************************
+/**
+ * The plot of histograms, graphs and functions in one frame, as srp plot shows those of files: a legend tells several apart, a layout with
+ * ratio shows them divided by the first one. The data and the base plot (the one of this manager, else the shipped one) go to the manager
+ * given, so this one stays as it is.
+ */
+//**************************************************************************************************
+Plot PlotManager::PlotOfData(PlotManager& manager, const vector<TObject*>& data, const string& layout) const
+{
+  const Plot* ownBasePlot = mImpl->FindBasePlot(layout);
+  const Plot basePlot = (ownBasePlot) ? *ownBasePlot : MakeBasePlot(layout);
+  if (basePlot.GetName().empty()) return Plot();  // reported
+  manager.AddBasePlot(basePlot);
+  // each in a data source of its own: objects of several files often have the same name
+  vector<Plot::Pad::Data> inputs;
+  vector<string> names, titles;
+  for (TObject* object : data) {
+    const string number = std::to_string(names.size() + 1);
+    std::unique_ptr<TObject> named;
+    if (object->GetName()[0] == '\0') {  // e.g. a graph made without a name: data is found by it
+      TDirectory::TContext noDirectory(nullptr);
+      named.reset(object->Clone(("data" + number).data()));
+      object = named.get();
+    }
+    manager.AddDataSource("show" + number, object);
+    inputs.emplace_back(object->GetName(), "show" + number);
+    names.push_back(object->GetName());
+    // the title says more than the name, unless there is none or it is the formula of a function (the titles of the axes of a graph follow it)
+    string title = object->GetTitle();
+    title.resize(std::min(title.find(';'), title.size()));
+    const auto* function = dynamic_cast<TF1*>(object);
+    titles.push_back((title.empty() || (function && function->GetFormula() && title == function->GetFormula()->GetTitle())) ? names.back() : title);
+  }
+  // the same title several times (clones, one histogram of several files): the names, if those differ
+  auto areDistinct = [](const vector<string>& texts) { return set<string>(texts.begin(), texts.end()).size() == texts.size(); };
+  vector<string> labels = (areDistinct(titles) || !areDistinct(names)) ? titles : names;
+  if (!areDistinct(labels)) {
+    for (size_t i = 0; i < labels.size(); ++i)
+      labels[i] += fmt::format(" ({})", i + 1);
+  }
+  const bool isSeveral = data.size() > 1;
+  Plot plot(util::as_plot_name(names.front()), "show", layout);
+  for (size_t i = 0; i < inputs.size(); ++i)
+    plot[1].AddData(inputs[i], (isSeveral) ? optional<string>(labels[i]) : nullopt);
+  if (!isSeveral) return plot;
+  const size_t nData = data.size();
+  plot[1].AddLegend().SetNumColumns(static_cast<uint8_t>(std::min<size_t>((nData + 11) / 12, 4)));  // twelve rows fit beside the data
+  // more data than default colours: the markers of the second round of colours are open circles, those of the next squares
+  vector<int16_t> markers;
+  const size_t nColors = PlotPainter::DefaultColors().size();
+  if (nData > nColors) {
+    const std::array<int16_t, 4> markerOfRound{kFullCircle, kOpenCircle, kFullSquare, kOpenSquare};
+    for (size_t i = 0; i < nData; ++i)
+      markers.push_back(markerOfRound[(i / nColors) % markerOfRound.size()]);
+    plot[1].SetDefaultMarkerStyles(markers);
+  }
+  // the first data alone would decide the ranges and cut off the others: room for all values, for graphs and functions on every side
+  // (histograms keep the x axis of the first one, as do the panels of a ratio)
+  constexpr double_t room = 0.05;
+  const bool hasRatio = str_ends_with(layout, "_ratio");
+  plot[1]['Y'].SetRoomAboveMax(room);
+  const bool areCurves = std::all_of(data.begin(), data.end(), [](const TObject* object) { return object->InheritsFrom(TGraph::Class()) || object->InheritsFrom(TF1::Class()); });
+  if (areCurves && !hasRatio) {
+    plot[1]['Y'].SetRoomBelowMin(room);
+    plot[1]['X'].SetRoomBelowMin(room).SetRoomAboveMax(room);
+  }
+  if (hasRatio) {
+    vector<color_t> colors = PlotPainter::DefaultColors();
+    std::rotate(colors.begin(), colors.begin() + 1, colors.end());
+    plot[2].SetDefaultColors(colors);  // each ratio in the look of its numerator above
+    if (!markers.empty()) plot[2].SetDefaultMarkerStyles({markers.begin() + 1, markers.end()});
+    for (size_t i = 1; i < inputs.size(); ++i)
+      plot[2].AddRatio(inputs[i], inputs.front());
+    const string title = "ratio to " + labels[0];
+    if (title.size() <= 14) plot[2]['Y'].SetTitle(title);  // a longer one does not fit beside the panel
+  }
+  return plot;
 }
 void PlotManager::ListPlots() const { mImpl->ListPlots(); }
 void PlotManager::ClearDataBuffer() { mImpl->mReader.ClearDataBuffer(); }
