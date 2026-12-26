@@ -694,7 +694,11 @@ bool PlotManager::Impl::LoadPlots(const string& name, const string& group, const
       try {
         Plot basePlot(plotTree.second);
         reportUnknownKeys(basePlot, plotTree.second);
-        // loaded again by every call (e.g. group by group): replaced without the warning of AddBasePlot
+        // loaded again by every call (e.g. group by group): replaced without the warning of AddBasePlot, but not a different one (of the
+        // program or of another project), which the plots already defined would lose
+        if (const Plot* present = FindBasePlot(basePlot.GetName()); present && present->GetPropertyTree() != basePlot.GetPropertyTree()) {
+          logger::warning("Base plot {} of {} replaces a different one of the same name, also for the plots already defined with it.", basePlot.GetName(), plotsFile);
+        }
         Remove(mBasePlots, basePlot.GetUniqueName());
         AddBasePlot(std::move(basePlot));
         ++nBasePlotsLoaded;
