@@ -19,6 +19,7 @@ coloured over the z range of the pad as well); colz_clamped paints the cells of 
 frame around them.
 The frame of 3d data is widened along x, y and z alike, a 3d function drawn across it; the colours of a 3d histogram keep their range.
 Covers: range beyond the axis, exact ends on graph frames, log y headroom, bins outside the frame, formulas spanning the pad range,
+the automatic y range taking in the bin beside the x range (graphs with x errors),
 the empty frame of a map of values crossing zero, z ranges of 3d data beyond its axis ignored without a message."""
 
 import math
@@ -107,6 +108,27 @@ for i, (log, r) in enumerate(EDGE_RANGES):
     plot[1].AddData(f"low{i}", "steps")
     plot[1].AddData(f"high{i}", "steps")
     plot[1]["Y"].SetLog(log).SetRange(*r)
+    p.pm.AddPlot(plot)
+# the automatic y range is that of the points inside the x range, not of those whose x errors only end at it (the bin beside a range that
+# ends between two bins): data: drawing option, against the points inside alone
+TOUCHING = {"graph": S.points_xerr, "hist": S.brackets}
+steep, steepInside = own(ROOT.TGraphErrors(10)), own(ROOT.TGraphErrors(4))
+steepHist = own(ROOT.TH1D("touching_hist", "", 10, 0.0, 10.0))
+for k in range(10):
+    steep.SetPoint(k, k + 0.5, 100.0 / (k + 1) ** 2)
+    steep.SetPointError(k, 0.5, 1.0 / (k + 1))
+    steepHist.SetBinContent(k + 1, steep.GetPointY(k))
+    steepHist.SetBinError(k + 1, steep.GetErrorY(k))
+for k in range(4):
+    steepInside.SetPoint(k, steep.GetPointX(k + 3), steep.GetPointY(k + 3))
+    steepInside.SetPointError(k, 0.5, steep.GetErrorY(k + 3))
+for name, obj in (("touching_graph", steep), ("touching_inside", steepInside), ("touching_hist", steepHist)):
+    obj.SetName(name)
+    p.pm.AddDataSource("steps", obj)
+for name, alias in (*TOUCHING.items(), ("inside", S.points_xerr)):
+    plot = S.Plot(f"touching_{name}", "ranges", "1d")
+    plot[1].AddData(f"touching_{name}", "steps").SetDrawOption(alias)
+    plot[1]["X"].SetRange(3.0, 7.0)
     p.pm.AddPlot(plot)
 # data squeezed by a y range set far too wide (under a tenth of its height: a hint); the automatic range, a range a little wider, a pad
 # with a map and a log axis none, nor data without spread (a constant without errors) or a function filling the range beside the data
@@ -412,6 +434,10 @@ for i, (log, r) in enumerate(EDGE_RANGES):
     beyond = [m for m in run.messages(f"edge{i}", "ranges") if "lies entirely" in m]
     check(f"graphs at the ends of a y range {r[0]} to {r[1]} are not beyond the frame" + " (log y)" * log, not beyond, " | ".join(beyond))
 
+inside = run.frame("touching_inside", "ranges")
+for name in TOUCHING:
+    found = run.frame(f"touching_{name}", "ranges")
+    check(f"the automatic y range leaves out points whose x errors only end at the x range: {name}", found and inside and close(found["Y"][0], inside["Y"][0]) and close(found["Y"][1], inside["Y"][1]), f"{found and found['Y']}, the points inside alone {inside and inside['Y']}")
 frame = run.frame("narrow_peak", "ranges")
 funcs = [obj for obj in run.objects("narrow_peak", "ranges") if obj.InheritsFrom("TF1")]
 peak = 0.99 * funcs[0].GetMaximum() if funcs else None  # (the frame of 1000 samples reached 0.64)
