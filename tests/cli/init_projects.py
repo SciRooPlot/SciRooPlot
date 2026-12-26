@@ -39,8 +39,10 @@ for i, case in enumerate(todo):
             if mode == "html" and not ROOT_642:
                 check(f"mode html refused with ROOT before 6.42: {what}", made.rc != 0 and len(made.errors()) == 1 and "needs ROOT 6.42" in made.errors()[0], made.tail())
                 continue
-            # said once each: images in pdf files before ROOT 6.42, the second palette of the tracking maps in json (JSROOT takes one)
-            known = {"pdf": "Images are missing in the pdf files", "json": "A json file holds one palette"}.get(mode) if mode != "pdf" or not ROOT_642 else None
+            # said once each: images in pdf files before ROOT 6.42, the second palette of the tracking maps in json (JSROOT takes one), the transparent
+            # fills in eps and ps files
+            opaque = "Transparent fills are opaque"
+            known = {"pdf": "Images are missing in the pdf files", "json": "A json file holds one palette", "eps": opaque, "ps": opaque}.get(mode) if mode != "pdf" or not ROOT_642 else None
             expected = 1 if known else 0
             said = [w for w in made.warnings() if not (known and known in w)]
             check(f"the example in mode {mode}: no warnings or errors{f' but the one saying {known!r}' if known else ''}: {what}", made.rc == 0 and not said and len(made.warnings()) == expected and not made.errors(), made.tail())

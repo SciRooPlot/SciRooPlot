@@ -103,6 +103,7 @@ class PlotManager::OutputWriter
   std::map<std::string, std::shared_ptr<TCanvas>> mCanvasRegistry;
   template <typename writer_t>
   class OutlineWriter;
+  bool mWarnedOpaque{};                  // transparent fills in eps and ps files
   std::set<std::string> mNonAsciiTexts;  // reported once each (bitmap modes)
   // the animated gif of mode gif+: its file, the suffixes ROOT reads from the file name of a frame and of the one closing it, and the frame
   // painted last (written once the next one is painted, or at the end closing the gif, so a frame that fails cannot leave it unclosed)
