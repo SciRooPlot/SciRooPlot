@@ -455,6 +455,8 @@ class PlotPainter
   void MakePolargram(item_state_t& state, T data_ptr, const std::string& polarGridOption);
   template <typename T>
   void SpanConstantFunction(item_state_t& state, T data_ptr);
+  static bool IsConstant(const TH1* hist, double_t low, double_t high);
+  static void SpanConstantData(pad_state_t& padState, bool isHist);
   template <typename T>
   void RangeOfShownPoints(item_state_t& state, T data_ptr);
   template <typename T>
