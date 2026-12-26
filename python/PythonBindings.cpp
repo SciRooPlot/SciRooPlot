@@ -1249,7 +1249,17 @@ auto values(py::handle input, const string& what)
 {
   values_t v;
   if (py::module_::import("sys").attr("modules").contains("numpy")) {
-    v.array = py::array_t<double, py::array::c_style | py::array::forcecast>::ensure(without_mask(input));
+    py::object array = without_mask(input);
+    try {
+      array = py::module_::import("numpy").attr("asarray")(array);
+    } catch (const py::error_already_set&) {
+      throw py::type_error("The " + what + " must be a one-dimensional sequence of numbers.");
+    }
+    // numpy would give the number of days, seconds or nanoseconds they are stored in, and a missing date as a huge negative number
+    const string kind = array.attr("dtype").attr("kind").cast<string>();
+    if (kind == "M") throw py::type_error("The " + what + " are dates, not numbers: convert them, e.g. to seconds with (values - numpy.datetime64(\"1970-01-01\")) / numpy.timedelta64(1, \"s\"), for a time axis with SetTimeFormat(\"%d.%m.%Y%F1970-01-01 00:00:00 GMT\").");
+    if (kind == "m") throw py::type_error("The " + what + " are time differences, not numbers: convert them, e.g. to seconds with values / numpy.timedelta64(1, \"s\").");
+    v.array = py::array_t<double, py::array::c_style | py::array::forcecast>::ensure(array);
     if (!v.array || v.array.ndim() != 1) {
       throw py::type_error("The " + what + " must be a one-dimensional sequence of numbers.");
     }
