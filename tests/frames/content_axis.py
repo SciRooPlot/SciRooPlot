@@ -4,7 +4,7 @@ warned about (ROOT colours the boxes linearly) and not applied; with a log scale
 its colours and its range (also from contents below zero); the settings of 'Z' (also its divisions) stay on the binned z axis and do not reach the colour scale, the divisions of 'C'
 are those of the colour scale; the colour scale takes the text colour and alpha of the pad; a 'C' axis in a pad without a 3d histogram
 is warned about. The look set on 'C' (colours, alphas, ticks) is also that of the scale in a
-ColorScale() cell, which has as many colour levels as given for the data, in equal steps (as ROOT colours the boxes). A 3d histogram of one value in every bin gets the range widened by 10 % of it, with the colour levels spread over it.
+ColorScale() cell, which has as many colour levels as given for the data, in equal steps (as ROOT colours the boxes). 3d histograms in a layout with a common colour scale (2d_2x2) draw none of their own. A 3d histogram of one value in every bin gets the range widened by 10 % of it, with the colour levels spread over it.
 Cases: every 3d histogram kind × a range on 'C' (both ends, minimum, maximum), a title on 'C', a log 'C', a log 'Z', a range and title on 'Z',
 divisions on 'C' and 'Z', and the named cases.
 Reference: the frame, data and colour scale read back (minimum, maximum, colour levels, the colour scale's axis title and divisions, the
@@ -18,7 +18,7 @@ KINDS = tuple(k for k in DATA_3D if "binned" in DATA_KINDS[k][2])
 SETTINGS = {"range": (5.0, 400.0), "min_only": (50.0, None), "max_only": (None, 300.0), "title": None, "log": None, "log_z": None, "z_axis": None, "pad_text": None, "divisions": None}
 todo = cases({"kind": list(KINDS), "setting": list(SETTINGS)}, always=lambda c: True)
 
-p = Project("content_axis")
+p = Project("content_axis", bases=("1d", "2d", "2d_2x2"))
 p.inputs()
 inputs = data_objects()
 for i, case in enumerate(todo):
@@ -73,6 +73,11 @@ plot = S.Plot("levels_cell", S.PanelLayout([[S.Panel(), S.ColorScale(1)]]))
 plot.SetGroup("named")
 add_data(plot[1], KINDS[0]).SetDrawOption(S.colz).SetContours(LEVELS)
 p.pm.AddPlot(plot)
+# 3d histograms beside the common colour scale of a layout: they draw none of their own
+plot = S.Plot("common_scale", "named", "2d_2x2")
+for number in (1, 2):
+    add_data(plot[number], KINDS[0]).SetDrawOption(S.colz)
+p.pm.AddPlot(plot)
 
 # a 3d histogram of one value in every bin: its range is widened by 10 % of the value, the colour levels spread over the widened range
 flat = ROOT.TH3D("flat3", "", 3, 0.0, 3.0, 3, 0.0, 3.0, 3, 0.0, 3.0)
@@ -121,6 +126,8 @@ def cell_look(name):
 
 zLookCell, plainCell = cell_look("z_look_cell"), cell_look("plain_cell")
 check("the look of 'Z' does not reach the scale in a ColorScale() cell", zLookCell is not None and zLookCell == plainCell, f"{zLookCell}, without it {plainCell}")
+scales = {number: [obj.GetName() for obj in run.pad("common_scale", "named", number).GetListOfPrimitives() if obj.InheritsFrom("TH1") and obj.GetListOfFunctions().FindObject("palette")] for number in (1, 2, 3)}
+check("3d histograms beside the common colour scale of a layout have none of their own", scales == {1: [], 2: [], 3: ["color_scale_pad_3"]}, str(scales))
 levelsCell = run.pad("levels_cell", "named", 2)
 levelsScale = levelsCell.GetPrimitive("color_scale_pad_2") if levelsCell else None
 cellLevels = [levelsScale.GetContourLevel(k) for k in range(levelsScale.GetContour())] if levelsScale else None

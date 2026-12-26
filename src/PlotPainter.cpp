@@ -1117,10 +1117,12 @@ void PlotPainter::FinishPad(pad_state_t& padState)
     }
   }
   if (mPaint.scalesInCells.count(padID)) {
-    // the colour scale of the pad is shown by a ColorScale() cell: the drawing options lose their Z (ROOT then removes the scale it made)
+    // the colour scale of the pad is shown by a ColorScale() cell: the drawing options lose their Z (ROOT then removes the scale it made,
+    // but not that of a 3d histogram)
     static const std::regex withScale("(COL|BOX[0-9]?|CONT[0-9]?|LEGO[0-9]?|SURF[0-9]?|TRI[0-9]?)Z", std::regex::icase);
     for (TObjLink* link = pad_ptr->GetListOfPrimitives()->FirstLink(); link; link = link->Next()) {
       link->SetOption(std::regex_replace(string(link->GetOption()), withScale, "$1").data());
+      if (auto* hist = dynamic_cast<TH3*>(link->GetObject())) delete hist->GetListOfFunctions()->Remove(hist->GetListOfFunctions()->FindObject("palette"));
     }
   }
   // the placement of the boxes below relies on the painted data (painting creates e.g. the palette of a colour plot):
