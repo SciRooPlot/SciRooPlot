@@ -10,9 +10,10 @@ plot is loaded together with an unchanged one. Reference: what was written:
 - a value the setter of the key refuses (an alpha beyond 0 to 1) is reported naming the key and left out;
 - the unchanged plot loads in every case, and the file as written names no key as unknown (also where repeated parts, the rows of a
   legend, hold different keys).
-A file loaded group by group into one manager gives no messages (its base plots are read again with every call and replaced silently).
+A file loaded group by group into one manager gives no messages (its base plots are read again with every call and replaced silently),
+but a base plot replacing a different one of the same name does.
 (Text after a value on the same line is dropped by the reader of the format, before SciRooPlot sees it: not checked.)
-Covers: repeated parts holding different keys (legend rows), a file loaded group by group, a key holding the name of a part after its start.
+Covers: repeated parts holding different keys (legend rows), a file loaded group by group, a base plot replaced by a different one, a key holding the name of a part after its start.
 """
 
 import os
@@ -143,4 +144,9 @@ loaded = S.PlotManager("loaded_by_group")
 _, printed = captured(lambda: [loaded.LoadPlots(group=group, file=groupedFile) for group in ("a", "b")])
 said = [line for line in printed.splitlines() if "[ WARN" in line or "[ ERR" in line]
 check("a file loaded group by group: no messages (its base plots replaced silently)", not said, " | ".join(said)[:300])
+# a different base plot of the same name, here of the program, is not replaced silently
+own = S.PlotManager("own_base_plot")
+own.AddBasePlot(S.PlotManager.MakeBasePlot("1d").SetWidth(500))
+_, printed = captured(lambda: own.LoadPlots(file=groupedFile))
+check("a file with a different base plot of the same name: said once", printed.count(f"Base plot 1d of {groupedFile} replaces a different one of the same name") == 1, printed.strip()[:300])
 finish()
