@@ -71,6 +71,7 @@ class PlotManager::OutputWriter
   void SetUpJoinedFile(const plot_mode_t& mode, const std::vector<Plot*>& selectedPlots);
   void WarnNonAsciiTexts(TVirtualPad* pad);
   static void KeepMarkersInPicture(TCanvas* canvas);
+  static void SaveBitmap(TCanvas* canvas, const std::string& file);
   static std::shared_ptr<void> KeepCandleLines(TPad* pad);  // while the return value lives
   bool WriteOutput(Plot& fullPlot, const plot_mode_t& mode, const std::shared_ptr<TCanvas>& canvas, const std::map<uint8_t, std::string>& mapPalettes);
   // the end of a GeneratePlots call: the gif or pdf of several plots is closed (false if it could not be written), the plots or their
@@ -103,6 +104,7 @@ class PlotManager::OutputWriter
   std::map<std::string, std::shared_ptr<TCanvas>> mCanvasRegistry;
   template <typename writer_t>
   class OutlineWriter;
+  class BitmapWriter;
   bool mWarnedOpaque{};                  // transparent fills in eps and ps files
   std::set<std::string> mNonAsciiTexts;  // reported once each (bitmap modes)
   // the animated gif of mode gif+: its file, the suffixes ROOT reads from the file name of a frame and of the one closing it, and the frame

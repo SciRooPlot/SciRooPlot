@@ -2152,7 +2152,7 @@ void DefineOtherSciencePlots(PlotManager& pm)
     plot[1].AddData("warmingMap", "climate").SetDrawOption("MOLLWEIDE Z");
     plot[1].SetPalette(anomalyColors, {}, 60);
     plot[1].AddText(0.03, 0.95, "2015-2024").SetPadCoordinates();  // in the corner beside the map
-    // no axes: without ticks and in white, as ROOT draws transparent lines opaque in png
+    // no axes: without ticks and in white
     plot[1]['X'].SetTitle("").SetLabelSize(0.0).SetTickLength(0.0).SetAxisColor(kWhite);
     plot[1]['Y'].SetTitle("").SetLabelSize(0.0).SetTickLength(0.0).SetAxisColor(kWhite);
     plot[1]['Z'].SetRange(-3.0, 3.0);
@@ -2222,7 +2222,7 @@ void DefineOtherSciencePlots(PlotManager& pm)
     Plot plot("gammaRaySky", "astronomy", "2d_map");
     plot[1].AddData("sky/gammaRays", "astronomy").SetDrawOption("AITOFF Z");
     plot[1].AddText(0.03, 0.95, "#it{E} > 1 GeV").SetPadCoordinates();
-    // no axes: without ticks and in white, as ROOT draws transparent lines opaque in png
+    // no axes: without ticks and in white
     plot[1]['X'].SetTitle("").SetLabelSize(0.0).SetTickLength(0.0).SetAxisColor(kWhite);
     plot[1]['Y'].SetTitle("").SetLabelSize(0.0).SetTickLength(0.0).SetAxisColor(kWhite);
     plot[1]['Z'].SetLog();

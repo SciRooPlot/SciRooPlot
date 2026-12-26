@@ -37,6 +37,8 @@
 #include <TGraphPolargram.h>
 #include <TH1.h>
 #include <TH2.h>
+#include <TImage.h>
+#include <TImageDump.h>
 #include <TLegend.h>
 #include <TLegendEntry.h>
 #include <TNamed.h>
@@ -52,6 +54,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cmath>
 #include <csignal>
 #include <cstdint>
 #include <cstring>
@@ -63,6 +66,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <unistd.h>
 #include <utility>
 #include <vector>
@@ -247,7 +251,7 @@ bool PlotManager::OutputWriter::CloseJoinedFile()
     return true;
   };
   if (mGifPendingFrame) {
-    mGifPendingFrame->SaveAs((mJoinedFile + mGifLastFrameSuffix).data());
+    SaveBitmap(mGifPendingFrame.get(), mJoinedFile + mGifLastFrameSuffix);
     mGifPendingFrame.reset();
     return finish(mGifName, mGifFrames);
   }
@@ -703,7 +707,7 @@ bool PlotManager::OutputWriter::AddGifFrame(Plot& fullPlot, const shared_ptr<TCa
     mGifSizeReported = true;
   }
   // the frame before is written now that this one is painted; this one waits for the next (or closes the gif at the end)
-  if (mGifPendingFrame) mGifPendingFrame->SaveAs((mJoinedFile + mGifFrameSuffix).data());
+  if (mGifPendingFrame) SaveBitmap(mGifPendingFrame.get(), mJoinedFile + mGifFrameSuffix);
   mGifPendingFrame = canvas;
   ++mGifFrames;
   mManager.LogCreated(fullPlot);
@@ -788,6 +792,205 @@ void PlotManager::OutputWriter::KeepMarkersInPicture(TCanvas* canvas)
       pad->Modified();
     }
   }
+}
+
+//**************************************************************************************************
+/**
+ * ROOT's writer of bitmaps (png, jpg, gif), drawing dashed and transparent lines itself: ROOT starts the dashes again at every point of a curve, so a
+ * dashed curve is solid and a dotted one invisible, paints a transparent line several times at the same place, which makes it opaque, and draws the
+ * outlines of boxes without dashes.
+ */
+//**************************************************************************************************
+class PlotManager::OutputWriter::BitmapWriter : public TImageDump
+{
+ public:
+  // TPad::Print draws with the writer it finds by the name of the file
+  explicit BitmapWriter(const string& file)
+  {
+    Open(file.data());
+    gROOT->GetListOfSpecials()->Add(this);
+  }
+  BitmapWriter(const BitmapWriter&) = delete;
+  BitmapWriter& operator=(const BitmapWriter&) = delete;
+  ~BitmapWriter() override { gROOT->GetListOfSpecials()->Remove(this); }
+
+  void DrawPS(Int_t n, Float_t* x, Float_t* y) override { TImageDump::DrawPS(n, x, y); }
+  void DrawPS(Int_t n, double_t* x, double_t* y) override
+  {
+    // (a single horizontal or vertical line is drawn as it should be)
+    const bool straight = n == 2 && (XtoPixel(x[0]) == XtoPixel(x[1]) || YtoPixel(y[0]) == YtoPixel(y[1]));
+    if (n < 2 || straight || !IsDashedOrTransparent()) {
+      TImageDump::DrawPS(n, x, y);
+      return;
+    }
+    // the position in the picture: whole pixels along horizontal and vertical lines, as ROOT places them, else exact (rounded points would make a curve
+    // of many points uneven)
+    const bool isClosed = n > 2 && x[0] == x[n - 1] && y[0] == y[n - 1];
+    auto position = [n, isClosed](const double_t* values, int32_t i, int32_t pixel, double_t exact) {
+      const int32_t before = (i > 0) ? i - 1 : (isClosed ? n - 2 : i + 1);
+      const int32_t after = (i + 1 < n) ? i + 1 : (isClosed ? 1 : i - 1);
+      const bool aligned = values[before] == values[i] || values[after] == values[i];
+      return (aligned) ? static_cast<double_t>(pixel) : exact;
+    };
+    const double_t scale = gStyle->GetImageScaling();
+    const double_t perX = scale * gPad->GetWw() * gPad->GetAbsWNDC() / (gPad->GetX2() - gPad->GetX1());
+    const double_t perY = scale * gPad->GetWh() * gPad->GetAbsHNDC() / (gPad->GetY2() - gPad->GetY1());
+    const double_t left = scale * gPad->GetWw() * gPad->GetAbsXlowNDC();
+    const double_t bottom = scale * gPad->GetWh() * (1. - gPad->GetAbsYlowNDC());
+    vector<point_t> points;
+    for (int32_t i = 0; i < n; ++i) {
+      const point_t point{position(x, i, XtoPixel(x[i]), left + (x[i] - gPad->GetX1()) * perX), position(y, i, YtoPixel(y[i]), bottom - (y[i] - gPad->GetY1()) * perY)};
+      if (points.empty() || std::hypot(point.x - points.back().x, point.y - points.back().y) > 1e-3) points.push_back(point);
+    }
+    if (points.size() > 1) DrawLine(points);
+  }
+  void DrawBox(double_t x1, double_t y1, double_t x2, double_t y2) override
+  {
+    if (GetFillStyle() / 1000 != 0 || !IsDashedOrTransparent()) {
+      TImageDump::DrawBox(x1, y1, x2, y2);
+      return;
+    }
+    std::array<double_t, 5> x{x1, x2, x2, x1, x1};
+    std::array<double_t, 5> y{y1, y1, y2, y2, y1};
+    DrawPS(static_cast<Int_t>(x.size()), x.data(), y.data());
+  }
+
+ private:
+  struct point_t {
+    double_t x, y;
+  };
+  bool IsDashedOrTransparent() const
+  {
+    const TColor* color = gROOT->GetColor(GetLineColor());
+    return fImage && GetLineWidth() > 0 && color && (GetLineStyle() > 1 || (color->GetAlpha() > 0.f && color->GetAlpha() < 1.f));
+  }
+  // how much of each pixel the line covers is collected first, so that no pixel is painted twice
+  void DrawLine(const vector<point_t>& points)
+  {
+    fImage->BeginPaint();
+    UInt_t* pixels = fImage->GetArgbArray();
+    const TColor* color = gROOT->GetColor(GetLineColor());
+    if (!pixels || !color) return;
+    const double_t half = 0.5 * GetLineWidth();
+    const double_t shift = (GetLineWidth() % 2 == 0) ? 0.5 : 0.;  // as ROOT places lines of an even width
+    const auto [minX, maxX] = std::minmax_element(points.begin(), points.end(), [](const point_t& a, const point_t& b) { return a.x < b.x; });
+    const auto [minY, maxY] = std::minmax_element(points.begin(), points.end(), [](const point_t& a, const point_t& b) { return a.y < b.y; });
+    const double_t margin = 2. * half + 2.;  // (reached by the corners)
+    const auto left = static_cast<int32_t>(std::clamp<double_t>(minX->x - margin, 0., fImage->GetWidth()));
+    const auto right = static_cast<int32_t>(std::clamp<double_t>(maxX->x + margin, 0., fImage->GetWidth()));
+    const auto top = static_cast<int32_t>(std::clamp<double_t>(minY->y - margin, 0., fImage->GetHeight()));
+    const auto bottom = static_cast<int32_t>(std::clamp<double_t>(maxY->y + margin, 0., fImage->GetHeight()));
+    if (left >= right || top >= bottom) return;
+    const auto width = static_cast<size_t>(right - left);
+    vector<float_t> covered(width * static_cast<size_t>(bottom - top));
+
+    // the part of a segment between two distances from its start
+    auto cover = [&](const point_t& start, const point_t& direction, double_t from, double_t to) {
+      const double_t reach = half + 1.;
+      const double_t x1 = start.x + from * direction.x, x2 = start.x + to * direction.x;
+      const double_t y1 = start.y + from * direction.y, y2 = start.y + to * direction.y;
+      const auto firstY = static_cast<int32_t>(std::max<double_t>(top, std::floor(std::min(y1, y2) - reach)));
+      const auto lastY = static_cast<int32_t>(std::min<double_t>(bottom - 1, std::ceil(std::max(y1, y2) + reach)));
+      for (int32_t y = firstY; y <= lastY; ++y) {
+        double_t firstX = std::min(x1, x2) - reach, lastX = std::max(x1, x2) + reach;
+        if (std::abs(direction.y) > 1e-3) {
+          const double_t center = start.x + (y - start.y) * direction.x / direction.y;
+          firstX = std::max(firstX, center - reach / std::abs(direction.y));
+          lastX = std::min(lastX, center + reach / std::abs(direction.y));
+        }
+        const auto endX = static_cast<int32_t>(std::min<double_t>(right - 1, std::ceil(lastX)));
+        for (auto x = static_cast<int32_t>(std::max<double_t>(left, std::floor(firstX))); x <= endX; ++x) {
+          const double_t along = (x - start.x) * direction.x + (y - start.y) * direction.y;
+          const double_t across = std::abs((x - start.x) * direction.y - (y - start.y) * direction.x);
+          const double_t part = std::clamp(half + 0.5 - across, 0., 1.) * std::clamp(std::min(along - from, to - along) + 0.5, 0., 1.);
+          float_t& pixel = covered[static_cast<size_t>(y - top) * width + static_cast<size_t>(x - left)];
+          pixel = std::max(pixel, static_cast<float_t>(part));
+        }
+      }
+    };
+
+    vector<double_t> dashes;  // dash, gap, dash, ... in pixels
+    if (GetLineStyle() > 1) {
+      std::istringstream lengths(gStyle->GetLineStyleString(GetLineStyle()));
+      for (int32_t length{}; lengths >> length;)
+        dashes.push_back(std::max(1, length / 4));
+    }
+    // how far the segments before and after a point reach beyond it to fill the corner between them, at least half a pixel
+    const bool isClosed = points.size() > 2 && points.front().x == points.back().x && points.front().y == points.back().y;
+    auto corner = [&points, isClosed, half](size_t i) {
+      if (!isClosed && (i == 0 || i + 1 == points.size())) return 0.5;
+      const point_t& before = points[(i == 0) ? points.size() - 2 : i - 1];
+      const point_t& after = points[(i + 1 == points.size()) ? 1 : i + 1];
+      const point_t in{points[i].x - before.x, points[i].y - before.y}, out{after.x - points[i].x, after.y - points[i].y};
+      const double_t cosine = (in.x * out.x + in.y * out.y) / (std::hypot(in.x, in.y) * std::hypot(out.x, out.y));
+      return std::max(0.5, half * std::sqrt(std::clamp((1. - cosine) / std::max(1. + cosine, 1e-9), 0., 1.)));
+    };
+    // (a function is drawn in pieces of 50 points, each beginning at the end of the one before: the dashes go on there, and its end is not painted again)
+    const std::tuple look{GetLineStyle(), GetLineWidth(), GetLineColor()};
+    const bool isContinued = !isClosed && look == mLook && std::hypot(points.front().x - mEnd.x, points.front().y - mEnd.y) < 1e-3;
+    if (!isContinued) {
+      mDash = 0;
+      mDashLeft = (dashes.empty()) ? 0. : dashes.front();
+    }
+    mLook = look;
+    mEnd = points.back();
+    for (size_t i = 0; i + 1 < points.size(); ++i) {
+      const point_t start{points[i].x - shift, points[i].y - shift};
+      const double_t length = std::hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y);
+      const point_t direction{(points[i + 1].x - points[i].x) / length, (points[i + 1].y - points[i].y) / length};
+      const double_t before = (i == 0 && isContinued) ? 0.5 : -corner(i), after = length + corner(i + 1);
+      if (dashes.empty()) {
+        cover(start, direction, before, after);
+        continue;
+      }
+      for (double_t position = 0.; position < length;) {
+        const double_t dashEnd = position + mDashLeft;
+        const double_t dashStart = dashEnd - dashes[mDash];
+        if (mDash % 2 == 0) cover(start, direction, std::max(before, dashStart - 0.5), std::min(after, dashEnd - 0.5));
+        const double_t end = std::min(length, dashEnd);
+        mDashLeft -= end - position;
+        position = end;
+        if (mDashLeft <= 1e-9) {
+          mDash = (mDash + 1) % dashes.size();
+          mDashLeft = dashes[mDash];
+        }
+      }
+    }
+
+    const std::array<float_t, 3> line{255.f * color->GetRed(), 255.f * color->GetGreen(), 255.f * color->GetBlue()};
+    for (int32_t y = top; y < bottom; ++y) {
+      for (int32_t x = left; x < right; ++x) {
+        const float_t part = covered[static_cast<size_t>(y - top) * width + static_cast<size_t>(x - left)] * color->GetAlpha();
+        if (part <= 0.f) continue;
+        UInt_t& pixel = pixels[static_cast<size_t>(y) * fImage->GetWidth() + static_cast<size_t>(x)];
+        const auto alpha = static_cast<float_t>(pixel >> 24);
+        auto mixed = static_cast<UInt_t>(std::lround(alpha + part * (255.f - alpha))) << 24;
+        for (size_t channel = 0; channel < line.size(); ++channel) {
+          const size_t bits = 16 - 8 * channel;
+          const auto below = static_cast<float_t>((pixel >> bits) & 0xFF);
+          mixed |= static_cast<UInt_t>(std::lround(below + part * (line[channel] - below))) << bits;
+        }
+        pixel = mixed;
+      }
+    }
+  }
+  // the end of the last line drawn here, its look (style, width, colour) and the dash it ended in
+  point_t mEnd{-1e9, -1e9};
+  std::tuple<Style_t, Width_t, Color_t> mLook{};
+  size_t mDash{};
+  double_t mDashLeft{};
+};
+
+//**************************************************************************************************
+/**
+ * Writes the canvas as a bitmap (png, jpg, gif or a frame of an animated gif, by the ending of the file). ROOT is in batch mode, else it would take the
+ * picture from the window system.
+ */
+//**************************************************************************************************
+void PlotManager::OutputWriter::SaveBitmap(TCanvas* canvas, const string& file)
+{
+  BitmapWriter writer(file);
+  canvas->SaveAs(file.data());
 }
 
 //**************************************************************************************************
@@ -1033,6 +1236,8 @@ bool PlotManager::OutputWriter::WriteOutput(Plot& fullPlot, const plot_mode_t& m
       gVirtualPS = &writer;  // (it only closes the current one)
       writer.Close();
       gVirtualPS = nullptr;
+    } else if (mode.IsBitmap()) {
+      SaveBitmap(canvas.get(), fullName);
     } else {
       if (mode == plot_mode_t::svg) new OutlineWriter<TSVG>(fullName);  // (deleted by ROOT once the file is written)
       canvas->SaveAs(fullName.data());
