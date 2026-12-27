@@ -1587,8 +1587,9 @@ void WriteFlowAndMeanPt()
     for (const auto& system : systems) {
       TGraphErrors meanPt, syst;
       for (double n = 1.; n <= system.maxNch; n = (n < 100.) ? n + 1. : std::round(n * 1.02)) {
-        const double value = system.meanPt(n), error = 0.001 + 0.0004 * std::log(n);  // fewer events at the highest multiplicities
-        meanPt.AddPointError(n, value + random.Gaus(0., 0.3 * error), 0., error);
+        const double error = 0.001 + 0.0004 * std::log(n);  // fewer events at the highest multiplicities
+        const double value = system.meanPt(n) + random.Gaus(0., 0.3 * error);
+        meanPt.AddPointError(n, value, 0., error);
         syst.AddPointError(n, value, 0., 0.012 * value);
       }
       meanPt.Write(system.name);
