@@ -5922,7 +5922,7 @@ void PlotPainter::RemoveInvalid(item_state_t& state, ObjT* ptr, const string& na
             clearProfileBin(profile3d, bin);
           } else {
             ptr->SetBinContent(bin, 0.);
-            ptr->SetBinError(bin, 0.);
+            if (ptr->GetSumw2N()) ptr->SetBinError(bin, 0.);  // (makes ROOT store errors of all bins)
           }
         }
         ++nInvalid;

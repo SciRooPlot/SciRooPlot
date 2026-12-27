@@ -137,6 +137,7 @@ Names are given for C++; the Python name is the same unless stated. Saved defini
 | A ratio of drawn data had to repeat their names, data sources, modifiers and look | `AddRatio({1, 2}, {1, 1})` (Python: `((1, 2), (1, 1))`) divides data given by `{pad, data}` as they are drawn; names and numbers can be mixed | signature | Nothing. |
 | The result of a fit in a label or text had to be typed in | `<par(Sigma)>` or `<par(2)>` (a parameter by name or number), `<parerr(Sigma)>`, `<chi2>` and `<ndf>` of the function drawn or of the last one fitted to the histogram or graph | behaviour | Nothing. |
 | Points of several data at the same x lay on top of each other | `Data::SetShiftX(0.1)` draws the points beside their x position, by a fraction of the bin width (graphs: of the distance to the nearest point); on a log axis of the width seen | behaviour | Nothing. |
+| A histogram without stored errors got them (the roots of its contents) when one of its bins was NaN and drawn as zero | It stays without | behaviour | Nothing. |
 
 ### Input validation
 

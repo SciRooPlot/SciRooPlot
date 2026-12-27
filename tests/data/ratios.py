@@ -318,6 +318,8 @@ n.pm.AddPlot(plot)
 nanRun = n.plot("nan")
 said = [w for w in nanRun.warnings() if "withNan:ns has 1 bin with NaN or infinite values" in w]
 check("data drawn and divided by itself: its NaN values said once", len(said) == 1, " | ".join(nanRun.warnings()))
+drawnNan = nanRun.objects("drawn_and_divided", "nan", 1)
+check("a NaN bin does not give a histogram stored errors", any("withNan" in o.GetName() for o in drawnNan) and not any(o.InheritsFrom("TH1") and o.GetSumw2N() for o in drawnNan), str([(o.GetName(), o.ClassName()) for o in drawnNan]))
 # the same bins given by their number and by their edges: divided bin by bin without a word
 b = Project("same_bins", bases=("1d_ratio",))
 bins = {"counted": ROOT.TH1D("counted", "", 4, 0.0, 4.0), "edges": ROOT.TH1D("edges", "", 4, np.array([0.0, 1.0, 2.0, 3.0, 4.0]))}
