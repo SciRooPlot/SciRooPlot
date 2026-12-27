@@ -1912,6 +1912,17 @@ class Ratio(Data):
         looks like the numerator; without a data source the denominator takes that of the numerator
         """
     @typing.overload
+    def __init__(self, numeratorRef: tuple[int, int], denominatorRef: tuple[int, int]) -> None:
+        """
+        data drawn in the plot the ratio is added to, given as {pad, data}
+        """
+    @typing.overload
+    def __init__(self, numeratorRef: tuple[int, int], denominator: Data | list[str] | tuple[str, ...]) -> None:
+        ...
+    @typing.overload
+    def __init__(self, numerator: Data | list[str] | tuple[str, ...], denominatorRef: tuple[int, int]) -> None:
+        ...
+    @typing.overload
     def __init__(self, other: Ratio) -> None:
         ...
     @typing.overload
@@ -2169,6 +2180,17 @@ class Pad:
         """
         looks like the numerator; without a data source the denominator takes that of the numerator
         """
+    @typing.overload
+    def AddRatio(self, numeratorRef: tuple[int, int], denominatorRef: tuple[int, int], label: str | None = None) -> Ratio:
+        """
+        of data drawn in the plot, given as {pad, data} (both counting from 1), e.g. AddRatio({1, 2}, {1, 1}): the inputs, selections, modifiers and look are those the data have when the plot is made; what is set on the ratio wins and leaves the data as they are
+        """
+    @typing.overload
+    def AddRatio(self, numeratorRef: tuple[int, int], denominator: Data | list[str] | tuple[str, ...], label: str | None = None) -> Ratio:
+        ...
+    @typing.overload
+    def AddRatio(self, numerator: Data | list[str] | tuple[str, ...], denominatorRef: tuple[int, int], label: str | None = None) -> Ratio:
+        ...
     @typing.overload
     def AddRatio(self, ratio: Ratio, label: str | None = None) -> Ratio:
         """

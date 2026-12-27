@@ -192,10 +192,6 @@ const vector<color_t>& PlotPainter::DefaultColors()
  */
 //**************************************************************************************************
 struct PlotPainter::pad_state_t {
-  using fill_defaults_t = std::function<const optional<vector<color_t>>&(const Plot::Pad& pad, const Plot::Pad::Data& data)>;
-  struct used_defaults_t {
-    uint16_t color, markerStyle, lineStyle, fillStyle;  // one colour entry per data item for marker, line and fill alike
-  };
   Plot::Pad& pad;
   Plot::Pad& padDefaults;
   const uint8_t padID;
@@ -374,13 +370,14 @@ unique_ptr<TCanvas> PlotPainter::GeneratePlot(Plot& plot, const data_buffer_t& d
   if (!padDefaults.GetDefaultMarkerColors() && !padDefaults.GetDefaultMarkerColorsGradient().rgbEndpoints) padDefaults.SetDefaultMarkerColors(DefaultColors());
   if (!padDefaults.GetDefaultLineColors() && !padDefaults.GetDefaultLineColorsGradient().rgbEndpoints) padDefaults.SetDefaultLineColors(DefaultColors());
   static const optional<vector<color_t>> defaultColors = DefaultColors();
-  const pad_state_t::fill_defaults_t fillDefaults = [&padDefaults](const Plot::Pad& pad, const Plot::Pad::Data& data) -> const optional<vector<color_t>>& {
+  const fill_defaults_t fillDefaults = [&padDefaults](const Plot::Pad& pad, const Plot::Pad::Data& data) -> const optional<vector<color_t>>& {
     const bool styleSet = data.GetFillStyle() || pad.GetDefaultFillStyles() || padDefaults.GetDefaultFillStyles();
     return (padDefaults.GetDefaultFillColors() || !styleSet) ? padDefaults.GetDefaultFillColors() : defaultColors;
   };
   mPaint = {};
   mResult = {};
   mPaint.plotLabel = Plot::Label(plot);
+  CollectLooks(plot, fillDefaults);
   // the panels of a z group whose colour scale a ColorScale() cell shows draw none of their own (a panel in no z group: its own scale is shown)
   for (const auto& [padID, pad] : plot.GetPads()) {
     if (padID == 0 || !pad.GetColorScaleOf() || *pad.GetColorScaleOf() == 0) continue;
@@ -725,34 +722,35 @@ void PlotPainter::MakePad(pad_state_t& padState, TCanvas* canvas, const Plot& pl
 
 //**************************************************************************************************
 /**
- * The setup of a pad, run before anything of it is painted: text format, candle ranges and palette (returned), and the default
- * colours of its gradients.
+ * Whether data takes a colour from the default lists of its pad (a ratio of drawn data takes that of its numerator instead).
  */
 //**************************************************************************************************
-string PlotPainter::MakePadSetup(pad_state_t& padState, optional<std::pair<double_t, double_t>>& webCandleRanges)
+bool PlotPainter::TakesDefaultColor(const Plot::Pad::Data& data, const Plot::Pad& pad, const Plot::Pad& padDefaults, const fill_defaults_t& fillDefaults)
 {
-  Plot::Pad& pad = padState.pad;
-  Plot::Pad& padDefaults = padState.padDefaults;
-  const auto& fillDefaults = padState.fillDefaults;
-  auto& padSetup = padState.padSetup;
-  // palette, candle ranges and text format are global state that ROOT reads while painting: they are set by TExec primitives,
-  // which run whenever the pad is painted (also when the canvas is read back from a file); the last primitive of the canvas restores
-  // the defaults afterwards (in the web canvas it sets the values for the whole canvas instead)
-  const double_t candleBoxRange = get_first_or(0.5, pad.GetDefaultCandleBoxRange(), padDefaults.GetDefaultCandleBoxRange());
-  const double_t candleWhiskerRange = get_first_or(1., pad.GetDefaultCandleWhiskerRange(), padDefaults.GetDefaultCandleWhiskerRange());
-  if (!webCandleRanges && (candleBoxRange != 0.5 || candleWhiskerRange != 1.)) webCandleRanges = {candleBoxRange, candleWhiskerRange};
-  padSetup = fmt::format("gStyle->SetPaintTextFormat(\"g\"); TCandle::SetBoxRange({}); TCandle::SetWhiskerRange({});", candleBoxRange, candleWhiskerRange);
+  if (LookOf(data)) return false;
+  const bool hasFillList = pad.GetDefaultFillColors() || pad.GetDefaultFillColorsGradient().rgbEndpoints || padDefaults.GetDefaultFillColorsGradient().rgbEndpoints;
+  const bool takesFill = !data.GetFillColor() && (hasFillList || fillDefaults(pad, data));
+  return !data.GetKeepInputStyle() && (!data.GetMarkerColor() || !data.GetLineColor() || takesFill);
+}
+optional<Plot::Pad::data_ref_t> PlotPainter::LookOf(const Plot::Pad::Data& data)
+{
+  const auto* ratio = dynamic_cast<const Plot::Pad::Ratio*>(&data);
+  return (ratio) ? ratio->GetLookOf() : nullopt;
+}
 
+//**************************************************************************************************
+/**
+ * The default colours of the gradients of a pad.
+ */
+//**************************************************************************************************
+void PlotPainter::SetGradientColors(Plot::Pad& pad, const Plot::Pad& padDefaults, const fill_defaults_t& fillDefaults)
+{
   // a colour gradient gets one colour per data item that will actually take a colour from the defaults: the marker, line and fill
   // lists share one index (a data item taking any of the three moves it on), so all three are as long as the number of such items
   // (sized each by its own count, a shorter list would wrap around and give the marker and line of one item different shades);
   // the rule is that of ApplyDataStyle: marker and line colours always have a default list, fill colours only a list or gradient of
   // the pad or pad 0, or the default colours where SciRooPlot sets the fill style (fillDefaults)
-  const bool hasFillList = pad.GetDefaultFillColors() || pad.GetDefaultFillColorsGradient().rgbEndpoints || padDefaults.GetDefaultFillColorsGradient().rgbEndpoints;
-  const int32_t nTakingColors = static_cast<int32_t>(std::count_if(pad.GetData().begin(), pad.GetData().end(), [&](const auto& data) {
-    const bool takesFill = !data->GetFillColor() && (hasFillList || fillDefaults(pad, *data));
-    return !data->GetKeepInputStyle() && (!data->GetMarkerColor() || !data->GetLineColor() || takesFill);
-  }));
+  const int32_t nTakingColors = static_cast<int32_t>(std::count_if(pad.GetData().begin(), pad.GetData().end(), [&](const auto& data) { return TakesDefaultColor(*data, pad, padDefaults, fillDefaults); }));
   // a gradient is generated only if a data item takes colours from it, or if its number of colours is given explicitly
   // a gradient of pad 0 is turned into colours of this pad: written into pad 0, it would be replaced by the colours sized for the first pad
   // (it applies where the pad has neither a gradient nor a list of its own)
@@ -771,6 +769,58 @@ string PlotPainter::MakePadSetup(pad_state_t& padState, optional<std::pair<doubl
   if (auto colors = gradientColors(pad.GetDefaultFillColorsGradient(), padDefaults.GetDefaultFillColorsGradient(), pad.GetDefaultFillColors().has_value())) {
     pad.SetDefaultFillColors(*colors);
   }
+}
+
+//**************************************************************************************************
+/**
+ * Where a ratio of drawn data finds the default colours and styles of its numerator: the lists of the pad of the numerator and the
+ * entries the data before it have taken there (see ApplyDataStyle).
+ */
+//**************************************************************************************************
+void PlotPainter::CollectLooks(Plot& plot, const fill_defaults_t& fillDefaults)
+{
+  const Plot::Pad& padDefaults = plot[0];
+  for (const auto& [padID, pad] : plot.GetPads()) {
+    for (const auto& item : pad.GetData()) {
+      const auto reference = LookOf(*item);
+      if (!reference || mPaint.looks.count(*reference)) continue;
+      Plot::Pad& source = plot[static_cast<uint8_t>(reference->first)];
+      SetGradientColors(source, padDefaults, fillDefaults);
+      used_defaults_t used{};
+      for (size_t i = 0; i + 1 < reference->second && i < source.GetData().size(); ++i) {
+        const Plot::Pad::Data& data = *source.GetData()[i];
+        if (LookOf(data) || data.GetKeepInputStyle()) continue;
+        if (TakesDefaultColor(data, source, padDefaults, fillDefaults)) ++used.color;
+        if (!data.GetMarkerStyle() && (pick(0, source.GetDefaultMarkerStyles()) || pick(0, padDefaults.GetDefaultMarkerStyles()))) ++used.markerStyle;
+        if (!data.GetLineStyle() && (pick(0, source.GetDefaultLineStyles()) || pick(0, padDefaults.GetDefaultLineStyles()))) ++used.lineStyle;
+        if (!data.GetFillStyle() && (pick(0, source.GetDefaultFillStyles()) || pick(0, padDefaults.GetDefaultFillStyles()))) ++used.fillStyle;
+      }
+      mPaint.looks[*reference] = {&source, used};
+    }
+  }
+}
+
+//**************************************************************************************************
+/**
+ * The setup of a pad, run before anything of it is painted: text format, candle ranges and palette (returned), and the default
+ * colours of its gradients.
+ */
+//**************************************************************************************************
+string PlotPainter::MakePadSetup(pad_state_t& padState, optional<std::pair<double_t, double_t>>& webCandleRanges)
+{
+  Plot::Pad& pad = padState.pad;
+  Plot::Pad& padDefaults = padState.padDefaults;
+  const auto& fillDefaults = padState.fillDefaults;
+  auto& padSetup = padState.padSetup;
+  // palette, candle ranges and text format are global state that ROOT reads while painting: they are set by TExec primitives,
+  // which run whenever the pad is painted (also when the canvas is read back from a file); the last primitive of the canvas restores
+  // the defaults afterwards (in the web canvas it sets the values for the whole canvas instead)
+  const double_t candleBoxRange = get_first_or(0.5, pad.GetDefaultCandleBoxRange(), padDefaults.GetDefaultCandleBoxRange());
+  const double_t candleWhiskerRange = get_first_or(1., pad.GetDefaultCandleWhiskerRange(), padDefaults.GetDefaultCandleWhiskerRange());
+  if (!webCandleRanges && (candleBoxRange != 0.5 || candleWhiskerRange != 1.)) webCandleRanges = {candleBoxRange, candleWhiskerRange};
+  padSetup = fmt::format("gStyle->SetPaintTextFormat(\"g\"); TCandle::SetBoxRange({}); TCandle::SetWhiskerRange({});", candleBoxRange, candleWhiskerRange);
+
+  SetGradientColors(pad, padDefaults, fillDefaults);
   const palette_t palette = PaletteOf(pad, padDefaults);
   const string paletteCommand = (palette.rgbEndpoints) ? GradientPaletteCommand(palette.nColors, *palette.rgbEndpoints, palette.alpha)
                                                        : fmt::format(" gStyle->SetPalette({}, nullptr, {});", palette.rootPalette, palette.alpha);
@@ -3194,7 +3244,11 @@ void PlotPainter::ApplyDataStyle(item_state_t& state, T data_ptr, optional<draw_
   auto& hasRefFunc = padState.hasRefFunc;
   auto& drawOption = padState.drawOption;
   auto& dataIndex = padState.dataIndex;
-  auto& usedDefaults = padState.usedDefaults;
+  // a ratio of drawn data takes the entries of the default lists its numerator takes in its own pad
+  const auto reference = LookOf(*data);
+  look_t look = (reference) ? mPaint.looks.at(*reference) : look_t{&pad, {}};
+  auto& usedDefaults = (reference) ? look.used : padState.usedDefaults;
+  const Plot::Pad& lists = *look.pad;
 
   using data_type = std::decay_t<decltype(data_ptr)>;
 
@@ -3216,7 +3270,7 @@ void PlotPainter::ApplyDataStyle(item_state_t& state, T data_ptr, optional<draw_
     // data that takes any of them moves the next data on to the next entry
     bool tookColor{};
     if (auto markerColor = get_first(data->GetMarkerColor(),
-                                     fromPad(pick(usedDefaults.color, pad.GetDefaultMarkerColors())),
+                                     fromPad(pick(usedDefaults.color, lists.GetDefaultMarkerColors())),
                                      fromPad(pick(usedDefaults.color, padDefaults.GetDefaultMarkerColors())))) {
       if (!data->GetMarkerColor()) tookColor = true;
       data_ptr->SetMarkerColor(markerColor->ToIndex());
@@ -3227,7 +3281,7 @@ void PlotPainter::ApplyDataStyle(item_state_t& state, T data_ptr, optional<draw_
       data_ptr->SetMarkerColor(TColor::GetColorTransparent(data_ptr->GetMarkerColor(), *markerAlpha));
     }
     if (auto markerStyle = get_first(data->GetMarkerStyle(),
-                                     fromPad(pick(usedDefaults.markerStyle, pad.GetDefaultMarkerStyles())),
+                                     fromPad(pick(usedDefaults.markerStyle, lists.GetDefaultMarkerStyles())),
                                      fromPad(pick(usedDefaults.markerStyle, padDefaults.GetDefaultMarkerStyles())))) {
       if (!data->GetMarkerStyle()) usedDefaults.markerStyle++;
       data_ptr->SetMarkerStyle(*markerStyle);
@@ -3241,7 +3295,7 @@ void PlotPainter::ApplyDataStyle(item_state_t& state, T data_ptr, optional<draw_
       if (alias == boxes_nomarkers) data_ptr->SetMarkerSize(0.);  // E2 always draws the markers
     }
     if (auto lineColor = get_first(data->GetLineColor(),
-                                   fromPad(pick(usedDefaults.color, pad.GetDefaultLineColors())),
+                                   fromPad(pick(usedDefaults.color, lists.GetDefaultLineColors())),
                                    fromPad(pick(usedDefaults.color, padDefaults.GetDefaultLineColors())))) {
       if (!data->GetLineColor()) tookColor = true;
       data_ptr->SetLineColor(lineColor->ToIndex());
@@ -3252,7 +3306,7 @@ void PlotPainter::ApplyDataStyle(item_state_t& state, T data_ptr, optional<draw_
       data_ptr->SetLineColor(TColor::GetColorTransparent(data_ptr->GetLineColor(), *lineAlpha));
     }
     if (auto lineStyle = get_first(data->GetLineStyle(),
-                                   fromPad(pick(usedDefaults.lineStyle, pad.GetDefaultLineStyles())),
+                                   fromPad(pick(usedDefaults.lineStyle, lists.GetDefaultLineStyles())),
                                    fromPad(pick(usedDefaults.lineStyle, padDefaults.GetDefaultLineStyles())))) {
       if (!data->GetLineStyle()) usedDefaults.lineStyle++;
       data_ptr->SetLineStyle(*lineStyle);
@@ -3278,8 +3332,8 @@ void PlotPainter::ApplyDataStyle(item_state_t& state, T data_ptr, optional<draw_
     // fill would otherwise show (as the area of a graph drawn with a line); options that fill (band, area, hist, ...) keep it
     const bool keptWithoutFill = keep && !data->GetFillStyle() && data_ptr->GetFillColor() == 0 && alias && !aliasesFilling.count(*alias);
     if (auto fillColor = get_first(data->GetFillColor(),
-                                   fromPad(pick(usedDefaults.color, pad.GetDefaultFillColors())),
-                                   fromPad(pick(usedDefaults.color, fillDefaults(pad, *data))))) {
+                                   fromPad(pick(usedDefaults.color, lists.GetDefaultFillColors())),
+                                   fromPad(pick(usedDefaults.color, fillDefaults(lists, *data))))) {
       if (!data->GetFillColor()) tookColor = true;
       data_ptr->SetFillColor(fillColor->ToIndex());
     }
@@ -3296,7 +3350,7 @@ void PlotPainter::ApplyDataStyle(item_state_t& state, T data_ptr, optional<draw_
       data_ptr->SetFillColor(TColor::GetColorTransparent(data_ptr->GetFillColor(), *fillAlpha));
     }
     if (auto fillStyle = get_first(data->GetFillStyle(),
-                                   fromPad(pick(usedDefaults.fillStyle, pad.GetDefaultFillStyles())),
+                                   fromPad(pick(usedDefaults.fillStyle, lists.GetDefaultFillStyles())),
                                    fromPad(pick(usedDefaults.fillStyle, padDefaults.GetDefaultFillStyles())))) {
       if (!data->GetFillStyle()) usedDefaults.fillStyle++;
       data_ptr->SetFillStyle(*fillStyle);
@@ -6190,7 +6244,9 @@ bool PlotPainter::DrawnWithFill(item_state_t& state, const T* object) const
 {
   const auto& data = state.data;
   const pad_state_t& padState = state.padState;
-  const auto& usedDefaults = padState.usedDefaults;
+  const auto reference = LookOf(*data);
+  const look_t look = (reference) ? mPaint.looks.at(*reference) : look_t{&padState.pad, padState.usedDefaults};
+  const auto& usedDefaults = look.used;
   auto drawnFill = [&](const auto& dataValue, uint16_t index, const auto& padValues, const auto& defaultValues, int16_t inputValue) -> std::decay_t<decltype(*dataValue)> {
     if (dataValue) return *dataValue;
     if (!data->GetKeepInputStyle()) {
@@ -6200,8 +6256,8 @@ bool PlotPainter::DrawnWithFill(item_state_t& state, const T* object) const
   };
   // the input's fill is visible only with a colour (ROOT's default is colour 0 with a solid style): see keptWithoutFill
   const int16_t inputFillStyle = (data->GetKeepInputStyle() && !data->GetFillStyle() && object->GetFillColor() == 0) ? 0 : object->GetFillStyle();
-  const int16_t fillStyle = drawnFill(data->GetFillStyle(), usedDefaults.fillStyle, padState.pad.GetDefaultFillStyles(), padState.padDefaults.GetDefaultFillStyles(), inputFillStyle);
-  const color_t fillColor = drawnFill(data->GetFillColor(), usedDefaults.color, padState.pad.GetDefaultFillColors(), padState.fillDefaults(padState.pad, *data), object->GetFillColor());
+  const int16_t fillStyle = drawnFill(data->GetFillStyle(), usedDefaults.fillStyle, look.pad->GetDefaultFillStyles(), padState.padDefaults.GetDefaultFillStyles(), inputFillStyle);
+  const color_t fillColor = drawnFill(data->GetFillColor(), usedDefaults.color, look.pad->GetDefaultFillColors(), padState.fillDefaults(*look.pad, *data), object->GetFillColor());
   return fillStyle != 0 && fillColor != 0;
 }
 

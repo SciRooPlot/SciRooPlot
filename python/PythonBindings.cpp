@@ -77,6 +77,7 @@ using std::string;
 using std::tuple;
 using std::vector;
 using Pad = Plot::Pad;
+using data_ref_t = Plot::Pad::data_ref_t;
 using Data = Pad::Data;
 using Ratio = Pad::Ratio;
 using Axis = Pad::Axis;
@@ -906,6 +907,9 @@ void export_pad(py::module_& m)
     .def("GetAxis", &Pad::GetAxis, arg("axis"), ref_int)
     .def("AddRatio", overload_cast<const string&, const string&, const string&, const string&, const optional<string>&>(&Pad::AddRatio), arg("numeratorName"), arg("numeratorDataSource"), arg("denominatorName"), arg("denominatorDataSource"), arg("label") = nullopt, ref_int)
     .def("AddRatio", overload_cast<const Data&, const Data&, const optional<string>&>(&Pad::AddRatio), arg("numerator"), arg("denominator"), arg("label") = nullopt, ref_int)
+    .def("AddRatio", overload_cast<data_ref_t, data_ref_t, const optional<string>&>(&Pad::AddRatio), arg("numeratorRef"), arg("denominatorRef"), arg("label") = nullopt, ref_int)
+    .def("AddRatio", overload_cast<data_ref_t, const Data&, const optional<string>&>(&Pad::AddRatio), arg("numeratorRef"), arg("denominator"), arg("label") = nullopt, ref_int)
+    .def("AddRatio", overload_cast<const Data&, data_ref_t, const optional<string>&>(&Pad::AddRatio), arg("numerator"), arg("denominatorRef"), arg("label") = nullopt, ref_int)
     .def("AddRatio", overload_cast<const Ratio&, const optional<string>&>(&Pad::AddRatio), arg("ratio"), arg("label") = nullopt, ref_int)
     .def("AddText", overload_cast<double_t, double_t, const string&>(&Pad::AddText), arg("xPos"), arg("yPos"), arg("text"), ref_int)
     .def("AddText", overload_cast<double_t, double_t, const vector<string>&>(&Pad::AddText), arg("xPos"), arg("yPos"), arg("lines"), ref_int)
@@ -1090,6 +1094,9 @@ void export_ratio(py::module_& m)
   described_class<Ratio, Data> ratio(m, "Ratio");
   ratio
     .def(py::init<const Data&, const Data&>(), arg("numerator"), arg("denominator"))
+    .def(py::init<data_ref_t, data_ref_t>(), arg("numeratorRef"), arg("denominatorRef"))
+    .def(py::init<data_ref_t, const Data&>(), arg("numeratorRef"), arg("denominator"))
+    .def(py::init<const Data&, data_ref_t>(), arg("numerator"), arg("denominatorRef"))
     .def(py::init<const Ratio&>(), arg("other"))  // a copy, as in C++
     .def(py::init<const string&, const string&, const string&, const string&, const optional<string>&>(), arg("numeratorName"), arg("numeratorDataSource"), arg("denominatorName"), arg("denominatorDataSource"), arg("label") = nullopt)
     .def("Print", &Ratio::Print)

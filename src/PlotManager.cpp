@@ -437,8 +437,10 @@ void PlotManager::Impl::AddPlot(Plot plot)
   for (auto& [padID, pad] : plot.GetPads()) {
     for (const auto& data : pad.GetData()) {
       data->CheckLegendEntry();  // an entry set through GetLegendEntry
+      const auto ratio = std::dynamic_pointer_cast<Plot::Pad::Ratio>(data);
+      if (ratio && ratio->RefersToData()) continue;  // the request can come from the data it refers to
       warnUnusedRequest(data->GetDataInfo(), data->GetName());
-      if (auto ratio = std::dynamic_pointer_cast<Plot::Pad::Ratio>(data)) warnUnusedRequest(ratio->GetDenomDataInfo(), ratio->GetDenomName());
+      if (ratio) warnUnusedRequest(ratio->GetDenomDataInfo(), ratio->GetDenomName());
     }
   }
   if (Remove(mPlots, plot.GetUniqueName())) logger::warning("Plot {} already exists and will be replaced.", Plot::Label(plot));
@@ -1045,6 +1047,12 @@ bool PlotManager::Impl::GeneratePlots(const string& mode, const string& name, co
 //**************************************************************************************************
 void PlotManager::Impl::RequestDataOf(Plot& plot)
 {
+  if (plot.RefersToData()) {
+    vector<string> problems;  // said when the plot is made
+    Plot resolved = plot.WithRatioInputs(problems);
+    RequestDataOf(resolved);
+    return;
+  }
   for (const auto& refFunc : RefFuncsDrawn(plot))
     mReader.RequestData(refFunc->GetDataSource(), refFunc->GetName());
   for (auto& [padID, pad] : plot.GetPads()) {
@@ -1160,6 +1168,11 @@ vector<shared_ptr<Plot::Pad::Data>> PlotManager::Impl::RefFuncsDrawn(Plot& plot)
 //**************************************************************************************************
 vector<tuple<string, string, Plot::Pad::Data::data_info_t>> PlotManager::Impl::GetNeededData(Plot& plot)
 {
+  if (plot.RefersToData()) {
+    vector<string> problems;  // said when the plot is made
+    Plot resolved = plot.WithRatioInputs(problems);
+    return GetNeededData(resolved);
+  }
   vector<tuple<string, string, Plot::Pad::Data::data_info_t>> needed;
   for (const auto& refFunc : RefFuncsDrawn(plot))
     needed.emplace_back(refFunc->GetDataSource(), refFunc->GetName(), refFunc->GetDataInfo());
@@ -1218,7 +1231,15 @@ optional<Plot> PlotManager::Impl::FullPlot(const Plot& plot)
     }
   }
   WarnReshaped(fullPlot, plot);
-  fullPlot += plot;
+  if (plot.RefersToData()) {
+    vector<string> problems;
+    fullPlot += plot.WithRatioInputs(problems);
+    for (const string& problem : problems)
+      logger::error("{}", problem);
+    if (!problems.empty()) return nullopt;
+  } else {
+    fullPlot += plot;
+  }
   mBrowser.ApplyLogScales(fullPlot);
   return fullPlot;
 }

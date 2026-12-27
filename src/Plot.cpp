@@ -1160,10 +1160,72 @@ void Plot::operator+=(const Plot& plot)
       thisPad.mLegendBoxes[i]->ShiftDataIDsOfPads(dataOffsets);
     for (size_t i = nTextBoxes; i < thisPad.mTextBoxes.size(); ++i)
       thisPad.mTextBoxes[i]->ShiftDataIDsOfPads(dataOffsets);
+    for (size_t i = thisPad.mData.size() - pad.mData.size(); i < thisPad.mData.size(); ++i) {
+      auto* ratio = dynamic_cast<Pad::Ratio*>(thisPad.mData[i].get());
+      if (!ratio) continue;
+      auto shift = [&dataOffsets](Pad::data_ref_t& reference) {
+        const auto offset = dataOffsets.find(static_cast<uint8_t>(reference.first));
+        if (offset != dataOffsets.end()) reference.second += offset->second;
+      };
+      if (ratio->mLookOf) shift(*ratio->mLookOf);
+      if (auto reference = ratio->mNumerRef) {
+        shift(*reference);
+        ratio->SetNumerRef(*reference);
+      }
+      if (auto reference = ratio->mDenomRef) {
+        shift(*reference);
+        ratio->SetDenomRef(*reference);
+      }
+    }
   }
   mSharedAxes.insert(mSharedAxes.end(), plot.mSharedAxes.begin(), plot.mSharedAxes.end());  // later declarations win
   mCommonTitles.insert(mCommonTitles.end(), plot.mCommonTitles.begin(), plot.mCommonTitles.end());
   UpdateUniqueName();
+}
+bool Plot::RefersToData() const
+{
+  return std::any_of(mPads.begin(), mPads.end(), [](const auto& entry) {
+    const auto& data = entry.second.mData;
+    return std::any_of(data.begin(), data.end(), [](const auto& item) {
+      const auto* ratio = dynamic_cast<const Pad::Ratio*>(item.get());
+      return ratio && ratio->RefersToData();
+    });
+  });
+}
+
+//**************************************************************************************************
+/**
+ * The ratios of data drawn in the plot, given by their numbers: made from these data as they are defined now.
+ */
+//**************************************************************************************************
+Plot Plot::WithRatioInputs(vector<string>& problems) const
+{
+  Plot plot = *this;
+  for (auto& [padID, pad] : plot.mPads) {
+    auto& items = pad.mData;
+    for (size_t i = 0; i < items.size(); ++i) {
+      const auto* ratio = dynamic_cast<const Pad::Ratio*>(items[i].get());
+      if (!ratio || !ratio->RefersToData()) continue;
+      auto find = [&, padID = padID](const Pad::data_ref_t& reference) -> const Pad::Data* {
+        const auto refPad = mPads.find(static_cast<uint8_t>(reference.first));
+        const bool exists = refPad != mPads.end() && reference.second <= refPad->second.mData.size();
+        const Pad::Data* data = (exists) ? refPad->second.mData[reference.second - 1].get() : nullptr;
+        if (data && !data->IsRatio()) return data;
+        problems.push_back(fmt::format("Ratio {} of pad {} refers to data {} of pad {}, {}.", i + 1, padID, reference.second, reference.first,
+                                       (data) ? "which is a ratio itself" : "which the plot does not have"));
+        return nullptr;
+      };
+      const Pad::Data* numerator = (ratio->GetNumerRef()) ? find(*ratio->GetNumerRef()) : nullptr;
+      const Pad::Data* denominator = (ratio->GetDenomRef()) ? find(*ratio->GetDenomRef()) : nullptr;
+      if ((numerator || !ratio->GetNumerRef()) && (denominator || !ratio->GetDenomRef())) {
+        items[i] = std::make_shared<Pad::Ratio>(ratio->WithInputs(numerator, denominator));
+      } else {
+        items[i].reset();
+      }
+    }
+    items.erase(std::remove(items.begin(), items.end(), nullptr), items.end());
+  }
+  return plot;
 }
 
 //**************************************************************************************************
@@ -2304,9 +2366,27 @@ Plot::Pad::Ratio& Plot::Pad::AddRatio(const Data& numerator, const Data& denomin
   return AddRatio(Ratio(numerator, denominator), label);
 }
 
+Plot::Pad::Ratio& Plot::Pad::AddRatio(data_ref_t numeratorRef, data_ref_t denominatorRef, const optional<string>& label)
+{
+  return AddRatio(Ratio(numeratorRef, denominatorRef), label);
+}
+
+Plot::Pad::Ratio& Plot::Pad::AddRatio(data_ref_t numeratorRef, const Data& denominator, const optional<string>& label)
+{
+  return AddRatio(Ratio(numeratorRef, denominator), label);
+}
+
+Plot::Pad::Ratio& Plot::Pad::AddRatio(const Data& numerator, data_ref_t denominatorRef, const optional<string>& label)
+{
+  return AddRatio(Ratio(numerator, denominatorRef), label);
+}
+
 Plot::Pad::Ratio& Plot::Pad::AddRatio(const Ratio& ratio, const optional<string>& label)
 {
-  if (ratio.mName.empty() || ratio.mDataSource.empty() || ratio.mDenomName.empty() || ratio.mDenomDataSource.empty()) {
+  // a denominator without data source beside a reference takes that of the data the reference finds
+  const bool numeratorGiven = ratio.mNumerRef || (!ratio.mName.empty() && !ratio.mDataSource.empty());
+  const bool denominatorGiven = ratio.mDenomRef || (!ratio.mDenomName.empty() && (ratio.mNumerRef || !ratio.mDenomDataSource.empty()));
+  if (!numeratorGiven || !denominatorGiven) {
     logger::throw_invalid_argument("A ratio needs names and data sources for numerator and denominator (numerator: '{}' from '{}', denominator: '{}' from '{}').",
                                    ratio.mName, ratio.mDataSource, ratio.mDenomName, ratio.mDenomDataSource);
   }
@@ -2554,6 +2634,25 @@ Plot::Pad::Data::Data(const ptree& dataTree) : Data()
  * of a ratio denom_data_ and denom_proj_).
  */
 //**************************************************************************************************
+void Plot::Pad::Data::ReadRowSelection(const ptree& tree, data_info_t& dataInfo, const string& prefix)
+{
+  read_from_tree(tree, dataInfo.filters, prefix + "filters");
+  dataInfo.joins = ReadJoins(tree, prefix + "joins");
+  if (const auto entryMax = get_from_tree<uint32_t>(tree, prefix + "entry_max")) {
+    dataInfo.entries.Set(get_from_tree<uint32_t>(tree, prefix + "entry_min"), *entryMax);
+  }
+  read_from_tree(tree, dataInfo.definitions.keys, prefix + "definitions_keys");
+  read_from_tree(tree, dataInfo.definitions.values, prefix + "definitions_values");
+}
+void Plot::Pad::Data::PutRowSelection(ptree& tree, const data_info_t& dataInfo, const string& prefix)
+{
+  put_in_tree(tree, dataInfo.filters, prefix + "filters");
+  PutJoins(tree, dataInfo.joins, prefix + "joins");
+  put_in_tree(tree, dataInfo.entries.min, prefix + "entry_min");
+  put_in_tree(tree, dataInfo.entries.max, prefix + "entry_max");
+  put_in_tree(tree, dataInfo.definitions.keys, prefix + "definitions_keys");
+  put_in_tree(tree, dataInfo.definitions.values, prefix + "definitions_values");
+}
 void Plot::Pad::Data::ReadDataInfo(const ptree& tree, data_info_t& dataInfo, const string& prefix)
 {
   optional<vector<string>> vars;
@@ -2584,16 +2683,10 @@ void Plot::Pad::Data::ReadDataInfo(const ptree& tree, data_info_t& dataInfo, con
       dataInfo.dataDims.push_back({vars->at(i), nBins, edges});
     }
   }
-  read_from_tree(tree, dataInfo.filters, prefix + "filters");
-  dataInfo.joins = ReadJoins(tree, prefix + "joins");
+  ReadRowSelection(tree, dataInfo, prefix);
   read_from_tree(tree, dataInfo.weight, prefix + "weight");
-  if (const auto entryMax = get_from_tree<uint32_t>(tree, prefix + "entry_max")) {
-    dataInfo.entries.Set(get_from_tree<uint32_t>(tree, prefix + "entry_min"), *entryMax);
-  }
   read_from_tree(tree, dataInfo.isProfileNoScatter, prefix + "is_profile_no_scatter");
   read_from_tree(tree, dataInfo.isEfficiency, prefix + "is_efficiency");
-  read_from_tree(tree, dataInfo.definitions.keys, prefix + "definitions_keys");
-  read_from_tree(tree, dataInfo.definitions.values, prefix + "definitions_values");
 }
 void Plot::Pad::Data::PutDataInfo(ptree& tree, const data_info_t& dataInfo, const string& prefix)
 {
@@ -2610,15 +2703,10 @@ void Plot::Pad::Data::PutDataInfo(ptree& tree, const data_info_t& dataInfo, cons
   put_in_tree(tree, optional<vector<string>>{vars}, prefix + "vars");
   put_in_tree(tree, optional<vector<double_t>>{binning}, prefix + "binning");
   put_in_tree(tree, optional<vector<int32_t>>{sizes}, prefix + "binning_sizes");
-  put_in_tree(tree, dataInfo.filters, prefix + "filters");
-  PutJoins(tree, dataInfo.joins, prefix + "joins");
+  PutRowSelection(tree, dataInfo, prefix);
   put_in_tree(tree, dataInfo.weight, prefix + "weight");
-  put_in_tree(tree, dataInfo.entries.min, prefix + "entry_min");
-  put_in_tree(tree, dataInfo.entries.max, prefix + "entry_max");
   put_in_tree(tree, dataInfo.isProfileNoScatter, prefix + "is_profile_no_scatter");
   put_in_tree(tree, dataInfo.isEfficiency, prefix + "is_efficiency");
-  put_in_tree(tree, dataInfo.definitions.keys, prefix + "definitions_keys");
-  put_in_tree(tree, dataInfo.definitions.values, prefix + "definitions_values");
 }
 void Plot::Pad::Data::ReadProjInfo(const ptree& tree, optional<proj_info_t>& projInfo, const string& prefix)
 {
@@ -2675,6 +2763,26 @@ void Plot::Pad::Data::ReadModify(const ptree& tree, modify_t& modify, const stri
   read_from_tree(tree, modify.scaleAxisZ, prefix + "scale_axis_z");
   read_from_tree(tree, modify.cumulative, prefix + "cumulative");
   read_from_tree(tree, modify.nIterSmooth, prefix + "num_smooth_iterations");
+}
+void Plot::Pad::Data::UpdateModify(modify_t& modify, const modify_t& other)
+{
+  // values set by one call belong together: a range goes with its normalisation, a group or edges with the axis rebinned
+  if (other.scaleBinWidthNorm) std::tie(modify.scaleBinWidthNorm, modify.normMin, modify.normMax) = std::tie(other.scaleBinWidthNorm, other.normMin, other.normMax);
+  if (other.normMaximum) std::tie(modify.normMaximum, modify.normMaximumMin, modify.normMaximumMax) = std::tie(other.normMaximum, other.normMaximumMin, other.normMaximumMax);
+  if (other.rebinGroupX || other.rebinEdgesX) std::tie(modify.rebinGroupX, modify.rebinEdgesX) = std::tie(other.rebinGroupX, other.rebinEdgesX);
+  if (other.rebinGroupY || other.rebinEdgesY) std::tie(modify.rebinGroupY, modify.rebinEdgesY) = std::tie(other.rebinGroupY, other.rebinEdgesY);
+  if (other.rebinGroupZ || other.rebinEdgesZ) std::tie(modify.rebinGroupZ, modify.rebinEdgesZ) = std::tie(other.rebinGroupZ, other.rebinEdgesZ);
+  auto update = [](auto& value, const auto& otherValue) {
+    if (otherValue) value = otherValue;
+  };
+  update(modify.normColumns, other.normColumns);
+  update(modify.scaleFactor, other.scaleFactor);
+  update(modify.divideBinWidth, other.divideBinWidth);
+  update(modify.scaleAxisX, other.scaleAxisX);
+  update(modify.scaleAxisY, other.scaleAxisY);
+  update(modify.scaleAxisZ, other.scaleAxisZ);
+  update(modify.cumulative, other.cumulative);
+  update(modify.nIterSmooth, other.nIterSmooth);
 }
 void Plot::Pad::Data::PutModify(ptree& tree, const modify_t& modify, const string& prefix)
 {
@@ -3345,6 +3453,20 @@ auto Plot::Pad::Data::Profile(uint8_t averagedAxis, std::initializer_list<uint8_
 {
   return Profile(averagedAxis, vector<uint8_t>(dims), ranges, unit);
 }
+void Plot::Pad::Data::data_info_t::Update(const data_info_t& other)
+{
+  if (!other.dataDims.empty()) Set(other);
+  auto append = [](auto& values, const auto& added) {
+    if (!added) return;
+    if (!values) values.emplace();
+    values->insert(values->end(), added->begin(), added->end());
+  };
+  append(filters, other.filters);
+  append(definitions.keys, other.definitions.keys);
+  append(definitions.values, other.definitions.values);
+  append(joins, other.joins);
+  if (other.entries.max) entries = other.entries;
+}
 
 //**************************************************************************************************
 /**
@@ -3885,6 +4007,14 @@ Plot::Pad::Ratio::Ratio(const ptree& dataTree) : Data(dataTree)
   try {
     mDenomName = dataTree.get<string>("denom_name");
     mDenomDataSource = dataTree.get<string>("denom_data_source");
+    if (const auto padID = get_from_tree<uint32_t>(dataTree, "ref_pad_id")) {
+      SetNumerRef({*padID, get_from_tree<uint32_t>(dataTree, "ref_data_id").value_or(0)});
+      ReadRowSelection(dataTree, mDataInfo, "data_");
+    }
+    if (const auto padID = get_from_tree<uint32_t>(dataTree, "denom_ref_pad_id")) {
+      SetDenomRef({*padID, get_from_tree<uint32_t>(dataTree, "denom_ref_data_id").value_or(0)});
+      ReadRowSelection(dataTree, mDenomDataInfo, "denom_data_");
+    }
     mCorrelated = get_from_tree<bool>(dataTree, "is_correlated").value_or(false);
     Plot::ReadNamed(dataTree, mErrors, "ratio_errors");
   } catch (const std::exception& e) {
@@ -3896,6 +4026,100 @@ Plot::Pad::Ratio::Ratio(const ptree& dataTree) : Data(dataTree)
 
   ReadDataInfo(dataTree, mDenomDataInfo, "denom_data_");
   ReadProjInfo(dataTree, mDenomProjInfo, "denom_proj_");
+}
+
+//**************************************************************************************************
+/**
+ * Ratio of data drawn in the plot, given by the numbers of their pad and in it (numerator, denominator or both). They are looked up when
+ * the plot is made (Plot::WithRatioInputs); until then their side of the ratio holds only what is set on the ratio.
+ */
+//**************************************************************************************************
+Plot::Pad::Ratio::Ratio(data_ref_t numeratorRef, data_ref_t denominatorRef)
+{
+  SetNumerRef(numeratorRef);
+  SetDenomRef(denominatorRef);
+}
+Plot::Pad::Ratio::Ratio(data_ref_t numeratorRef, const Data& denominator)
+{
+  if (denominator.IsRatio()) logger::throw_invalid_argument("The denominator of a ratio cannot be a ratio ({}).", denominator.mName);
+  if (denominator.mName.empty()) logger::throw_invalid_argument("The denominator of a ratio needs a name (data source: '{}').", denominator.mDataSource);
+  SetNumerRef(numeratorRef);
+  mDenomName = denominator.mName;
+  mDenomDataSource = denominator.mDataSource;
+  mDenomDataInfo = denominator.mDataInfo;
+  mDenomProjInfo = denominator.mProjInfo;
+  mDenomModify = denominator.mModify;
+}
+Plot::Pad::Ratio::Ratio(const Data& numerator, data_ref_t denominatorRef)
+  : Ratio(numerator, numerator)
+{
+  mDenomDataSource.clear();
+  mDenomDataInfo = {};
+  mDenomProjInfo = nullopt;
+  mDenomModify = {};
+  SetDenomRef(denominatorRef);
+}
+void Plot::Pad::Ratio::SetNumerRef(data_ref_t reference)
+{
+  mName = NameOf(reference);
+  mNumerRef = reference;
+}
+void Plot::Pad::Ratio::SetDenomRef(data_ref_t reference)
+{
+  mDenomName = NameOf(reference);
+  mDenomRef = reference;
+}
+string Plot::Pad::Ratio::NameOf(data_ref_t reference)
+{
+  const auto& [padID, dataID] = reference;
+  if (padID < 1 || padID > std::numeric_limits<uint8_t>::max() || dataID < 1 || dataID > std::numeric_limits<uint16_t>::max()) {
+    logger::throw_invalid_argument("A ratio cannot refer to data {} of pad {}: pads and data are numbered from 1.", dataID, padID);
+  }
+  return fmt::format("data {} of pad {}", dataID, padID);  // names it in messages
+}
+
+//**************************************************************************************************
+/**
+ * The ratio with the data its references found: with their inputs, selections and modifiers, and the look of the numerator. What is set
+ * on this ratio goes on top.
+ */
+//**************************************************************************************************
+Plot::Pad::Ratio Plot::Pad::Ratio::WithInputs(const Data* numerator, const Data* denominator) const
+{
+  Ratio ratio = *this;
+  ratio.mNumerRef = nullopt;
+  ratio.mDenomRef = nullopt;
+  if (numerator) {
+    ratio.Data::operator=(Data(*numerator));  // the part of the ratio that is data
+    ratio.Data::ApplyStyle(*this);
+    if (!mDataSource.empty()) ratio.mDataSource = mDataSource;
+    if (mDefinesFrame) ratio.mDefinesFrame = true;
+    if (mLegend.label) ratio.mLegend.label = mLegend.label;
+    if (mLegend.id) ratio.mLegend.id = mLegend.id;
+    if (mStats.format) {  // set together
+      ratio.mStats.format = mStats.format;
+      ratio.mStats.title = mStats.title;
+    }
+    if (mStats.box) ratio.mStats.box = mStats.box;
+    ratio.Modify() = Modify();
+    ratio.mNumerModify = numerator->mModify;
+    UpdateModify(ratio.mNumerModify, mNumerModify);
+    ratio.mDataInfo.Update(mDataInfo);
+    if (mProjInfo) ratio.mProjInfo = mProjInfo;
+    ratio.mLookOf = mNumerRef;
+  }
+  if (denominator) {
+    ratio.mDenomName = denominator->mName;
+    ratio.mDenomDataSource = denominator->mDataSource;
+    ratio.mDenomModify = denominator->mModify;
+    UpdateModify(ratio.mDenomModify, mDenomModify);
+    ratio.mDenomDataInfo = denominator->mDataInfo;
+    ratio.mDenomDataInfo.Update(mDenomDataInfo);
+    ratio.mDenomProjInfo = (mDenomProjInfo) ? mDenomProjInfo : denominator->mProjInfo;
+  } else if (ratio.mDenomDataSource.empty()) {
+    ratio.mDenomDataSource = ratio.mDataSource;
+  }
+  return ratio;
 }
 
 //**************************************************************************************************
@@ -3915,6 +4139,17 @@ ptree Plot::Pad::Ratio::GetPropertyTree() const
 
   PutDataInfo(dataTree, mDenomDataInfo, "denom_data_");
   PutProjInfo(dataTree, mDenomProjInfo, "denom_proj_");
+  // rows of a tree can be selected here for a request made by the data referred to
+  if (mNumerRef) {
+    dataTree.put("ref_pad_id", mNumerRef->first);
+    dataTree.put("ref_data_id", mNumerRef->second);
+    if (mDataInfo.dataDims.empty()) PutRowSelection(dataTree, mDataInfo, "data_");
+  }
+  if (mDenomRef) {
+    dataTree.put("denom_ref_pad_id", mDenomRef->first);
+    dataTree.put("denom_ref_data_id", mDenomRef->second);
+    if (mDenomDataInfo.dataDims.empty()) PutRowSelection(dataTree, mDenomDataInfo, "denom_data_");
+  }
   return dataTree;
 }
 

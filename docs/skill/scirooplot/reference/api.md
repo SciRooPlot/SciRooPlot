@@ -75,6 +75,9 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Data& AddPoints(const std::vector<std::pair<double_t, double_t>>& positions, const std::optional<std::string>& label = {})` — points given as pairs (x, y)
 - `Ratio& AddRatio(const Data& numerator, const Data& denominator, const std::optional<std::string>& label = {})` — looks like the numerator; without a data source the denominator takes that of the numerator
 - `Ratio& AddRatio(const Ratio& ratio, const std::optional<std::string>& label = {})` — ratio prepared before
+- `Ratio& AddRatio(data_ref_t numeratorRef, data_ref_t denominatorRef, const std::optional<std::string>& label = {})` — of data drawn in the plot, given as {pad, data} (both counting from 1), e.g. AddRatio({1, 2}, {1, 1}): the inputs, selections, modifiers and look are those the data have when the plot is made; what is set on the ratio wins and leaves the data as they are
+- `Ratio& AddRatio(data_ref_t numeratorRef, const Data& denominator, const std::optional<std::string>& label = {})`
+- `Ratio& AddRatio(const Data& numerator, data_ref_t denominatorRef, const std::optional<std::string>& label = {})`
 - `Ratio& AddRatio(const std::string& numeratorName, const std::string& numeratorDataSource, const std::string& denominatorName, const std::string& denominatorDataSource, const std::optional<std::string>& label = {})` — names and data sources of numerator and denominator
 - `TextBox& AddText(double_t xPos, double_t yPos, const std::string& text)` — upper left corner, fractions of the frame
 - `TextBox& AddText(double_t xPos, double_t yPos, const std::vector<std::string>& lines)` — upper left corner, fractions of the frame, one text per line
@@ -159,6 +162,7 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Pad& SetRedrawAxes(bool redraw = true)` — draws the axes again on top of the data, which may cover their ticks (base plots: on for 2d)
 - `Pad& AcceptHint(const std::string& id)` — the hint with this id (printed after it) is meant and not given again for this pad; pad 0: for all pads
 - `color_t`: a ROOT colour (`kRed + 1`, `632`), `"#rrggbb"` or `{r, g, b}` from 0 to 1 (Python: tuple); transparency with the alpha setters
+- `data_ref_t`: `{pad, data}`: data drawn in the plot, both numbers counting from 1 (Python: tuple)
 
 ## Plot::Pad::Axis
 
@@ -300,6 +304,9 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 
 - `Ratio(const Data& numerator, const Data& denominator)` — looks like the numerator; without a data source the denominator takes that of the numerator
 - `Ratio(const std::string& numeratorName, const std::string& numeratorDataSource, const std::string& denominatorName, const std::string& denominatorDataSource, const std::optional<std::string>& label = {})`
+- `Ratio(data_ref_t numeratorRef, data_ref_t denominatorRef)` — data drawn in the plot the ratio is added to, given as {pad, data}
+- `Ratio(data_ref_t numeratorRef, const Data& denominator)`
+- `Ratio(const Data& numerator, data_ref_t denominatorRef)`
 - `Ratio& SetCorrelated(bool correlated = true)` — numerator is part of the denominator, e.g. after a cut: binomial errors
 - `Ratio& SetErrors(ratio_errors_t errors)` — whose errors the ratio shows: both_errors (default), numer_errors or denom_errors
 - `Ratio& Numer()` — modifiers and selections called after it act on the numerator, before the division
@@ -335,6 +342,7 @@ Types: `std::optional<T>` arguments can be left out (Python: `None`); `std::vect
 - `Ratio& Entries(uint32_t nEntries)`
 - `Ratio& Entries(uint32_t entryMin, uint32_t entryMax)`
 - `data_dim_t`: `"var"` (100 automatic bins; integer columns: bins of whole-number width), `{"var", nBins}`, `{"var", nBins, {min, max}}` or `{"var", {edges...}}` (Python: tuples)
+- `data_ref_t`: `{pad, data}`: data drawn in the plot, both numbers counting from 1 (Python: tuple)
 - `join_tree_t`: `"tree"` (same data source) or `{"tree", "dataSource"}` (Python: list)
 
 ## Plot::Pad::Box<BoxType>

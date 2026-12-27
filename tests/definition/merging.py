@@ -32,7 +32,7 @@ NOT_STYLE = {
     "Normalize", "NormalizeArea", "NormalizeToMaximum", "NormalizeColumns", "NormalizeRows", "Scale", "ScaleX", "ScaleY", "ScaleZ", "DivideBinWidth", "Density", "RebinX", "RebinY", "RebinZ", "RebinXY", "RebinXYZ",
     "Smooth", "Cumulative", *S.SELECTIONS, *S.TREE_SELECTIONS,
 }  # fmt: skip
-REFERENCES = ("dataID", "dataIDs", "refDataID", "legendID", "padID", "pads")  # numbers of data, legends and pads: shifted by +=
+REFERENCES = ("dataID", "dataIDs", "refDataID", "numeratorRef", "denominatorRef", "legendID", "padID", "pads")  # numbers of data, legends and pads: shifted by +=
 SKIPPED = ("PanelLayout", "Panel", "BasePlotShape")  # their values become the pads of a base plot (layouts/geometry.py)
 
 cases, problems = S.setter_cases()
@@ -133,6 +133,11 @@ NAMED = [
         "legend rows placed at, showing or referring to data of the added pad",
         'p = Plot("{name}", "g", "1d")\np[1].AddData("h", "s")\nq = Plot("{name}", "g", "1d")\nq[1].AddData("h2", "s2")\nq[1].AddData("h", "s").GetLegendEntry().BeforeData(1).AddSymbolOf(1)\nq[1].AddLegend().AddEntry("row").SetRefData(2)\nq[1].GetLegend(1).AddDataEntry(1, 1)\np += q\npm.AddPlot(p)',
         'p = Plot("{name}", "g", "1d")\np[1].AddData("h", "s")\np[1].AddData("h2", "s2")\np[1].GetData(2).SetLegend(1)\np[1].AddData("h", "s").SetLegend(1).GetLegendEntry().BeforeData(2).AddSymbolOf(2)\np[1].AddLegend().AddEntry("row").SetRefData(3)\np[1].GetLegend(1).AddDataEntry(1, 2)\npm.AddPlot(p)',
+    ),
+    (
+        "ratios of data of the added plot given by their numbers",
+        'p = Plot("{name}", "g", "1d_ratio")\np[1].AddData("h", "s")\nq = Plot("{name}", "g", "1d_ratio")\nq[1].AddData("h2", "s2")\nq[2].AddRatio((1, 1), (2, 1))\nq[2].AddRatio(Data("h", "s"), (1, 1))\np += q\npm.AddPlot(p)',
+        'p = Plot("{name}", "g", "1d_ratio")\np[1].AddData("h", "s")\np[1].AddData("h2", "s2")\np[2].AddRatio((1, 2), (2, 1))\np[2].AddRatio(Data("h", "s"), (1, 2))\npm.AddPlot(p)',
     ),
     (
         "placeholders of texts naming data of their own pad and of other pads",

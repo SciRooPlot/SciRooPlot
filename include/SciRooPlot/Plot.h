@@ -522,6 +522,10 @@ class Plot : public FillSetters<Plot>
   const auto& GetWidth() const { return mPlotDimensions.width; }
   const auto& IsFixAspectRatio() const { return mPlotDimensions.fixAspectRatio; }
   uint16_t GetDataCount() const;
+  // the plot with the ratios of its drawn data (AddRatio({1, 2}, {1, 1})) made from what these data are now; a ratio whose data the plot
+  // does not have is left out, with what is wrong
+  bool RefersToData() const;
+  Plot WithRatioInputs(std::vector<std::string>& problems) const;
   // the groups of pads sharing an axis, as the layout and ShareAxis declared them (groups of at least two pads)
   struct shared_group_t {
     std::vector<uint8_t> pads;
@@ -623,6 +627,7 @@ class Plot::Pad : public FillSetters<Pad>
 {
  public:
   class Data;
+  using data_ref_t = std::pair<uint32_t, uint32_t>;  // {pad, data}: data drawn in the plot, counting from 1
   class Ratio;
   class Axis;
   template <class BoxType>
@@ -659,6 +664,11 @@ class Plot::Pad : public FillSetters<Pad>
   // looks like the numerator; without a data source the denominator takes that of the numerator
   Ratio& AddRatio(const Data& numerator, const Data& denominator, const std::optional<std::string>& label = {});
   Ratio& AddRatio(const Ratio& ratio, const std::optional<std::string>& label = {});  // ratio prepared before
+  // of data drawn in the plot, given as {pad, data} (both counting from 1), e.g. AddRatio({1, 2}, {1, 1}): the inputs, selections, modifiers
+  // and look are those the data have when the plot is made; what is set on the ratio wins and leaves the data as they are
+  Ratio& AddRatio(data_ref_t numeratorRef, data_ref_t denominatorRef, const std::optional<std::string>& label = {});
+  Ratio& AddRatio(data_ref_t numeratorRef, const Data& denominator, const std::optional<std::string>& label = {});
+  Ratio& AddRatio(const Data& numerator, data_ref_t denominatorRef, const std::optional<std::string>& label = {});
   // names and data sources of numerator and denominator
   Ratio& AddRatio(const std::string& numeratorName, const std::string& numeratorDataSource,
                   const std::string& denominatorName, const std::string& denominatorDataSource,
@@ -1255,6 +1265,7 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
   const modify_t& Modify() const { return mModify; }
   static void ReadModify(const boost::property_tree::ptree& tree, modify_t& modify, const std::string& prefix = "");
   static void PutModify(boost::property_tree::ptree& tree, const modify_t& modify, const std::string& prefix = "");
+  static void UpdateModify(modify_t& modify, const modify_t& other);  // takes over what the other modifiers set
 
   // sets the projection, without ranges whose limits are not finite numbers (reported): the projection covers the whole axis there
   void SetProjInfo(const std::vector<uint8_t>& dims, const std::vector<std::tuple<uint8_t, double_t, double_t>>& ranges, std::optional<range_unit_t> unit, std::optional<bool> isProfile = {}, std::optional<uint8_t> averagedAxis = {});
@@ -1299,7 +1310,8 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
       void Set(std::optional<uint32_t> entryMin, uint32_t entryMax);  // the rules for Entries(), shared by data and ratio denominator
     };
     entry_range_t entries;
-    void Set(const data_info_t& other);  // adopts the request (dims, weight, kind); throws when no dimensions are given
+    void Set(const data_info_t& other);     // adopts the request (dims, weight, kind); throws when no dimensions are given
+    void Update(const data_info_t& other);  // a request replaces this one, filters, definitions and joins are added
     bool IsScatter() const { return !isProfileNoScatter.value_or(true); }
     bool IsSingleProc() const
     {
@@ -1315,6 +1327,8 @@ class Plot::Pad::Data : public MarkerSetters<Data>, public LineSetters<Data>, pu
                       const std::string& indexColumn, bool keepUnmatched);
   static void ReadDataInfo(const boost::property_tree::ptree& tree, data_info_t& dataInfo, const std::string& prefix);
   static void PutDataInfo(boost::property_tree::ptree& tree, const data_info_t& dataInfo, const std::string& prefix);
+  static void ReadRowSelection(const boost::property_tree::ptree& tree, data_info_t& dataInfo, const std::string& prefix);  // filters, definitions, joins, entries
+  static void PutRowSelection(boost::property_tree::ptree& tree, const data_info_t& dataInfo, const std::string& prefix);
   static void ReadProjInfo(const boost::property_tree::ptree& tree, std::optional<proj_info_t>& projInfo, const std::string& prefix);
   static void PutProjInfo(boost::property_tree::ptree& tree, const std::optional<proj_info_t>& projInfo, const std::string& prefix);
 
@@ -1380,6 +1394,9 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   Ratio(const Data& numerator, const Data& denominator);  // looks like the numerator; without a data source the denominator takes that of the numerator
   Ratio(const std::string& numeratorName, const std::string& numeratorDataSource, const std::string& denominatorName,
         const std::string& denominatorDataSource, const std::optional<std::string>& label = {});
+  Ratio(data_ref_t numeratorRef, data_ref_t denominatorRef);  // data drawn in the plot the ratio is added to, given as {pad, data}
+  Ratio(data_ref_t numeratorRef, const Data& denominator);
+  Ratio(const Data& numerator, data_ref_t denominatorRef);
   explicit Ratio(const boost::property_tree::ptree& dataTree);
 
   virtual ~Ratio() = default;
@@ -1564,6 +1581,15 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   const auto& GetDenomProjInfo() const { return mDenomProjInfo; }
   const auto& GetNumerModify() const { return mNumerModify; }
   const auto& GetDenomModify() const { return mDenomModify; }
+  // the data of the plot it divides, until they are looked up
+  const auto& GetNumerRef() const { return mNumerRef; }
+  const auto& GetDenomRef() const { return mDenomRef; }
+  bool RefersToData() const { return mNumerRef || mDenomRef; }
+  const auto& GetLookOf() const { return mLookOf; }  // the data whose place in the default colours and styles it takes
+  void SetNumerRef(data_ref_t reference);
+  void SetDenomRef(data_ref_t reference);
+  static std::string NameOf(data_ref_t reference);
+  Ratio WithInputs(const Data* numerator, const Data* denominator) const;  // the ratio with these data in place of the references, what is set on it on top
 
  private:
   enum class modified_t { result,
@@ -1583,6 +1609,9 @@ class Plot::Pad::Ratio : public Plot::Pad::Data
   std::optional<ratio_errors_t> mErrors;
   data_info_t mDenomDataInfo;
   std::optional<proj_info_t> mDenomProjInfo;
+  std::optional<data_ref_t> mNumerRef;
+  std::optional<data_ref_t> mDenomRef;
+  std::optional<data_ref_t> mLookOf;
 };
 
 //**************************************************************************************************

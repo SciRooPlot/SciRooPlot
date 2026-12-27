@@ -372,6 +372,20 @@ class PlotPainter
   friend class BoxPlacer;
   friend class PlotHints;
   friend class Placeholders;
+  // the fill colours a data item of a pad takes when it sets none
+  using fill_defaults_t = std::function<const std::optional<std::vector<color_t>>&(const Plot::Pad& pad, const Plot::Pad::Data& data)>;
+  struct used_defaults_t {
+    uint16_t color, markerStyle, lineStyle, fillStyle;  // one colour entry per data item for marker, line and fill alike
+  };
+  // where data finds its default colours and styles: a pad with its lists, and the entries taken there before
+  struct look_t {
+    const Plot::Pad* pad{};
+    used_defaults_t used{};
+  };
+  static bool TakesDefaultColor(const Plot::Pad::Data& data, const Plot::Pad& pad, const Plot::Pad& padDefaults, const fill_defaults_t& fillDefaults);
+  static std::optional<Plot::Pad::data_ref_t> LookOf(const Plot::Pad::Data& data);  // the numerator of a ratio of drawn data
+  static void SetGradientColors(Plot::Pad& pad, const Plot::Pad& padDefaults, const fill_defaults_t& fillDefaults);
+  void CollectLooks(Plot& plot, const fill_defaults_t& fillDefaults);
   struct pad_state_t;   // what the steps drawing one pad share (PlotPainter.cpp)
   struct item_state_t;  // and those for the data item drawn
   void MakePad(pad_state_t& padState, TCanvas* canvas, const Plot& plot);
@@ -700,9 +714,10 @@ class PlotPainter
   std::set<pad_axis_t> mUnsharedAxes;  // those left out of their groups (SetFlatPads): they show the labels a layout hides
   // what one GeneratePlot builds up while it paints: reset at its start and end (mPaint = {})
   struct paint_state_t {
-    std::string plotLabel;               // the plot in hints (Plot::Label)
-    std::map<uint8_t, TH1*> scaleHists;  // the frame histograms with a z axis, also in 3d views (owned by their pads)
-    std::set<uint8_t> scalesInCells;     // pads whose colour scale a ColorScale() cell shows instead of the pad
+    std::string plotLabel;                          // the plot in hints (Plot::Label)
+    std::map<uint8_t, TH1*> scaleHists;             // the frame histograms with a z axis, also in 3d views (owned by their pads)
+    std::map<Plot::Pad::data_ref_t, look_t> looks;  // of the numerators of ratios of drawn data (CollectLooks)
+    std::set<uint8_t> scalesInCells;                // pads whose colour scale a ColorScale() cell shows instead of the pad
     // axes labelled with SetLabels: the tick length of their pieces (the frame axis has none), for the placement of boxes
     std::map<std::pair<const TVirtualPad*, char>, double_t> labelTickLengths;
     std::set<const TVirtualPad*> polarMaps;  // the pads whose frame is the square around a flat polar map

@@ -193,11 +193,22 @@ Projections of histograms: `.ProjectX(minY, maxY)`, `.ProjectY(...)`, `.ProfileX
 plot[2].AddRatio({"num", "src"}, {"den", "src"}, "label").SetCorrelated();   // binomial errors for sub-samples
 plot[2].AddRatio({"data", "src"}, {"mc", "src"}).SetErrors(numer_errors);     // the data errors only; AddRatio(mc, mc) with them: the MC band
 plot[2].AddRatio(templ("num"), Data("den", "src"));                           // from Data objects (ratio keeps the numerator's look)
+plot[2].AddRatio({1, 2}, {1, 1}).SetCorrelated();                             // drawn data as {pad, data}: data 2 over data 1 of pad 1
+plot[2].AddRatio({1, 2}, {"den", "src"});                                    // drawn data over data by name (or the other way round)
 plot[2].AddRatio({"num", "src"}, {"den"});                                   // denominator without data source: the numerator's
 plot[2].AddRatio(...).Both().Normalize().Result().SetColor(kRed);            // modifier scope: Numer() / Denom() / Both() / Result() (default)
 plot[2].AddRatio({"data", "src"}, Function("1250*exp(-x)"));                // by a formula of the plot definition (= {"1250*exp(-x)", kUserFunctions})
 plot[2].AddRatio({"model", "src"}, {"data", "src"});                         // model / data: a function numerator is evaluated at the data points, errors from the data
 ```
+Data given by name or as `Data` object is copied as it is at that moment (by name: read afresh, without modifiers); `{pad, data}` (both from 1; Python: `(1, 2)`) points to what is drawn. Data defined once can be used twice, without repeating its settings:
+```cpp
+auto pbpb = Data("hPt", "PbPb").RebinX(2).SetColor(kRed);
+auto pp = Data("hPt", "pp").RebinX(2);
+plot[1].AddData(pbpb, "Pb-Pb");
+plot[1].AddData(pp, "pp");
+plot[2].AddRatio(pbpb, pp);   // what is set on plot[1](1) after this line does not reach the ratio; AddRatio({1, 1}, {1, 2}) takes it over
+```
+By `{pad, data}` the ratio takes the data as defined when the plot is made: selections, modifiers and ranges of both, look, legend label and default colour of the numerator. What is set on the ratio wins there (filters are added) and leaves the drawn data as it is. A number the plot does not have, or that of a ratio, is an error. Data inserted before others in the pad shifts the numbers.
 Incompatible binnings are divided via spline interpolation of the denominator, through the logarithms of its values if all have the same sign (a histogram through its filled bins: inside an empty bin of the denominator the ratio has no value); a profile is divided as the histogram of its means (after its `Numer()`/`Denom()` modifiers). Modifiers in `Result()` mode (the default) act on the ratio itself; Rebin, Cumulative, DivideBinWidth and Normalize there warn. Data selections (projections, profiles, `Scatter`, `Define`, `Filter`, `Entries`) always act on the inputs: in `Result()` mode they are taken as `Numer()` with a warning — write `Numer()`, `Denom()` or `Both()` explicitly.
 
 ## Trees and tables (TTree, RNTuple, CSV)

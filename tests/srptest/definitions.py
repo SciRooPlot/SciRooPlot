@@ -256,6 +256,8 @@ SETTER_VALUES = {
     "data": {"plain": Code('Data("h2", "s2")')},
     "numerator": {"plain": Code('Data("h", "s")')},
     "denominator": {"plain": Code('Data("h2", "s2")')},
+    "numeratorRef": {"plain": (1, 2)},
+    "denominatorRef": {"plain": (1, 1)},
     "dataDims": {"plain": ["x", ("y", 20), ("z", 10, (0.0, 5.0))], "precise": [("x", (1 / 3, 0.5, 4.0)), ("y", 7, (-1e300, 1e300))]},
     "dims": {"plain": [2, 0]},
     "averagedAxis": {"plain": 1},
@@ -667,6 +669,9 @@ SETTER_STATEMENTS = {
     ),
     ("Data", "__init__", ()): ('p = Plot("{name}", "g", "1d")\np[1].AddData("h2", "s2").ApplyStyle(Data().SetColor(633))\npm.AddPlot(p)', '{\n  Plot p("{name}", "g", "1d");\n  p[1].AddData("h2", "s2").ApplyStyle(Data().SetColor(633));\n  pm.AddPlot(p);\n}'),
     ("Ratio", "__init__", ("numerator", "denominator")): ('p = Plot("{name}", "g", "1d")\np[1].AddRatio(Ratio(Data("h", "s"), Data("h2", "s2")))\npm.AddPlot(p)', '{\n  Plot p("{name}", "g", "1d");\n  p[1].AddRatio(Ratio(Data("h", "s"), Data("h2", "s2")));\n  pm.AddPlot(p);\n}'),
+    ("Ratio", "__init__", ("numeratorRef", "denominatorRef")): ('p = Plot("{name}", "g", "1d")\np[1].AddRatio(Ratio((1, 2), (3, 1)))\npm.AddPlot(p)', '{\n  Plot p("{name}", "g", "1d");\n  p[1].AddRatio(Ratio({1, 2}, {3, 1}));\n  pm.AddPlot(p);\n}'),
+    ("Ratio", "__init__", ("numeratorRef", "denominator")): ('p = Plot("{name}", "g", "1d")\np[1].AddRatio(Ratio((1, 2), Data("h2", "s2")))\npm.AddPlot(p)', '{\n  Plot p("{name}", "g", "1d");\n  p[1].AddRatio(Ratio({1, 2}, Data("h2", "s2")));\n  pm.AddPlot(p);\n}'),
+    ("Ratio", "__init__", ("numerator", "denominatorRef")): ('p = Plot("{name}", "g", "1d")\np[1].AddRatio(Ratio(Data("h", "s"), (3, 1)))\npm.AddPlot(p)', '{\n  Plot p("{name}", "g", "1d");\n  p[1].AddRatio(Ratio(Data("h", "s"), {3, 1}));\n  pm.AddPlot(p);\n}'),
     ("Ratio", "__init__", ("numeratorName", "numeratorDataSource", "denominatorName", "denominatorDataSource", "label")): (
         'p = Plot("{name}", "g", "1d")\np[1].AddRatio(Ratio("h", "s", "h2", "s2", "lab"))\npm.AddPlot(p)',
         '{\n  Plot p("{name}", "g", "1d");\n  p[1].AddRatio(Ratio("h", "s", "h2", "s2", "lab"));\n  pm.AddPlot(p);\n}',
